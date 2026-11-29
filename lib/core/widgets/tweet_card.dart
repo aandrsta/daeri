@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/models.dart';
@@ -120,7 +119,7 @@ class TweetCard extends StatelessWidget {
                   child: Row(
                     children: [
                       const Icon(
-                        CupertinoIcons.repeat,
+                        Icons.repeat_rounded,
                         size: 14,
                         color: AppColors.sageDark,
                       ),
@@ -241,8 +240,8 @@ class TweetCard extends StatelessWidget {
                                 child: const Padding(
                                   padding: EdgeInsets.all(4),
                                   child: Icon(
-                                    CupertinoIcons.trash,
-                                    size: 16,
+                                    Icons.delete_outline_rounded,
+                                    size: 17,
                                     color: AppColors.textHint,
                                   ),
                                 ),
@@ -297,14 +296,14 @@ class TweetCard extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             _AnimatedActionChip(
-                              icon: CupertinoIcons.chat_bubble,
+                              icon: Icons.chat_bubble_outline_rounded,
                               label: replyCount > 0 ? '$replyCount' : 'Reply',
                               isActive: replyCount > 0,
                               activeColor: AppColors.skyDark,
                               onTap: onReply,
                             ),
                             _AnimatedActionChip(
-                              icon: CupertinoIcons.repeat,
+                              icon: Icons.repeat_rounded,
                               label: entry.isRetweeted ? 'Echoed' : 'Echo',
                               isActive: entry.isRetweeted,
                               activeColor: AppColors.sageDark,
@@ -312,8 +311,8 @@ class TweetCard extends StatelessWidget {
                             ),
                             _AnimatedActionChip(
                               icon: entry.isSaved
-                                  ? CupertinoIcons.bookmark_fill
-                                  : CupertinoIcons.bookmark,
+                                  ? Icons.bookmark_rounded
+                                  : Icons.bookmark_border_rounded,
                               label: entry.isSaved ? 'Saved' : 'Save',
                               isActive: entry.isSaved,
                               activeColor: AppColors.lavenderDark,

@@ -164,7 +164,7 @@ class _NewEntrySheetState extends State<_NewEntrySheet> {
               ),
             ),
             const SizedBox(height: 20),
-            Text('New entry', style: AppTextStyles.titleLarge),
+            Text('New daet', style: AppTextStyles.titleLarge),
             const SizedBox(height: 16),
 
             // Body text field

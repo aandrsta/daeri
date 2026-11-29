@@ -38,6 +38,7 @@ class SimpleMarkdownText extends StatelessWidget {
                     lines[i],
                     AppTextStyles.bodyLarge.copyWith(
                       fontSize: 15,
+                      fontWeight: FontWeight.w600,
                       height: 1.45,
                       color: AppColors.textPrimary,
                     ),

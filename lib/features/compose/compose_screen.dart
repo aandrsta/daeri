@@ -1,10 +1,12 @@
 import 'dart:io';
 import 'dart:math';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/widgets/simple_markdown.dart';
@@ -72,7 +74,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
     final end = sel.isValid ? sel.end : text.length;
 
     final selected = start != end ? text.substring(start, end) : placeholder;
-    final nextText = text.substring(0, start) +
+    final nextText =
+        text.substring(0, start) +
         prefix +
         selected +
         suffix +
@@ -100,11 +103,11 @@ class _ComposeScreenState extends State<ComposeScreen> {
     if (body.isEmpty) return;
 
     await context.read<JournalProvider>().addEntry(
-          body,
-          moodId: _selectedMoodId,
-          imagePaths: List<String>.from(_imagePaths),
-          tags: _extractTags(body),
-        );
+      body,
+      moodId: _selectedMoodId,
+      imagePaths: List<String>.from(_imagePaths),
+      tags: _extractTags(body),
+    );
 
     if (mounted) {
       context.pop();
@@ -114,7 +117,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
-    final hasAvatarFile = settings.avatarImagePath.isNotEmpty &&
+    final hasAvatarFile =
+        settings.avatarImagePath.isNotEmpty &&
         File(settings.avatarImagePath).existsSync();
 
     return Scaffold(
@@ -123,7 +127,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
           icon: const Icon(CupertinoIcons.back),
           onPressed: () => context.pop(),
         ),
-        title: const Text('New Entry'),
+        title: const Text('New Daet'),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
@@ -286,6 +290,10 @@ class _ComposeScreenState extends State<ComposeScreen> {
                       maxLines: 7,
                       minLines: 5,
                       autofocus: true,
+                      style: AppTextStyles.bodyLarge.copyWith(
+                        fontWeight: FontWeight.w600,
+                        height: 1.45,
+                      ),
                       decoration: InputDecoration(
                         hintText: _hintPrompt,
                         border: InputBorder.none,
@@ -350,8 +358,9 @@ class _ComposeScreenState extends State<ComposeScreen> {
                   Row(
                     children: [
                       TextButton.icon(
-                        onPressed:
-                            _imagePaths.length < _maxPhotos ? _pickPhotos : null,
+                        onPressed: _imagePaths.length < _maxPhotos
+                            ? _pickPhotos
+                            : null,
                         icon: const Icon(
                           CupertinoIcons.photo_on_rectangle,
                           size: 18,
@@ -382,10 +391,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '🌙 Mood',
-                    style: AppTextStyles.titleMedium,
-                  ),
+                  Text('🌙 Mood', style: AppTextStyles.titleMedium),
                   const SizedBox(height: 4),
                   Text(
                     'Shows as a tiny status icon on your avatar.',

@@ -201,14 +201,14 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
                           _DetailAction(
-                            icon: CupertinoIcons.chat_bubble,
+                            icon: Icons.chat_bubble_outline_rounded,
                             label: '${replies.length} Replies',
                             active: false,
                             activeColor: AppColors.skyDark,
                             onTap: () {},
                           ),
                           _DetailAction(
-                            icon: CupertinoIcons.repeat,
+                            icon: Icons.repeat_rounded,
                             label: entry.isRetweeted ? 'Echoed' : 'Echo',
                             active: entry.isRetweeted,
                             activeColor: AppColors.sageDark,
@@ -216,8 +216,8 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                           ),
                           _DetailAction(
                             icon: entry.isSaved
-                                ? CupertinoIcons.bookmark_fill
-                                : CupertinoIcons.bookmark,
+                                ? Icons.bookmark_rounded
+                                : Icons.bookmark_border_rounded,
                             label: entry.isSaved ? 'Saved' : 'Save',
                             active: entry.isSaved,
                             activeColor: AppColors.lavenderDark,
