@@ -1,0 +1,115 @@
+import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_text_styles.dart';
+
+/// Renders simple markdown:
+/// - Bold: `**text**`
+/// - Italic: `*text*`
+/// - Underline: `__text__`
+/// - Strikethrough: `~~text~~`
+/// - Hashtags: `#tag`
+class SimpleMarkdownText extends StatelessWidget {
+  const SimpleMarkdownText({
+    super.key,
+    required this.content,
+  });
+
+  final String content;
+
+  static final _tokenRegex = RegExp(
+    r'(\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\*[^*]+\*|#[A-Za-z0-9_-]+)',
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = content.split('\n');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (int i = 0; i < lines.length; i++) ...[
+          if (lines[i].trim().isEmpty)
+            const SizedBox(height: 6)
+          else
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text.rich(
+                TextSpan(
+                  children: _parseInline(
+                    lines[i],
+                    AppTextStyles.bodyLarge.copyWith(
+                      fontSize: 15,
+                      height: 1.45,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  List<InlineSpan> _parseInline(String line, TextStyle baseStyle) {
+    final spans = <InlineSpan>[];
+    int lastIndex = 0;
+
+    for (final match in _tokenRegex.allMatches(line)) {
+      if (match.start > lastIndex) {
+        spans.add(TextSpan(
+          text: line.substring(lastIndex, match.start),
+          style: baseStyle,
+        ));
+      }
+
+      final token = match.group(0)!;
+      if (token.startsWith('**') && token.endsWith('**')) {
+        spans.add(TextSpan(
+          text: token.substring(2, token.length - 2),
+          style: baseStyle.copyWith(fontWeight: FontWeight.w800),
+        ));
+      } else if (token.startsWith('__') && token.endsWith('__')) {
+        spans.add(TextSpan(
+          text: token.substring(2, token.length - 2),
+          style: baseStyle.copyWith(
+            decoration: TextDecoration.underline,
+            decorationColor: AppColors.roseDark,
+            decorationThickness: 2,
+          ),
+        ));
+      } else if (token.startsWith('~~') && token.endsWith('~~')) {
+        spans.add(TextSpan(
+          text: token.substring(2, token.length - 2),
+          style: baseStyle.copyWith(
+            decoration: TextDecoration.lineThrough,
+            color: AppColors.textSecondary,
+          ),
+        ));
+      } else if (token.startsWith('*') && token.endsWith('*')) {
+        spans.add(TextSpan(
+          text: token.substring(1, token.length - 1),
+          style: baseStyle.copyWith(fontStyle: FontStyle.italic),
+        ));
+      } else if (token.startsWith('#')) {
+        spans.add(TextSpan(
+          text: token,
+          style: baseStyle.copyWith(
+            color: AppColors.roseDark,
+            fontWeight: FontWeight.w700,
+          ),
+        ));
+      }
+
+      lastIndex = match.end;
+    }
+
+    if (lastIndex < line.length) {
+      spans.add(TextSpan(
+        text: line.substring(lastIndex),
+        style: baseStyle,
+      ));
+    }
+
+    return spans;
+  }
+}

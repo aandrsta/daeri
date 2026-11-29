@@ -1,0 +1,179 @@
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart';
+
+class DatabaseHelper {
+  static final DatabaseHelper _instance = DatabaseHelper._internal();
+  factory DatabaseHelper() => _instance;
+  DatabaseHelper._internal();
+
+  static Database? _db;
+
+  Future<Database> get database async {
+    _db ??= await _initDB();
+    return _db!;
+  }
+
+  Future<Database> _initDB() async {
+    final dbPath = await getDatabasesPath();
+    final path = join(dbPath, 'daeri.db');
+
+    return await openDatabase(
+      path,
+      version: 3,
+      onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
+    );
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute('ALTER TABLE entries ADD COLUMN is_liked INTEGER NOT NULL DEFAULT 0');
+      await db.execute('ALTER TABLE entries ADD COLUMN is_retweeted INTEGER NOT NULL DEFAULT 0');
+      await db.execute('ALTER TABLE entries ADD COLUMN is_saved INTEGER NOT NULL DEFAULT 0');
+      await db.execute('ALTER TABLE entries ADD COLUMN retweet_count INTEGER NOT NULL DEFAULT 0');
+    }
+    if (oldVersion < 3) {
+      await db.execute('ALTER TABLE entries ADD COLUMN echoed_at INTEGER');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS entry_replies (
+          id          TEXT PRIMARY KEY,
+          entry_id    TEXT NOT NULL,
+          body        TEXT NOT NULL,
+          created_at  INTEGER NOT NULL,
+          FOREIGN KEY (entry_id) REFERENCES entries(id) ON DELETE CASCADE
+        )
+      ''');
+    }
+  }
+
+  Future<void> _onCreate(Database db, int version) async {
+    // ── Journal Entries ──────────────────────────────────────────
+    await db.execute('''
+      CREATE TABLE entries (
+        id            TEXT PRIMARY KEY,
+        body          TEXT NOT NULL,
+        mood_id       TEXT,
+        image_path    TEXT,
+        tags          TEXT,
+        is_liked      INTEGER NOT NULL DEFAULT 0,
+        is_retweeted  INTEGER NOT NULL DEFAULT 0,
+        is_saved      INTEGER NOT NULL DEFAULT 0,
+        retweet_count INTEGER NOT NULL DEFAULT 0,
+        echoed_at     INTEGER,
+        created_at    INTEGER NOT NULL,
+        updated_at    INTEGER NOT NULL
+      )
+    ''');
+
+    // ── Entry Replies ────────────────────────────────────────────
+    await db.execute('''
+      CREATE TABLE entry_replies (
+        id          TEXT PRIMARY KEY,
+        entry_id    TEXT NOT NULL,
+        body        TEXT NOT NULL,
+        created_at  INTEGER NOT NULL,
+        FOREIGN KEY (entry_id) REFERENCES entries(id) ON DELETE CASCADE
+      )
+    ''');
+
+    // ── Mood Logs ────────────────────────────────────────────────
+    await db.execute('''
+      CREATE TABLE mood_logs (
+        id          TEXT PRIMARY KEY,
+        date        TEXT NOT NULL UNIQUE,
+        emotion     TEXT NOT NULL,
+        energy      INTEGER NOT NULL DEFAULT 50,
+        anxiety     INTEGER NOT NULL DEFAULT 50,
+        motivation  INTEGER NOT NULL DEFAULT 50,
+        note        TEXT,
+        created_at  INTEGER NOT NULL
+      )
+    ''');
+
+    // ── Cycle Logs ───────────────────────────────────────────────
+    await db.execute('''
+      CREATE TABLE cycle_logs (
+        id          TEXT PRIMARY KEY,
+        start_date  TEXT NOT NULL,
+        end_date    TEXT,
+        flow        TEXT,
+        symptoms    TEXT,
+        notes       TEXT,
+        created_at  INTEGER NOT NULL
+      )
+    ''');
+
+    // ── Habits ───────────────────────────────────────────────────
+    await db.execute('''
+      CREATE TABLE habits (
+        id          TEXT PRIMARY KEY,
+        name        TEXT NOT NULL,
+        icon        TEXT NOT NULL DEFAULT '✨',
+        color       INTEGER NOT NULL,
+        frequency   TEXT NOT NULL DEFAULT 'daily',
+        category    TEXT NOT NULL DEFAULT 'general',
+        is_active   INTEGER NOT NULL DEFAULT 1,
+        created_at  INTEGER NOT NULL
+      )
+    ''');
+
+    // ── Habit Logs ───────────────────────────────────────────────
+    await db.execute('''
+      CREATE TABLE habit_logs (
+        id          TEXT PRIMARY KEY,
+        habit_id    TEXT NOT NULL,
+        date        TEXT NOT NULL,
+        completed   INTEGER NOT NULL DEFAULT 0,
+        note        TEXT,
+        created_at  INTEGER NOT NULL,
+        FOREIGN KEY (habit_id) REFERENCES habits(id) ON DELETE CASCADE,
+        UNIQUE(habit_id, date)
+      )
+    ''');
+
+    // ── Anime / Manga Entries ────────────────────────────────────
+    await db.execute('''
+      CREATE TABLE media_entries (
+        id          TEXT PRIMARY KEY,
+        anilist_id  INTEGER,
+        title       TEXT NOT NULL,
+        type        TEXT NOT NULL DEFAULT 'anime',
+        status      TEXT NOT NULL DEFAULT 'plan_to_watch',
+        rating      REAL,
+        review      TEXT,
+        progress    INTEGER NOT NULL DEFAULT 0,
+        total       INTEGER,
+        cover_url   TEXT,
+        tags        TEXT,
+        is_rewatch  INTEGER NOT NULL DEFAULT 0,
+        rewatch_count INTEGER NOT NULL DEFAULT 0,
+        started_at  TEXT,
+        finished_at TEXT,
+        created_at  INTEGER NOT NULL,
+        updated_at  INTEGER NOT NULL
+      )
+    ''');
+
+    // ── App Settings ─────────────────────────────────────────────
+    await db.execute('''
+      CREATE TABLE settings (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    ''');
+
+    // ── Seed default settings ────────────────────────────────────
+    await db.insert('settings', {'key': 'theme_mode', 'value': 'system'});
+    await db.insert('settings', {'key': 'display_name', 'value': 'Daeri'});
+    await db.insert('settings', {'key': 'avatar_emoji', 'value': '🌸'});
+    await db.insert('settings', {'key': 'onboarding_done', 'value': 'false'});
+  }
+
+  Future<void> close() async {
+    final db = await database;
+    db.close();
+  }
+}
