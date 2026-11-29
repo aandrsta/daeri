@@ -96,7 +96,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             : 'Nothing here yet',
                         subtitle: _filter == _FeedFilter.all
                             ? 'Tap the + button below to write your first daet.'
-                            : 'Tap Echo or Save on any card to collect it here.',
+                            : 'Tap Save on any daet to collect it here.',
                       ),
                     ),
                   )

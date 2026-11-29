@@ -125,7 +125,7 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                                 Text(
                                   settings.displayName,
                                   style: AppTextStyles.titleMedium.copyWith(
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 Text(

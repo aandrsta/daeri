@@ -125,7 +125,7 @@ class TweetCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'Echoed to top',
+                        'Echoed',
                         style: AppTextStyles.caption.copyWith(
                           color: AppColors.sageDark,
                           fontWeight: FontWeight.w700,

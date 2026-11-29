@@ -36,9 +36,9 @@ class SimpleMarkdownText extends StatelessWidget {
                 TextSpan(
                   children: _parseInline(
                     lines[i],
-                    AppTextStyles.bodyLarge.copyWith(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
+                    AppTextStyles.bodyMedium.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
                       height: 1.45,
                       color: AppColors.textPrimary,
                     ),
