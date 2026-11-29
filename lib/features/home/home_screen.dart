@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/update_checker.dart';
 import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
 
@@ -18,6 +19,14 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   _FeedFilter _filter = _FeedFilter.all;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) UpdateChecker.check(context);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

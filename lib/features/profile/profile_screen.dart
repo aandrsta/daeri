@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/update_checker.dart';
 import '../../core/widgets/widgets.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -357,6 +358,54 @@ class ProfileScreen extends StatelessWidget {
                           )
                           .toList(),
                     ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            // ── Check for Updates ─────────────────────────────────────────
+            DaeriCard(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              onTap: () => UpdateChecker.checkManual(context),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppColors.dustyRose.withAlpha(80),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      CupertinoIcons.arrow_down_circle,
+                      color: AppColors.roseDark,
+                      size: 19,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Check for Updates',
+                          style: AppTextStyles.titleMedium.copyWith(
+                            fontSize: 14,
+                          ),
+                        ),
+                        Text(
+                          'Cek versi terbaru dari GitHub Releases',
+                          style: AppTextStyles.caption,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    CupertinoIcons.chevron_forward,
+                    size: 16,
+                    color: AppColors.textHint,
+                  ),
                 ],
               ),
             ),
