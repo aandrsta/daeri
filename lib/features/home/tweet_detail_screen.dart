@@ -148,8 +148,8 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
 
     if (entry == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Entry')),
-        body: const Center(child: Text('This note is no longer here.')),
+        appBar: AppBar(title: const Text('entry')),
+        body: const Center(child: Text('this note is no longer here.')),
       );
     }
 
@@ -170,7 +170,7 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
           icon: const Icon(CupertinoIcons.back),
           onPressed: () => context.pop(),
         ),
-        title: const Text('Thought'),
+        title: const Text('thought'),
       ),
       body: Column(
         children: [
@@ -540,28 +540,28 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                   Row(
                     children: [
                       IconButton(
-                        tooltip: 'Bold',
+                        tooltip: 'bold',
                         icon: const Icon(CupertinoIcons.bold, size: 18),
                         visualDensity: VisualDensity.compact,
                         onPressed: () =>
                             _wrapReplySelection('**', '**', 'bold'),
                       ),
                       IconButton(
-                        tooltip: 'Italic',
+                        tooltip: 'italic',
                         icon: const Icon(CupertinoIcons.italic, size: 18),
                         visualDensity: VisualDensity.compact,
                         onPressed: () =>
                             _wrapReplySelection('*', '*', 'italic'),
                       ),
                       IconButton(
-                        tooltip: 'Underline',
+                        tooltip: 'underline',
                         icon: const Icon(CupertinoIcons.underline, size: 18),
                         visualDensity: VisualDensity.compact,
                         onPressed: () =>
                             _wrapReplySelection('__', '__', 'underline'),
                       ),
                       IconButton(
-                        tooltip: 'Strikethrough',
+                        tooltip: 'strikethrough',
                         icon: const Icon(CupertinoIcons.strikethrough, size: 18),
                         visualDensity: VisualDensity.compact,
                         onPressed: () =>
@@ -635,7 +635,7 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                         minLines: 1,
                         maxLines: 5,
                         decoration: const InputDecoration(
-                          hintText: 'Write a reply to your thought...',
+                          hintText: 'write a reply to your thought...',
                           contentPadding: EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 10,

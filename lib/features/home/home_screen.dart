@@ -108,7 +108,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 autofocus: true,
                 onChanged: (val) => setState(() => _searchQuery = val.trim()),
                 decoration: InputDecoration(
-                  hintText: 'Search daets, #tags, mood...',
+                  hintText: 'search daets, #tags, mood...',
                   prefixIcon: const Icon(
                     CupertinoIcons.search,
                     size: 18,
@@ -148,12 +148,12 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Row(
                 children: [
                   _FilterTab(
-                    label: 'All',
+                    label: 'all',
                     selected: _filter == _FeedFilter.all,
                     onTap: () => setState(() => _filter = _FeedFilter.all),
                   ),
                   _FilterTab(
-                    label: 'Saved',
+                    label: 'saved',
                     selected: _filter == _FeedFilter.saved,
                     onTap: () => setState(() => _filter = _FeedFilter.saved),
                   ),
@@ -233,6 +233,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                 context.push('/compose?quoteId=${entry.id}'),
                             onSave: () => journal.toggleSave(entry.id),
                             onDelete: () => journal.deleteEntry(entry.id),
+                            onHashtagTap: (tag) {
+                              setState(() {
+                                _isSearching = true;
+                                _searchCtrl.text = tag;
+                                _searchQuery = tag;
+                              });
+                            },
                           ),
                         );
                       },
@@ -242,7 +249,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       floatingActionButton: DaeriFloatingAddButton(
-        tooltip: 'New journal tweet',
+        tooltip: 'new journal tweet',
         onPressed: () => context.push('/compose'),
       ),
     );

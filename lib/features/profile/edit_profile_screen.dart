@@ -20,48 +20,48 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   static const _zodiacOptions = [
-    'Aries ♈',
-    'Taurus ♉',
-    'Gemini ♊',
-    'Cancer ♋',
-    'Leo ♌',
-    'Virgo ♍',
-    'Libra ♎',
-    'Scorpio ♏',
-    'Sagittarius ♐',
-    'Capricorn ♑',
-    'Aquarius ♒',
-    'Pisces ♓',
+    'aries ♈',
+    'taurus ♉',
+    'gemini ♊',
+    'cancer ♋',
+    'leo ♌',
+    'virgo ♍',
+    'libra ♎',
+    'scorpio ♏',
+    'sagittarius ♐',
+    'capricorn ♑',
+    'aquarius ♒',
+    'pisces ♓',
   ];
 
   static const _hobbyPresets = [
-    'Journaling',
-    'Reading',
-    'Matcha hunting',
-    'Cozy gaming',
-    'Photography',
-    'Cooking',
-    'Baking',
-    'Drawing',
-    'Walking',
-    'Pilates',
-    'Watching movies',
-    'Crochet',
+    'journaling',
+    'reading',
+    'matcha hunting',
+    'gaming',
+    'photography',
+    'cooking',
+    'baking',
+    'drawing',
+    'walking',
+    'pilates',
+    'watching movies',
+    'crochet',
   ];
 
   static const _interestPresets = [
-    'Skincare',
-    'Stationery',
-    'Lo-fi playlists',
-    'Pharmacy notes',
-    'Fashion',
-    'Travel',
-    'Coffee',
-    'Anime',
-    'Design',
-    'Cats',
-    'Self-care',
-    'Interior',
+    'skincare',
+    'stationery',
+    'lo-fi playlists',
+    'pharmacy notes',
+    'fashion',
+    'travel',
+    'coffee',
+    'anime',
+    'design',
+    'cats',
+    'self-care',
+    'interior',
   ];
 
   late final TextEditingController _nameCtrl;
@@ -74,10 +74,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late String _birthday;
   late String _zodiac;
   late String _avatarEmoji;
+  late int _avatarEmojiColorValue;
   late String _photoPath;
   late List<String> _hobbies;
   late List<String> _interests;
   late List<String> _musicInterests;
+
+  // Pastel color options for the emoji badge background
+  static const _badgeColors = [
+    Color(0xFFF2C4CE), // dusty rose
+    Color(0xFFC9B8E8), // lavender
+    Color(0xFFB5C9B7), // sage
+    Color(0xFFC2DCF0), // sky
+    Color(0xFFFFE5A0), // warm yellow
+    Color(0xFFFFC2D4), // soft pink
+    Color(0xFFFFD6B8), // peach
+    Color(0xFFB8DDB8), // mint
+  ];
 
   @override
   void initState() {
@@ -89,6 +102,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _birthday = s.birthday;
     _zodiac = s.zodiac;
     _avatarEmoji = s.avatarEmoji;
+    _avatarEmojiColorValue = s.avatarEmojiColorValue;
     _photoPath = s.avatarImagePath;
     _hobbies = List<String>.from(s.hobbies);
     _interests = List<String>.from(s.interests);
@@ -174,6 +188,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ? '@dini.diary'
           : _daetagCtrl.text.trim(),
       avatarEmoji: _avatarEmoji,
+      avatarEmojiColorValue: _avatarEmojiColorValue,
       avatarImagePath: _photoPath,
       birthday: _birthday,
       zodiac: _zodiac,
@@ -199,7 +214,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           icon: const Icon(CupertinoIcons.back),
           onPressed: () => context.pop(),
         ),
-        title: const Text('Edit Profile'),
+        title: const Text('edit profile'),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
@@ -212,7 +227,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
                 shape: const StadiumBorder(),
               ),
-              child: const Text('Save'),
+              child: const Text('save'),
             ),
           ),
         ],
@@ -283,16 +298,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             if (hasPhoto) ...[
                               TextButton.icon(
                                 onPressed: _cropExistingPhoto,
-                                icon: const Icon(
-                                  CupertinoIcons.crop,
-                                  size: 15,
-                                ),
-                                label: const Text('Crop'),
+                                icon: const Icon(CupertinoIcons.crop, size: 15),
+                                label: const Text('crop'),
                               ),
                               TextButton(
                                 onPressed: () =>
                                     setState(() => _photoPath = ''),
-                                child: const Text('Remove'),
+                                child: const Text('remove'),
                               ),
                             ],
                           ],
@@ -303,10 +315,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      Text(
-                        'Profile Emoji',
-                        style: AppTextStyles.labelLarge,
-                      ),
+                      Text('profile emoji', style: AppTextStyles.labelLarge),
                       const Spacer(),
                       InkWell(
                         onTap: () => EmojiPickerSheet.show(
@@ -323,22 +332,25 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.dustyRose.withAlpha(65),
+                            color: Color(_avatarEmojiColorValue),
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: AppColors.dustyRose),
+                            border: Border.all(
+                              color: Color(_avatarEmojiColorValue)
+                                  .withAlpha(180),
+                            ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
                                 _avatarEmoji,
-                                style: const TextStyle(fontSize: 20),
+                                style: const TextStyle(fontSize: 22),
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                'Change',
+                                'change',
                                 style: AppTextStyles.labelSmall.copyWith(
-                                  color: AppColors.roseDark,
+                                  color: AppColors.textPrimary,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -348,18 +360,45 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 10),
+                  // Color picker for emoji badge bg
+                  Text('badge color', style: AppTextStyles.labelLarge),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 10,
+                    children: _badgeColors.map((c) {
+                      final selected = _avatarEmojiColorValue == c.toARGB32();
+                      return GestureDetector(
+                        onTap: () => setState(
+                          () => _avatarEmojiColorValue = c.toARGB32(),
+                        ),
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: c,
+                            shape: BoxShape.circle,
+                            border: selected
+                                ? Border.all(
+                                    color: AppColors.textPrimary,
+                                    width: 2.5,
+                                  )
+                                : null,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
                   const SizedBox(height: 14),
                   TextField(
                     controller: _nameCtrl,
                     onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(labelText: 'Name'),
+                    decoration: const InputDecoration(labelText: 'name'),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _daetagCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Daetag (@username)',
-                    ),
+                    decoration: const InputDecoration(labelText: 'daetag'),
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -370,7 +409,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           borderRadius: BorderRadius.circular(16),
                           child: InputDecorator(
                             decoration: const InputDecoration(
-                              labelText: 'Birthday',
+                              labelText: 'birthday',
                               suffixIcon: Icon(CupertinoIcons.gift, size: 18),
                             ),
                             child: Text(
@@ -388,7 +427,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               : null,
                           isExpanded: true,
                           decoration: const InputDecoration(
-                            labelText: 'Zodiac',
+                            labelText: 'zodiac',
                           ),
                           items: _zodiacOptions
                               .map(
@@ -415,8 +454,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     controller: _bioCtrl,
                     maxLines: 3,
                     decoration: const InputDecoration(
-                      labelText: 'Bio',
-                      hintText: 'Write a little something about yourself...',
+                      labelText: 'bio',
+                      hintText: 'write a little something about yourself...',
                     ),
                   ),
                 ],
@@ -430,7 +469,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('🌷 Hobbies', style: AppTextStyles.titleMedium),
+                  Text('🌷 hobbies', style: AppTextStyles.titleMedium),
                   const SizedBox(height: 4),
                   Text(
                     'Tap pills to select or add your own.',
@@ -460,7 +499,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           onSubmitted: (_) =>
                               _addCustom(_customHobbyCtrl, _hobbies),
                           decoration: const InputDecoration(
-                            hintText: 'Add custom hobby...',
+                            hintText: 'add custom hobby...',
                           ),
                         ),
                       ),
@@ -473,7 +512,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             vertical: 14,
                           ),
                         ),
-                        child: const Text('Add'),
+                        child: const Text('add'),
                       ),
                     ],
                   ),
@@ -488,10 +527,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('✨ Interests', style: AppTextStyles.titleMedium),
+                  Text('✨ interests', style: AppTextStyles.titleMedium),
                   const SizedBox(height: 4),
                   Text(
-                    'Pick things you enjoy or care about.',
+                    'pick things you enjoy or care about.',
                     style: AppTextStyles.caption,
                   ),
                   const SizedBox(height: 12),
@@ -518,7 +557,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           onSubmitted: (_) =>
                               _addCustom(_customInterestCtrl, _interests),
                           decoration: const InputDecoration(
-                            hintText: 'Add custom interest...',
+                            hintText: 'add custom interest...',
                           ),
                         ),
                       ),
@@ -532,7 +571,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             vertical: 14,
                           ),
                         ),
-                        child: const Text('Add'),
+                        child: const Text('add'),
                       ),
                     ],
                   ),
@@ -547,10 +586,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('🎵 Music Interest', style: AppTextStyles.titleMedium),
+                  Text('🎵 music interest', style: AppTextStyles.titleMedium),
                   const SizedBox(height: 4),
                   Text(
-                    'Type your favorite artists, songs, or genres.',
+                    'type your favorite artists, songs, or genres.',
                     style: AppTextStyles.caption,
                   ),
                   const SizedBox(height: 12),
@@ -562,7 +601,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           onSubmitted: (_) =>
                               _addCustom(_musicCtrl, _musicInterests),
                           decoration: const InputDecoration(
-                            hintText: 'e.g. Laufey, NIKI, City Pop...',
+                            hintText: 'e.g. laufey, niki, city pop...',
                           ),
                         ),
                       ),
@@ -576,7 +615,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             vertical: 14,
                           ),
                         ),
-                        child: const Text('Add'),
+                        child: const Text('add'),
                       ),
                     ],
                   ),

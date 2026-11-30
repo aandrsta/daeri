@@ -29,7 +29,7 @@ class _AnimeScreenState extends State<AnimeScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Anime & Manga 🎌'),
+        title: const Text('anime & manga 🎌'),
         bottom: TabBar(
           controller: _tab,
           indicatorColor: AppColors.roseDark,

@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
@@ -12,9 +13,11 @@ class SimpleMarkdownText extends StatelessWidget {
   const SimpleMarkdownText({
     super.key,
     required this.content,
+    this.onHashtagTap,
   });
 
   final String content;
+  final ValueChanged<String>? onHashtagTap;
 
   static final _tokenRegex = RegExp(
     r'(\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\*[^*]+\*|#[A-Za-z0-9_-]+)',
@@ -98,6 +101,9 @@ class SimpleMarkdownText extends StatelessWidget {
             color: AppColors.roseDark,
             fontWeight: FontWeight.w700,
           ),
+          recognizer: onHashtagTap != null
+              ? (TapGestureRecognizer()..onTap = () => onHashtagTap!(token))
+              : null,
         ));
       }
 

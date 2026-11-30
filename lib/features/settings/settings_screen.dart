@@ -13,7 +13,7 @@ class SettingsScreen extends StatelessWidget {
     final settings = context.watch<SettingsProvider>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings ⚙️')),
+      appBar: AppBar(title: const Text('settings ⚙️')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 60),
         children: [
@@ -52,7 +52,7 @@ class SettingsScreen extends StatelessWidget {
                       Text(settings.displayName,
                           style: AppTextStyles.titleLarge),
                       const SizedBox(height: 2),
-                      Text('Your personal space 🌸',
+                      Text('your personal space 🌸',
                           style: AppTextStyles.bodyMedium),
                     ],
                   ),
@@ -67,14 +67,14 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 20),
 
           // About
-          const Text('About', style: AppTextStyles.labelLarge),
+          const Text('about', style: AppTextStyles.labelLarge),
           const SizedBox(height: 10),
           DaeriCard(
             child: Column(
               children: const [
-                _AboutTile(icon: '🌸', label: 'Daeri v1.0.0'),
+                _AboutTile(icon: '🌸', label: 'daeri v1.0.0'),
                 Divider(height: 1),
-                _AboutTile(icon: '💜', label: 'Made with love, just for you'),
+                _AboutTile(icon: '💜', label: 'made with love, just for you'),
               ],
             ),
           ),
@@ -89,20 +89,20 @@ class SettingsScreen extends StatelessWidget {
       context: context,
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Your name'),
+        title: const Text('your name'),
         content: TextField(
           controller: ctrl,
-          decoration: const InputDecoration(hintText: 'Enter name…'),
+          decoration: const InputDecoration(hintText: 'enter name…'),
           autofocus: true,
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('cancel')),
           ElevatedButton(
             onPressed: () {
               settings.updateDisplayName(ctrl.text.trim());
               Navigator.pop(context);
             },
-            child: const Text('Save'),
+            child: const Text('save'),
           ),
         ],
       ),

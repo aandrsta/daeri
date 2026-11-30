@@ -47,7 +47,7 @@ class _MoodScreenState extends State<MoodScreen> {
     final mood = context.watch<MoodProvider>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Mood 🌙')),
+      appBar: AppBar(title: const Text('mood 🌙')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
         child: Column(
@@ -58,7 +58,7 @@ class _MoodScreenState extends State<MoodScreen> {
             else ...[
               // Emotion bubbles
               const DaeriSectionHeader(
-                title: 'How are you feeling today?',
+                title: 'how are you feeling today?',
                 subtitle: 'Pick what resonates most right now',
               ),
               const SizedBox(height: 16),
@@ -80,35 +80,35 @@ class _MoodScreenState extends State<MoodScreen> {
               const SizedBox(height: 24),
 
               // Sliders
-              const DaeriSectionHeader(title: 'Energy levels'),
+              const DaeriSectionHeader(title: 'energy levels'),
               const SizedBox(height: 12),
               _MoodSlider(
-                label: '⚡ Energy',
+                label: '⚡ energy',
                 value: _energy,
                 onChanged: (v) => setState(() => _energy = v),
               ),
               const SizedBox(height: 10),
               _MoodSlider(
-                label: '🌀 Anxiety',
+                label: '🌀 anxiety',
                 value: _anxiety,
                 onChanged: (v) => setState(() => _anxiety = v),
               ),
               const SizedBox(height: 10),
               _MoodSlider(
-                label: '🎯 Motivation',
+                label: '🎯 motivation',
                 value: _motivation,
                 onChanged: (v) => setState(() => _motivation = v),
               ),
               const SizedBox(height: 20),
 
               // Note
-              const DaeriSectionHeader(title: 'Any note? (optional)'),
+              const DaeriSectionHeader(title: 'any note? (optional)'),
               const SizedBox(height: 10),
               TextField(
                 controller: _noteCtrl,
                 maxLines: 3,
                 decoration: const InputDecoration(
-                  hintText: 'What\'s behind this feeling?',
+                  hintText: 'what\'s behind this feeling?',
                 ),
               ),
               const SizedBox(height: 20),
@@ -117,7 +117,7 @@ class _MoodScreenState extends State<MoodScreen> {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: _selected == null ? null : _save,
-                  child: const Text('Log mood 🌙'),
+                  child: const Text('log mood 🌙'),
                 ),
               ),
             ],
@@ -125,14 +125,14 @@ class _MoodScreenState extends State<MoodScreen> {
             // History
             const SizedBox(height: 28),
             const DaeriSectionHeader(
-              title: 'Recent moods',
+              title: 'recent moods',
               subtitle: 'Your mood history',
             ),
             const SizedBox(height: 12),
             if (mood.logs.isEmpty)
               const DaeriEmptyState(
                 emoji: '🌙',
-                title: 'No mood logs yet',
+                title: 'no mood logs yet',
                 subtitle: 'Check in daily to see your patterns',
               )
             else
@@ -172,7 +172,7 @@ class _AlreadyCheckedIn extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Today\'s mood ✨', style: AppTextStyles.titleMedium),
+          const Text('today\'s mood ✨', style: AppTextStyles.titleMedium),
           const SizedBox(height: 12),
           Text(log.emotion, style: AppTextStyles.displayMedium),
           const SizedBox(height: 8),

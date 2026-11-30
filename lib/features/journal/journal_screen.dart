@@ -28,7 +28,7 @@ class _JournalScreenState extends State<JournalScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Journal 📓'),
+        title: const Text('journal 📓'),
         actions: [
           IconButton(
             icon: const Icon(Icons.search_rounded),
@@ -39,18 +39,18 @@ class _JournalScreenState extends State<JournalScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showNewEntrySheet(context),
         icon: const Icon(Icons.edit_rounded),
-        label: const Text('New entry'),
+        label: const Text('new entry'),
       ),
       body: journal.isLoading
           ? const Center(child: CircularProgressIndicator())
           : journal.entries.isEmpty
               ? DaeriEmptyState(
                   emoji: '📝',
-                  title: 'Your journal is empty',
+                  title: 'your journal is empty',
                   subtitle: 'Write your first note — it can be anything ✨',
                   action: ElevatedButton(
                     onPressed: () => _showNewEntrySheet(context),
-                    child: const Text('Start writing'),
+                    child: const Text('start writing'),
                   ),
                 )
               : ListView.separated(
@@ -164,7 +164,7 @@ class _NewEntrySheetState extends State<_NewEntrySheet> {
               ),
             ),
             const SizedBox(height: 20),
-            Text('New daet', style: AppTextStyles.titleLarge),
+            Text('new daet', style: AppTextStyles.titleLarge),
             const SizedBox(height: 16),
 
             // Body text field
@@ -172,14 +172,14 @@ class _NewEntrySheetState extends State<_NewEntrySheet> {
               controller: _ctrl,
               maxLines: 5,
               decoration: const InputDecoration(
-                hintText: 'What\'s on your mind? 🌸',
+                hintText: 'what\'s on your mind? 🌸',
               ),
               autofocus: true,
             ),
             const SizedBox(height: 16),
 
             // Mood picker
-            Text('How are you feeling?', style: AppTextStyles.labelLarge),
+            Text('how are you feeling?', style: AppTextStyles.labelLarge),
             const SizedBox(height: 10),
             SizedBox(
               height: 80,
@@ -238,7 +238,7 @@ class _NewEntrySheetState extends State<_NewEntrySheet> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: _save,
-                child: const Text('Save entry 🌸'),
+                child: const Text('save entry 🌸'),
               ),
             ),
           ],

@@ -1,7 +1,9 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+
 import '../models/models.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
@@ -23,14 +25,34 @@ class MoodMeta {
 }
 
 const kMoodOptions = [
-  MoodMeta(id: 'cozy', emoji: '🫶', label: 'Cozy', color: AppColors.moodCozy),
-  MoodMeta(id: 'soft', emoji: '🌸', label: 'Soft', color: AppColors.moodSoft),
-  MoodMeta(id: 'happy', emoji: '✨', label: 'Happy', color: AppColors.moodHappy),
-  MoodMeta(id: 'focused', emoji: '🎯', label: 'Focused', color: AppColors.moodFocused),
-  MoodMeta(id: 'anxious', emoji: '🌀', label: 'Anxious', color: AppColors.moodAnxious),
-  MoodMeta(id: 'burnt_out', emoji: '🔥', label: 'Burnt out', color: AppColors.moodBurntOut),
-  MoodMeta(id: 'overwhelmed', emoji: '🌊', label: 'Overwhelmed', color: AppColors.moodOverwhelm),
-  MoodMeta(id: 'sad', emoji: '🌧️', label: 'Blue', color: AppColors.moodSad),
+  MoodMeta(id: 'cozy', emoji: '🫶', label: 'cozy', color: AppColors.moodCozy),
+  MoodMeta(id: 'soft', emoji: '🌸', label: 'soft', color: AppColors.moodSoft),
+  MoodMeta(id: 'happy', emoji: '✨', label: 'happy', color: AppColors.moodHappy),
+  MoodMeta(
+    id: 'focused',
+    emoji: '🎯',
+    label: 'focused',
+    color: AppColors.moodFocused,
+  ),
+  MoodMeta(
+    id: 'anxious',
+    emoji: '🌀',
+    label: 'anxious',
+    color: AppColors.moodAnxious,
+  ),
+  MoodMeta(
+    id: 'burnt_out',
+    emoji: '🔥',
+    label: 'burnt out',
+    color: AppColors.moodBurntOut,
+  ),
+  MoodMeta(
+    id: 'overwhelmed',
+    emoji: '🌊',
+    label: 'overwhelmed',
+    color: AppColors.moodOverwhelm,
+  ),
+  MoodMeta(id: 'sad', emoji: '🌧️', label: 'blue', color: AppColors.moodSad),
 ];
 
 MoodMeta? findMoodMeta(String? moodId) {
@@ -58,6 +80,7 @@ class TweetCard extends StatelessWidget {
     this.onQuoteEcho,
     required this.onSave,
     this.onDelete,
+    this.onHashtagTap,
   });
 
   final EntryModel entry;
@@ -68,6 +91,7 @@ class TweetCard extends StatelessWidget {
   final int replyCount;
   final EntryModel? quotedEntry;
   final VoidCallback? onTapQuoted;
+  final ValueChanged<String>? onHashtagTap;
   final VoidCallback? onTap;
   final VoidCallback onReply;
   final VoidCallback onRetweet;
@@ -133,7 +157,7 @@ class TweetCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'Echoed',
+                        'echoed',
                         style: AppTextStyles.caption.copyWith(
                           color: AppColors.sageDark,
                           fontWeight: FontWeight.w700,
@@ -160,8 +184,10 @@ class TweetCard extends StatelessWidget {
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
-                          border:
-                              Border.all(color: AppColors.dustyRose, width: 1.5),
+                          border: Border.all(
+                            color: AppColors.dustyRose,
+                            width: 1.5,
+                          ),
                         ),
                         clipBehavior: Clip.antiAlias,
                         child: hasAvatarFile
@@ -190,10 +216,7 @@ class TweetCard extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: AppColors.cardBg,
                               shape: BoxShape.circle,
-                              border: Border.all(
-                                color: mood.color,
-                                width: 1.4,
-                              ),
+                              border: Border.all(color: mood.color, width: 1.4),
                             ),
                             child: Center(
                               child: Text(
@@ -258,7 +281,10 @@ class TweetCard extends StatelessWidget {
                         ),
 
                         const SizedBox(height: 5),
-                        SimpleMarkdownText(content: entry.body),
+                        SimpleMarkdownText(
+                          content: entry.body,
+                          onHashtagTap: onHashtagTap,
+                        ),
 
                         if (validImages.length == 1) ...[
                           const SizedBox(height: 8),
@@ -271,7 +297,9 @@ class TweetCard extends StatelessWidget {
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(16),
                               child: ConstrainedBox(
-                                constraints: const BoxConstraints(maxHeight: 240),
+                                constraints: const BoxConstraints(
+                                  maxHeight: 240,
+                                ),
                                 child: Image.file(
                                   File(validImages.first),
                                   width: double.infinity,
@@ -330,14 +358,14 @@ class TweetCard extends StatelessWidget {
                           children: [
                             _AnimatedActionChip(
                               icon: Icons.chat_bubble_outline_rounded,
-                              label: replyCount > 0 ? '$replyCount' : 'Reply',
+                              label: replyCount > 0 ? '$replyCount' : 'reply',
                               isActive: replyCount > 0,
                               activeColor: AppColors.skyDark,
                               onTap: onReply,
                             ),
                             _AnimatedActionChip(
                               icon: Icons.repeat_rounded,
-                              label: entry.isRetweeted ? 'Echoed' : 'Echo',
+                              label: entry.isRetweeted ? 'echoed' : 'echo',
                               isActive: entry.isRetweeted,
                               activeColor: AppColors.sageDark,
                               onTap: onRetweet,
@@ -347,7 +375,7 @@ class TweetCard extends StatelessWidget {
                               icon: entry.isSaved
                                   ? Icons.bookmark_rounded
                                   : Icons.bookmark_border_rounded,
-                              label: entry.isSaved ? 'Saved' : 'Save',
+                              label: entry.isSaved ? 'saved' : 'save',
                               isActive: entry.isSaved,
                               activeColor: AppColors.lavenderDark,
                               onTap: onSave,
@@ -445,8 +473,9 @@ class _AnimatedActionChipState extends State<_AnimatedActionChip> {
                   color: widget.isActive
                       ? widget.activeColor
                       : AppColors.textSecondary,
-                  fontWeight:
-                      widget.isActive ? FontWeight.w700 : FontWeight.w600,
+                  fontWeight: widget.isActive
+                      ? FontWeight.w700
+                      : FontWeight.w600,
                 ),
               ),
             ],
@@ -486,7 +515,7 @@ class QuotedEntryPreview extends StatelessWidget {
           border: Border.all(color: AppColors.divider),
         ),
         child: Text(
-          'Quoted daet is no longer available.',
+          'quoted daet is no longer available.',
           style: AppTextStyles.caption.copyWith(fontStyle: FontStyle.italic),
         ),
       );
@@ -528,10 +557,7 @@ class QuotedEntryPreview extends StatelessWidget {
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: hasAvatarFile
-                        ? Image.file(
-                            File(avatarImagePath),
-                            fit: BoxFit.cover,
-                          )
+                        ? Image.file(File(avatarImagePath), fit: BoxFit.cover)
                         : Center(
                             child: Text(
                               (displayName.isEmpty ? 'D' : displayName[0])

@@ -254,12 +254,62 @@ class HabitProvider extends ChangeNotifier {
   final _db = DatabaseHelper();
   List<HabitModel> _habits = [];
   Map<String, bool> _todayStatus = {};
+  // habitId → sorted list of completed date strings 'yyyy-MM-dd'
+  Map<String, List<String>> _completedDates = {};
 
   List<HabitModel> get habits => _habits;
   Map<String, bool> get todayStatus => _todayStatus;
 
   int get completedToday => _todayStatus.values.where((v) => v).length;
   int get totalToday => _habits.where((h) => h.isActive).length;
+
+  /// Current streak (consecutive days ending today or yesterday)
+  int currentStreak(String habitId) {
+    final dates = _completedDates[habitId] ?? [];
+    if (dates.isEmpty) return 0;
+    final sorted = [...dates]..sort((a, b) => b.compareTo(a)); // desc
+    int streak = 0;
+    var cursor = DateTime.now();
+
+    for (final d in sorted) {
+      final expected = _dateKey(cursor);
+      if (d == expected) {
+        streak++;
+        cursor = cursor.subtract(const Duration(days: 1));
+      } else if (streak == 0 && d == _dateKey(
+              cursor.subtract(const Duration(days: 1)))) {
+        // started yesterday is still a valid ongoing streak
+        cursor = cursor.subtract(const Duration(days: 2));
+        streak++;
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }
+
+  /// All-time longest streak
+  int longestStreak(String habitId) {
+    final dates = _completedDates[habitId] ?? [];
+    if (dates.isEmpty) return 0;
+    final sorted = [...dates]..sort();
+    int longest = 1, current = 1;
+    for (int i = 1; i < sorted.length; i++) {
+      final prev = DateTime.parse(sorted[i - 1]);
+      final curr = DateTime.parse(sorted[i]);
+      if (curr.difference(prev).inDays == 1) {
+        current++;
+        if (current > longest) longest = current;
+      } else {
+        current = 1;
+      }
+    }
+    return longest;
+  }
+
+  /// All completed dates for a habit (for the mini calendar)
+  List<String> completedDatesFor(String habitId) =>
+      _completedDates[habitId] ?? [];
 
   Future<void> loadHabits() async {
     final db = await _db.database;
@@ -270,6 +320,7 @@ class HabitProvider extends ChangeNotifier {
     );
     _habits = maps.map(HabitModel.fromMap).toList();
     await _loadTodayStatus(db);
+    await _loadCompletedDates(db);
     notifyListeners();
   }
 
@@ -284,6 +335,20 @@ class HabitProvider extends ChangeNotifier {
       for (final l in logs)
         l['habit_id'] as String: (l['completed'] as int) == 1,
     };
+  }
+
+  Future<void> _loadCompletedDates(Database db) async {
+    final logs = await db.query(
+      'habit_logs',
+      where: 'completed = 1',
+      orderBy: 'date ASC',
+    );
+    final grouped = <String, List<String>>{};
+    for (final l in logs) {
+      final hid = l['habit_id'] as String;
+      grouped.putIfAbsent(hid, () => []).add(l['date'] as String);
+    }
+    _completedDates = grouped;
   }
 
   Future<void> addHabit({
@@ -307,25 +372,51 @@ class HabitProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> deleteHabit(String habitId) async {
+    final db = await _db.database;
+    await db.update(
+      'habits',
+      {'is_active': 0},
+      where: 'id = ?',
+      whereArgs: [habitId],
+    );
+    _habits.removeWhere((h) => h.id == habitId);
+    _todayStatus.remove(habitId);
+    _completedDates.remove(habitId);
+    notifyListeners();
+  }
+
   Future<void> toggleHabit(String habitId) async {
     final current = _todayStatus[habitId] ?? false;
     final newVal = !current;
+    final today = _todayKey();
     final db = await _db.database;
     await db.insert('habit_logs', {
       'id': _uuid.v4(),
       'habit_id': habitId,
-      'date': _todayKey(),
+      'date': today,
       'completed': newVal ? 1 : 0,
       'created_at': DateTime.now().millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
     _todayStatus[habitId] = newVal;
+
+    // Update in-memory completed dates
+    final dates = _completedDates.putIfAbsent(habitId, () => []);
+    if (newVal) {
+      if (!dates.contains(today)) dates.add(today);
+    } else {
+      dates.remove(today);
+    }
     notifyListeners();
   }
 
   String _todayKey() {
     final n = DateTime.now();
-    return '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
+    return _dateKey(n);
   }
+
+  String _dateKey(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -343,11 +434,14 @@ class SettingsProvider extends ChangeNotifier {
   List<String> _hobbies = ['Journaling', 'Reading', 'Matcha hunting'];
   List<String> _interests = ['Skincare', 'Stationery', 'Lo-fi playlists'];
   List<String> _musicInterests = ['Laufey', 'NIKI', 'Cozy Lo-fi'];
+  int _avatarEmojiColorValue = 0xFFF2C4CE; // default dustyRose
 
   String get displayName => _displayName;
   String get nickname => _nickname;
   String get avatarEmoji => _avatarEmoji;
   String get avatarImagePath => _avatarImagePath;
+  int get avatarEmojiColorValue => _avatarEmojiColorValue;
+  Color get avatarEmojiColor => Color(_avatarEmojiColorValue);
   String get birthday => _birthday;
   String get zodiac => _zodiac;
   String get bio => _bio;
@@ -380,6 +474,10 @@ class SettingsProvider extends ChangeNotifier {
     if (map['music_interests'] != null) {
       _musicInterests = List<String>.from(jsonDecode(map['music_interests']!));
     }
+    if (map['avatar_emoji_color'] != null) {
+      _avatarEmojiColorValue = int.tryParse(map['avatar_emoji_color']!) ??
+          0xFFF2C4CE;
+    }
     notifyListeners();
   }
 
@@ -387,6 +485,7 @@ class SettingsProvider extends ChangeNotifier {
     required String displayName,
     required String nickname,
     String? avatarEmoji,
+    int? avatarEmojiColorValue,
     String? avatarImagePath,
     required String birthday,
     required String zodiac,
@@ -399,6 +498,9 @@ class SettingsProvider extends ChangeNotifier {
     _nickname = nickname.startsWith('@') ? nickname : '@$nickname';
     if (avatarEmoji != null && avatarEmoji.isNotEmpty) {
       _avatarEmoji = avatarEmoji;
+    }
+    if (avatarEmojiColorValue != null) {
+      _avatarEmojiColorValue = avatarEmojiColorValue;
     }
     if (avatarImagePath != null) {
       _avatarImagePath = avatarImagePath;
@@ -414,6 +516,7 @@ class SettingsProvider extends ChangeNotifier {
     await _setSetting('display_name', _displayName);
     await _setSetting('nickname', _nickname);
     await _setSetting('avatar_emoji', _avatarEmoji);
+    await _setSetting('avatar_emoji_color', _avatarEmojiColorValue.toString());
     await _setSetting('avatar_image_path', _avatarImagePath);
     await _setSetting('birthday', _birthday);
     await _setSetting('zodiac', _zodiac);

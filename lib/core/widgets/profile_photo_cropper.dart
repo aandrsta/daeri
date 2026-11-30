@@ -130,7 +130,7 @@ class _ProfilePhotoCropperState extends State<ProfilePhotoCropper> {
           icon: const Icon(CupertinoIcons.xmark),
           onPressed: () => Navigator.of(context).pop(null),
         ),
-        title: const Text('Crop Photo'),
+        title: const Text('crop photo'),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
@@ -152,7 +152,7 @@ class _ProfilePhotoCropperState extends State<ProfilePhotoCropper> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text('Done'),
+                  : const Text('done'),
             ),
           ),
         ],
@@ -226,7 +226,7 @@ class _ProfilePhotoCropperState extends State<ProfilePhotoCropper> {
           ),
           const SizedBox(height: 18),
           Text(
-            'Pinch to zoom & drag to adjust',
+            'pinch to zoom & drag to adjust',
             style: AppTextStyles.caption.copyWith(
               color: AppColors.textSecondary,
             ),
@@ -235,7 +235,7 @@ class _ProfilePhotoCropperState extends State<ProfilePhotoCropper> {
           TextButton.icon(
             onPressed: () => _transformCtrl.value = Matrix4.identity(),
             icon: const Icon(CupertinoIcons.refresh, size: 16),
-            label: const Text('Reset'),
+            label: const Text('reset'),
           ),
         ],
       ),

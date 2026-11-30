@@ -1,10 +1,17 @@
+import 'dart:math' as math;
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../../core/models/models.dart';
+import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/widgets/widgets.dart';
-import '../../core/providers/providers.dart';
-import '../../core/models/models.dart';
 
+// ─────────────────────────────────────────────────────────────────────────────
+// HabitsScreen
+// ─────────────────────────────────────────────────────────────────────────────
 class HabitsScreen extends StatefulWidget {
   const HabitsScreen({super.key});
 
@@ -14,19 +21,31 @@ class HabitsScreen extends StatefulWidget {
 
 class _HabitsScreenState extends State<HabitsScreen> {
   static const _defaultHabits = [
-    ('💊', 'Take medication',  AppColors.health,  'health'),
-    ('💧', 'Drink 8 glasses',  AppColors.sky,     'health'),
-    ('📚', 'Review drug cards', AppColors.study,  'study'),
-    ('🛁', 'Self-care',        AppColors.lavender,'self-care'),
-    ('🌙', 'Sleep by 11pm',    AppColors.mood,    'health'),
+    ('💊', 'Take medication', AppColors.health, 'health'),
+    ('💧', 'Drink 8 glasses', AppColors.sky, 'health'),
+    ('📚', 'Read 20 mins', AppColors.study, 'study'),
+    ('🛁', 'Self-care routine', AppColors.lavender, 'self-care'),
+    ('🌙', 'Sleep by 11pm', AppColors.mood, 'health'),
+    ('🏃', 'Move your body', AppColors.sage, 'health'),
+    ('🧘', 'Meditate', AppColors.lavender, 'self-care'),
+    ('🍎', 'Eat a veggie', AppColors.health, 'health'),
   ];
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       context.read<HabitProvider>().loadHabits();
     });
+  }
+
+  String _greeting() {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'good morning ☀️';
+    if (h < 17) return 'good afternoon 🌸';
+    if (h < 21) return 'good evening 🌙';
+    return 'good night 💤';
   }
 
   @override
@@ -35,70 +54,123 @@ class _HabitsScreenState extends State<HabitsScreen> {
     final pct = habits.totalToday == 0
         ? 0.0
         : habits.completedToday / habits.totalToday;
+    final allDone = habits.totalToday > 0 && pct >= 1.0;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Habits ✅'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add_rounded),
-            onPressed: () => _showAddSheet(context),
+        centerTitle: true,
+        title: Text(
+          'daeri',
+          style: AppTextStyles.displayMedium.copyWith(
+            color: AppColors.roseDark,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
           ),
-        ],
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Progress card
-            DaeriCard(
-              color: AppColors.sage.withAlpha(60),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            // ── Progress Hero Card ───────────────────────────────────────
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: allDone
+                      ? [AppColors.sage, AppColors.sageDark.withAlpha(180)]
+                      : [
+                          AppColors.dustyRose.withAlpha(80),
+                          AppColors.lavender.withAlpha(80),
+                        ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: allDone ? AppColors.sageDark : AppColors.dustyRose,
+                  width: 1.2,
+                ),
+              ),
+              child: Row(
                 children: [
-                  Row(
-                    children: [
-                      Text('Today\'s progress',
-                          style: AppTextStyles.titleMedium),
-                      const Spacer(),
-                      Text(
-                        '${habits.completedToday}/${habits.totalToday}',
-                        style: AppTextStyles.displayMedium
-                            .copyWith(color: AppColors.sageDark),
+                  // Progress ring
+                  SizedBox(
+                    width: 72,
+                    height: 72,
+                    child: CustomPaint(
+                      painter: _RingPainter(progress: pct, allDone: allDone),
+                      child: Center(
+                        child: Text(
+                          '${(pct * 100).round()}%',
+                          style: AppTextStyles.labelLarge.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: allDone
+                                ? Colors.white
+                                : AppColors.textPrimary,
+                          ),
+                        ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(
-                      value: pct,
-                      minHeight: 10,
-                      backgroundColor: AppColors.sage.withAlpha(80),
-                      valueColor: const AlwaysStoppedAnimation(AppColors.sageDark),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    pct == 1.0
-                        ? 'All done! You\'re amazing 🎉'
-                        : '${((1 - pct) * habits.totalToday).ceil()} habits left ✨',
-                    style: AppTextStyles.bodyMedium,
+                  const SizedBox(width: 18),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _greeting(),
+                          style: AppTextStyles.caption.copyWith(
+                            color: allDone
+                                ? Colors.white.withAlpha(220)
+                                : AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          allDone
+                              ? 'All done! You\'re amazing 🎉'
+                              : '${habits.completedToday} of ${habits.totalToday} done',
+                          style: AppTextStyles.titleMedium.copyWith(
+                            color: allDone
+                                ? Colors.white
+                                : AppColors.textPrimary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        if (!allDone && habits.totalToday > 0) ...[
+                          const SizedBox(height: 8),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: LinearProgressIndicator(
+                              value: pct,
+                              minHeight: 7,
+                              backgroundColor: Colors.white.withAlpha(100),
+                              valueColor: const AlwaysStoppedAnimation(
+                                AppColors.sageDark,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
+
             const SizedBox(height: 20),
 
+            // ── Habit list or empty state ────────────────────────────────
             if (habits.habits.isEmpty) ...[
-              const DaeriSectionHeader(
-                title: 'No habits yet',
-                subtitle: 'Start with some suggestions or add your own!',
+              Text(
+                'suggested habits 💡',
+                style: AppTextStyles.labelLarge.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
-              const SizedBox(height: 12),
-              const Text('Suggested habits 💡',
-                  style: AppTextStyles.labelLarge),
               const SizedBox(height: 10),
               ListView.separated(
                 shrinkWrap: true,
@@ -112,15 +184,17 @@ class _HabitsScreenState extends State<HabitsScreen> {
                       children: [
                         Text(h.$1, style: const TextStyle(fontSize: 24)),
                         const SizedBox(width: 12),
-                        Expanded(child: Text(h.$2, style: AppTextStyles.bodyLarge)),
+                        Expanded(
+                          child: Text(h.$2, style: AppTextStyles.bodyLarge),
+                        ),
                         TextButton(
                           onPressed: () async {
                             await context.read<HabitProvider>().addHabit(
-                                  name: h.$2,
-                                  icon: h.$1,
-                                  color: h.$3.toARGB32(),
-                                  category: h.$4,
-                                );
+                              name: h.$2,
+                              icon: h.$1,
+                              color: h.$3.toARGB32(),
+                              category: h.$4,
+                            );
                           },
                           child: const Text('Add'),
                         ),
@@ -130,19 +204,38 @@ class _HabitsScreenState extends State<HabitsScreen> {
                 },
               ),
             ] else ...[
-              const DaeriSectionHeader(title: 'Today\'s habits'),
+              Row(
+                children: [
+                  Text('today\'s habits', style: AppTextStyles.titleMedium),
+                  const Spacer(),
+                  Text(
+                    '${habits.completedToday}/${habits.totalToday}',
+                    style: AppTextStyles.labelLarge.copyWith(
+                      color: AppColors.sageDark,
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 12),
               ListView.separated(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: habits.habits.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (_, i) =>
-                    _HabitTile(habit: habits.habits[i], habits: habits),
+                itemBuilder: (_, i) => _HabitTile(
+                  habit: habits.habits[i],
+                  habits: habits,
+                  onLongPress: () =>
+                      _showHabitOptions(context, habits.habits[i], habits),
+                ),
               ),
             ],
           ],
         ),
+      ),
+      floatingActionButton: DaeriFloatingAddButton(
+        tooltip: 'add habit',
+        onPressed: () => _showAddSheet(context),
       ),
     );
   }
@@ -155,45 +248,248 @@ class _HabitsScreenState extends State<HabitsScreen> {
       builder: (_) => const _AddHabitSheet(),
     );
   }
+
+  void _showHabitOptions(
+    BuildContext context,
+    HabitModel habit,
+    HabitProvider provider,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // streak info row
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                child: Row(
+                  children: [
+                    Text(habit.icon, style: const TextStyle(fontSize: 28)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(habit.name, style: AppTextStyles.titleMedium),
+                          const SizedBox(height: 4),
+                          _StreakBadges(habit: habit, provider: provider),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(
+                  CupertinoIcons.calendar,
+                  color: AppColors.lavenderDark,
+                ),
+                title: const Text('view mini calendar'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _showHabitCalendar(context, habit, provider);
+                },
+              ),
+              ListTile(
+                leading: const Icon(
+                  CupertinoIcons.delete,
+                  color: AppColors.roseDark,
+                ),
+                title: const Text('delete habit'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  provider.deleteHabit(habit.id);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showHabitCalendar(
+    BuildContext context,
+    HabitModel habit,
+    HabitProvider provider,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _HabitCalendarSheet(habit: habit, provider: provider),
+    );
+  }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Circular progress ring painter
+// ─────────────────────────────────────────────────────────────────────────────
+class _RingPainter extends CustomPainter {
+  final double progress;
+  final bool allDone;
+  const _RingPainter({required this.progress, required this.allDone});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2 - 6;
+    const start = -math.pi / 2;
+
+    // Track
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = Colors.white.withAlpha(90)
+        ..strokeWidth = 7
+        ..style = PaintingStyle.stroke,
+    );
+    // Progress arc
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      start,
+      2 * math.pi * progress,
+      false,
+      Paint()
+        ..color = allDone ? Colors.white : AppColors.sageDark
+        ..strokeWidth = 7
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.progress != progress || old.allDone != allDone;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Streak badges (current + longest)
+// ─────────────────────────────────────────────────────────────────────────────
+class _StreakBadges extends StatelessWidget {
+  const _StreakBadges({required this.habit, required this.provider});
+  final HabitModel habit;
+  final HabitProvider provider;
+
+  @override
+  Widget build(BuildContext context) {
+    final cur = provider.currentStreak(habit.id);
+    final lng = provider.longestStreak(habit.id);
+    return Row(
+      children: [
+        _badge('🔥 $cur day${cur == 1 ? '' : 's'}', AppColors.moodBurntOut),
+        const SizedBox(width: 8),
+        _badge('⭐ best $lng', AppColors.moodHappy),
+      ],
+    );
+  }
+
+  Widget _badge(String text, Color color) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      color: color.withAlpha(80),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Text(
+      text,
+      style: AppTextStyles.caption.copyWith(fontWeight: FontWeight.w700),
+    ),
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Habit Tile
+// ─────────────────────────────────────────────────────────────────────────────
 class _HabitTile extends StatelessWidget {
-  const _HabitTile({required this.habit, required this.habits});
+  const _HabitTile({
+    required this.habit,
+    required this.habits,
+    required this.onLongPress,
+  });
   final HabitModel habit;
   final HabitProvider habits;
+  final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context) {
     final done = habits.todayStatus[habit.id] ?? false;
     final color = Color(habit.color);
+    final streak = habits.currentStreak(habit.id);
 
     return GestureDetector(
       onTap: () => habits.toggleHabit(habit.id),
+      onLongPress: onLongPress,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
-          color: done ? color.withAlpha(80) : AppColors.cardBg,
+          color: done ? color.withAlpha(75) : AppColors.cardBg,
           borderRadius: BorderRadius.circular(20),
-          border: done ? Border.all(color: color, width: 1.5) : null,
+          border: Border.all(
+            color: done ? color : AppColors.divider,
+            width: done ? 1.5 : 1.2,
+          ),
+          boxShadow: done
+              ? [
+                  BoxShadow(
+                    color: color.withAlpha(60),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ]
+              : null,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         child: Row(
           children: [
-            Text(habit.icon, style: const TextStyle(fontSize: 24)),
+            Text(habit.icon, style: const TextStyle(fontSize: 26)),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(
-                habit.name,
-                style: AppTextStyles.bodyLarge.copyWith(
-                  decoration: done ? TextDecoration.lineThrough : null,
-                  color: done ? AppColors.textSecondary : AppColors.textPrimary,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    habit.name,
+                    style: AppTextStyles.bodyLarge.copyWith(
+                      decoration: done ? TextDecoration.lineThrough : null,
+                      decorationColor: AppColors.textSecondary,
+                      color: done
+                          ? AppColors.textSecondary
+                          : AppColors.textPrimary,
+                    ),
+                  ),
+                  if (streak > 0) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      '🔥 $streak day streak',
+                      style: AppTextStyles.caption.copyWith(
+                        color: done
+                            ? AppColors.textSecondary
+                            : AppColors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
+            const SizedBox(width: 10),
             AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 28,
-              height: 28,
+              duration: const Duration(milliseconds: 220),
+              width: 30,
+              height: 30,
               decoration: BoxDecoration(
                 color: done ? color : Colors.transparent,
                 shape: BoxShape.circle,
@@ -203,7 +499,11 @@ class _HabitTile extends StatelessWidget {
                 ),
               ),
               child: done
-                  ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                  ? const Icon(
+                      Icons.check_rounded,
+                      size: 17,
+                      color: Colors.white,
+                    )
                   : null,
             ),
           ],
@@ -213,6 +513,9 @@ class _HabitTile extends StatelessWidget {
   }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Add Habit Bottom Sheet
+// ─────────────────────────────────────────────────────────────────────────────
 class _AddHabitSheet extends StatefulWidget {
   const _AddHabitSheet();
 
@@ -225,10 +528,23 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
   String _icon = '✨';
   int _colorIdx = 0;
 
-  static const _icons = ['✨', '💊', '💧', '📚', '🛁', '🌙', '🏃', '🍎', '🧘', '🎨'];
   static const _colors = [
-    AppColors.dustyRose, AppColors.lavender, AppColors.sage,
-    AppColors.sky, AppColors.study, AppColors.health,
+    AppColors.dustyRose,
+    AppColors.lavender,
+    AppColors.sage,
+    AppColors.sky,
+    AppColors.study,
+    AppColors.health,
+    Color(0xFFFFD6B8), // peach
+    Color(0xFFB8DDB8), // mint
+    Color(0xFFF5D5E0), // blush pink
+    Color(0xFFD8E2DC), // pastel eucalyptus
+    Color(0xFFFDE2E4), // soft strawberry
+    Color(0xFFE2ECE9), // seafoam mist
+    Color(0xFFDFE7FD), // periwinkle
+    Color(0xFFFFE5D9), // apricot cream
+    Color(0xFFE8D5F5), // soft lilac
+    Color(0xFFD4F0F0), // pastel aqua
   ];
 
   @override
@@ -240,7 +556,9 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       decoration: const BoxDecoration(
         color: AppColors.cardBg,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -253,7 +571,8 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
           children: [
             Center(
               child: Container(
-                width: 40, height: 4,
+                width: 40,
+                height: 4,
                 decoration: BoxDecoration(
                   color: AppColors.divider,
                   borderRadius: BorderRadius.circular(2),
@@ -261,56 +580,76 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
               ),
             ),
             const SizedBox(height: 20),
-            Text('New habit', style: AppTextStyles.titleLarge),
+            Text('new habit', style: AppTextStyles.titleLarge),
             const SizedBox(height: 16),
-            TextField(
-              controller: _nameCtrl,
-              decoration: const InputDecoration(hintText: 'Habit name'),
-              autofocus: true,
+            Row(
+              children: [
+                GestureDetector(
+                  onTap: () => EmojiPickerSheet.show(
+                    context,
+                    onEmojiSelected: (e) {
+                      setState(() => _icon = e);
+                      Navigator.of(context).pop();
+                    },
+                  ),
+                  child: Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: AppColors.dustyRose.withAlpha(60),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.dustyRose),
+                    ),
+                    child: Center(
+                      child: Text(_icon, style: const TextStyle(fontSize: 26)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _nameCtrl,
+                    decoration: const InputDecoration(hintText: 'habit name'),
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.sentences,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
-            Text('Icon', style: AppTextStyles.labelLarge),
+            Text('color', style: AppTextStyles.labelLarge),
             const SizedBox(height: 8),
             Wrap(
               spacing: 10,
-              children: _icons.map((e) => GestureDetector(
-                onTap: () => setState(() => _icon = e),
-                child: Container(
-                  width: 44, height: 44,
-                  decoration: BoxDecoration(
-                    color: _icon == e ? AppColors.dustyRose.withAlpha(100) : AppColors.scaffoldBg,
-                    borderRadius: BorderRadius.circular(12),
-                    border: _icon == e ? Border.all(color: AppColors.roseDark) : null,
-                  ),
-                  child: Center(child: Text(e, style: const TextStyle(fontSize: 22))),
-                ),
-              )).toList(),
-            ),
-            const SizedBox(height: 16),
-            Text('Color', style: AppTextStyles.labelLarge),
-            const SizedBox(height: 8),
-            Row(
-              children: List.generate(_colors.length, (i) => GestureDetector(
-                onTap: () => setState(() => _colorIdx = i),
-                child: Container(
-                  margin: const EdgeInsets.only(right: 10),
-                  width: 32, height: 32,
-                  decoration: BoxDecoration(
-                    color: _colors[i],
-                    shape: BoxShape.circle,
-                    border: _colorIdx == i
-                        ? Border.all(color: AppColors.textPrimary, width: 2.5)
-                        : null,
+              runSpacing: 8,
+              children: List.generate(
+                _colors.length,
+                (i) => GestureDetector(
+                  onTap: () => setState(() => _colorIdx = i),
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: _colors[i],
+                      shape: BoxShape.circle,
+                      border: _colorIdx == i
+                          ? Border.all(color: AppColors.textPrimary, width: 2.5)
+                          : null,
+                    ),
                   ),
                 ),
-              )),
+              ),
             ),
             const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: _save,
-                child: const Text('Add habit ✅'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.roseDark,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('add habit'),
               ),
             ),
           ],
@@ -323,10 +662,184 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) return;
     await context.read<HabitProvider>().addHabit(
-          name: name,
-          icon: _icon,
-          color: _colors[_colorIdx].toARGB32(),
-        );
+      name: name,
+      icon: _icon,
+      color: _colors[_colorIdx].toARGB32(),
+    );
     if (mounted) Navigator.pop(context);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Habit Mini Calendar Sheet (last 5 weeks)
+// ─────────────────────────────────────────────────────────────────────────────
+class _HabitCalendarSheet extends StatelessWidget {
+  const _HabitCalendarSheet({required this.habit, required this.provider});
+  final HabitModel habit;
+  final HabitProvider provider;
+
+  @override
+  Widget build(BuildContext context) {
+    final completedSet = provider.completedDatesFor(habit.id).toSet();
+    final color = Color(habit.color);
+    final today = DateTime.now();
+    // Build 35 days grid (5 weeks) ending today
+    final startDay = today.subtract(const Duration(days: 34));
+    final days = List.generate(35, (i) => startDay.add(Duration(days: i)));
+    final cur = provider.currentStreak(habit.id);
+    final lng = provider.longestStreak(habit.id);
+    final total = completedSet.length;
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.55,
+      minChildSize: 0.4,
+      maxChildSize: 0.85,
+      expand: false,
+      builder: (_, ctrl) => Container(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        decoration: const BoxDecoration(
+          color: AppColors.cardBg,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: ListView(
+          controller: ctrl,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 20),
+                decoration: BoxDecoration(
+                  color: AppColors.divider,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                Text(habit.icon, style: const TextStyle(fontSize: 32)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(habit.name, style: AppTextStyles.titleMedium),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            // Stat row
+            Row(
+              children: [
+                _StatChip('🔥', 'Streak', '$cur d'),
+                const SizedBox(width: 10),
+                _StatChip('⭐', 'Best', '$lng d'),
+                const SizedBox(width: 10),
+                _StatChip('✅', 'Total', '$total'),
+              ],
+            ),
+            const SizedBox(height: 20),
+            // Day-of-week headers
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+                  .map(
+                    (l) => SizedBox(
+                      width: 36,
+                      child: Text(
+                        l,
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.caption.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 6),
+            // Calendar grid
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: days.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 7,
+                mainAxisSpacing: 6,
+                crossAxisSpacing: 6,
+              ),
+              itemBuilder: (_, i) {
+                final d = days[i];
+                final key =
+                    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+                final done = completedSet.contains(key);
+                final isToday =
+                    d.year == today.year &&
+                    d.month == today.month &&
+                    d.day == today.day;
+                final isFuture = d.isAfter(today);
+                return Container(
+                  decoration: BoxDecoration(
+                    color: done
+                        ? color
+                        : isFuture
+                        ? Colors.transparent
+                        : AppColors.scaffoldBg,
+                    shape: BoxShape.circle,
+                    border: isToday ? Border.all(color: color, width: 2) : null,
+                  ),
+                  child: Center(
+                    child: Text(
+                      '${d.day}',
+                      style: AppTextStyles.caption.copyWith(
+                        color: done
+                            ? Colors.white
+                            : isFuture
+                            ? AppColors.divider
+                            : AppColors.textSecondary,
+                        fontWeight: isToday || done
+                            ? FontWeight.w800
+                            : FontWeight.w500,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatChip extends StatelessWidget {
+  const _StatChip(this.emoji, this.label, this.value);
+  final String emoji, label, value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.scaffoldBg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.divider),
+        ),
+        child: Column(
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 18)),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: AppTextStyles.labelLarge.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(label, style: AppTextStyles.caption),
+          ],
+        ),
+      ),
+    );
   }
 }

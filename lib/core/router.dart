@@ -39,21 +39,32 @@ final GoRouter appRouter = GoRouter(
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
-// App Shell with Bottom Navigation Bar (Home · Habits · Profile)
+// App Shell with swipe PageView + synced Bottom Navigation
 // ─────────────────────────────────────────────────────────────────────────────
-class AppShell extends StatelessWidget {
+class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.child});
   final Widget child;
 
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
   static const _tabs = [
-    _NavTab(path: '/', icon: CupertinoIcons.house_fill, label: 'Home'),
+    _NavTab(path: '/', icon: CupertinoIcons.house_fill, label: 'home'),
     _NavTab(
       path: '/habits',
       icon: CupertinoIcons.checkmark_circle,
-      label: 'Habits',
+      label: 'habits',
     ),
-    _NavTab(path: '/profile', icon: CupertinoIcons.person_fill, label: 'Profile'),
+    _NavTab(
+      path: '/profile',
+      icon: CupertinoIcons.person_fill,
+      label: 'profile',
+    ),
   ];
+
+  late final PageController _pageCtrl;
 
   int _selectedIndex(BuildContext context) {
     final location = GoRouterState.of(context).uri.path;
@@ -62,16 +73,59 @@ class AppShell extends StatelessWidget {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _pageCtrl = PageController();
+  }
+
+  @override
+  void dispose() {
+    _pageCtrl.dispose();
+    super.dispose();
+  }
+
+  void _onSwipe(int page, BuildContext context) {
+    context.go(_tabs[page].path);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final currentIdx = _selectedIndex(context);
+
+    // Keep PageView in sync with router without animating on deep-link pushes
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_pageCtrl.hasClients &&
+          _pageCtrl.page?.round() != currentIdx) {
+        _pageCtrl.jumpToPage(currentIdx);
+      }
+    });
+
     return Scaffold(
-      body: child,
+      body: PageView(
+        controller: _pageCtrl,
+        onPageChanged: (i) => _onSwipe(i, context),
+        // Use the router-driven child for the current page; other pages are
+        // built lazily by their own GoRoute builder.
+        children: [
+          currentIdx == 0 ? widget.child : const HomeScreen(),
+          currentIdx == 1 ? widget.child : const HabitsScreen(),
+          currentIdx == 2 ? widget.child : const ProfileScreen(),
+        ],
+      ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           border: Border(top: BorderSide(color: Color(0xFFF0E6F0), width: 1)),
         ),
         child: NavigationBar(
-          selectedIndex: _selectedIndex(context),
-          onDestinationSelected: (i) => context.go(_tabs[i].path),
+          selectedIndex: currentIdx,
+          onDestinationSelected: (i) {
+            context.go(_tabs[i].path);
+            _pageCtrl.animateToPage(
+              i,
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeInOutCubic,
+            );
+          },
           destinations: _tabs
               .map(
                 (t) => NavigationDestination(

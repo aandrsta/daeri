@@ -54,7 +54,7 @@ class ProfileScreen extends StatelessWidget {
         actions: [
           IconButton(
             onPressed: () => context.push('/profile/edit'),
-            tooltip: 'Edit Profile',
+            tooltip: 'edit profile',
             icon: const Icon(
               Icons.edit_rounded,
               color: AppColors.textPrimary,
@@ -187,17 +187,17 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   ),
 
-                  // Profile Emoji Badge
+                  // Profile Emoji Badge (dynamic background color)
                   Positioned(
                     right: 18,
                     bottom: 18,
                     child: GestureDetector(
                       onTap: () => context.push('/profile/edit'),
                       child: Container(
-                        width: 46,
-                        height: 46,
+                        width: 50,
+                        height: 50,
                         decoration: BoxDecoration(
-                          color: AppColors.dustyRose,
+                          color: settings.avatarEmojiColor,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: Colors.white, width: 2),
                           boxShadow: [
@@ -211,7 +211,7 @@ class ProfileScreen extends StatelessWidget {
                         child: Center(
                           child: Text(
                             settings.avatarEmoji,
-                            style: const TextStyle(fontSize: 22),
+                            style: const TextStyle(fontSize: 24),
                           ),
                         ),
                       ),
@@ -229,7 +229,7 @@ class ProfileScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('About Me', style: AppTextStyles.titleMedium),
+                  Text('about me', style: AppTextStyles.titleMedium),
                   if (settings.bio.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Text(
@@ -272,11 +272,11 @@ class ProfileScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('🌷 Hobbies', style: AppTextStyles.titleMedium),
+                  Text('🌷 hobbies', style: AppTextStyles.titleMedium),
                   const SizedBox(height: 12),
                   if (settings.hobbies.isEmpty)
                     Text(
-                      'No hobbies selected yet.',
+                      'no hobbies selected yet.',
                       style: AppTextStyles.caption,
                     )
                   else
@@ -305,11 +305,11 @@ class ProfileScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('✨ Interests', style: AppTextStyles.titleMedium),
+                  Text('✨ interests', style: AppTextStyles.titleMedium),
                   const SizedBox(height: 12),
                   if (settings.interests.isEmpty)
                     Text(
-                      'No interests selected yet.',
+                      'no interests selected yet.',
                       style: AppTextStyles.caption,
                     )
                   else
@@ -338,7 +338,7 @@ class ProfileScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('🎵 Music Taste', style: AppTextStyles.titleMedium),
+                  Text('🎵 music taste', style: AppTextStyles.titleMedium),
                   const SizedBox(height: 12),
                   if (settings.musicInterests.isEmpty)
                     Text(
@@ -391,13 +391,13 @@ class ProfileScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Check for Updates',
+                          'check for updates',
                           style: AppTextStyles.titleMedium.copyWith(
                             fontSize: 14,
                           ),
                         ),
                         Text(
-                          'Cek versi terbaru dari GitHub Releases',
+                          'cek versi terbaru dari github releases',
                           style: AppTextStyles.caption,
                         ),
                       ],

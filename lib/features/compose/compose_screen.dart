@@ -50,6 +50,22 @@ class _ComposeScreenState extends State<ComposeScreen> {
     super.dispose();
   }
 
+  Future<void> _takePhoto() async {
+    if (_imagePaths.length >= _maxPhotos) return;
+
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.camera,
+      imageQuality: 85,
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        if (_imagePaths.length < _maxPhotos) {
+          _imagePaths.add(picked.path);
+        }
+      });
+    }
+  }
+
   Future<void> _pickPhotos() async {
     final remaining = _maxPhotos - _imagePaths.length;
     if (remaining <= 0) return;
@@ -151,7 +167,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                     ),
                     shape: const StadiumBorder(),
                   ),
-                  child: const Text('Post'),
+                  child: const Text('post'),
                 );
               },
             ),
@@ -244,7 +260,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                       ),
                       child: _controller.text.trim().isEmpty
                           ? Text(
-                              'Nothing to preview yet...',
+                              'nothing to preview yet...',
                               style: AppTextStyles.bodyMedium,
                             )
                           : SimpleMarkdownText(content: _controller.text),
@@ -337,27 +353,87 @@ class _ComposeScreenState extends State<ComposeScreen> {
                   const Divider(height: 1),
                   const SizedBox(height: 8),
 
-                  // Add Photo & Markdown Toolbar Row
+                  // Camera, Add Photo & Markdown Toolbar Row
                   Row(
                     children: [
-                      TextButton.icon(
-                        onPressed: _imagePaths.length < _maxPhotos
-                            ? _pickPhotos
-                            : null,
-                        icon: const Icon(
-                          CupertinoIcons.photo_on_rectangle,
-                          size: 18,
-                          color: AppColors.roseDark,
+                      // ── Camera Pill Button ─────────────────────────
+                      Tooltip(
+                        message: 'Take photo',
+                        child: GestureDetector(
+                          onTap: _imagePaths.length < _maxPhotos
+                              ? _takePhoto
+                              : null,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _imagePaths.length < _maxPhotos
+                                  ? AppColors.dustyRose.withAlpha(60)
+                                  : AppColors.scaffoldBg,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: _imagePaths.length < _maxPhotos
+                                    ? AppColors.dustyRose
+                                    : AppColors.divider,
+                              ),
+                            ),
+                            child: Icon(
+                              CupertinoIcons.camera,
+                              size: 16,
+                              color: _imagePaths.length < _maxPhotos
+                                  ? AppColors.roseDark
+                                  : AppColors.textHint,
+                            ),
+                          ),
                         ),
-                        label: Text(
-                          _imagePaths.isEmpty
-                              ? 'Add Photos (max 4)'
-                              : 'Add Photos (${_imagePaths.length}/$_maxPhotos)',
-                          style: AppTextStyles.labelSmall.copyWith(
+                      ),
+                      const SizedBox(width: 8),
+                      // ── Pill Photo Button ──────────────────────────
+                      GestureDetector(
+                        onTap: _imagePaths.length < _maxPhotos ? _pickPhotos : null,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
                             color: _imagePaths.length < _maxPhotos
-                                ? AppColors.roseDark
-                                : AppColors.textHint,
-                            fontWeight: FontWeight.w700,
+                                ? AppColors.dustyRose.withAlpha(60)
+                                : AppColors.scaffoldBg,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: _imagePaths.length < _maxPhotos
+                                  ? AppColors.dustyRose
+                                  : AppColors.divider,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                CupertinoIcons.photo_on_rectangle,
+                                size: 16,
+                                color: _imagePaths.length < _maxPhotos
+                                    ? AppColors.roseDark
+                                    : AppColors.textHint,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                _imagePaths.isEmpty
+                                    ? 'Photo'
+                                    : '${_imagePaths.length}/4',
+                                style: AppTextStyles.labelSmall.copyWith(
+                                  color: _imagePaths.length < _maxPhotos
+                                      ? AppColors.roseDark
+                                      : AppColors.textHint,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -378,24 +454,24 @@ class _ComposeScreenState extends State<ComposeScreen> {
                             children: [
                               _ToolbarButton(
                                 icon: CupertinoIcons.bold,
-                                tooltip: 'Bold (**text**)',
+                                tooltip: 'bold (**text**)',
                                 onTap: () => _wrapSelection('**', '**', 'bold'),
                               ),
                               _ToolbarButton(
                                 icon: CupertinoIcons.italic,
-                                tooltip: 'Italic (*text*)',
+                                tooltip: 'italic (*text*)',
                                 onTap: () =>
                                     _wrapSelection('*', '*', 'italic'),
                               ),
                               _ToolbarButton(
                                 icon: CupertinoIcons.underline,
-                                tooltip: 'Underline (__text__)',
+                                tooltip: 'underline (__text__)',
                                 onTap: () =>
                                     _wrapSelection('__', '__', 'underline'),
                               ),
                               _ToolbarButton(
                                 icon: CupertinoIcons.strikethrough,
-                                tooltip: 'Strikethrough (~~text~~)',
+                                tooltip: 'strikethrough (~~text~~)',
                                 onTap: () =>
                                     _wrapSelection('~~', '~~', 'strike'),
                               ),
@@ -415,10 +491,10 @@ class _ComposeScreenState extends State<ComposeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('🌙 Mood', style: AppTextStyles.titleMedium),
+                  Text('🌙 mood', style: AppTextStyles.titleMedium),
                   const SizedBox(height: 4),
                   Text(
-                    'Shows as a tiny status icon on your avatar.',
+                    'shows as a tiny status icon on your avatar.',
                     style: AppTextStyles.caption,
                   ),
                   const SizedBox(height: 14),
