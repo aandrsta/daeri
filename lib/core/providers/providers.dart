@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -579,5 +580,287 @@ class SettingsProvider extends ChangeNotifier {
       'key': key,
       'value': value,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Media Provider (Anime / Manga / Film / Book)
+// ─────────────────────────────────────────────────────────────────────────────
+class MediaProvider extends ChangeNotifier {
+  final _db = DatabaseHelper();
+  final _dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 8),
+      receiveTimeout: const Duration(seconds: 8),
+    ),
+  );
+
+  List<MediaEntry> _items = [];
+  bool _isLoading = false;
+
+  List<MediaEntry> get items => _items;
+  bool get isLoading => _isLoading;
+
+  List<MediaEntry> byType(String type) =>
+      _items.where((m) => m.type == type).toList();
+
+  Future<void> loadMedia() async {
+    _isLoading = true;
+    notifyListeners();
+    final rows = await _db.getMediaEntries();
+    _items = rows.map(MediaEntry.fromMap).toList();
+    _isLoading = false;
+    notifyListeners();
+  }
+
+  Future<MediaEntry> addMedia({
+    required String title,
+    required String type,
+    String status = 'plan_to_watch',
+    double? rating,
+    String? review,
+    int progress = 0,
+    int? total,
+    String? coverUrl,
+    int? anilistId,
+    List<String> tags = const [],
+  }) async {
+    final now = DateTime.now();
+    final entry = MediaEntry(
+      id: _uuid.v4(),
+      anilistId: anilistId,
+      title: title,
+      type: type,
+      status: status,
+      rating: rating,
+      review: review,
+      progress: progress,
+      total: total,
+      coverUrl: coverUrl,
+      tags: tags,
+      startedAt: status == 'watching' ? now : null,
+      finishedAt: status == 'completed' ? now : null,
+      createdAt: now,
+      updatedAt: now,
+    );
+    await _db.insertMediaEntry(entry.toMap());
+    _items.insert(0, entry);
+    notifyListeners();
+    return entry;
+  }
+
+  Future<void> updateMedia(MediaEntry updated) async {
+    final now = DateTime.now();
+    final next = MediaEntry(
+      id: updated.id,
+      anilistId: updated.anilistId,
+      title: updated.title,
+      type: updated.type,
+      status: updated.status,
+      rating: updated.rating,
+      review: updated.review,
+      progress: updated.progress,
+      total: updated.total,
+      coverUrl: updated.coverUrl,
+      tags: updated.tags,
+      isRewatch: updated.isRewatch,
+      rewatchCount: updated.rewatchCount,
+      startedAt: updated.startedAt,
+      finishedAt: updated.status == 'completed'
+          ? (updated.finishedAt ?? now)
+          : updated.finishedAt,
+      createdAt: updated.createdAt,
+      updatedAt: now,
+    );
+    await _db.updateMediaEntry(next.id, next.toMap());
+    final idx = _items.indexWhere((m) => m.id == next.id);
+    if (idx != -1) {
+      _items[idx] = next;
+      _items.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      notifyListeners();
+    }
+  }
+
+  Future<void> stepProgress(String id, int delta) async {
+    final idx = _items.indexWhere((m) => m.id == id);
+    if (idx == -1) return;
+    final current = _items[idx];
+    var nextProg = (current.progress + delta).clamp(0, 99999);
+    if (current.total != null && current.total! > 0) {
+      nextProg = nextProg.clamp(0, current.total!);
+    }
+    var nextStatus = current.status;
+    if (current.total != null &&
+        current.total! > 0 &&
+        nextProg >= current.total!) {
+      nextStatus = 'completed';
+    } else if (nextProg > 0 && current.status == 'plan_to_watch') {
+      nextStatus = 'watching';
+    }
+    await updateMedia(
+      MediaEntry(
+        id: current.id,
+        anilistId: current.anilistId,
+        title: current.title,
+        type: current.type,
+        status: nextStatus,
+        rating: current.rating,
+        review: current.review,
+        progress: nextProg,
+        total: current.total,
+        coverUrl: current.coverUrl,
+        tags: current.tags,
+        isRewatch: current.isRewatch,
+        rewatchCount: current.rewatchCount,
+        startedAt: current.startedAt,
+        finishedAt: current.finishedAt,
+        createdAt: current.createdAt,
+        updatedAt: DateTime.now(),
+      ),
+    );
+  }
+
+  Future<void> incrementRewatch(String id) async {
+    final idx = _items.indexWhere((m) => m.id == id);
+    if (idx == -1) return;
+    final c = _items[idx];
+    await updateMedia(
+      MediaEntry(
+        id: c.id,
+        anilistId: c.anilistId,
+        title: c.title,
+        type: c.type,
+        status: c.status,
+        rating: c.rating,
+        review: c.review,
+        progress: c.progress,
+        total: c.total,
+        coverUrl: c.coverUrl,
+        tags: c.tags,
+        isRewatch: true,
+        rewatchCount: c.rewatchCount + 1,
+        startedAt: c.startedAt,
+        finishedAt: c.finishedAt,
+        createdAt: c.createdAt,
+        updatedAt: DateTime.now(),
+      ),
+    );
+  }
+
+  Future<void> deleteMedia(String id) async {
+    await _db.deleteMediaEntry(id);
+    _items.removeWhere((m) => m.id == id);
+    notifyListeners();
+  }
+
+  /// Search AniList public GraphQL API for Anime or Manga metadata
+  Future<List<Map<String, dynamic>>> searchAniList(
+    String query,
+    String mediaType,
+  ) async {
+    final q = query.trim();
+    if (q.isEmpty) return [];
+    final gqlType = mediaType.toUpperCase() == 'MANGA' ? 'MANGA' : 'ANIME';
+    const gql = '''
+      query (\$search: String, \$type: MediaType) {
+        Page(page: 1, perPage: 8) {
+          media(search: \$search, type: \$type, sort: POPULARITY_DESC) {
+            id
+            title { romaji english }
+            episodes
+            chapters
+            coverImage { large medium }
+          }
+        }
+      }
+    ''';
+    try {
+      final resp = await _dio.post(
+        'https://graphql.anilist.co',
+        data: {
+          'query': gql,
+          'variables': {'search': q, 'type': gqlType},
+        },
+        options: Options(headers: {'Content-Type': 'application/json'}),
+      );
+      final list =
+          resp.data?['data']?['Page']?['media'] as List<dynamic>? ?? [];
+      return list.map<Map<String, dynamic>>((item) {
+        final titleMap = item['title'] as Map<String, dynamic>? ?? {};
+        final coverMap = item['coverImage'] as Map<String, dynamic>? ?? {};
+        final total = gqlType == 'MANGA'
+            ? item['chapters'] as int?
+            : item['episodes'] as int?;
+        return {
+          'id': item['id'] as int?,
+          'title': (titleMap['english'] ?? titleMap['romaji'] ?? '').toString(),
+          'total': total,
+          'coverUrl': (coverMap['large'] ?? coverMap['medium'] ?? '').toString(),
+        };
+      }).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Search iTunes public API for Film metadata (no API key needed)
+  Future<List<Map<String, dynamic>>> searchMovies(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) return [];
+    try {
+      final resp = await _dio.get(
+        'https://itunes.apple.com/search',
+        queryParameters: {
+          'term': q,
+          'media': 'movie',
+          'entity': 'movie',
+          'limit': 8,
+        },
+      );
+      final data = resp.data is String ? jsonDecode(resp.data) : resp.data;
+      final list = data?['results'] as List<dynamic>? ?? [];
+      return list.map<Map<String, dynamic>>((item) {
+        final rawArt = (item['artworkUrl100'] ?? '').toString();
+        final coverUrl = rawArt.replaceAll('100x100bb', '600x600bb');
+        final millis = item['trackTimeMillis'] as int?;
+        final mins = millis != null ? (millis / 60000).round() : null;
+        return {
+          'id': null,
+          'title': (item['trackName'] ?? '').toString(),
+          'total': mins,
+          'coverUrl': coverUrl,
+        };
+      }).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Search Open Library public API for Book metadata (no API key needed)
+  Future<List<Map<String, dynamic>>> searchBooks(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) return [];
+    try {
+      final resp = await _dio.get(
+        'https://openlibrary.org/search.json',
+        queryParameters: {'q': q, 'limit': 8},
+      );
+      final list = resp.data?['docs'] as List<dynamic>? ?? [];
+      return list.map<Map<String, dynamic>>((item) {
+        final coverId = item['cover_i'];
+        final coverUrl = coverId != null
+            ? 'https://covers.openlibrary.org/b/id/$coverId-M.jpg'
+            : '';
+        final pages = item['number_of_pages_median'] as int?;
+        return {
+          'id': null,
+          'title': (item['title'] ?? '').toString(),
+          'total': pages,
+          'coverUrl': coverUrl,
+        };
+      }).toList();
+    } catch (_) {
+      return [];
+    }
   }
 }

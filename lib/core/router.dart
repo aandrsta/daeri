@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../features/anime/anime_screen.dart';
 import '../features/compose/compose_screen.dart';
 import '../features/habits/habits_screen.dart';
 import '../features/home/home_screen.dart';
@@ -16,6 +17,7 @@ final GoRouter appRouter = GoRouter(
       routes: [
         GoRoute(path: '/', builder: (_, _) => const HomeScreen()),
         GoRoute(path: '/habits', builder: (_, _) => const HabitsScreen()),
+        GoRoute(path: '/media', builder: (_, _) => const AnimeScreen()),
         GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
       ],
     ),
@@ -56,6 +58,11 @@ class _AppShellState extends State<AppShell> {
       path: '/habits',
       icon: CupertinoIcons.checkmark_circle,
       label: 'habits',
+    ),
+    _NavTab(
+      path: '/media',
+      icon: CupertinoIcons.film,
+      label: 'media',
     ),
     _NavTab(
       path: '/profile',
@@ -109,7 +116,8 @@ class _AppShellState extends State<AppShell> {
         children: [
           currentIdx == 0 ? widget.child : const HomeScreen(),
           currentIdx == 1 ? widget.child : const HabitsScreen(),
-          currentIdx == 2 ? widget.child : const ProfileScreen(),
+          currentIdx == 2 ? widget.child : const AnimeScreen(),
+          currentIdx == 3 ? widget.child : const ProfileScreen(),
         ],
       ),
       bottomNavigationBar: Container(

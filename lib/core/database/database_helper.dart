@@ -180,6 +180,36 @@ class DatabaseHelper {
     await db.insert('settings', {'key': 'onboarding_done', 'value': 'false'});
   }
 
+  // ── Media Entries CRUD ─────────────────────────────────────────
+  Future<List<Map<String, dynamic>>> getMediaEntries({String? type}) async {
+    final db = await database;
+    return db.query(
+      'media_entries',
+      where: type != null ? 'type = ?' : null,
+      whereArgs: type != null ? [type] : null,
+      orderBy: 'updated_at DESC',
+    );
+  }
+
+  Future<void> insertMediaEntry(Map<String, dynamic> row) async {
+    final db = await database;
+    await db.insert(
+      'media_entries',
+      row,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> updateMediaEntry(String id, Map<String, dynamic> row) async {
+    final db = await database;
+    await db.update('media_entries', row, where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> deleteMediaEntry(String id) async {
+    final db = await database;
+    await db.delete('media_entries', where: 'id = ?', whereArgs: [id]);
+  }
+
   Future<void> close() async {
     final db = await database;
     db.close();

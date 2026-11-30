@@ -34,6 +34,7 @@ class _DaeriAppState extends State<DaeriApp> {
   final _journal = JournalProvider();
   final _mood = MoodProvider();
   final _habits = HabitProvider();
+  final _media = MediaProvider();
 
   @override
   void initState() {
@@ -42,6 +43,7 @@ class _DaeriAppState extends State<DaeriApp> {
     _journal.loadEntries();
     _mood.loadLogs();
     _habits.loadHabits();
+    _media.loadMedia();
   }
 
   @override
@@ -52,6 +54,7 @@ class _DaeriAppState extends State<DaeriApp> {
         ChangeNotifierProvider.value(value: _journal),
         ChangeNotifierProvider.value(value: _mood),
         ChangeNotifierProvider.value(value: _habits),
+        ChangeNotifierProvider.value(value: _media),
       ],
       child: MaterialApp.router(
         title: 'Daeri 🌸',
