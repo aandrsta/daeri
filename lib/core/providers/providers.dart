@@ -590,16 +590,20 @@ class MediaProvider extends ChangeNotifier {
   final _db = DatabaseHelper();
   final _dio = Dio(
     BaseOptions(
-      connectTimeout: const Duration(seconds: 8),
-      receiveTimeout: const Duration(seconds: 8),
+      connectTimeout: const Duration(seconds: 12),
+      receiveTimeout: const Duration(seconds: 12),
+      headers: {'Accept': 'application/json'},
     ),
   );
 
   List<MediaEntry> _items = [];
   bool _isLoading = false;
+  String? _lastSearchError;
+  final Map<String, Map<String, dynamic>> _detailsCache = {};
 
   List<MediaEntry> get items => _items;
   bool get isLoading => _isLoading;
+  String? get lastSearchError => _lastSearchError;
 
   List<MediaEntry> byType(String type) =>
       _items.where((m) => m.type == type).toList();
@@ -753,22 +757,68 @@ class MediaProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Fetch popular/trending Anime or Manga from AniList (with Jikan fallback)
+  Future<List<Map<String, dynamic>>> fetchPopularAniList(
+    String mediaType,
+  ) async {
+    _lastSearchError = null;
+    final gqlType = mediaType.toUpperCase() == 'MANGA' ? 'MANGA' : 'ANIME';
+    const gql = '''
+      query (\$type: MediaType) {
+        Page(page: 1, perPage: 10) {
+          media(type: \$type, sort: TRENDING_DESC) {
+            id
+            title { romaji english native }
+            episodes
+            chapters
+            seasonYear
+            averageScore
+            genres
+            description(asHtml: false)
+            coverImage { large medium }
+          }
+        }
+      }
+    ''';
+    try {
+      final resp = await _dio.post(
+        'https://graphql.anilist.co',
+        data: {
+          'query': gql,
+          'variables': {'type': gqlType},
+        },
+        options: Options(headers: {'Content-Type': 'application/json'}),
+      );
+      final parsed = _parseAniListResponse(resp.data, gqlType);
+      if (parsed.isNotEmpty) return parsed;
+    } catch (_) {
+      // Fallback to Jikan below
+    }
+    return _fetchJikan(mediaType: gqlType);
+  }
+
   /// Search AniList public GraphQL API for Anime or Manga metadata
+  /// Falls back to Jikan (MyAnimeList) API if AniList fails or returns empty.
   Future<List<Map<String, dynamic>>> searchAniList(
     String query,
     String mediaType,
   ) async {
     final q = query.trim();
     if (q.isEmpty) return [];
+    _lastSearchError = null;
     final gqlType = mediaType.toUpperCase() == 'MANGA' ? 'MANGA' : 'ANIME';
     const gql = '''
       query (\$search: String, \$type: MediaType) {
-        Page(page: 1, perPage: 8) {
+        Page(page: 1, perPage: 10) {
           media(search: \$search, type: \$type, sort: POPULARITY_DESC) {
             id
-            title { romaji english }
+            title { romaji english native }
             episodes
             chapters
+            seasonYear
+            averageScore
+            genres
+            description(asHtml: false)
             coverImage { large medium }
           }
         }
@@ -783,22 +833,103 @@ class MediaProvider extends ChangeNotifier {
         },
         options: Options(headers: {'Content-Type': 'application/json'}),
       );
-      final list =
-          resp.data?['data']?['Page']?['media'] as List<dynamic>? ?? [];
+      final parsed = _parseAniListResponse(resp.data, gqlType);
+      if (parsed.isNotEmpty) return parsed;
+    } catch (_) {
+      // Fallback to Jikan below
+    }
+    return _fetchJikan(query: q, mediaType: gqlType);
+  }
+
+  List<Map<String, dynamic>> _parseAniListResponse(
+    dynamic rawData,
+    String gqlType,
+  ) {
+    final data = rawData is String ? jsonDecode(rawData) : rawData;
+    final list = data?['data']?['Page']?['media'] as List<dynamic>? ?? [];
+    return list.map<Map<String, dynamic>>((item) {
+      final titleMap = item['title'] as Map<String, dynamic>? ?? {};
+      final coverMap = item['coverImage'] as Map<String, dynamic>? ?? {};
+      final total = gqlType == 'MANGA'
+          ? item['chapters'] as int?
+          : item['episodes'] as int?;
+      final english = (titleMap['english'] ?? '').toString().trim();
+      final romaji = (titleMap['romaji'] ?? '').toString().trim();
+      final native = (titleMap['native'] ?? '').toString().trim();
+      final title = english.isNotEmpty
+          ? english
+          : (romaji.isNotEmpty ? romaji : native);
+      final genres = (item['genres'] as List<dynamic>? ?? [])
+          .map((g) => g.toString())
+          .take(5)
+          .toList();
+      final rawDesc = (item['description'] ?? '').toString();
+      final cleanDesc = rawDesc
+          .replaceAll(RegExp(r'<[^>]*>'), '')
+          .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+          .trim();
+      final avgScore = item['averageScore'];
+      final score = avgScore is num ? (avgScore / 10.0) : null;
+      return {
+        'id': item['id'] as int?,
+        'title': title,
+        'total': total,
+        'coverUrl': (coverMap['large'] ?? coverMap['medium'] ?? '').toString(),
+        'description': cleanDesc,
+        'genres': genres,
+        'year': item['seasonYear'] as int?,
+        'score': score,
+      };
+    }).where((m) => (m['title'] as String).isNotEmpty).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchJikan({
+    String? query,
+    required String mediaType,
+  }) async {
+    final isManga = mediaType == 'MANGA';
+    final path = query == null
+        ? (isManga ? 'top/manga' : 'top/anime')
+        : (isManga ? 'manga' : 'anime');
+    try {
+      final resp = await _dio.get(
+        'https://api.jikan.moe/v4/$path',
+        queryParameters: {
+          'q': ?query,
+          'limit': 10,
+        },
+      );
+      final data = resp.data is String ? jsonDecode(resp.data) : resp.data;
+      final list = data?['data'] as List<dynamic>? ?? [];
       return list.map<Map<String, dynamic>>((item) {
-        final titleMap = item['title'] as Map<String, dynamic>? ?? {};
-        final coverMap = item['coverImage'] as Map<String, dynamic>? ?? {};
-        final total = gqlType == 'MANGA'
+        final images = item['images'] as Map<String, dynamic>? ?? {};
+        final jpg = images['jpg'] as Map<String, dynamic>? ?? {};
+        final coverUrl =
+            (jpg['large_image_url'] ?? jpg['image_url'] ?? '').toString();
+        final title =
+            (item['title_english'] ?? item['title'] ?? '').toString().trim();
+        final total = isManga
             ? item['chapters'] as int?
             : item['episodes'] as int?;
+        final genres = (item['genres'] as List<dynamic>? ?? [])
+            .map((g) => (g['name'] ?? '').toString())
+            .where((s) => s.isNotEmpty)
+            .take(5)
+            .toList();
+        final score = item['score'] is num ? (item['score'] as num).toDouble() : null;
         return {
-          'id': item['id'] as int?,
-          'title': (titleMap['english'] ?? titleMap['romaji'] ?? '').toString(),
+          'id': item['mal_id'] as int?,
+          'title': title,
           'total': total,
-          'coverUrl': (coverMap['large'] ?? coverMap['medium'] ?? '').toString(),
+          'coverUrl': coverUrl,
+          'description': (item['synopsis'] ?? '').toString().trim(),
+          'genres': genres,
+          'year': item['year'] as int?,
+          'score': score,
         };
-      }).toList();
+      }).where((m) => (m['title'] as String).isNotEmpty).toList();
     } catch (_) {
+      _lastSearchError = 'could not load data — check your internet connection';
       return [];
     }
   }
@@ -807,6 +938,7 @@ class MediaProvider extends ChangeNotifier {
   Future<List<Map<String, dynamic>>> searchMovies(String query) async {
     final q = query.trim();
     if (q.isEmpty) return [];
+    _lastSearchError = null;
     try {
       final resp = await _dio.get(
         'https://itunes.apple.com/search',
@@ -824,14 +956,28 @@ class MediaProvider extends ChangeNotifier {
         final coverUrl = rawArt.replaceAll('100x100bb', '600x600bb');
         final millis = item['trackTimeMillis'] as int?;
         final mins = millis != null ? (millis / 60000).round() : null;
+        final releaseRaw = (item['releaseDate'] ?? '').toString();
+        final year = releaseRaw.length >= 4
+            ? int.tryParse(releaseRaw.substring(0, 4))
+            : null;
+        final genre = (item['primaryGenreName'] ?? '').toString().trim();
+        final desc = (item['longDescription'] ?? item['shortDescription'] ?? '')
+            .toString()
+            .trim();
+        final director = (item['artistName'] ?? '').toString().trim();
         return {
           'id': null,
           'title': (item['trackName'] ?? '').toString(),
           'total': mins,
           'coverUrl': coverUrl,
+          'description': desc,
+          'genres': genre.isNotEmpty ? [genre] : <String>[],
+          'year': year,
+          'creator': director,
         };
       }).toList();
     } catch (_) {
+      _lastSearchError = 'could not load data — check your internet connection';
       return [];
     }
   }
@@ -840,27 +986,113 @@ class MediaProvider extends ChangeNotifier {
   Future<List<Map<String, dynamic>>> searchBooks(String query) async {
     final q = query.trim();
     if (q.isEmpty) return [];
+    _lastSearchError = null;
     try {
       final resp = await _dio.get(
         'https://openlibrary.org/search.json',
         queryParameters: {'q': q, 'limit': 8},
       );
-      final list = resp.data?['docs'] as List<dynamic>? ?? [];
+      final data = resp.data is String ? jsonDecode(resp.data) : resp.data;
+      final list = data?['docs'] as List<dynamic>? ?? [];
       return list.map<Map<String, dynamic>>((item) {
         final coverId = item['cover_i'];
         final coverUrl = coverId != null
             ? 'https://covers.openlibrary.org/b/id/$coverId-M.jpg'
             : '';
         final pages = item['number_of_pages_median'] as int?;
+        final authors = (item['author_name'] as List<dynamic>? ?? [])
+            .map((a) => a.toString())
+            .take(2)
+            .join(', ');
+        final subjects = (item['subject'] as List<dynamic>? ?? [])
+            .map((s) => s.toString())
+            .take(4)
+            .toList();
         return {
           'id': null,
           'title': (item['title'] ?? '').toString(),
           'total': pages,
           'coverUrl': coverUrl,
+          'description': '',
+          'genres': subjects,
+          'year': item['first_publish_year'] as int?,
+          'creator': authors,
         };
       }).toList();
     } catch (_) {
+      _lastSearchError = 'could not load data — check your internet connection';
       return [];
     }
+  }
+
+  /// Fetch rich metadata (synopsis, genres, year, score, creator) for detail page
+  Future<Map<String, dynamic>?> fetchMediaDetails({
+    int? id,
+    required String title,
+    required String type,
+  }) async {
+    final cacheKey = '$type:${id ?? title.toLowerCase()}';
+    if (_detailsCache.containsKey(cacheKey)) {
+      return _detailsCache[cacheKey];
+    }
+
+    Map<String, dynamic>? result;
+    if (type == 'anime' || type == 'manga') {
+      final gqlType = type.toUpperCase();
+      if (id != null) {
+        const gql = '''
+          query (\$id: Int, \$type: MediaType) {
+            Media(id: \$id, type: \$type) {
+              id
+              title { romaji english native }
+              episodes
+              chapters
+              seasonYear
+              averageScore
+              genres
+              description(asHtml: false)
+              coverImage { large medium }
+            }
+          }
+        ''';
+        try {
+          final resp = await _dio.post(
+            'https://graphql.anilist.co',
+            data: {
+              'query': gql,
+              'variables': {'id': id, 'type': gqlType},
+            },
+            options: Options(headers: {'Content-Type': 'application/json'}),
+          );
+          final data = resp.data is String ? jsonDecode(resp.data) : resp.data;
+          final item = data?['data']?['Media'] as Map<String, dynamic>?;
+          if (item != null) {
+            final parsed = _parseAniListResponse({
+              'data': {
+                'Page': {
+                  'media': [item],
+                },
+              },
+            }, gqlType);
+            if (parsed.isNotEmpty) result = parsed.first;
+          }
+        } catch (_) {}
+      }
+      if (result == null && title.trim().isNotEmpty) {
+        final list = await searchAniList(title, type);
+        if (list.isNotEmpty) result = list.first;
+      }
+    } else if (type == 'film') {
+      final list = await searchMovies(title);
+      if (list.isNotEmpty) result = list.first;
+    } else {
+      final list = await searchBooks(title);
+      if (list.isNotEmpty) result = list.first;
+    }
+
+    if (result != null) {
+      _detailsCache[cacheKey] = result;
+    }
+    return result;
   }
 }

@@ -1,7 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../features/anime/add_media_review_screen.dart';
 import '../features/anime/anime_screen.dart';
+import '../features/anime/media_detail_screen.dart';
 import '../features/compose/compose_screen.dart';
 import '../features/habits/habits_screen.dart';
 import '../features/home/home_screen.dart';
@@ -36,6 +38,27 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/profile/edit',
       builder: (_, _) => const EditProfileScreen(),
+    ),
+    GoRoute(
+      path: '/media/add',
+      builder: (_, state) => AddMediaReviewScreen(
+        isScreens: state.uri.queryParameters['screens'] != '0',
+        initialQuery: state.uri.queryParameters['q'] ?? '',
+      ),
+    ),
+    GoRoute(
+      path: '/media/detail',
+      builder: (_, state) {
+        final extra = state.extra;
+        if (extra is Map<String, dynamic>) {
+          return MediaDetailScreen(
+            entry: extra['entry'],
+            catalogItem: extra['catalogItem'] as Map<String, dynamic>?,
+            mediaType: extra['mediaType'] as String?,
+          );
+        }
+        return const AnimeScreen();
+      },
     ),
   ],
 );
