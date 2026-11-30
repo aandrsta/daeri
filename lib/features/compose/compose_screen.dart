@@ -14,7 +14,9 @@ import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
 
 class ComposeScreen extends StatefulWidget {
-  const ComposeScreen({super.key});
+  const ComposeScreen({super.key, this.quotedEntryId});
+
+  final String? quotedEntryId;
 
   @override
   State<ComposeScreen> createState() => _ComposeScreenState();
@@ -32,7 +34,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
 
   final _controller = TextEditingController();
   late final String _hintPrompt;
-  String? _selectedMoodId = 'cozy';
+  String? _selectedMoodId;
   final List<String> _imagePaths = [];
   bool _isPreview = false;
 
@@ -107,6 +109,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
       moodId: _selectedMoodId,
       imagePaths: List<String>.from(_imagePaths),
       tags: _extractTags(body),
+      quotedEntryId: widget.quotedEntryId,
     );
 
     if (mounted) {
@@ -117,6 +120,10 @@ class _ComposeScreenState extends State<ComposeScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
+    final journal = context.watch<JournalProvider>();
+    final quotedEntry = widget.quotedEntryId != null
+        ? journal.getEntryById(widget.quotedEntryId!)
+        : null;
     final hasAvatarFile =
         settings.avatarImagePath.isNotEmpty &&
         File(settings.avatarImagePath).existsSync();
@@ -127,7 +134,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
           icon: const Icon(CupertinoIcons.back),
           onPressed: () => context.pop(),
         ),
-        title: const Text('New Daet'),
+        title: Text(widget.quotedEntryId != null ? 'Quote Echo' : 'New Daet'),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
@@ -225,48 +232,6 @@ class _ComposeScreenState extends State<ComposeScreen> {
                   ),
                   const SizedBox(height: 10),
 
-                  // Simple Markdown Toolbar (Bold, Italic, Underline, Strikethrough)
-                  if (!_isPreview)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.scaffoldBg,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.divider),
-                      ),
-                      child: Wrap(
-                        spacing: 4,
-                        children: [
-                          _ToolbarButton(
-                            icon: CupertinoIcons.bold,
-                            tooltip: 'Bold (**text**)',
-                            onTap: () => _wrapSelection('**', '**', 'bold'),
-                          ),
-                          _ToolbarButton(
-                            icon: CupertinoIcons.italic,
-                            tooltip: 'Italic (*text*)',
-                            onTap: () => _wrapSelection('*', '*', 'italic'),
-                          ),
-                          _ToolbarButton(
-                            icon: CupertinoIcons.underline,
-                            tooltip: 'Underline (__text__)',
-                            onTap: () =>
-                                _wrapSelection('__', '__', 'underline'),
-                          ),
-                          _ToolbarButton(
-                            icon: CupertinoIcons.strikethrough,
-                            tooltip: 'Strikethrough (~~text~~)',
-                            onTap: () => _wrapSelection('~~', '~~', 'strike'),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                  const SizedBox(height: 10),
-
                   if (_isPreview)
                     Container(
                       width: double.infinity,
@@ -315,13 +280,20 @@ class _ComposeScreenState extends State<ComposeScreen> {
                         separatorBuilder: (_, _) => const SizedBox(width: 10),
                         itemBuilder: (_, idx) => Stack(
                           children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(16),
-                              child: Image.file(
-                                File(_imagePaths[idx]),
-                                width: 150,
-                                height: 150,
-                                fit: BoxFit.cover,
+                            GestureDetector(
+                              onTap: () => FullscreenImageViewer.show(
+                                context,
+                                imagePaths: _imagePaths,
+                                initialIndex: idx,
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: Image.file(
+                                  File(_imagePaths[idx]),
+                                  width: 150,
+                                  height: 150,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                             ),
                             Positioned(
@@ -350,11 +322,22 @@ class _ComposeScreenState extends State<ComposeScreen> {
                     ),
                   ],
 
+                  // Quoted Echo Preview
+                  if (widget.quotedEntryId != null) ...[
+                    const SizedBox(height: 12),
+                    QuotedEntryPreview(
+                      quotedEntry: quotedEntry,
+                      displayName: settings.displayName,
+                      nickname: settings.nickname,
+                      avatarImagePath: settings.avatarImagePath,
+                    ),
+                  ],
+
                   const SizedBox(height: 12),
                   const Divider(height: 1),
                   const SizedBox(height: 8),
 
-                  // Add Photo Button (Max 4)
+                  // Add Photo & Markdown Toolbar Row
                   Row(
                     children: [
                       TextButton.icon(
@@ -378,6 +361,47 @@ class _ComposeScreenState extends State<ComposeScreen> {
                           ),
                         ),
                       ),
+                      const Spacer(),
+                      if (!_isPreview)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.scaffoldBg,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.divider),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _ToolbarButton(
+                                icon: CupertinoIcons.bold,
+                                tooltip: 'Bold (**text**)',
+                                onTap: () => _wrapSelection('**', '**', 'bold'),
+                              ),
+                              _ToolbarButton(
+                                icon: CupertinoIcons.italic,
+                                tooltip: 'Italic (*text*)',
+                                onTap: () =>
+                                    _wrapSelection('*', '*', 'italic'),
+                              ),
+                              _ToolbarButton(
+                                icon: CupertinoIcons.underline,
+                                tooltip: 'Underline (__text__)',
+                                onTap: () =>
+                                    _wrapSelection('__', '__', 'underline'),
+                              ),
+                              _ToolbarButton(
+                                icon: CupertinoIcons.strikethrough,
+                                tooltip: 'Strikethrough (~~text~~)',
+                                onTap: () =>
+                                    _wrapSelection('~~', '~~', 'strike'),
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 ],

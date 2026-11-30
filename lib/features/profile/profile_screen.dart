@@ -56,8 +56,9 @@ class ProfileScreen extends StatelessWidget {
             onPressed: () => context.push('/profile/edit'),
             tooltip: 'Edit Profile',
             icon: const Icon(
-              CupertinoIcons.pencil,
+              Icons.edit_rounded,
               color: AppColors.textPrimary,
+              size: 24,
             ),
           ),
         ],
@@ -186,7 +187,7 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   ),
 
-                  // Pastel Edit Badge
+                  // Profile Emoji Badge
                   Positioned(
                     right: 18,
                     bottom: 18,
@@ -207,10 +208,11 @@ class ProfileScreen extends StatelessWidget {
                             ),
                           ],
                         ),
-                        child: const Icon(
-                          CupertinoIcons.sparkles,
-                          color: AppColors.textPrimary,
-                          size: 22,
+                        child: Center(
+                          child: Text(
+                            settings.avatarEmoji,
+                            style: const TextStyle(fontSize: 22),
+                          ),
                         ),
                       ),
                     ),

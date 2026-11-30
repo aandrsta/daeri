@@ -22,7 +22,9 @@ final GoRouter appRouter = GoRouter(
     // Full-page compose route (outside ShellRoute so bottom bar is hidden)
     GoRoute(
       path: '/compose',
-      builder: (_, _) => const ComposeScreen(),
+      builder: (_, state) => ComposeScreen(
+        quotedEntryId: state.uri.queryParameters['quoteId'],
+      ),
     ),
     GoRoute(
       path: '/tweet/:id',

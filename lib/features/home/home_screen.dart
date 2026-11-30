@@ -1,7 +1,9 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/update_checker.dart';
@@ -19,6 +21,9 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   _FeedFilter _filter = _FeedFilter.all;
+  bool _isSearching = false;
+  final _searchCtrl = TextEditingController();
+  String _searchQuery = '';
 
   @override
   void initState() {
@@ -29,15 +34,45 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  bool _matchesQuery(EntryModel e, JournalProvider journal, String q) {
+    if (q.isEmpty) return true;
+    final lower = q.toLowerCase();
+    if (e.body.toLowerCase().contains(lower)) return true;
+    if (e.tags.any((t) => t.toLowerCase().contains(lower))) return true;
+    final mood = findMoodMeta(e.moodId);
+    if (mood != null && mood.label.toLowerCase().contains(lower)) return true;
+    final replies = journal.repliesFor(e.id);
+    if (replies.any((r) => r.body.toLowerCase().contains(lower))) return true;
+    return false;
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _isSearching = !_isSearching;
+      if (!_isSearching) {
+        _searchCtrl.clear();
+        _searchQuery = '';
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final journal = context.watch<JournalProvider>();
     final settings = context.watch<SettingsProvider>();
 
     final filtered = journal.entries.where((e) {
-      return switch (_filter) {
+      final matchesTab = switch (_filter) {
         _FeedFilter.all => true,
         _FeedFilter.saved => e.isSaved,
       };
+      if (!matchesTab) return false;
+      return _matchesQuery(e, journal, _searchQuery);
     }).toList();
 
     return Scaffold(
@@ -51,9 +86,55 @@ class _HomeScreenState extends State<HomeScreen> {
             letterSpacing: -0.5,
           ),
         ),
+        actions: [
+          IconButton(
+            onPressed: _toggleSearch,
+            tooltip: _isSearching ? 'Close search' : 'Search daets',
+            icon: Icon(
+              _isSearching ? CupertinoIcons.xmark : CupertinoIcons.search,
+              color: AppColors.textPrimary,
+              size: 21,
+            ),
+          ),
+        ],
       ),
       body: Column(
         children: [
+          if (_isSearching)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+              child: TextField(
+                controller: _searchCtrl,
+                autofocus: true,
+                onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                decoration: InputDecoration(
+                  hintText: 'Search daets, #tags, mood...',
+                  prefixIcon: const Icon(
+                    CupertinoIcons.search,
+                    size: 18,
+                    color: AppColors.textHint,
+                  ),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(
+                            CupertinoIcons.xmark_circle_fill,
+                            size: 18,
+                            color: AppColors.textHint,
+                          ),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() => _searchQuery = '');
+                          },
+                        )
+                      : null,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                ),
+              ),
+            ),
+
           // Filter Tabs: All / Saved
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
@@ -90,25 +171,36 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: DaeriEmptyState(
-                        emoji: _filter == _FeedFilter.all ? '🌸' : '✨',
-                        title: _filter == _FeedFilter.all
-                            ? 'Your timeline is quiet'
-                            : 'Nothing here yet',
-                        subtitle: _filter == _FeedFilter.all
-                            ? 'Tap the + button below to write your first daet.'
-                            : 'Tap Save on any daet to collect it here.',
+                        emoji: _searchQuery.isNotEmpty
+                            ? '🔍'
+                            : (_filter == _FeedFilter.all ? '🌸' : '✨'),
+                        title: _searchQuery.isNotEmpty
+                            ? 'No matching daets'
+                            : (_filter == _FeedFilter.all
+                                  ? 'Your timeline is quiet'
+                                  : 'Nothing here yet'),
+                        subtitle: _searchQuery.isNotEmpty
+                            ? 'Try another keyword, #tag, or mood ✨'
+                            : (_filter == _FeedFilter.all
+                                  ? 'Tap the + button below to write your first daet.'
+                                  : 'Tap Save on any daet to collect it here.'),
                       ),
                     ),
                   )
                 : AnimatedSwitcher(
                     duration: const Duration(milliseconds: 220),
                     child: ListView.separated(
-                      key: ValueKey('${_filter.name}-${filtered.length}'),
+                      key: ValueKey(
+                        '${_filter.name}-${_searchQuery.hashCode}-${filtered.length}',
+                      ),
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
                       itemCount: filtered.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (_, i) {
                         final entry = filtered[i];
+                        final quotedEntry = entry.quotedEntryId != null
+                            ? journal.getEntryById(entry.quotedEntryId!)
+                            : null;
                         return TweenAnimationBuilder<double>(
                           key: ValueKey(entry.id),
                           tween: Tween(begin: 0.0, end: 1.0),
@@ -130,9 +222,15 @@ class _HomeScreenState extends State<HomeScreen> {
                             avatarEmoji: settings.avatarEmoji,
                             avatarImagePath: settings.avatarImagePath,
                             replyCount: journal.replyCountFor(entry.id),
+                            quotedEntry: quotedEntry,
+                            onTapQuoted: quotedEntry != null
+                                ? () => context.push('/tweet/${quotedEntry.id}')
+                                : null,
                             onTap: () => context.push('/tweet/${entry.id}'),
                             onReply: () => context.push('/tweet/${entry.id}'),
                             onRetweet: () => journal.toggleRetweet(entry.id),
+                            onQuoteEcho: () =>
+                                context.push('/compose?quoteId=${entry.id}'),
                             onSave: () => journal.toggleSave(entry.id),
                             onDelete: () => journal.deleteEntry(entry.id),
                           ),

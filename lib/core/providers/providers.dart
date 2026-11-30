@@ -68,6 +68,7 @@ class JournalProvider extends ChangeNotifier {
     String? moodId,
     List<String> imagePaths = const [],
     List<String> tags = const [],
+    String? quotedEntryId,
   }) async {
     final now = DateTime.now();
     final entry = EntryModel(
@@ -76,6 +77,7 @@ class JournalProvider extends ChangeNotifier {
       moodId: moodId,
       imagePaths: imagePaths,
       tags: tags,
+      quotedEntryId: quotedEntryId,
       createdAt: now,
       updatedAt: now,
     );
@@ -94,11 +96,16 @@ class JournalProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> addReply(String entryId, String body) async {
+  Future<void> addReply(
+    String entryId,
+    String body, {
+    List<String> imagePaths = const [],
+  }) async {
     final reply = EntryReply(
       id: _uuid.v4(),
       entryId: entryId,
       body: body.trim(),
+      imagePaths: imagePaths,
       createdAt: DateTime.now(),
     );
     final db = await _db.database;
@@ -379,6 +386,7 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> updateProfile({
     required String displayName,
     required String nickname,
+    String? avatarEmoji,
     String? avatarImagePath,
     required String birthday,
     required String zodiac,
@@ -389,6 +397,9 @@ class SettingsProvider extends ChangeNotifier {
   }) async {
     _displayName = displayName;
     _nickname = nickname.startsWith('@') ? nickname : '@$nickname';
+    if (avatarEmoji != null && avatarEmoji.isNotEmpty) {
+      _avatarEmoji = avatarEmoji;
+    }
     if (avatarImagePath != null) {
       _avatarImagePath = avatarImagePath;
     }
@@ -402,6 +413,7 @@ class SettingsProvider extends ChangeNotifier {
 
     await _setSetting('display_name', _displayName);
     await _setSetting('nickname', _nickname);
+    await _setSetting('avatar_emoji', _avatarEmoji);
     await _setSetting('avatar_image_path', _avatarImagePath);
     await _setSetting('birthday', _birthday);
     await _setSetting('zodiac', _zodiac);

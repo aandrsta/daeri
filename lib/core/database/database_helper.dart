@@ -19,7 +19,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 3,
+      version: 5,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -47,6 +47,12 @@ class DatabaseHelper {
         )
       ''');
     }
+    if (oldVersion < 4) {
+      await db.execute('ALTER TABLE entries ADD COLUMN quoted_entry_id TEXT');
+    }
+    if (oldVersion < 5) {
+      await db.execute('ALTER TABLE entry_replies ADD COLUMN image_path TEXT');
+    }
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -56,9 +62,10 @@ class DatabaseHelper {
         id            TEXT PRIMARY KEY,
         body          TEXT NOT NULL,
         mood_id       TEXT,
-        image_path    TEXT,
-        tags          TEXT,
-        is_liked      INTEGER NOT NULL DEFAULT 0,
+        image_path      TEXT,
+        tags            TEXT,
+        quoted_entry_id TEXT,
+        is_liked        INTEGER NOT NULL DEFAULT 0,
         is_retweeted  INTEGER NOT NULL DEFAULT 0,
         is_saved      INTEGER NOT NULL DEFAULT 0,
         retweet_count INTEGER NOT NULL DEFAULT 0,
@@ -74,6 +81,7 @@ class DatabaseHelper {
         id          TEXT PRIMARY KEY,
         entry_id    TEXT NOT NULL,
         body        TEXT NOT NULL,
+        image_path  TEXT,
         created_at  INTEGER NOT NULL,
         FOREIGN KEY (entry_id) REFERENCES entries(id) ON DELETE CASCADE
       )

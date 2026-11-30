@@ -1,15 +1,29 @@
 import 'dart:convert';
 
+List<String> _parseImagePaths(String? raw) {
+  if (raw == null || raw.isEmpty) return const [];
+  if (raw.startsWith('[')) {
+    try {
+      return List<String>.from(jsonDecode(raw));
+    } catch (_) {
+      return const [];
+    }
+  }
+  return [raw];
+}
+
 class EntryReply {
   final String id;
   final String entryId;
   final String body;
+  final List<String> imagePaths;
   final DateTime createdAt;
 
   const EntryReply({
     required this.id,
     required this.entryId,
     required this.body,
+    this.imagePaths = const [],
     required this.createdAt,
   });
 
@@ -17,6 +31,7 @@ class EntryReply {
     id: map['id'] as String,
     entryId: map['entry_id'] as String,
     body: map['body'] as String,
+    imagePaths: _parseImagePaths(map['image_path'] as String?),
     createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
   );
 
@@ -24,6 +39,7 @@ class EntryReply {
     'id': id,
     'entry_id': entryId,
     'body': body,
+    'image_path': imagePaths.isEmpty ? null : jsonEncode(imagePaths),
     'created_at': createdAt.millisecondsSinceEpoch,
   };
 }
@@ -34,6 +50,7 @@ class EntryModel {
   final String? moodId;
   final List<String> imagePaths;
   final List<String> tags;
+  final String? quotedEntryId;
   final bool isLiked;
   final bool isRetweeted;
   final bool isSaved;
@@ -48,6 +65,7 @@ class EntryModel {
     this.moodId,
     this.imagePaths = const [],
     this.tags = const [],
+    this.quotedEntryId,
     this.isLiked = false,
     this.isRetweeted = false,
     this.isSaved = false,
@@ -57,26 +75,15 @@ class EntryModel {
     required this.updatedAt,
   });
 
-  static List<String> _parseImages(String? raw) {
-    if (raw == null || raw.isEmpty) return const [];
-    if (raw.startsWith('[')) {
-      try {
-        return List<String>.from(jsonDecode(raw));
-      } catch (_) {
-        return const [];
-      }
-    }
-    return [raw];
-  }
-
   factory EntryModel.fromMap(Map<String, dynamic> map) => EntryModel(
     id: map['id'] as String,
     body: map['body'] as String,
     moodId: map['mood_id'] as String?,
-    imagePaths: _parseImages(map['image_path'] as String?),
+    imagePaths: _parseImagePaths(map['image_path'] as String?),
     tags: map['tags'] != null
         ? List<String>.from(jsonDecode(map['tags'] as String))
         : [],
+    quotedEntryId: map['quoted_entry_id'] as String?,
     isLiked: (map['is_liked'] as int? ?? 0) == 1,
     isRetweeted: (map['is_retweeted'] as int? ?? 0) == 1,
     isSaved: (map['is_saved'] as int? ?? 0) == 1,
@@ -94,6 +101,7 @@ class EntryModel {
     'mood_id': moodId,
     'image_path': imagePaths.isEmpty ? null : jsonEncode(imagePaths),
     'tags': jsonEncode(tags),
+    'quoted_entry_id': quotedEntryId,
     'is_liked': isLiked ? 1 : 0,
     'is_retweeted': isRetweeted ? 1 : 0,
     'is_saved': isSaved ? 1 : 0,
@@ -108,6 +116,7 @@ class EntryModel {
     String? moodId,
     List<String>? imagePaths,
     List<String>? tags,
+    String? quotedEntryId,
     bool? isLiked,
     bool? isRetweeted,
     bool? isSaved,
@@ -120,6 +129,7 @@ class EntryModel {
     moodId: moodId ?? this.moodId,
     imagePaths: imagePaths ?? this.imagePaths,
     tags: tags ?? this.tags,
+    quotedEntryId: quotedEntryId ?? this.quotedEntryId,
     isLiked: isLiked ?? this.isLiked,
     isRetweeted: isRetweeted ?? this.isRetweeted,
     isSaved: isSaved ?? this.isSaved,

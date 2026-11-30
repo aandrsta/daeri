@@ -1,9 +1,11 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../models/models.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import 'fullscreen_image_viewer.dart';
 import 'simple_markdown.dart';
 
 class MoodMeta {
@@ -48,9 +50,12 @@ class TweetCard extends StatelessWidget {
     required this.avatarEmoji,
     this.avatarImagePath = '',
     this.replyCount = 0,
+    this.quotedEntry,
+    this.onTapQuoted,
     this.onTap,
     required this.onReply,
     required this.onRetweet,
+    this.onQuoteEcho,
     required this.onSave,
     this.onDelete,
   });
@@ -61,9 +66,12 @@ class TweetCard extends StatelessWidget {
   final String avatarEmoji;
   final String avatarImagePath;
   final int replyCount;
+  final EntryModel? quotedEntry;
+  final VoidCallback? onTapQuoted;
   final VoidCallback? onTap;
   final VoidCallback onReply;
   final VoidCallback onRetweet;
+  final VoidCallback? onQuoteEcho;
   final VoidCallback onSave;
   final VoidCallback? onDelete;
 
@@ -89,13 +97,13 @@ class TweetCard extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(20),
         splashColor: AppColors.dustyRose.withAlpha(45),
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
           decoration: BoxDecoration(
             color: AppColors.cardBg,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: entry.isRetweeted
                   ? AppColors.sage.withAlpha(180)
@@ -197,7 +205,7 @@ class TweetCard extends StatelessWidget {
                         ),
                     ],
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
 
                   // Content
                   Expanded(
@@ -249,24 +257,31 @@ class TweetCard extends StatelessWidget {
                           ],
                         ),
 
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 5),
                         SimpleMarkdownText(content: entry.body),
 
                         if (validImages.length == 1) ...[
-                          const SizedBox(height: 10),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxHeight: 240),
-                              child: Image.file(
-                                File(validImages.first),
-                                width: double.infinity,
-                                fit: BoxFit.cover,
+                          const SizedBox(height: 8),
+                          GestureDetector(
+                            onTap: () => FullscreenImageViewer.show(
+                              context,
+                              imagePaths: validImages,
+                              initialIndex: 0,
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(maxHeight: 240),
+                                child: Image.file(
+                                  File(validImages.first),
+                                  width: double.infinity,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                             ),
                           ),
                         ] else if (validImages.length > 1) ...[
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 8),
                           SizedBox(
                             height: 185,
                             child: ListView.separated(
@@ -274,22 +289,40 @@ class TweetCard extends StatelessWidget {
                               itemCount: validImages.length,
                               separatorBuilder: (_, _) =>
                                   const SizedBox(width: 8),
-                              itemBuilder: (_, idx) => ClipRRect(
-                                borderRadius: BorderRadius.circular(16),
-                                child: Image.file(
-                                  File(validImages[idx]),
-                                  width: 185,
-                                  height: 185,
-                                  fit: BoxFit.cover,
+                              itemBuilder: (_, idx) => GestureDetector(
+                                onTap: () => FullscreenImageViewer.show(
+                                  context,
+                                  imagePaths: validImages,
+                                  initialIndex: idx,
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: Image.file(
+                                    File(validImages[idx]),
+                                    width: 185,
+                                    height: 185,
+                                    fit: BoxFit.cover,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ],
 
-                        const SizedBox(height: 12),
-                        const Divider(height: 1),
+                        if (entry.quotedEntryId != null) ...[
+                          const SizedBox(height: 8),
+                          QuotedEntryPreview(
+                            quotedEntry: quotedEntry,
+                            displayName: displayName,
+                            nickname: nickname,
+                            avatarImagePath: avatarImagePath,
+                            onTap: onTapQuoted,
+                          ),
+                        ],
+
                         const SizedBox(height: 8),
+                        const Divider(height: 1),
+                        const SizedBox(height: 6),
 
                         // Action Row: Reply, Echo, Save
                         Row(
@@ -308,6 +341,7 @@ class TweetCard extends StatelessWidget {
                               isActive: entry.isRetweeted,
                               activeColor: AppColors.sageDark,
                               onTap: onRetweet,
+                              onLongPress: onQuoteEcho,
                             ),
                             _AnimatedActionChip(
                               icon: entry.isSaved
@@ -333,6 +367,7 @@ class TweetCard extends StatelessWidget {
   }
 }
 
+/// Compact embedded preview of a quoted daet.
 class _AnimatedActionChip extends StatefulWidget {
   const _AnimatedActionChip({
     required this.icon,
@@ -340,6 +375,7 @@ class _AnimatedActionChip extends StatefulWidget {
     required this.isActive,
     required this.activeColor,
     required this.onTap,
+    this.onLongPress,
   });
 
   final IconData icon;
@@ -347,6 +383,7 @@ class _AnimatedActionChip extends StatefulWidget {
   final bool isActive;
   final Color activeColor;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   @override
   State<_AnimatedActionChip> createState() => _AnimatedActionChipState();
@@ -363,10 +400,21 @@ class _AnimatedActionChipState extends State<_AnimatedActionChip> {
     widget.onTap();
   }
 
+  void _handleLongPress() {
+    if (widget.onLongPress == null) return;
+    HapticFeedback.mediumImpact();
+    setState(() => _scale = 0.84);
+    Future.delayed(const Duration(milliseconds: 110), () {
+      if (mounted) setState(() => _scale = 1.0);
+    });
+    widget.onLongPress!();
+  }
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: _handleTap,
+      onLongPress: widget.onLongPress != null ? _handleLongPress : null,
       child: AnimatedScale(
         scale: _scale,
         duration: const Duration(milliseconds: 140),
@@ -401,6 +449,148 @@ class _AnimatedActionChipState extends State<_AnimatedActionChip> {
                       widget.isActive ? FontWeight.w700 : FontWeight.w600,
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact embedded preview of a quoted daet.
+class QuotedEntryPreview extends StatelessWidget {
+  const QuotedEntryPreview({
+    super.key,
+    required this.quotedEntry,
+    required this.displayName,
+    required this.nickname,
+    this.avatarImagePath = '',
+    this.onTap,
+  });
+
+  final EntryModel? quotedEntry;
+  final String displayName;
+  final String nickname;
+  final String avatarImagePath;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (quotedEntry == null) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: AppColors.scaffoldBg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.divider),
+        ),
+        child: Text(
+          'Quoted daet is no longer available.',
+          style: AppTextStyles.caption.copyWith(fontStyle: FontStyle.italic),
+        ),
+      );
+    }
+
+    final entry = quotedEntry!;
+    final hasAvatarFile =
+        avatarImagePath.isNotEmpty && File(avatarImagePath).existsSync();
+    final validImages = entry.imagePaths
+        .where((p) => p.isNotEmpty && File(p).existsSync())
+        .toList();
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: AppColors.scaffoldBg.withAlpha(180),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.divider),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 20,
+                    height: 20,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: [AppColors.dustyRose, AppColors.lavender],
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: hasAvatarFile
+                        ? Image.file(
+                            File(avatarImagePath),
+                            fit: BoxFit.cover,
+                          )
+                        : Center(
+                            child: Text(
+                              (displayName.isEmpty ? 'D' : displayName[0])
+                                  .toUpperCase(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      displayName,
+                      style: AppTextStyles.labelSmall.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      nickname,
+                      style: AppTextStyles.caption.copyWith(
+                        color: AppColors.textHint,
+                        fontSize: 11,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 5),
+              Text(
+                entry.body,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.bodyMedium.copyWith(
+                  fontSize: 13,
+                  color: AppColors.textPrimary,
+                  height: 1.35,
+                ),
+              ),
+              if (validImages.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.file(
+                    File(validImages.first),
+                    height: 90,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

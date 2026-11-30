@@ -1,13 +1,16 @@
 import 'dart:io';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/widgets/simple_markdown.dart';
 import '../../core/widgets/tweet_card.dart';
+import '../../core/widgets/widgets.dart';
 
 class TweetDetailScreen extends StatefulWidget {
   const TweetDetailScreen({super.key, required this.entryId});
@@ -19,7 +22,10 @@ class TweetDetailScreen extends StatefulWidget {
 }
 
 class _TweetDetailScreenState extends State<TweetDetailScreen> {
+  static const _maxReplyPhotos = 4;
   final _replyCtrl = TextEditingController();
+  final List<String> _replyImages = [];
+  bool _showReplyMarkdown = false;
 
   @override
   void dispose() {
@@ -27,11 +33,111 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
     super.dispose();
   }
 
+  Future<void> _pickReplyPhotos() async {
+    final remaining = _maxReplyPhotos - _replyImages.length;
+    if (remaining <= 0) return;
+    final picked = await ImagePicker().pickMultiImage(
+      imageQuality: 85,
+      limit: remaining,
+    );
+    if (picked.isNotEmpty && mounted) {
+      setState(() {
+        for (final file in picked) {
+          if (_replyImages.length < _maxReplyPhotos) {
+            _replyImages.add(file.path);
+          }
+        }
+      });
+    }
+  }
+
+  void _wrapReplySelection(String prefix, String suffix, String placeholder) {
+    final text = _replyCtrl.text;
+    final sel = _replyCtrl.selection;
+    final start = sel.isValid ? sel.start : text.length;
+    final end = sel.isValid ? sel.end : text.length;
+
+    final selected = start != end ? text.substring(start, end) : placeholder;
+    final nextText =
+        text.substring(0, start) +
+        prefix +
+        selected +
+        suffix +
+        text.substring(end);
+
+    _replyCtrl.value = TextEditingValue(
+      text: nextText,
+      selection: TextSelection(
+        baseOffset: start + prefix.length,
+        extentOffset: start + prefix.length + selected.length,
+      ),
+    );
+  }
+
+  void _showReplyOptions() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(
+                  CupertinoIcons.photo_on_rectangle,
+                  color: AppColors.roseDark,
+                ),
+                title: Text(
+                  _replyImages.isEmpty
+                      ? 'Add Photo'
+                      : 'Add Photo (${_replyImages.length}/$_maxReplyPhotos)',
+                ),
+                enabled: _replyImages.length < _maxReplyPhotos,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickReplyPhotos();
+                },
+              ),
+              ListTile(
+                leading: const Icon(
+                  CupertinoIcons.bold,
+                  color: AppColors.lavenderDark,
+                ),
+                title: Text(
+                  _showReplyMarkdown ? 'Hide Markdown' : 'Markdown',
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  setState(() => _showReplyMarkdown = !_showReplyMarkdown);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _sendReply() async {
     final text = _replyCtrl.text.trim();
-    if (text.isEmpty) return;
-    await context.read<JournalProvider>().addReply(widget.entryId, text);
+    if (text.isEmpty && _replyImages.isEmpty) return;
+    await context.read<JournalProvider>().addReply(
+      widget.entryId,
+      text,
+      imagePaths: List<String>.from(_replyImages),
+    );
     _replyCtrl.clear();
+    if (mounted) {
+      setState(() {
+        _replyImages.clear();
+        _showReplyMarkdown = false;
+      });
+    }
   }
 
   @override
@@ -49,6 +155,9 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
 
     final mood = findMoodMeta(entry.moodId);
     final replies = journal.repliesFor(entry.id);
+    final quotedEntry = entry.quotedEntryId != null
+        ? journal.getEntryById(entry.quotedEntryId!)
+        : null;
     final hasAvatarFile = settings.avatarImagePath.isNotEmpty &&
         File(settings.avatarImagePath).existsSync();
     final validImages = entry.imagePaths
@@ -156,15 +265,24 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                         ],
                       ),
                       const SizedBox(height: 14),
-                      SimpleMarkdownText(content: entry.body),
+                      SelectionArea(
+                        child: SimpleMarkdownText(content: entry.body),
+                      ),
                       if (validImages.length == 1) ...[
                         const SizedBox(height: 12),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(18),
-                          child: Image.file(
-                            File(validImages.first),
-                            width: double.infinity,
-                            fit: BoxFit.cover,
+                        GestureDetector(
+                          onTap: () => FullscreenImageViewer.show(
+                            context,
+                            imagePaths: validImages,
+                            initialIndex: 0,
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(18),
+                            child: Image.file(
+                              File(validImages.first),
+                              width: double.infinity,
+                              fit: BoxFit.cover,
+                            ),
                           ),
                         ),
                       ] else if (validImages.length > 1) ...[
@@ -176,16 +294,35 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                             itemCount: validImages.length,
                             separatorBuilder: (_, _) =>
                                 const SizedBox(width: 10),
-                            itemBuilder: (_, idx) => ClipRRect(
-                              borderRadius: BorderRadius.circular(18),
-                              child: Image.file(
-                                File(validImages[idx]),
-                                width: 210,
-                                height: 210,
-                                fit: BoxFit.cover,
+                            itemBuilder: (_, idx) => GestureDetector(
+                              onTap: () => FullscreenImageViewer.show(
+                                context,
+                                imagePaths: validImages,
+                                initialIndex: idx,
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(18),
+                                child: Image.file(
+                                  File(validImages[idx]),
+                                  width: 210,
+                                  height: 210,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                             ),
                           ),
+                        ),
+                      ],
+                      if (entry.quotedEntryId != null) ...[
+                        const SizedBox(height: 12),
+                        QuotedEntryPreview(
+                          quotedEntry: quotedEntry,
+                          displayName: settings.displayName,
+                          nickname: settings.nickname,
+                          avatarImagePath: settings.avatarImagePath,
+                          onTap: quotedEntry != null
+                              ? () => context.push('/tweet/${quotedEntry.id}')
+                              : null,
                         ),
                       ],
                       const SizedBox(height: 14),
@@ -213,6 +350,10 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                             active: entry.isRetweeted,
                             activeColor: AppColors.sageDark,
                             onTap: () => journal.toggleRetweet(entry.id),
+                            onLongPress: () {
+                              HapticFeedback.mediumImpact();
+                              context.push('/compose?quoteId=${entry.id}');
+                            },
                           ),
                           _DetailAction(
                             icon: entry.isSaved
@@ -255,8 +396,11 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                     ),
                   )
                 else
-                  ...replies.map(
-                    (reply) => Container(
+                  ...replies.map((reply) {
+                    final replyImages = reply.imagePaths
+                        .where((p) => p.isNotEmpty && File(p).existsSync())
+                        .toList();
+                    return Container(
                       margin: const EdgeInsets.only(bottom: 10),
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
@@ -328,20 +472,50 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  reply.body,
-                                  style: AppTextStyles.bodyLarge.copyWith(
-                                    fontSize: 14,
+                                if (reply.body.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  SelectionArea(
+                                    child: SimpleMarkdownText(
+                                      content: reply.body,
+                                    ),
                                   ),
-                                ),
+                                ],
+                                if (replyImages.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  SizedBox(
+                                    height: 110,
+                                    child: ListView.separated(
+                                      scrollDirection: Axis.horizontal,
+                                      itemCount: replyImages.length,
+                                      separatorBuilder: (_, _) =>
+                                          const SizedBox(width: 8),
+                                      itemBuilder: (_, idx) => GestureDetector(
+                                        onTap: () => FullscreenImageViewer.show(
+                                          context,
+                                          imagePaths: replyImages,
+                                          initialIndex: idx,
+                                        ),
+                                        child: ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          child: Image.file(
+                                            File(replyImages[idx]),
+                                            width: 110,
+                                            height: 110,
+                                            fit: BoxFit.cover,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ),
+                    );
+                  }),
               ],
             ),
           ),
@@ -349,8 +523,8 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
           // Bottom Reply Input Bar
           Container(
             padding: EdgeInsets.fromLTRB(
-              16,
-              10,
+              12,
+              8,
               12,
               MediaQuery.of(context).padding.bottom + 10,
             ),
@@ -358,30 +532,130 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
               color: AppColors.cardBg,
               border: Border(top: BorderSide(color: AppColors.divider)),
             ),
-            child: Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _replyCtrl,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => _sendReply(),
-                    decoration: const InputDecoration(
-                      hintText: 'Write a reply to your thought...',
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
+                if (_showReplyMarkdown) ...[
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Bold',
+                        icon: const Icon(CupertinoIcons.bold, size: 18),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () =>
+                            _wrapReplySelection('**', '**', 'bold'),
+                      ),
+                      IconButton(
+                        tooltip: 'Italic',
+                        icon: const Icon(CupertinoIcons.italic, size: 18),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () =>
+                            _wrapReplySelection('*', '*', 'italic'),
+                      ),
+                      IconButton(
+                        tooltip: 'Underline',
+                        icon: const Icon(CupertinoIcons.underline, size: 18),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () =>
+                            _wrapReplySelection('__', '__', 'underline'),
+                      ),
+                      IconButton(
+                        tooltip: 'Strikethrough',
+                        icon: const Icon(CupertinoIcons.strikethrough, size: 18),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () =>
+                            _wrapReplySelection('~~', '~~', 'strike'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                ],
+                if (_replyImages.isNotEmpty) ...[
+                  SizedBox(
+                    height: 76,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _replyImages.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (_, idx) => Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.file(
+                              File(_replyImages[idx]),
+                              width: 76,
+                              height: 76,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          Positioned(
+                            top: 4,
+                            right: 4,
+                            child: InkWell(
+                              onTap: () =>
+                                  setState(() => _replyImages.removeAt(idx)),
+                              child: Container(
+                                padding: const EdgeInsets.all(3),
+                                decoration: BoxDecoration(
+                                  color: AppColors.textPrimary.withAlpha(185),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  CupertinoIcons.xmark,
+                                  size: 11,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  onPressed: _sendReply,
-                  style: IconButton.styleFrom(
-                    backgroundColor: AppColors.roseDark,
-                    foregroundColor: Colors.white,
-                  ),
-                  icon: const Icon(CupertinoIcons.paperplane_fill, size: 17),
+                  const SizedBox(height: 8),
+                ],
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    IconButton(
+                      tooltip: 'Add photo or markdown',
+                      onPressed: _showReplyOptions,
+                      icon: const Icon(
+                        Icons.add_circle_outline_rounded,
+                        color: AppColors.textSecondary,
+                        size: 24,
+                      ),
+                    ),
+                    Expanded(
+                      child: TextField(
+                        controller: _replyCtrl,
+                        keyboardType: TextInputType.multiline,
+                        textInputAction: TextInputAction.newline,
+                        minLines: 1,
+                        maxLines: 5,
+                        decoration: const InputDecoration(
+                          hintText: 'Write a reply to your thought...',
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      onPressed: _sendReply,
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.roseDark,
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const Icon(
+                        CupertinoIcons.paperplane_fill,
+                        size: 17,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -399,6 +673,7 @@ class _DetailAction extends StatelessWidget {
     required this.active,
     required this.activeColor,
     required this.onTap,
+    this.onLongPress,
   });
 
   final IconData icon;
@@ -406,11 +681,13 @@ class _DetailAction extends StatelessWidget {
   final bool active;
   final Color activeColor;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       borderRadius: BorderRadius.circular(16),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

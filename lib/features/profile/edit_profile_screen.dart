@@ -73,6 +73,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   late String _birthday;
   late String _zodiac;
+  late String _avatarEmoji;
   late String _photoPath;
   late List<String> _hobbies;
   late List<String> _interests;
@@ -87,6 +88,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _bioCtrl = TextEditingController(text: s.bio);
     _birthday = s.birthday;
     _zodiac = s.zodiac;
+    _avatarEmoji = s.avatarEmoji;
     _photoPath = s.avatarImagePath;
     _hobbies = List<String>.from(s.hobbies);
     _interests = List<String>.from(s.interests);
@@ -107,10 +109,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Future<void> _pickPhoto() async {
     final picked = await ImagePicker().pickImage(
       source: ImageSource.gallery,
-      imageQuality: 85,
+      imageQuality: 92,
     );
-    if (picked != null && mounted) {
-      setState(() => _photoPath = picked.path);
+    if (picked == null || !mounted) return;
+
+    final croppedPath = await ProfilePhotoCropper.crop(context, picked.path);
+    if (croppedPath != null && mounted) {
+      setState(() => _photoPath = croppedPath);
+    }
+  }
+
+  Future<void> _cropExistingPhoto() async {
+    if (_photoPath.isEmpty || !File(_photoPath).existsSync()) return;
+    final croppedPath = await ProfilePhotoCropper.crop(context, _photoPath);
+    if (croppedPath != null && mounted) {
+      setState(() => _photoPath = croppedPath);
     }
   }
 
@@ -160,6 +173,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       nickname: _daetagCtrl.text.trim().isEmpty
           ? '@dini.diary'
           : _daetagCtrl.text.trim(),
+      avatarEmoji: _avatarEmoji,
       avatarImagePath: _photoPath,
       birthday: _birthday,
       zodiac: _zodiac,
@@ -266,18 +280,75 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 ),
                               ),
                             ),
-                            if (hasPhoto)
+                            if (hasPhoto) ...[
+                              TextButton.icon(
+                                onPressed: _cropExistingPhoto,
+                                icon: const Icon(
+                                  CupertinoIcons.crop,
+                                  size: 15,
+                                ),
+                                label: const Text('Crop'),
+                              ),
                               TextButton(
                                 onPressed: () =>
                                     setState(() => _photoPath = ''),
                                 child: const Text('Remove'),
                               ),
+                            ],
                           ],
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Text(
+                        'Profile Emoji',
+                        style: AppTextStyles.labelLarge,
+                      ),
+                      const Spacer(),
+                      InkWell(
+                        onTap: () => EmojiPickerSheet.show(
+                          context,
+                          onEmojiSelected: (emoji) {
+                            setState(() => _avatarEmoji = emoji);
+                            Navigator.of(context).pop();
+                          },
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.dustyRose.withAlpha(65),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppColors.dustyRose),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _avatarEmoji,
+                                style: const TextStyle(fontSize: 20),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Change',
+                                style: AppTextStyles.labelSmall.copyWith(
+                                  color: AppColors.roseDark,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
                   TextField(
                     controller: _nameCtrl,
                     onChanged: (_) => setState(() {}),
