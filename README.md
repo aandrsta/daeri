@@ -8,22 +8,21 @@ think of it as your own tiny corner of the internet, but just for you. :D
 
 ## ✿ Features
 
-Currently, daeri is still in its early stage!
+daeri has grown quite a bit since v1.0.0! here's what you can do right now:
 
-- **Create daets** — write and post your little thoughts.
-- **Personal journaling** — a space for your daily thoughts and random moments.
+- **daets & replies** — write down your thoughts, attach photos (hold to save!), **voice notes**, or a **30s song snippet** (ala ig) to set the mood.
+- **media reviews** — letterboxd wannabe :3 log and rate anime, films, books, and manga.
+- **health hub** — your all-in-one corner for **to-do lists**, a **habit tracker** (for lazy people like me), and a **cycle tracker** with smart local predictions.
+- **virtual plant & streak** — grow and water your own little plant on your profile just by staying consistent!
+- **search & profile** — search through your daets, customize your profile with an emoji picker & photo cropper, and keep everything cozy.
 
-More features are coming soon!
+## ✿ What's a daets?
 
-## ✿ What's a daet?
-
-A **daet** is what we call a post on daeri!
-
-It's basically a tweet, but make it daeri. :p
+a **daets** is what we call a post on daeri! it's basically a tweet, but make it daeri. :p
 
 ## ✿ Built With
 
-A little help from these technologies:
+a little help from these technologies:
 
 - [Flutter](https://flutter.dev/) — UI framework
 - [Dart](https://dart.dev/) — programming language
@@ -31,69 +30,23 @@ A little help from these technologies:
 - [Provider](https://pub.dev/packages/provider) — state management
 - [GoRouter](https://pub.dev/packages/go_router) — navigation
 
-## ✿ Getting Started
-
-Want to run daeri locally? Here's how!
-
-### Prerequisites
-
-Make sure you have installed:
-- Flutter SDK
-- Dart SDK
-- Android Studio or another compatible development environment
-
 ### Installation
 
-1. Clone this repository:
+1. go to [release](https://github.com/aandrsta/daeri/releases) page
+2. search for latest release
+3. download and install. it's okay, there's no viruses or smth lol :D
 
-   ```bash
-   git clone https://github.com/aandrsta/daeri.git
-   ```
+ps. you can also run locally by cloning this repo and build the apks on your own :3
 
-2. Navigate to the project directory:
+## ✿ Project Status & Updates
 
-   ```bash
-   cd daeri
-   ```
+daeri is actively growing (everything stays 100% local & private on your device)! ♡
 
-3. Get the dependencies:
-
-   ```bash
-   flutter pub get
-   ```
-
-4. Run the application:
-
-   ```bash
-   flutter run
-   ```
-
-## ✿ Building APK
-
-To build a release APK:
-
-```bash
-flutter build apk --release
-```
-
-The generated APK will be available at:
-
-```text
-build/app/outputs/flutter-apk/app-release.apk
-```
-
-## ✿ Project Status
-
-daeri is currently at its first release (v1.0.0).
-
-This is just the beginning! More little things are coming. ♡
+- **latest:** health hub is here (`to-do`, `habits` calendar, & smart `cycle` tracker), 30s song attachments with live preview, virtual plant + streak on profile, plus a bunch of ux & nav polish!
+- **earlier:** voice notes, habits tracker, anime/film/book/manga reviews, emoji picker, clickable photos, and search.
 
 ## ✿ A Little Note
 
-Built with love, curiosity, and a little help from my friend (Gemini 4 Hydrogen, to be specific :p).
-
-Thanks for stopping by!
+Built with love, curiosity, and a little help from my friend (Gemini 4 Hydrogen, to be specific :p). Thanks for stopping by!
 
 ---
-
-made with ♡ and a little bit of daeri magic.

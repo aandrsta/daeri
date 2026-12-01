@@ -58,6 +58,10 @@ class EntryModel {
   final DateTime? echoedAt;
   final String? voiceNotePath;
   final int? voiceNoteDurationMs;
+  final String? songTitle;
+  final String? songArtist;
+  final String? songArtworkUrl;
+  final String? songPreviewUrl;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -75,6 +79,10 @@ class EntryModel {
     this.echoedAt,
     this.voiceNotePath,
     this.voiceNoteDurationMs,
+    this.songTitle,
+    this.songArtist,
+    this.songArtworkUrl,
+    this.songPreviewUrl,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -97,6 +105,10 @@ class EntryModel {
         : null,
     voiceNotePath: map['voice_note_path'] as String?,
     voiceNoteDurationMs: map['voice_note_duration_ms'] as int?,
+    songTitle: map['song_title'] as String?,
+    songArtist: map['song_artist'] as String?,
+    songArtworkUrl: map['song_artwork_url'] as String?,
+    songPreviewUrl: map['song_preview_url'] as String?,
     createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
     updatedAt: DateTime.fromMillisecondsSinceEpoch(map['updated_at'] as int),
   );
@@ -115,6 +127,10 @@ class EntryModel {
     'echoed_at': echoedAt?.millisecondsSinceEpoch,
     'voice_note_path': voiceNotePath,
     'voice_note_duration_ms': voiceNoteDurationMs,
+    'song_title': songTitle,
+    'song_artist': songArtist,
+    'song_artwork_url': songArtworkUrl,
+    'song_preview_url': songPreviewUrl,
     'created_at': createdAt.millisecondsSinceEpoch,
     'updated_at': updatedAt.millisecondsSinceEpoch,
   };
@@ -133,6 +149,10 @@ class EntryModel {
     bool clearEchoedAt = false,
     String? voiceNotePath,
     int? voiceNoteDurationMs,
+    String? songTitle,
+    String? songArtist,
+    String? songArtworkUrl,
+    String? songPreviewUrl,
   }) => EntryModel(
     id: id,
     body: body ?? this.body,
@@ -147,6 +167,10 @@ class EntryModel {
     echoedAt: clearEchoedAt ? null : (echoedAt ?? this.echoedAt),
     voiceNotePath: voiceNotePath ?? this.voiceNotePath,
     voiceNoteDurationMs: voiceNoteDurationMs ?? this.voiceNoteDurationMs,
+    songTitle: songTitle ?? this.songTitle,
+    songArtist: songArtist ?? this.songArtist,
+    songArtworkUrl: songArtworkUrl ?? this.songArtworkUrl,
+    songPreviewUrl: songPreviewUrl ?? this.songPreviewUrl,
     createdAt: createdAt,
     updatedAt: DateTime.now(),
   );
@@ -324,5 +348,113 @@ class MediaEntry {
     'finished_at': finishedAt?.toIso8601String().split('T').first,
     'created_at': createdAt.millisecondsSinceEpoch,
     'updated_at': updatedAt.millisecondsSinceEpoch,
+  };
+}
+
+class TodoModel {
+  final String id;
+  final String title;
+  final String? notes;
+  final bool isDone;
+  final int priority; // 0 = normal, 1 = important
+  final String? dueDate; // YYYY-MM-DD
+  final DateTime createdAt;
+  final DateTime? completedAt;
+
+  const TodoModel({
+    required this.id,
+    required this.title,
+    this.notes,
+    this.isDone = false,
+    this.priority = 0,
+    this.dueDate,
+    required this.createdAt,
+    this.completedAt,
+  });
+
+  factory TodoModel.fromMap(Map<String, dynamic> map) => TodoModel(
+    id: map['id'] as String,
+    title: map['title'] as String,
+    notes: map['notes'] as String?,
+    isDone: (map['is_done'] as int? ?? 0) == 1,
+    priority: map['priority'] as int? ?? 0,
+    dueDate: map['due_date'] as String?,
+    createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
+    completedAt: map['completed_at'] != null
+        ? DateTime.fromMillisecondsSinceEpoch(map['completed_at'] as int)
+        : null,
+  );
+
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'title': title,
+    'notes': notes,
+    'is_done': isDone ? 1 : 0,
+    'priority': priority,
+    'due_date': dueDate,
+    'created_at': createdAt.millisecondsSinceEpoch,
+    'completed_at': completedAt?.millisecondsSinceEpoch,
+  };
+
+  TodoModel copyWith({
+    String? title,
+    String? notes,
+    bool? isDone,
+    int? priority,
+    String? dueDate,
+    bool clearDueDate = false,
+    DateTime? completedAt,
+    bool clearCompletedAt = false,
+  }) => TodoModel(
+    id: id,
+    title: title ?? this.title,
+    notes: notes ?? this.notes,
+    isDone: isDone ?? this.isDone,
+    priority: priority ?? this.priority,
+    dueDate: clearDueDate ? null : (dueDate ?? this.dueDate),
+    createdAt: createdAt,
+    completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
+  );
+}
+
+class CycleLog {
+  final String id;
+  final String startDate; // YYYY-MM-DD
+  final String? endDate; // YYYY-MM-DD
+  final String? flow; // light | medium | heavy | spotting
+  final List<String> symptoms;
+  final String? notes;
+  final DateTime createdAt;
+
+  const CycleLog({
+    required this.id,
+    required this.startDate,
+    this.endDate,
+    this.flow,
+    this.symptoms = const [],
+    this.notes,
+    required this.createdAt,
+  });
+
+  factory CycleLog.fromMap(Map<String, dynamic> map) => CycleLog(
+    id: map['id'] as String,
+    startDate: map['start_date'] as String,
+    endDate: map['end_date'] as String?,
+    flow: map['flow'] as String?,
+    symptoms: map['symptoms'] != null
+        ? List<String>.from(jsonDecode(map['symptoms'] as String))
+        : [],
+    notes: map['notes'] as String?,
+    createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
+  );
+
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'start_date': startDate,
+    'end_date': endDate,
+    'flow': flow,
+    'symptoms': jsonEncode(symptoms),
+    'notes': notes,
+    'created_at': createdAt.millisecondsSinceEpoch,
   };
 }

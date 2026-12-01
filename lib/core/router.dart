@@ -6,9 +6,10 @@ import '../features/media/add_media_review_screen.dart';
 import '../features/media/media_screen.dart';
 import '../features/media/media_detail_screen.dart';
 import '../features/compose/compose_screen.dart';
-import '../features/habits/habits_screen.dart';
+import '../features/health/health_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/home/daet_detail_screen.dart';
+import '../features/plant/plant_screen.dart';
 import '../features/profile/edit_profile_screen.dart';
 import '../features/profile/profile_screen.dart';
 
@@ -50,9 +51,9 @@ final GoRouter appRouter = GoRouter(
               const NoTransitionPage(child: HomeScreen()),
         ),
         GoRoute(
-          path: '/habits',
+          path: '/health',
           pageBuilder: (_, state) =>
-              const NoTransitionPage(child: HabitsScreen()),
+              const NoTransitionPage(child: HealthScreen()),
         ),
         GoRoute(
           path: '/media',
@@ -85,6 +86,10 @@ final GoRouter appRouter = GoRouter(
       path: '/profile/edit',
       pageBuilder: (_, state) =>
           _slideFadePage(state, const EditProfileScreen()),
+    ),
+    GoRoute(
+      path: '/plant',
+      pageBuilder: (_, state) => _slideFadePage(state, const PlantScreen()),
     ),
     GoRoute(
       path: '/media/add',
@@ -131,9 +136,9 @@ class _AppShellState extends State<AppShell> {
   static const _tabs = [
     _NavTab(path: '/', icon: CupertinoIcons.house_fill, label: 'home'),
     _NavTab(
-      path: '/habits',
-      icon: CupertinoIcons.checkmark_circle,
-      label: 'habits',
+      path: '/health',
+      icon: CupertinoIcons.heart_fill,
+      label: 'health',
     ),
     _NavTab(path: '/media', icon: CupertinoIcons.film, label: 'media'),
     _NavTab(
@@ -204,7 +209,7 @@ class _AppShellState extends State<AppShell> {
         onPageChanged: (i) => _onSwipe(i, context),
         children: const [
           HomeScreen(key: PageStorageKey('tab_home')),
-          HabitsScreen(key: PageStorageKey('tab_habits')),
+          HealthScreen(key: PageStorageKey('tab_health')),
           AnimeScreen(key: PageStorageKey('tab_media')),
           ProfileScreen(key: PageStorageKey('tab_profile')),
         ],

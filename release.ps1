@@ -144,7 +144,7 @@ if ($ReleaseType -ne "init" -and $newBuild -le $currentBuild) {
 }
 
 $newVersionName = "$newMajor.$newMinor.$newPatch"
-$newFullVersion = "$newVersionName+$newBuild"
+$newFullVersion = "$newVersionName"
 $targetApkName = "daeri-v$newFullVersion.apk"
 $targetApkPath = Join-Path $releasesDir $targetApkName
 

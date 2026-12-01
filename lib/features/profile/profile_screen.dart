@@ -35,6 +35,7 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
+    final plant = context.watch<PlantProvider>();
     final age = _calculateAge(settings.birthday);
     final hasPhoto =
         settings.avatarImagePath.isNotEmpty &&
@@ -216,6 +217,54 @@ class ProfileScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            // ── Virtual Plant & Streak Card ──────────────────────────────
+            DaeriCard(
+              onTap: () => context.push('/plant'),
+              color: AppColors.sage.withAlpha(55),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Row(
+                children: [
+                  Text(
+                    plant.isWilted ? '🥀' : plant.stageEmoji,
+                    style: const TextStyle(fontSize: 34),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'my little plant · ${plant.stageLabel}',
+                          style: AppTextStyles.titleMedium.copyWith(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          plant.wateredToday
+                              ? 'watered today ✓ · ${plant.streak}d streak'
+                              : (plant.isWilted
+                                    ? 'thirsty! tap to water 💧'
+                                    : 'tap to water today · ${plant.streak}d streak 💧'),
+                          style: AppTextStyles.caption.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    CupertinoIcons.chevron_right,
+                    size: 16,
+                    color: AppColors.textHint,
                   ),
                 ],
               ),

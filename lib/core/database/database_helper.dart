@@ -19,7 +19,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 6,
+      version: 7,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -59,6 +59,24 @@ class DatabaseHelper {
         'ALTER TABLE entries ADD COLUMN voice_note_duration_ms INTEGER',
       );
     }
+    if (oldVersion < 7) {
+      await db.execute('ALTER TABLE entries ADD COLUMN song_title TEXT');
+      await db.execute('ALTER TABLE entries ADD COLUMN song_artist TEXT');
+      await db.execute('ALTER TABLE entries ADD COLUMN song_artwork_url TEXT');
+      await db.execute('ALTER TABLE entries ADD COLUMN song_preview_url TEXT');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS todos (
+          id           TEXT PRIMARY KEY,
+          title        TEXT NOT NULL,
+          notes        TEXT,
+          is_done      INTEGER NOT NULL DEFAULT 0,
+          priority     INTEGER NOT NULL DEFAULT 0,
+          due_date     TEXT,
+          created_at   INTEGER NOT NULL,
+          completed_at INTEGER
+        )
+      ''');
+    }
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -78,6 +96,10 @@ class DatabaseHelper {
         echoed_at     INTEGER,
         voice_note_path TEXT,
         voice_note_duration_ms INTEGER,
+        song_title      TEXT,
+        song_artist     TEXT,
+        song_artwork_url TEXT,
+        song_preview_url TEXT,
         created_at    INTEGER NOT NULL,
         updated_at    INTEGER NOT NULL
       )
@@ -170,6 +192,20 @@ class DatabaseHelper {
         finished_at TEXT,
         created_at  INTEGER NOT NULL,
         updated_at  INTEGER NOT NULL
+      )
+    ''');
+
+    // ── To-Dos ────────────────────────────────────────────────────
+    await db.execute('''
+      CREATE TABLE todos (
+        id           TEXT PRIMARY KEY,
+        title        TEXT NOT NULL,
+        notes        TEXT,
+        is_done      INTEGER NOT NULL DEFAULT 0,
+        priority     INTEGER NOT NULL DEFAULT 0,
+        due_date     TEXT,
+        created_at   INTEGER NOT NULL,
+        completed_at INTEGER
       )
     ''');
 

@@ -333,6 +333,16 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                             durationMs: entry.voiceNoteDurationMs,
                           ),
                         ],
+                        if (entry.songTitle != null &&
+                            entry.songTitle!.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          SongAttachmentCard(
+                            title: entry.songTitle!,
+                            artist: entry.songArtist ?? 'unknown artist',
+                            artworkUrl: entry.songArtworkUrl,
+                            previewUrl: entry.songPreviewUrl,
+                          ),
+                        ],
                         if (entry.quotedEntryId != null) ...[
                           const SizedBox(height: 12),
                           QuotedEntryPreview(
@@ -396,7 +406,7 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                   Padding(
                     padding: const EdgeInsets.only(left: 4, bottom: 10),
                     child: Text(
-                      'Replies (${replies.length})',
+                      'replies (${replies.length})',
                       style: AppTextStyles.labelLarge,
                     ),
                   ),
@@ -410,7 +420,7 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                         border: Border.all(color: AppColors.divider),
                       ),
                       child: Text(
-                        'No replies yet — add a follow-up thought below ✨',
+                        'no replies yet — add a follow-up thought below',
                         style: AppTextStyles.caption,
                         textAlign: TextAlign.center,
                       ),

@@ -8,6 +8,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../utils/time_formatter.dart';
 import 'fullscreen_image_viewer.dart';
+import 'song_attachment_card.dart';
 import 'voice_note_player.dart';
 import 'simple_markdown.dart';
 
@@ -335,6 +336,17 @@ class TweetCard extends StatelessWidget {
                           VoiceNotePlayer(
                             filePath: entry.voiceNotePath!,
                             durationMs: entry.voiceNoteDurationMs,
+                          ),
+                        ],
+
+                        if (entry.songTitle != null &&
+                            entry.songTitle!.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          SongAttachmentCard(
+                            title: entry.songTitle!,
+                            artist: entry.songArtist ?? 'unknown artist',
+                            artworkUrl: entry.songArtworkUrl,
+                            previewUrl: entry.songPreviewUrl,
                           ),
                         ],
 

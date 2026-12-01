@@ -14,7 +14,9 @@ import '../../core/widgets/widgets.dart';
 // HabitsScreen
 // ─────────────────────────────────────────────────────────────────────────────
 class HabitsScreen extends StatefulWidget {
-  const HabitsScreen({super.key});
+  const HabitsScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<HabitsScreen> createState() => _HabitsScreenState();
@@ -58,17 +60,20 @@ class _HabitsScreenState extends State<HabitsScreen> {
     final allDone = habits.totalToday > 0 && pct >= 1.0;
 
     return Scaffold(
-      appBar: AppBar(
-        centerTitle: true,
-        title: Text(
-          'daeri',
-          style: AppTextStyles.displayMedium.copyWith(
-            color: AppColors.roseDark,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.5,
-          ),
-        ),
-      ),
+      backgroundColor: widget.embedded ? Colors.transparent : null,
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              centerTitle: true,
+              title: Text(
+                'daeri',
+                style: AppTextStyles.displayMedium.copyWith(
+                  color: AppColors.roseDark,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                ),
+              ),
+            ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
         child: Column(

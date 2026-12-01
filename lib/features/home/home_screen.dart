@@ -89,7 +89,7 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           IconButton(
             onPressed: _toggleSearch,
-            tooltip: _isSearching ? 'Close search' : 'Search daets',
+            tooltip: _isSearching ? 'close search' : 'search daets',
             icon: Icon(
               _isSearching ? CupertinoIcons.xmark : CupertinoIcons.search,
               color: AppColors.textPrimary,

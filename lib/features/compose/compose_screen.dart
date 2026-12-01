@@ -17,6 +17,7 @@ import '../../core/theme/theme.dart';
 import '../../core/widgets/simple_markdown.dart';
 import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
+import 'song_picker_sheet.dart';
 
 class ComposeScreen extends StatefulWidget {
   const ComposeScreen({super.key, this.quotedEntryId});
@@ -49,6 +50,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
   Timer? _recordTimer;
   String? _voiceNotePath;
   int? _voiceNoteDurationMs;
+  SongSelection? _song;
 
   @override
   void initState() {
@@ -207,7 +209,12 @@ class _ComposeScreenState extends State<ComposeScreen> {
     }
     if (!mounted) return;
     final body = _controller.text.trim();
-    if (body.isEmpty && _imagePaths.isEmpty && _voiceNotePath == null) return;
+    if (body.isEmpty &&
+        _imagePaths.isEmpty &&
+        _voiceNotePath == null &&
+        _song == null) {
+      return;
+    }
 
     await context.read<JournalProvider>().addEntry(
       body,
@@ -217,6 +224,10 @@ class _ComposeScreenState extends State<ComposeScreen> {
       quotedEntryId: widget.quotedEntryId,
       voiceNotePath: _voiceNotePath,
       voiceNoteDurationMs: _voiceNoteDurationMs,
+      songTitle: _song?.title,
+      songArtist: _song?.artist,
+      songArtworkUrl: _song?.artworkUrl,
+      songPreviewUrl: _song?.previewUrl,
     );
 
     if (mounted) {
@@ -510,6 +521,17 @@ class _ComposeScreenState extends State<ComposeScreen> {
                     ),
                   ],
 
+                  if (_song != null) ...[
+                    const SizedBox(height: 12),
+                    SongAttachmentCard(
+                      title: _song!.title,
+                      artist: _song!.artist,
+                      artworkUrl: _song!.artworkUrl,
+                      previewUrl: _song!.previewUrl,
+                      onRemove: () => setState(() => _song = null),
+                    ),
+                  ],
+
                   const SizedBox(height: 12),
                   const Divider(height: 1),
                   const SizedBox(height: 8),
@@ -655,22 +677,28 @@ class _ComposeScreenState extends State<ComposeScreen> {
                                 ),
                               ),
                               const SizedBox(width: 6),
-                              // ── Song Placeholder Icon-Only Button ──
+                              // ── Song Icon-Only Button ──
                               Tooltip(
                                 message: 'add song',
                                 child: GestureDetector(
-                                  onTap: () => DaeriToast.show(
-                                    context,
-                                    message: 'add song coming in part 2 🎵',
-                                    type: DaeriToastType.info,
-                                  ),
-                                  child: Container(
+                                  onTap: () async {
+                                    final picked = await SongPickerSheet.show(
+                                      context,
+                                    );
+                                    if (picked != null && mounted) {
+                                      setState(() => _song = picked);
+                                    }
+                                  },
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 180),
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 10,
                                       vertical: 7,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: AppColors.dustyRose.withAlpha(60),
+                                      color: _song != null
+                                          ? AppColors.dustyRose.withAlpha(90)
+                                          : AppColors.dustyRose.withAlpha(60),
                                       borderRadius: BorderRadius.circular(20),
                                       border: Border.all(
                                         color: AppColors.dustyRose,

@@ -1,0 +1,209 @@
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
+
+import '../theme/app_colors.dart';
+import '../theme/app_text_styles.dart';
+
+/// Compact pastel song card used in compose preview, feed cards, and daet detail.
+class SongAttachmentCard extends StatefulWidget {
+  const SongAttachmentCard({
+    super.key,
+    required this.title,
+    required this.artist,
+    this.artworkUrl,
+    this.previewUrl,
+    this.onRemove,
+  });
+
+  final String title;
+  final String artist;
+  final String? artworkUrl;
+  final String? previewUrl;
+  final VoidCallback? onRemove;
+
+  @override
+  State<SongAttachmentCard> createState() => _SongAttachmentCardState();
+}
+
+class _SongAttachmentCardState extends State<SongAttachmentCard> {
+  AudioPlayer? _player;
+  StreamSubscription<PlayerState>? _sub;
+  bool _isPlaying = false;
+  bool _isLoading = false;
+  bool _loaded = false;
+
+  @override
+  void didUpdateWidget(covariant SongAttachmentCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.previewUrl != widget.previewUrl) {
+      _player?.stop();
+      _loaded = false;
+      _isPlaying = false;
+      _isLoading = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _player?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _togglePlay() async {
+    final url = widget.previewUrl;
+    if (url == null || url.isEmpty) return;
+
+    _player ??= AudioPlayer();
+    _sub ??= _player!.playerStateStream.listen((s) {
+      if (!mounted) return;
+      if (s.processingState == ProcessingState.completed) {
+        _player!.seek(Duration.zero);
+        _player!.pause();
+        setState(() {
+          _isPlaying = false;
+          _isLoading = false;
+        });
+      } else {
+        setState(() {
+          _isPlaying = s.playing;
+          _isLoading =
+              s.processingState == ProcessingState.loading ||
+              s.processingState == ProcessingState.buffering;
+        });
+      }
+    });
+
+    try {
+      if (!_loaded) {
+        setState(() => _isLoading = true);
+        await _player!.setUrl(url);
+        _loaded = true;
+      }
+      if (_isPlaying) {
+        await _player!.pause();
+      } else {
+        await _player!.play();
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _isPlaying = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasArtwork =
+        widget.artworkUrl != null && widget.artworkUrl!.isNotEmpty;
+    final hasPreview =
+        widget.previewUrl != null && widget.previewUrl!.isNotEmpty;
+
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.lavender.withAlpha(42),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.lavender.withAlpha(120)),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: hasArtwork
+                ? Image.network(
+                    widget.artworkUrl!,
+                    width: 44,
+                    height: 44,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => _ArtworkPlaceholder(),
+                  )
+                : _ArtworkPlaceholder(),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  widget.title.toLowerCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.labelLarge.copyWith(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  widget.artist.toLowerCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.caption.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (hasPreview)
+            IconButton(
+              onPressed: _togglePlay,
+              icon: _isLoading
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.lavenderDark,
+                      ),
+                    )
+                  : Icon(
+                      _isPlaying
+                          ? CupertinoIcons.pause_circle_fill
+                          : CupertinoIcons.play_circle_fill,
+                      color: AppColors.lavenderDark,
+                      size: 28,
+                    ),
+              visualDensity: VisualDensity.compact,
+            ),
+          if (widget.onRemove != null)
+            IconButton(
+              onPressed: () {
+                _player?.stop();
+                widget.onRemove!();
+              },
+              icon: const Icon(
+                CupertinoIcons.xmark_circle_fill,
+                size: 18,
+                color: AppColors.textHint,
+              ),
+              visualDensity: VisualDensity.compact,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ArtworkPlaceholder extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 44,
+      height: 44,
+      color: AppColors.lavender.withAlpha(90),
+      child: const Icon(
+        CupertinoIcons.music_note_2,
+        color: AppColors.lavenderDark,
+        size: 20,
+      ),
+    );
+  }
+}

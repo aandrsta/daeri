@@ -7,6 +7,10 @@ import 'package:sqflite/sqflite.dart';
 import '../database/database_helper.dart';
 import '../models/models.dart';
 
+export 'cycle_provider.dart';
+export 'plant_provider.dart';
+export 'todo_provider.dart';
+
 import 'package:uuid/uuid.dart';
 
 const _uuid = Uuid();
@@ -72,6 +76,10 @@ class JournalProvider extends ChangeNotifier {
     String? quotedEntryId,
     String? voiceNotePath,
     int? voiceNoteDurationMs,
+    String? songTitle,
+    String? songArtist,
+    String? songArtworkUrl,
+    String? songPreviewUrl,
   }) async {
     final now = DateTime.now();
     final entry = EntryModel(
@@ -83,6 +91,10 @@ class JournalProvider extends ChangeNotifier {
       quotedEntryId: quotedEntryId,
       voiceNotePath: voiceNotePath,
       voiceNoteDurationMs: voiceNoteDurationMs,
+      songTitle: songTitle,
+      songArtist: songArtist,
+      songArtworkUrl: songArtworkUrl,
+      songPreviewUrl: songPreviewUrl,
       createdAt: now,
       updatedAt: now,
     );
