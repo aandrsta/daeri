@@ -19,7 +19,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 5,
+      version: 6,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -53,6 +53,12 @@ class DatabaseHelper {
     if (oldVersion < 5) {
       await db.execute('ALTER TABLE entry_replies ADD COLUMN image_path TEXT');
     }
+    if (oldVersion < 6) {
+      await db.execute('ALTER TABLE entries ADD COLUMN voice_note_path TEXT');
+      await db.execute(
+        'ALTER TABLE entries ADD COLUMN voice_note_duration_ms INTEGER',
+      );
+    }
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -70,6 +76,8 @@ class DatabaseHelper {
         is_saved      INTEGER NOT NULL DEFAULT 0,
         retweet_count INTEGER NOT NULL DEFAULT 0,
         echoed_at     INTEGER,
+        voice_note_path TEXT,
+        voice_note_duration_ms INTEGER,
         created_at    INTEGER NOT NULL,
         updated_at    INTEGER NOT NULL
       )

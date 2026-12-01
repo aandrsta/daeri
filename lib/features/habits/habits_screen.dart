@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/models/models.dart';
@@ -671,29 +672,57 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Habit Mini Calendar Sheet (last 5 weeks)
+// Habit Mini Calendar Sheet (monthly view with month navigation & legend)
 // ─────────────────────────────────────────────────────────────────────────────
-class _HabitCalendarSheet extends StatelessWidget {
+class _HabitCalendarSheet extends StatefulWidget {
   const _HabitCalendarSheet({required this.habit, required this.provider});
   final HabitModel habit;
   final HabitProvider provider;
 
   @override
+  State<_HabitCalendarSheet> createState() => _HabitCalendarSheetState();
+}
+
+class _HabitCalendarSheetState extends State<_HabitCalendarSheet> {
+  late DateTime _focusedMonth;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _focusedMonth = DateTime(now.year, now.month);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final habit = widget.habit;
+    final provider = widget.provider;
     final completedSet = provider.completedDatesFor(habit.id).toSet();
     final color = Color(habit.color);
-    final today = DateTime.now();
-    // Build 35 days grid (5 weeks) ending today
-    final startDay = today.subtract(const Duration(days: 34));
-    final days = List.generate(35, (i) => startDay.add(Duration(days: i)));
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final currentMonth = DateTime(now.year, now.month);
+    final isCurrentMonth =
+        _focusedMonth.year == currentMonth.year &&
+        _focusedMonth.month == currentMonth.month;
+
+    final firstDay = DateTime(_focusedMonth.year, _focusedMonth.month, 1);
+    final daysInMonth = DateTime(
+      _focusedMonth.year,
+      _focusedMonth.month + 1,
+      0,
+    ).day;
+    final leadingEmpty = firstDay.weekday - 1; // Mon=0 .. Sun=6
+    final totalCells = leadingEmpty + daysInMonth;
+
     final cur = provider.currentStreak(habit.id);
     final lng = provider.longestStreak(habit.id);
     final total = completedSet.length;
 
     return DraggableScrollableSheet(
-      initialChildSize: 0.55,
-      minChildSize: 0.4,
-      maxChildSize: 0.85,
+      initialChildSize: 0.62,
+      minChildSize: 0.45,
+      maxChildSize: 0.88,
       expand: false,
       builder: (_, ctrl) => Container(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
@@ -708,7 +737,7 @@ class _HabitCalendarSheet extends StatelessWidget {
               child: Container(
                 width: 40,
                 height: 4,
-                margin: const EdgeInsets.only(bottom: 20),
+                margin: const EdgeInsets.only(bottom: 18),
                 decoration: BoxDecoration(
                   color: AppColors.divider,
                   borderRadius: BorderRadius.circular(2),
@@ -720,7 +749,10 @@ class _HabitCalendarSheet extends StatelessWidget {
                 Text(habit.icon, style: const TextStyle(fontSize: 32)),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(habit.name, style: AppTextStyles.titleMedium),
+                  child: Text(
+                    habit.name.toLowerCase(),
+                    style: AppTextStyles.titleMedium,
+                  ),
                 ),
               ],
             ),
@@ -728,21 +760,58 @@ class _HabitCalendarSheet extends StatelessWidget {
             // Stat row
             Row(
               children: [
-                _StatChip('🔥', 'Streak', '$cur d'),
+                _StatChip('🔥', 'streak', '$cur d'),
                 const SizedBox(width: 10),
-                _StatChip('⭐', 'Best', '$lng d'),
+                _StatChip('⭐', 'best', '$lng d'),
                 const SizedBox(width: 10),
-                _StatChip('✅', 'Total', '$total'),
+                _StatChip('✅', 'total', '$total'),
               ],
             ),
             const SizedBox(height: 20),
-            // Day-of-week headers
+            // Month & Year Header + Navigation
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+              children: [
+                IconButton(
+                  onPressed: () => setState(() {
+                    _focusedMonth = DateTime(
+                      _focusedMonth.year,
+                      _focusedMonth.month - 1,
+                    );
+                  }),
+                  icon: const Icon(CupertinoIcons.chevron_left, size: 18),
+                  color: AppColors.textSecondary,
+                ),
+                Text(
+                  DateFormat('MMMM yyyy').format(_focusedMonth).toLowerCase(),
+                  style: AppTextStyles.titleMedium.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                IconButton(
+                  onPressed: isCurrentMonth
+                      ? null
+                      : () => setState(() {
+                          _focusedMonth = DateTime(
+                            _focusedMonth.year,
+                            _focusedMonth.month + 1,
+                          );
+                        }),
+                  icon: const Icon(CupertinoIcons.chevron_right, size: 18),
+                  color: isCurrentMonth
+                      ? AppColors.divider
+                      : AppColors.textSecondary,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            // Day-of-week headers (lowercase Mon-Sun)
+            Row(
+              children: ['m', 't', 'w', 't', 'f', 's', 's']
                   .map(
-                    (l) => SizedBox(
-                      width: 36,
+                    (l) => Expanded(
                       child: Text(
                         l,
                         textAlign: TextAlign.center,
@@ -755,26 +824,31 @@ class _HabitCalendarSheet extends StatelessWidget {
                   )
                   .toList(),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             // Calendar grid
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: days.length,
+              itemCount: totalCells,
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 7,
                 mainAxisSpacing: 6,
                 crossAxisSpacing: 6,
               ),
               itemBuilder: (_, i) {
-                final d = days[i];
+                if (i < leadingEmpty) {
+                  return const SizedBox.shrink();
+                }
+                final dayNum = i - leadingEmpty + 1;
+                final d = DateTime(
+                  _focusedMonth.year,
+                  _focusedMonth.month,
+                  dayNum,
+                );
                 final key =
                     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
                 final done = completedSet.contains(key);
-                final isToday =
-                    d.year == today.year &&
-                    d.month == today.month &&
-                    d.day == today.day;
+                final isToday = d == today;
                 final isFuture = d.isAfter(today);
                 return Container(
                   decoration: BoxDecoration(
@@ -784,11 +858,16 @@ class _HabitCalendarSheet extends StatelessWidget {
                         ? Colors.transparent
                         : AppColors.scaffoldBg,
                     shape: BoxShape.circle,
-                    border: isToday ? Border.all(color: color, width: 2) : null,
+                    border: isToday
+                        ? Border.all(
+                            color: done ? AppColors.textPrimary : color,
+                            width: 2,
+                          )
+                        : null,
                   ),
                   child: Center(
                     child: Text(
-                      '${d.day}',
+                      '$dayNum',
                       style: AppTextStyles.caption.copyWith(
                         color: done
                             ? Colors.white
@@ -805,9 +884,65 @@ class _HabitCalendarSheet extends StatelessWidget {
                 );
               },
             ),
+            const SizedBox(height: 16),
+            // Legend
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _LegendDot(color: color, label: 'done'),
+                const SizedBox(width: 16),
+                const _LegendDot(color: AppColors.scaffoldBg, label: 'missed'),
+                const SizedBox(width: 16),
+                _LegendDot(
+                  color: Colors.transparent,
+                  borderColor: color,
+                  label: 'today',
+                ),
+              ],
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  const _LegendDot({
+    required this.color,
+    required this.label,
+    this.borderColor,
+  });
+
+  final Color color;
+  final String label;
+  final Color? borderColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: borderColor != null
+                ? Border.all(color: borderColor!, width: 2)
+                : Border.all(color: AppColors.divider),
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: AppTextStyles.caption.copyWith(
+            color: AppColors.textSecondary,
+            fontSize: 11,
+          ),
+        ),
+      ],
     );
   }
 }

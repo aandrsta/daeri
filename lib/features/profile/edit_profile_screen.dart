@@ -141,6 +141,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
+  Future<void> _confirmRemovePhoto() async {
+    final confirmed = await showDaeriConfirmDialog(
+      context,
+      title: 'Remove profile photo?',
+      message: 'Your profile will fall back to your initial avatar.',
+      confirmLabel: 'Remove',
+    );
+    if (confirmed && mounted) {
+      setState(() => _photoPath = '');
+      DaeriToast.show(
+        context,
+        message: 'Photo removed',
+        type: DaeriToastType.info,
+      );
+    }
+  }
+
   Future<void> _pickBirthday() async {
     final initial = DateTime.tryParse(_birthday) ?? DateTime(2002, 5, 14);
     final picked = await showDatePicker(
@@ -198,6 +215,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       musicInterests: _musicInterests,
     );
     if (mounted) {
+      DaeriToast.show(context, message: 'Profile updated ✨');
       context.pop();
     }
   }
@@ -275,9 +293,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ),
                       const SizedBox(width: 14),
                       Expanded(
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             ElevatedButton.icon(
                               onPressed: _pickPhoto,
@@ -286,7 +303,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 size: 16,
                               ),
                               label: Text(
-                                hasPhoto ? 'Change Photo' : 'Upload Photo',
+                                hasPhoto ? 'change photo' : 'upload photo',
                               ),
                               style: ElevatedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
@@ -296,15 +313,63 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               ),
                             ),
                             if (hasPhoto) ...[
-                              TextButton.icon(
-                                onPressed: _cropExistingPhoto,
-                                icon: const Icon(CupertinoIcons.crop, size: 15),
-                                label: const Text('crop'),
-                              ),
-                              TextButton(
-                                onPressed: () =>
-                                    setState(() => _photoPath = ''),
-                                child: const Text('remove'),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: _cropExistingPhoto,
+                                      icon: const Icon(
+                                        CupertinoIcons.crop,
+                                        size: 15,
+                                      ),
+                                      label: const Text('crop'),
+                                      style: OutlinedButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 8,
+                                        ),
+                                        side: BorderSide(
+                                          color: AppColors.error.withAlpha(90),
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: _confirmRemovePhoto,
+                                      icon: const Icon(
+                                        CupertinoIcons.trash,
+                                        size: 15,
+                                        color: AppColors.error,
+                                      ),
+                                      label: const Text(
+                                        'remove',
+                                        style: TextStyle(
+                                          color: AppColors.error,
+                                        ),
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 8,
+                                        ),
+                                        side: BorderSide(
+                                          color: AppColors.error.withAlpha(90),
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ],

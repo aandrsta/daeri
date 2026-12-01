@@ -70,6 +70,8 @@ class JournalProvider extends ChangeNotifier {
     List<String> imagePaths = const [],
     List<String> tags = const [],
     String? quotedEntryId,
+    String? voiceNotePath,
+    int? voiceNoteDurationMs,
   }) async {
     final now = DateTime.now();
     final entry = EntryModel(
@@ -79,6 +81,8 @@ class JournalProvider extends ChangeNotifier {
       imagePaths: imagePaths,
       tags: tags,
       quotedEntryId: quotedEntryId,
+      voiceNotePath: voiceNotePath,
+      voiceNoteDurationMs: voiceNoteDurationMs,
       createdAt: now,
       updatedAt: now,
     );

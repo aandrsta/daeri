@@ -2,12 +2,13 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 
 import '../models/models.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import '../utils/time_formatter.dart';
 import 'fullscreen_image_viewer.dart';
+import 'voice_note_player.dart';
 import 'simple_markdown.dart';
 
 class MoodMeta {
@@ -98,15 +99,6 @@ class TweetCard extends StatelessWidget {
   final VoidCallback? onQuoteEcho;
   final VoidCallback onSave;
   final VoidCallback? onDelete;
-
-  String _formatTime(DateTime dt) {
-    final diff = DateTime.now().difference(dt);
-    if (diff.inMinutes < 1) return 'Just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m';
-    if (diff.inHours < 24) return '${diff.inHours}h';
-    if (diff.inDays < 7) return '${diff.inDays}d';
-    return DateFormat('MMM d').format(dt);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -256,7 +248,7 @@ class TweetCard extends StatelessWidget {
                                     ),
                                   ),
                                   Text(
-                                    '· ${_formatTime(entry.createdAt)}',
+                                    '· ${formatRelativeTime(entry.createdAt)}',
                                     style: AppTextStyles.caption.copyWith(
                                       color: AppColors.textHint,
                                     ),
@@ -334,6 +326,15 @@ class TweetCard extends StatelessWidget {
                                 ),
                               ),
                             ),
+                          ),
+                        ],
+
+                        if (entry.voiceNotePath != null &&
+                            File(entry.voiceNotePath!).existsSync()) ...[
+                          const SizedBox(height: 8),
+                          VoiceNotePlayer(
+                            filePath: entry.voiceNotePath!,
+                            durationMs: entry.voiceNoteDurationMs,
                           ),
                         ],
 

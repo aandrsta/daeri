@@ -171,16 +171,15 @@ class _ProfilePhotoCropperState extends State<ProfilePhotoCropper> {
                     borderRadius: BorderRadius.circular(24),
                     child: RepaintBoundary(
                       key: _repaintKey,
-                      child: Container(
+                      child: SizedBox(
                         width: cropSize,
                         height: cropSize,
-                        color: Colors.black,
                         child: InteractiveViewer(
                           transformationController: _transformCtrl,
                           constrained: false,
-                          minScale: 0.8,
+                          minScale: 1.0,
                           maxScale: 4.5,
-                          boundaryMargin: EdgeInsets.all(cropSize * 0.5),
+                          boundaryMargin: EdgeInsets.zero,
                           child: SizedBox(
                             width: imgW,
                             height: imgH,

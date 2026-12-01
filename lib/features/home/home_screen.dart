@@ -175,74 +175,100 @@ class _HomeScreenState extends State<HomeScreen> {
                             ? '🔍'
                             : (_filter == _FeedFilter.all ? '🌸' : '✨'),
                         title: _searchQuery.isNotEmpty
-                            ? 'No matching daets'
+                            ? 'no matching daets'
                             : (_filter == _FeedFilter.all
-                                  ? 'Your timeline is quiet'
-                                  : 'Nothing here yet'),
+                                  ? 'your timeline is quiet'
+                                  : 'nothing here yet'),
                         subtitle: _searchQuery.isNotEmpty
-                            ? 'Try another keyword, #tag, or mood ✨'
+                            ? 'try another keyword, #tag, or mood ✨'
                             : (_filter == _FeedFilter.all
-                                  ? 'Tap the + button below to write your first daet.'
-                                  : 'Tap Save on any daet to collect it here.'),
+                                  ? 'tap the + button below to write your first daet.'
+                                  : 'tap Save on any daet to collect it here.'),
                       ),
                     ),
                   )
-                : AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
-                    child: ListView.separated(
-                      key: ValueKey(
-                        '${_filter.name}-${_searchQuery.hashCode}-${filtered.length}',
-                      ),
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
-                      itemBuilder: (_, i) {
-                        final entry = filtered[i];
-                        final quotedEntry = entry.quotedEntryId != null
-                            ? journal.getEntryById(entry.quotedEntryId!)
-                            : null;
-                        return TweenAnimationBuilder<double>(
-                          key: ValueKey(entry.id),
-                          tween: Tween(begin: 0.0, end: 1.0),
-                          duration: Duration(
-                            milliseconds: (240 + (i * 35)).clamp(240, 450),
-                          ),
-                          curve: Curves.easeOutCubic,
-                          builder: (_, val, child) => Opacity(
-                            opacity: val,
-                            child: Transform.translate(
-                              offset: Offset(0, (1 - val) * 12),
-                              child: child,
+                : RefreshIndicator(
+                    color: AppColors.dustyRose,
+                    backgroundColor: AppColors.cardBg,
+                    onRefresh: () async {
+                      await journal.loadEntries();
+                      if (mounted) setState(() {});
+                    },
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      child: ListView.separated(
+                        key: ValueKey(
+                          '${_filter.name}-${_searchQuery.hashCode}-${filtered.length}',
+                        ),
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (_, i) {
+                          final entry = filtered[i];
+                          final quotedEntry = entry.quotedEntryId != null
+                              ? journal.getEntryById(entry.quotedEntryId!)
+                              : null;
+                          return TweenAnimationBuilder<double>(
+                            key: ValueKey(entry.id),
+                            tween: Tween(begin: 0.0, end: 1.0),
+                            duration: Duration(
+                              milliseconds: (240 + (i * 35)).clamp(240, 450),
                             ),
-                          ),
-                          child: TweetCard(
-                            entry: entry,
-                            displayName: settings.displayName,
-                            nickname: settings.nickname,
-                            avatarEmoji: settings.avatarEmoji,
-                            avatarImagePath: settings.avatarImagePath,
-                            replyCount: journal.replyCountFor(entry.id),
-                            quotedEntry: quotedEntry,
-                            onTapQuoted: quotedEntry != null
-                                ? () => context.push('/tweet/${quotedEntry.id}')
-                                : null,
-                            onTap: () => context.push('/tweet/${entry.id}'),
-                            onReply: () => context.push('/tweet/${entry.id}'),
-                            onRetweet: () => journal.toggleRetweet(entry.id),
-                            onQuoteEcho: () =>
-                                context.push('/compose?quoteId=${entry.id}'),
-                            onSave: () => journal.toggleSave(entry.id),
-                            onDelete: () => journal.deleteEntry(entry.id),
-                            onHashtagTap: (tag) {
-                              setState(() {
-                                _isSearching = true;
-                                _searchCtrl.text = tag;
-                                _searchQuery = tag;
-                              });
-                            },
-                          ),
-                        );
-                      },
+                            curve: Curves.easeOutCubic,
+                            builder: (_, val, child) => Opacity(
+                              opacity: val,
+                              child: Transform.translate(
+                                offset: Offset(0, (1 - val) * 12),
+                                child: child,
+                              ),
+                            ),
+                            child: TweetCard(
+                              entry: entry,
+                              displayName: settings.displayName,
+                              nickname: settings.nickname,
+                              avatarEmoji: settings.avatarEmoji,
+                              avatarImagePath: settings.avatarImagePath,
+                              replyCount: journal.replyCountFor(entry.id),
+                              quotedEntry: quotedEntry,
+                              onTapQuoted: quotedEntry != null
+                                  ? () =>
+                                        context.push('/tweet/${quotedEntry.id}')
+                                  : null,
+                              onTap: () => context.push('/tweet/${entry.id}'),
+                              onReply: () => context.push('/tweet/${entry.id}'),
+                              onRetweet: () => journal.toggleRetweet(entry.id),
+                              onQuoteEcho: () =>
+                                  context.push('/compose?quoteId=${entry.id}'),
+                              onSave: () => journal.toggleSave(entry.id),
+                              onDelete: () async {
+                                final confirmed = await showDaeriConfirmDialog(
+                                  context,
+                                  title: 'delete this daets?',
+                                  message: 'this daets and its replies will be permanently removed.',
+                                );
+                                if (confirmed && context.mounted) {
+                                  await journal.deleteEntry(entry.id);
+                                  if (context.mounted) {
+                                    DaeriToast.show(
+                                      context,
+                                      message: 'daets deleted',
+                                      type: DaeriToastType.info,
+                                    );
+                                  }
+                                }
+                              },
+                              onHashtagTap: (tag) {
+                                setState(() {
+                                  _isSearching = true;
+                                  _searchCtrl.text = tag;
+                                  _searchQuery = tag;
+                                });
+                              },
+                            ),
+                          );
+                        },
+                      ),
                     ),
                   ),
           ),

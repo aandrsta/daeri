@@ -7,6 +7,7 @@ class AppColors {
   // ── Primary palette ────────────────────────────────────────────
   static const Color dustyRose    = Color(0xFFF2C4CE);
   static const Color roseDark     = Color(0xFFD98FA0);
+  static const Color error        = Color(0xFFD96B78);
   static const Color lavender     = Color(0xFFC9B8E8);
   static const Color lavenderDark = Color(0xFF9B85CC);
   static const Color cream        = Color(0xFFFAF3E0);

@@ -56,6 +56,8 @@ class EntryModel {
   final bool isSaved;
   final int retweetCount;
   final DateTime? echoedAt;
+  final String? voiceNotePath;
+  final int? voiceNoteDurationMs;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -71,6 +73,8 @@ class EntryModel {
     this.isSaved = false,
     this.retweetCount = 0,
     this.echoedAt,
+    this.voiceNotePath,
+    this.voiceNoteDurationMs,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -91,6 +95,8 @@ class EntryModel {
     echoedAt: map['echoed_at'] != null
         ? DateTime.fromMillisecondsSinceEpoch(map['echoed_at'] as int)
         : null,
+    voiceNotePath: map['voice_note_path'] as String?,
+    voiceNoteDurationMs: map['voice_note_duration_ms'] as int?,
     createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
     updatedAt: DateTime.fromMillisecondsSinceEpoch(map['updated_at'] as int),
   );
@@ -107,6 +113,8 @@ class EntryModel {
     'is_saved': isSaved ? 1 : 0,
     'retweet_count': retweetCount,
     'echoed_at': echoedAt?.millisecondsSinceEpoch,
+    'voice_note_path': voiceNotePath,
+    'voice_note_duration_ms': voiceNoteDurationMs,
     'created_at': createdAt.millisecondsSinceEpoch,
     'updated_at': updatedAt.millisecondsSinceEpoch,
   };
@@ -123,6 +131,8 @@ class EntryModel {
     int? retweetCount,
     DateTime? echoedAt,
     bool clearEchoedAt = false,
+    String? voiceNotePath,
+    int? voiceNoteDurationMs,
   }) => EntryModel(
     id: id,
     body: body ?? this.body,
@@ -135,6 +145,8 @@ class EntryModel {
     isSaved: isSaved ?? this.isSaved,
     retweetCount: retweetCount ?? this.retweetCount,
     echoedAt: clearEchoedAt ? null : (echoedAt ?? this.echoedAt),
+    voiceNotePath: voiceNotePath ?? this.voiceNotePath,
+    voiceNoteDurationMs: voiceNoteDurationMs ?? this.voiceNoteDurationMs,
     createdAt: createdAt,
     updatedAt: DateTime.now(),
   );

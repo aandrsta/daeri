@@ -234,26 +234,11 @@ class _AddMediaReviewScreenState extends State<AddMediaReviewScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        centerTitle: true,
-        title: Text(
-          'write a review',
-          style: AppTextStyles.titleMedium.copyWith(
-            color: AppColors.roseDark,
-            fontWeight: FontWeight.w800,
-          ),
+        leading: IconButton(
+          icon: const Icon(CupertinoIcons.back),
+          onPressed: () => context.pop(),
         ),
-        actions: [
-          TextButton(
-            onPressed: canSave ? _save : null,
-            child: Text(
-              'save',
-              style: AppTextStyles.labelLarge.copyWith(
-                color: canSave ? AppColors.roseDark : AppColors.textHint,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ],
+        title: const Text('review'),
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(

@@ -2,6 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:gal/gal.dart';
+
+import 'daeri_toast.dart';
 
 /// Fullscreen image viewer with swipe-between-images and pinch-to-zoom.
 class FullscreenImageViewer extends StatefulWidget {
@@ -42,6 +46,30 @@ class _FullscreenImageViewerState extends State<FullscreenImageViewer> {
   late final PageController _pageController;
   late int _currentIndex;
   bool _showOverlay = true;
+  bool _isSaving = false;
+
+  Future<void> _saveCurrentImage() async {
+    if (_isSaving) return;
+    _isSaving = true;
+    await HapticFeedback.mediumImpact();
+    try {
+      final path = widget.imagePaths[_currentIndex];
+      await Gal.putImage(path, album: 'Daeri');
+      if (mounted) {
+        DaeriToast.show(context, message: 'Photo saved to gallery 🌸');
+      }
+    } catch (_) {
+      if (mounted) {
+        DaeriToast.show(
+          context,
+          message: 'Could not save photo to gallery',
+          type: DaeriToastType.error,
+        );
+      }
+    } finally {
+      _isSaving = false;
+    }
+  }
 
   @override
   void initState() {
@@ -71,6 +99,7 @@ class _FullscreenImageViewerState extends State<FullscreenImageViewer> {
             onPageChanged: (idx) => setState(() => _currentIndex = idx),
             itemBuilder: (_, idx) => GestureDetector(
               onTap: () => setState(() => _showOverlay = !_showOverlay),
+              onLongPress: _saveCurrentImage,
               child: Center(
                 child: InteractiveViewer(
                   minScale: 0.8,

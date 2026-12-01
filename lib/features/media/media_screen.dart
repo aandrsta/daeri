@@ -50,7 +50,7 @@ class _AnimeScreenState extends State<AnimeScreen>
       appBar: AppBar(
         centerTitle: true,
         title: Text(
-          'media',
+          'daeri',
           style: AppTextStyles.displayMedium.copyWith(
             color: AppColors.roseDark,
             fontWeight: FontWeight.w800,
@@ -125,7 +125,7 @@ class _AnimeScreenState extends State<AnimeScreen>
               child: Row(
                 children: [
                   _MediaFilterTab(
-                    label: 'screens',
+                    label: 'watchs',
                     selected: _tab.index == 0,
                     onTap: () => _tab.animateTo(0),
                   ),
@@ -138,35 +138,39 @@ class _AnimeScreenState extends State<AnimeScreen>
               ),
             ),
           ),
-          // TabBarView
+          // Content (AnimatedSwitcher without horizontal swipe so AppShell swipe works)
           Expanded(
-            child: TabBarView(
-              controller: _tab,
-              children: [0, 1].map((tabIdx) {
-                final types = tabIdx == 0
-                    ? ['anime', 'film']
-                    : ['manga', 'book'];
-                final items = allItems.where((m) {
-                  if (!types.contains(m.type)) return false;
-                  if (_searchQuery.isNotEmpty) {
-                    final q = _searchQuery.toLowerCase();
-                    return m.title.toLowerCase().contains(q) ||
-                        (m.review ?? '').toLowerCase().contains(q);
-                  }
-                  return true;
-                }).toList();
-                return _MediaGrid(
-                  items: items,
-                  searchQuery: _searchQuery,
-                  isScreens: tabIdx == 0,
-                  onAddReview: () => _openAddReview(
-                    context,
-                    tabIdx == 0,
-                    initialQuery: _searchQuery,
-                  ),
-                  onTap: (e) => _openDetailSheet(context, e),
-                );
-              }).toList(),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: Builder(
+                key: ValueKey(_tab.index),
+                builder: (_) {
+                  final tabIdx = _tab.index;
+                  final types = tabIdx == 0
+                      ? ['anime', 'film']
+                      : ['manga', 'book'];
+                  final items = allItems.where((m) {
+                    if (!types.contains(m.type)) return false;
+                    if (_searchQuery.isNotEmpty) {
+                      final q = _searchQuery.toLowerCase();
+                      return m.title.toLowerCase().contains(q) ||
+                          (m.review ?? '').toLowerCase().contains(q);
+                    }
+                    return true;
+                  }).toList();
+                  return _MediaGrid(
+                    items: items,
+                    searchQuery: _searchQuery,
+                    isScreens: tabIdx == 0,
+                    onAddReview: () => _openAddReview(
+                      context,
+                      tabIdx == 0,
+                      initialQuery: _searchQuery,
+                    ),
+                    onTap: (e) => _openDetailSheet(context, e),
+                  );
+                },
+              ),
             ),
           ),
         ],

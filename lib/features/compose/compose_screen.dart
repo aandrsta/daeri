@@ -1,11 +1,16 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:gal/gal.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:record/record.dart';
 
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
@@ -25,11 +30,11 @@ class ComposeScreen extends StatefulWidget {
 class _ComposeScreenState extends State<ComposeScreen> {
   static const _maxPhotos = 4;
   static const _prompts = [
-    "How's your feeling today? 🌸",
-    "What's been on your mind lately?",
-    "Any little win you want to remember? ✨",
-    "Pour your thoughts here, safely 🫶",
-    "What made you smile or sigh today?",
+    "how's your feeling today?",
+    "what's been on your mind lately?",
+    "any little win you want to remember?",
+    "pour your thoughts here, safely",
+    "what made you smile or sigh today?",
   ];
 
   final _controller = TextEditingController();
@@ -37,6 +42,13 @@ class _ComposeScreenState extends State<ComposeScreen> {
   String? _selectedMoodId;
   final List<String> _imagePaths = [];
   bool _isPreview = false;
+
+  final AudioRecorder _recorder = AudioRecorder();
+  bool _isRecording = false;
+  int _recordSeconds = 0;
+  Timer? _recordTimer;
+  String? _voiceNotePath;
+  int? _voiceNoteDurationMs;
 
   @override
   void initState() {
@@ -46,8 +58,75 @@ class _ComposeScreenState extends State<ComposeScreen> {
 
   @override
   void dispose() {
+    _recordTimer?.cancel();
+    _recorder.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_isRecording) {
+      await _stopRecording();
+    } else {
+      await _startRecording();
+    }
+  }
+
+  Future<void> _startRecording() async {
+    final hasPerm = await _recorder.hasPermission();
+    if (!hasPerm) {
+      if (mounted) {
+        DaeriToast.show(
+          context,
+          message: 'Microphone permission is required for voice notes',
+          type: DaeriToastType.error,
+        );
+      }
+      return;
+    }
+    final docsDir = await getApplicationDocumentsDirectory();
+    final outPath = p.join(
+      docsDir.path,
+      'vn_${DateTime.now().millisecondsSinceEpoch}.m4a',
+    );
+    await _recorder.start(
+      const RecordConfig(encoder: AudioEncoder.aacLc),
+      path: outPath,
+    );
+    _recordTimer?.cancel();
+    setState(() {
+      _isRecording = true;
+      _recordSeconds = 0;
+    });
+    _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() => _recordSeconds++);
+    });
+  }
+
+  Future<void> _stopRecording({bool cancel = false}) async {
+    _recordTimer?.cancel();
+    final path = await _recorder.stop();
+    if (!mounted) return;
+    if (cancel) {
+      if (path != null && File(path).existsSync()) {
+        try {
+          File(path).deleteSync();
+        } catch (_) {}
+      }
+      setState(() {
+        _isRecording = false;
+        _recordSeconds = 0;
+      });
+      return;
+    }
+    setState(() {
+      _isRecording = false;
+      if (path != null && File(path).existsSync()) {
+        _voiceNotePath = path;
+        _voiceNoteDurationMs = (_recordSeconds.clamp(1, 3600)) * 1000;
+      }
+    });
   }
 
   Future<void> _takePhoto() async {
@@ -63,6 +142,12 @@ class _ComposeScreenState extends State<ComposeScreen> {
           _imagePaths.add(picked.path);
         }
       });
+      // Auto-save camera photo to user's device gallery
+      try {
+        await Gal.putImage(picked.path, album: 'Daeri');
+      } catch (_) {
+        // Ignore gallery permission errors silently so composing isn't blocked
+      }
     }
   }
 
@@ -117,8 +202,12 @@ class _ComposeScreenState extends State<ComposeScreen> {
   }
 
   Future<void> _submit() async {
+    if (_isRecording) {
+      await _stopRecording();
+    }
+    if (!mounted) return;
     final body = _controller.text.trim();
-    if (body.isEmpty) return;
+    if (body.isEmpty && _imagePaths.isEmpty && _voiceNotePath == null) return;
 
     await context.read<JournalProvider>().addEntry(
       body,
@@ -126,9 +215,12 @@ class _ComposeScreenState extends State<ComposeScreen> {
       imagePaths: List<String>.from(_imagePaths),
       tags: _extractTags(body),
       quotedEntryId: widget.quotedEntryId,
+      voiceNotePath: _voiceNotePath,
+      voiceNoteDurationMs: _voiceNoteDurationMs,
     );
 
     if (mounted) {
+      DaeriToast.show(context, message: 'Daet posted 🌸');
       context.pop();
     }
   }
@@ -150,7 +242,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
           icon: const Icon(CupertinoIcons.back),
           onPressed: () => context.pop(),
         ),
-        title: Text(widget.quotedEntryId != null ? 'Quote Echo' : 'New Daet'),
+        title: Text(widget.quotedEntryId != null ? 'quote echo' : 'new daet'),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
@@ -349,104 +441,260 @@ class _ComposeScreenState extends State<ComposeScreen> {
                     ),
                   ],
 
+                  if (_isRecording) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.error.withAlpha(20),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: AppColors.error.withAlpha(90),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 10,
+                            height: 10,
+                            decoration: const BoxDecoration(
+                              color: AppColors.error,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            'recording · ${_recordSeconds ~/ 60}:${(_recordSeconds % 60).toString().padLeft(2, '0')}',
+                            style: AppTextStyles.labelLarge.copyWith(
+                              color: AppColors.error,
+                            ),
+                          ),
+                          const Spacer(),
+                          TextButton(
+                            onPressed: () => _stopRecording(cancel: true),
+                            child: const Text(
+                              'cancel',
+                              style: TextStyle(color: AppColors.textSecondary),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          ElevatedButton(
+                            onPressed: () => _stopRecording(),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.dustyRose,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 6,
+                              ),
+                              shape: const StadiumBorder(),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: const Text('attach'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else if (_voiceNotePath != null) ...[
+                    const SizedBox(height: 12),
+                    VoiceNotePlayer(
+                      filePath: _voiceNotePath!,
+                      durationMs: _voiceNoteDurationMs,
+                      onRemove: () => setState(() {
+                        _voiceNotePath = null;
+                        _voiceNoteDurationMs = null;
+                      }),
+                    ),
+                  ],
+
                   const SizedBox(height: 12),
                   const Divider(height: 1),
                   const SizedBox(height: 8),
 
-                  // Camera, Add Photo & Markdown Toolbar Row
+                  // Single Compact Row: Media Attach + Markdown Toolbar
                   Row(
                     children: [
-                      // ── Camera Pill Button ─────────────────────────
-                      Tooltip(
-                        message: 'Take photo',
-                        child: GestureDetector(
-                          onTap: _imagePaths.length < _maxPhotos
-                              ? _takePhoto
-                              : null,
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 11,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _imagePaths.length < _maxPhotos
-                                  ? AppColors.dustyRose.withAlpha(60)
-                                  : AppColors.scaffoldBg,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: _imagePaths.length < _maxPhotos
-                                    ? AppColors.dustyRose
-                                    : AppColors.divider,
-                              ),
-                            ),
-                            child: Icon(
-                              CupertinoIcons.camera,
-                              size: 16,
-                              color: _imagePaths.length < _maxPhotos
-                                  ? AppColors.roseDark
-                                  : AppColors.textHint,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      // ── Pill Photo Button ──────────────────────────
-                      GestureDetector(
-                        onTap: _imagePaths.length < _maxPhotos ? _pickPhotos : null,
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _imagePaths.length < _maxPhotos
-                                ? AppColors.dustyRose.withAlpha(60)
-                                : AppColors.scaffoldBg,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: _imagePaths.length < _maxPhotos
-                                  ? AppColors.dustyRose
-                                  : AppColors.divider,
-                            ),
-                          ),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
                           child: Row(
-                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                CupertinoIcons.photo_on_rectangle,
-                                size: 16,
-                                color: _imagePaths.length < _maxPhotos
-                                    ? AppColors.roseDark
-                                    : AppColors.textHint,
+                              // ── Camera Pill Button ─────────────────
+                              Tooltip(
+                                message: 'take photo',
+                                child: GestureDetector(
+                                  onTap: _imagePaths.length < _maxPhotos
+                                      ? _takePhoto
+                                      : null,
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 180),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _imagePaths.length < _maxPhotos
+                                          ? AppColors.dustyRose.withAlpha(60)
+                                          : AppColors.scaffoldBg,
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: _imagePaths.length < _maxPhotos
+                                            ? AppColors.dustyRose
+                                            : AppColors.divider,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      CupertinoIcons.camera,
+                                      size: 16,
+                                      color: _imagePaths.length < _maxPhotos
+                                          ? AppColors.roseDark
+                                          : AppColors.textHint,
+                                    ),
+                                  ),
+                                ),
                               ),
                               const SizedBox(width: 6),
-                              Text(
-                                _imagePaths.isEmpty
-                                    ? 'Photo'
-                                    : '${_imagePaths.length}/4',
-                                style: AppTextStyles.labelSmall.copyWith(
-                                  color: _imagePaths.length < _maxPhotos
-                                      ? AppColors.roseDark
-                                      : AppColors.textHint,
-                                  fontWeight: FontWeight.w700,
+                              // ── Pill Photo Button ──────────────────
+                              Tooltip(
+                                message: 'add photo',
+                                child: GestureDetector(
+                                  onTap: _imagePaths.length < _maxPhotos
+                                      ? _pickPhotos
+                                      : null,
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 180),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _imagePaths.length < _maxPhotos
+                                          ? AppColors.dustyRose.withAlpha(60)
+                                          : AppColors.scaffoldBg,
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: _imagePaths.length < _maxPhotos
+                                            ? AppColors.dustyRose
+                                            : AppColors.divider,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          CupertinoIcons.photo_on_rectangle,
+                                          size: 16,
+                                          color: _imagePaths.length < _maxPhotos
+                                              ? AppColors.roseDark
+                                              : AppColors.textHint,
+                                        ),
+                                        if (_imagePaths.isNotEmpty) ...[
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            '${_imagePaths.length}/4',
+                                            style: AppTextStyles.labelSmall
+                                                .copyWith(
+                                                  color:
+                                                      _imagePaths.length <
+                                                          _maxPhotos
+                                                      ? AppColors.roseDark
+                                                      : AppColors.textHint,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              // ── Voice Note Icon-Only Button ────────
+                              Tooltip(
+                                message: _isRecording
+                                    ? 'stop recording'
+                                    : 'record voice note',
+                                child: GestureDetector(
+                                  onTap: _toggleRecording,
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 180),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _isRecording
+                                          ? AppColors.error.withAlpha(35)
+                                          : (_voiceNotePath != null
+                                                ? AppColors.dustyRose.withAlpha(
+                                                    90,
+                                                  )
+                                                : AppColors.dustyRose.withAlpha(
+                                                    60,
+                                                  )),
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: _isRecording
+                                            ? AppColors.error
+                                            : AppColors.dustyRose,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      _isRecording
+                                          ? CupertinoIcons.stop_fill
+                                          : CupertinoIcons.mic,
+                                      size: 16,
+                                      color: _isRecording
+                                          ? AppColors.error
+                                          : AppColors.roseDark,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              // ── Song Placeholder Icon-Only Button ──
+                              Tooltip(
+                                message: 'add song',
+                                child: GestureDetector(
+                                  onTap: () => DaeriToast.show(
+                                    context,
+                                    message: 'add song coming in part 2 🎵',
+                                    type: DaeriToastType.info,
+                                  ),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.dustyRose.withAlpha(60),
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: AppColors.dustyRose,
+                                      ),
+                                    ),
+                                    child: const Icon(
+                                      CupertinoIcons.music_note_2,
+                                      size: 16,
+                                      color: AppColors.roseDark,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
                       ),
-                      const Spacer(),
-                      if (!_isPreview)
+                      if (!_isPreview) ...[
+                        const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 2,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 5),
                           decoration: BoxDecoration(
                             color: AppColors.scaffoldBg,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(20),
                             border: Border.all(color: AppColors.divider),
                           ),
                           child: Row(
@@ -460,8 +708,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                               _ToolbarButton(
                                 icon: CupertinoIcons.italic,
                                 tooltip: 'italic (*text*)',
-                                onTap: () =>
-                                    _wrapSelection('*', '*', 'italic'),
+                                onTap: () => _wrapSelection('*', '*', 'italic'),
                               ),
                               _ToolbarButton(
                                 icon: CupertinoIcons.underline,
@@ -478,6 +725,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                             ],
                           ),
                         ),
+                      ],
                     ],
                   ),
                 ],
@@ -540,13 +788,15 @@ class _ToolbarButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      onPressed: onTap,
-      tooltip: tooltip,
-      icon: Icon(icon, size: 19, color: AppColors.textSecondary),
-      visualDensity: VisualDensity.compact,
-      style: IconButton.styleFrom(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+          child: Icon(icon, size: 15, color: AppColors.textSecondary),
+        ),
       ),
     );
   }
