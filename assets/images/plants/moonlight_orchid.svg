@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <!-- Mystical moonlight halo -->
+  <circle cx="80" cy="46" r="34" fill="#EAE0FA" opacity="0.65"/>
+  <circle cx="80" cy="46" r="24" fill="#F6EEFF" opacity="0.8"/>
+  <ellipse cx="80" cy="144" rx="38" ry="7" fill="#DFD4F0" opacity="0.8"/>
+  <ellipse cx="80" cy="96" rx="34" ry="8" fill="#7D6485"/>
+  <!-- Graceful arching orchid stem -->
+  <path d="M80 94 Q72 68 82 44" stroke="#6B9E7E" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <path d="M78 84 C60 74, 46 82, 54 92 C62 98, 72 90, 78 84 Z" fill="#9FD1BA" stroke="#5A8C75" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M82 82 C100 72, 114 80, 106 90 C98 96, 88 88, 82 82 Z" fill="#B2DFCB" stroke="#5A8C75" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Moonlight Orchid -->
+  <g transform="translate(80, 42)">
+    <!-- Dorsal & lateral sepals -->
+    <ellipse cx="0" cy="-16" rx="8" ry="15" fill="#E5D4FF" stroke="#9B7FD1" stroke-width="1.7"/>
+    <ellipse cx="-16" cy="-5" rx="14" ry="8" transform="rotate(-18 -16 -5)" fill="#D8C2FA" stroke="#9B7FD1" stroke-width="1.7"/>
+    <ellipse cx="16" cy="-5" rx="14" ry="8" transform="rotate(18 16 -5)" fill="#D8C2FA" stroke="#9B7FD1" stroke-width="1.7"/>
+    <!-- Lower petals -->
+    <ellipse cx="-11" cy="12" rx="11" ry="7" transform="rotate(28 -11 12)" fill="#EFE5FF" stroke="#9B7FD1" stroke-width="1.7"/>
+    <ellipse cx="11" cy="12" rx="11" ry="7" transform="rotate(-28 11 12)" fill="#EFE5FF" stroke="#9B7FD1" stroke-width="1.7"/>
+    <!-- Orchid lip (glowing lavender-gold) -->
+    <path d="M0 -2 C-8 0, -10 14, 0 16 C10 14, 8 0, 0 -2 Z" fill="#C9A2FF" stroke="#7E5BBF" stroke-width="1.7"/>
+    <circle cx="0" cy="4" r="4" fill="#FFE8A3"/>
+  </g>
+  <!-- Crescent moon & stars -->
+  <path d="M40 20 C34 22, 34 32, 41 33 C37 30, 37 23, 40 20 Z" fill="#FFD97D"/>
+  <path d="M118 18 L120 23 L125 25 L120 27 L118 32 L116 27 L111 25 L116 23 Z" fill="#FFE5A0"/>
+  <circle cx="52" cy="18" r="2" fill="#C9B8E8"/>
+  <circle cx="110" cy="44" r="1.8" fill="#FFE5A0"/>
+  <!-- Cute Moonlight Pot -->
+  <path d="M46 96 L114 96 L104 139 C103 142, 99 144, 95 144 L65 144 C61 144, 57 142, 56 139 Z" fill="#D4C2F2" stroke="#8C71C7" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="41" y="88" width="78" height="12" rx="6" fill="#E6DAFA" stroke="#8C71C7" stroke-width="2.5"/>
+  <!-- Tiny crescent mark on pot -->
+  <path d="M64 117 Q68 113 72 117" stroke="#483666" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <path d="M88 117 Q92 113 96 117" stroke="#483666" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <ellipse cx="62" cy="122" rx="4" ry="2.2" fill="#F2AEBE" opacity="0.8"/>
+  <ellipse cx="98" cy="122" rx="4" ry="2.2" fill="#F2AEBE" opacity="0.8"/>
+  <path d="M75 120 Q80 125 85 120" stroke="#483666" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+</svg>

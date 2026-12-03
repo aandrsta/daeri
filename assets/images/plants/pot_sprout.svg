@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <!-- Soft shadow -->
+  <ellipse cx="80" cy="144" rx="38" ry="7" fill="#E8D8DF" opacity="0.7"/>
+  <!-- Soil -->
+  <ellipse cx="80" cy="96" rx="34" ry="8" fill="#8C6B5D"/>
+  <!-- Main stem -->
+  <path d="M80 94 Q77 72 80 50" stroke="#6B9E70" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+  <!-- Side leaf left -->
+  <path d="M78 76 C64 62, 46 68, 52 80 C57 89, 72 84, 78 76 Z" fill="#A8D5AA" stroke="#6B9E70" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M77 76 Q64 74 56 76" stroke="#6B9E70" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+  <!-- Side leaf right -->
+  <path d="M80 68 C94 52, 112 58, 106 70 C101 80, 86 76, 80 68 Z" fill="#B5DFB7" stroke="#6B9E70" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M81 68 Q94 65 102 66" stroke="#6B9E70" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+  <!-- Top young leaves -->
+  <path d="M80 52 C74 36, 60 40, 64 52 C67 58, 76 56, 80 52 Z" fill="#BEE5C0" stroke="#6B9E70" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M80 52 C86 36, 100 40, 96 52 C93 58, 84 56, 80 52 Z" fill="#C9ECCB" stroke="#6B9E70" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Cute Pot body -->
+  <path d="M46 96 L114 96 L104 139 C103 142, 99 144, 95 144 L65 144 C61 144, 57 142, 56 139 Z" fill="#F2C4CE" stroke="#D98FA0" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="41" y="88" width="78" height="12" rx="6" fill="#FAD7DF" stroke="#D98FA0" stroke-width="2.5"/>
+  <!-- Kawaii face -->
+  <circle cx="68" cy="117" r="2.8" fill="#5A3D4C"/>
+  <circle cx="92" cy="117" r="2.8" fill="#5A3D4C"/>
+  <ellipse cx="62" cy="122" rx="4" ry="2.2" fill="#E899AC" opacity="0.8"/>
+  <ellipse cx="98" cy="122" rx="4" ry="2.2" fill="#E899AC" opacity="0.8"/>
+  <path d="M75 119 Q80 124 85 119" stroke="#5A3D4C" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+</svg>

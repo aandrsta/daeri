@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <!-- Soft shadow -->
+  <ellipse cx="80" cy="144" rx="38" ry="7" fill="#E8D8DF" opacity="0.7"/>
+  <!-- Soil mound -->
+  <ellipse cx="80" cy="96" rx="34" ry="8" fill="#8C6B5D"/>
+  <ellipse cx="80" cy="94" rx="28" ry="5" fill="#A68272"/>
+  <!-- Tiny seedling stem -->
+  <path d="M80 94 Q80 78 80 70" stroke="#7FAF83" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+  <!-- Two baby cotyledon leaves -->
+  <path d="M80 72 C74 60, 56 60, 58 72 C60 80, 74 78, 80 72 Z" fill="#A8D5AA" stroke="#6B9E70" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M80 72 C86 60, 104 60, 102 72 C100 80, 86 78, 80 72 Z" fill="#B5DFB7" stroke="#6B9E70" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Tiny dew sparkle -->
+  <circle cx="96" cy="56" r="2.5" fill="#FFE5A0"/>
+  <circle cx="63" cy="55" r="2" fill="#C2DCF0"/>
+  <!-- Cute Pot body -->
+  <path d="M46 96 L114 96 L104 139 C103 142, 99 144, 95 144 L65 144 C61 144, 57 142, 56 139 Z" fill="#F2C4CE" stroke="#D98FA0" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- Pot rim -->
+  <rect x="41" y="88" width="78" height="12" rx="6" fill="#FAD7DF" stroke="#D98FA0" stroke-width="2.5"/>
+  <!-- Kawaii face on pot -->
+  <circle cx="68" cy="117" r="2.8" fill="#5A3D4C"/>
+  <circle cx="92" cy="117" r="2.8" fill="#5A3D4C"/>
+  <ellipse cx="62" cy="122" rx="4" ry="2.2" fill="#E899AC" opacity="0.8"/>
+  <ellipse cx="98" cy="122" rx="4" ry="2.2" fill="#E899AC" opacity="0.8"/>
+  <path d="M75 119 Q80 124 85 119" stroke="#5A3D4C" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+</svg>

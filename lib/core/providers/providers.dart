@@ -295,8 +295,8 @@ class HabitProvider extends ChangeNotifier {
       if (d == expected) {
         streak++;
         cursor = cursor.subtract(const Duration(days: 1));
-      } else if (streak == 0 && d == _dateKey(
-              cursor.subtract(const Duration(days: 1)))) {
+      } else if (streak == 0 &&
+          d == _dateKey(cursor.subtract(const Duration(days: 1)))) {
         // started yesterday is still a valid ongoing streak
         cursor = cursor.subtract(const Duration(days: 2));
         streak++;
@@ -443,16 +443,16 @@ class HabitProvider extends ChangeNotifier {
 // ─────────────────────────────────────────────────────────────────────────────
 class SettingsProvider extends ChangeNotifier {
   final _db = DatabaseHelper();
-  String _displayName = 'Dini';
+  String _displayName = 'dini';
   String _nickname = '@dini.diary';
   String _avatarEmoji = '🌸';
   String _avatarImagePath = '';
   String _birthday = '2002-05-14';
-  String _zodiac = 'Taurus ♉';
-  String _bio = 'Soft days, warm matcha, and little thoughts kept safe here 🌸';
-  List<String> _hobbies = ['Journaling', 'Reading', 'Matcha hunting'];
-  List<String> _interests = ['Skincare', 'Stationery', 'Lo-fi playlists'];
-  List<String> _musicInterests = ['Laufey', 'NIKI', 'Cozy Lo-fi'];
+  String _zodiac = 'taurus ♉';
+  String _bio = 'soft days, warm matcha, and little thoughts kept safe here 🌸';
+  List<String> _hobbies = ['journaling', 'reading', 'matcha hunting'];
+  List<String> _interests = ['skincare', 'stationery', 'lo-fi playlists'];
+  List<String> _musicInterests = ['conan gray', 'niki', 'cozy lo-fi'];
   int _avatarEmojiColorValue = 0xFFF2C4CE; // default dustyRose
 
   String get displayName => _displayName;
@@ -475,7 +475,7 @@ class SettingsProvider extends ChangeNotifier {
     final map = {
       for (final r in rows) r['key'] as String: r['value'] as String,
     };
-    _displayName = map['display_name'] ?? 'Dini';
+    _displayName = map['display_name'] ?? 'dini';
     _nickname = map['nickname'] ?? '@dini.diary';
     _avatarEmoji = map['avatar_emoji'] ?? '🌸';
     _avatarImagePath = map['avatar_image_path'] ?? '';
@@ -483,7 +483,7 @@ class SettingsProvider extends ChangeNotifier {
     _zodiac = map['zodiac'] ?? getZodiacFromBirthday(_birthday);
     _bio =
         map['bio'] ??
-        'Soft days, warm matcha, and little thoughts kept safe here 🌸';
+        'soft days, warm matcha, and little thoughts kept safe here 🌸';
     if (map['hobbies'] != null) {
       _hobbies = List<String>.from(jsonDecode(map['hobbies']!));
     }
@@ -494,8 +494,8 @@ class SettingsProvider extends ChangeNotifier {
       _musicInterests = List<String>.from(jsonDecode(map['music_interests']!));
     }
     if (map['avatar_emoji_color'] != null) {
-      _avatarEmojiColorValue = int.tryParse(map['avatar_emoji_color']!) ??
-          0xFFF2C4CE;
+      _avatarEmojiColorValue =
+          int.tryParse(map['avatar_emoji_color']!) ?? 0xFFF2C4CE;
     }
     notifyListeners();
   }
@@ -865,40 +865,44 @@ class MediaProvider extends ChangeNotifier {
   ) {
     final data = rawData is String ? jsonDecode(rawData) : rawData;
     final list = data?['data']?['Page']?['media'] as List<dynamic>? ?? [];
-    return list.map<Map<String, dynamic>>((item) {
-      final titleMap = item['title'] as Map<String, dynamic>? ?? {};
-      final coverMap = item['coverImage'] as Map<String, dynamic>? ?? {};
-      final total = gqlType == 'MANGA'
-          ? item['chapters'] as int?
-          : item['episodes'] as int?;
-      final english = (titleMap['english'] ?? '').toString().trim();
-      final romaji = (titleMap['romaji'] ?? '').toString().trim();
-      final native = (titleMap['native'] ?? '').toString().trim();
-      final title = english.isNotEmpty
-          ? english
-          : (romaji.isNotEmpty ? romaji : native);
-      final genres = (item['genres'] as List<dynamic>? ?? [])
-          .map((g) => g.toString())
-          .take(5)
-          .toList();
-      final rawDesc = (item['description'] ?? '').toString();
-      final cleanDesc = rawDesc
-          .replaceAll(RegExp(r'<[^>]*>'), '')
-          .replaceAll(RegExp(r'\n{3,}'), '\n\n')
-          .trim();
-      final avgScore = item['averageScore'];
-      final score = avgScore is num ? (avgScore / 10.0) : null;
-      return {
-        'id': item['id'] as int?,
-        'title': title,
-        'total': total,
-        'coverUrl': (coverMap['large'] ?? coverMap['medium'] ?? '').toString(),
-        'description': cleanDesc,
-        'genres': genres,
-        'year': item['seasonYear'] as int?,
-        'score': score,
-      };
-    }).where((m) => (m['title'] as String).isNotEmpty).toList();
+    return list
+        .map<Map<String, dynamic>>((item) {
+          final titleMap = item['title'] as Map<String, dynamic>? ?? {};
+          final coverMap = item['coverImage'] as Map<String, dynamic>? ?? {};
+          final total = gqlType == 'MANGA'
+              ? item['chapters'] as int?
+              : item['episodes'] as int?;
+          final english = (titleMap['english'] ?? '').toString().trim();
+          final romaji = (titleMap['romaji'] ?? '').toString().trim();
+          final native = (titleMap['native'] ?? '').toString().trim();
+          final title = english.isNotEmpty
+              ? english
+              : (romaji.isNotEmpty ? romaji : native);
+          final genres = (item['genres'] as List<dynamic>? ?? [])
+              .map((g) => g.toString())
+              .take(5)
+              .toList();
+          final rawDesc = (item['description'] ?? '').toString();
+          final cleanDesc = rawDesc
+              .replaceAll(RegExp(r'<[^>]*>'), '')
+              .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+              .trim();
+          final avgScore = item['averageScore'];
+          final score = avgScore is num ? (avgScore / 10.0) : null;
+          return {
+            'id': item['id'] as int?,
+            'title': title,
+            'total': total,
+            'coverUrl': (coverMap['large'] ?? coverMap['medium'] ?? '')
+                .toString(),
+            'description': cleanDesc,
+            'genres': genres,
+            'year': item['seasonYear'] as int?,
+            'score': score,
+          };
+        })
+        .where((m) => (m['title'] as String).isNotEmpty)
+        .toList();
   }
 
   Future<List<Map<String, dynamic>>> _fetchJikan({
@@ -912,40 +916,43 @@ class MediaProvider extends ChangeNotifier {
     try {
       final resp = await _dio.get(
         'https://api.jikan.moe/v4/$path',
-        queryParameters: {
-          'q': ?query,
-          'limit': 10,
-        },
+        queryParameters: {'q': ?query, 'limit': 10},
       );
       final data = resp.data is String ? jsonDecode(resp.data) : resp.data;
       final list = data?['data'] as List<dynamic>? ?? [];
-      return list.map<Map<String, dynamic>>((item) {
-        final images = item['images'] as Map<String, dynamic>? ?? {};
-        final jpg = images['jpg'] as Map<String, dynamic>? ?? {};
-        final coverUrl =
-            (jpg['large_image_url'] ?? jpg['image_url'] ?? '').toString();
-        final title =
-            (item['title_english'] ?? item['title'] ?? '').toString().trim();
-        final total = isManga
-            ? item['chapters'] as int?
-            : item['episodes'] as int?;
-        final genres = (item['genres'] as List<dynamic>? ?? [])
-            .map((g) => (g['name'] ?? '').toString())
-            .where((s) => s.isNotEmpty)
-            .take(5)
-            .toList();
-        final score = item['score'] is num ? (item['score'] as num).toDouble() : null;
-        return {
-          'id': item['mal_id'] as int?,
-          'title': title,
-          'total': total,
-          'coverUrl': coverUrl,
-          'description': (item['synopsis'] ?? '').toString().trim(),
-          'genres': genres,
-          'year': item['year'] as int?,
-          'score': score,
-        };
-      }).where((m) => (m['title'] as String).isNotEmpty).toList();
+      return list
+          .map<Map<String, dynamic>>((item) {
+            final images = item['images'] as Map<String, dynamic>? ?? {};
+            final jpg = images['jpg'] as Map<String, dynamic>? ?? {};
+            final coverUrl = (jpg['large_image_url'] ?? jpg['image_url'] ?? '')
+                .toString();
+            final title = (item['title_english'] ?? item['title'] ?? '')
+                .toString()
+                .trim();
+            final total = isManga
+                ? item['chapters'] as int?
+                : item['episodes'] as int?;
+            final genres = (item['genres'] as List<dynamic>? ?? [])
+                .map((g) => (g['name'] ?? '').toString())
+                .where((s) => s.isNotEmpty)
+                .take(5)
+                .toList();
+            final score = item['score'] is num
+                ? (item['score'] as num).toDouble()
+                : null;
+            return {
+              'id': item['mal_id'] as int?,
+              'title': title,
+              'total': total,
+              'coverUrl': coverUrl,
+              'description': (item['synopsis'] ?? '').toString().trim(),
+              'genres': genres,
+              'year': item['year'] as int?,
+              'score': score,
+            };
+          })
+          .where((m) => (m['title'] as String).isNotEmpty)
+          .toList();
     } catch (_) {
       _lastSearchError = 'could not load data — check your internet connection';
       return [];

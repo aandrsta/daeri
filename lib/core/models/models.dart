@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+export 'plant_models.dart';
+
 List<String> _parseImagePaths(String? raw) {
   if (raw == null || raw.isEmpty) return const [];
   if (raw.startsWith('[')) {

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <!-- Soft shadow -->
+  <ellipse cx="80" cy="144" rx="38" ry="7" fill="#E8D8DF" opacity="0.7"/>
+  <!-- Soil -->
+  <ellipse cx="80" cy="96" rx="34" ry="8" fill="#8C6B5D"/>
+  <!-- Main stem & side stem -->
+  <path d="M80 94 Q78 65 80 42" stroke="#6B9E70" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <path d="M79 72 Q65 62 56 54" stroke="#6B9E70" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+  <path d="M80 68 Q94 58 103 50" stroke="#6B9E70" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+  <!-- Lush leaves -->
+  <path d="M78 82 C60 68, 40 76, 48 88 C55 96, 70 90, 78 82 Z" fill="#9ED0A1" stroke="#6B9E70" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M82 80 C100 66, 120 74, 112 86 C105 94, 90 88, 82 80 Z" fill="#A8D5AA" stroke="#6B9E70" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M58 55 C48 42, 34 48, 40 60 C45 68, 55 62, 58 55 Z" fill="#B5DFB7" stroke="#6B9E70" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M102 51 C112 38, 126 44, 120 56 C115 64, 105 58, 102 51 Z" fill="#B5DFB7" stroke="#6B9E70" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Little closed flower bud -->
+  <path d="M80 44 C70 36, 72 22, 80 20 C88 22, 90 36, 80 44 Z" fill="#FAD7DF" stroke="#D98FA0" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M73 42 Q80 47 87 42" stroke="#6B9E70" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <!-- Sparkles -->
+  <circle cx="62" cy="30" r="2.3" fill="#FFE5A0"/>
+  <circle cx="99" cy="28" r="2" fill="#C9B8E8"/>
+  <!-- Cute Pot body -->
+  <path d="M46 96 L114 96 L104 139 C103 142, 99 144, 95 144 L65 144 C61 144, 57 142, 56 139 Z" fill="#F2C4CE" stroke="#D98FA0" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="41" y="88" width="78" height="12" rx="6" fill="#FAD7DF" stroke="#D98FA0" stroke-width="2.5"/>
+  <!-- Happy kawaii face -->
+  <path d="M64 117 Q68 113 72 117" stroke="#5A3D4C" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <path d="M88 117 Q92 113 96 117" stroke="#5A3D4C" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <ellipse cx="62" cy="122" rx="4" ry="2.2" fill="#E899AC" opacity="0.8"/>
+  <ellipse cx="98" cy="122" rx="4" ry="2.2" fill="#E899AC" opacity="0.8"/>
+  <path d="M75 120 Q80 125 85 120" stroke="#5A3D4C" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+</svg>

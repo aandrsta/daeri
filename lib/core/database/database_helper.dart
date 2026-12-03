@@ -19,7 +19,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 8,
+      version: 9,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -81,6 +81,18 @@ class DatabaseHelper {
       await db.execute(
         'ALTER TABLE entries ADD COLUMN song_start_ms INTEGER NOT NULL DEFAULT 0',
       );
+    }
+    if (oldVersion < 9) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS harvested_plants (
+          id                TEXT PRIMARY KEY,
+          species_id        TEXT NOT NULL,
+          rarity            TEXT NOT NULL,
+          waters_used       INTEGER NOT NULL,
+          streak_at_harvest INTEGER NOT NULL,
+          harvested_at      INTEGER NOT NULL
+        )
+      ''');
     }
   }
 
@@ -212,6 +224,18 @@ class DatabaseHelper {
         due_date     TEXT,
         created_at   INTEGER NOT NULL,
         completed_at INTEGER
+      )
+    ''');
+
+    // ── Harvested Plants (Herbarium) ─────────────────────────────
+    await db.execute('''
+      CREATE TABLE harvested_plants (
+        id                TEXT PRIMARY KEY,
+        species_id        TEXT NOT NULL,
+        rarity            TEXT NOT NULL,
+        waters_used       INTEGER NOT NULL,
+        streak_at_harvest INTEGER NOT NULL,
+        harvested_at      INTEGER NOT NULL
       )
     ''');
 

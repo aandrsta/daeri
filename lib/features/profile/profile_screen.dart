@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -231,9 +232,10 @@ class ProfileScreen extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               child: Row(
                 children: [
-                  Text(
-                    plant.isWilted ? '🥀' : plant.stageEmoji,
-                    style: const TextStyle(fontSize: 34),
+                  SvgPicture.asset(
+                    plant.currentSvgAsset,
+                    width: 46,
+                    height: 46,
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -241,7 +243,9 @@ class ProfileScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'my little plant · ${plant.stageLabel}',
+                          plant.canHarvest
+                              ? 'my little plant · ready to harvest 🌸'
+                              : 'my little plant · ${plant.stageLabel}',
                           style: AppTextStyles.titleMedium.copyWith(
                             fontWeight: FontWeight.w800,
                             fontSize: 15,
@@ -249,11 +253,13 @@ class ProfileScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          plant.wateredToday
-                              ? 'watered today ✓ · ${plant.streak}d streak'
+                          plant.canHarvest
+                              ? '${plant.currentSpecies.name} is blooming! tap to harvest 🌸'
+                              : plant.wateredToday
+                              ? 'watered today ✓ · ${plant.streak}d streak · ${plant.totalHarvests} harvested'
                               : (plant.isWilted
                                     ? 'thirsty! tap to water 💧'
-                                    : 'tap to water today · ${plant.streak}d streak 💧'),
+                                    : '${plant.currentSpecies.name} · tap to water 💧'),
                           style: AppTextStyles.caption.copyWith(
                             color: AppColors.textSecondary,
                           ),

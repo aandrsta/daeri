@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <ellipse cx="80" cy="144" rx="38" ry="7" fill="#EBD5DC" opacity="0.75"/>
+  <ellipse cx="80" cy="96" rx="34" ry="8" fill="#8C6B5D"/>
+  <!-- Stem & thorny accents -->
+  <path d="M80 94 Q78 72 80 54" stroke="#5A8E62" stroke-width="4.8" stroke-linecap="round" fill="none"/>
+  <path d="M78 74 L73 71 L78 69 Z" fill="#5A8E62"/>
+  <path d="M81 64 L86 61 L81 59 Z" fill="#5A8E62"/>
+  <path d="M78 82 C61 70, 44 76, 51 88 C58 96, 72 89, 78 82 Z" fill="#8CC495" stroke="#5A8E62" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M82 80 C99 68, 116 74, 109 86 C102 94, 88 87, 82 80 Z" fill="#A0D3A8" stroke="#5A8E62" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Velvet Rose layered petals -->
+  <g transform="translate(80, 40)">
+    <!-- Outer petals -->
+    <circle cx="-13" cy="2" r="14" fill="#E67A92" stroke="#B84B66" stroke-width="1.8"/>
+    <circle cx="13" cy="2" r="14" fill="#E67A92" stroke="#B84B66" stroke-width="1.8"/>
+    <circle cx="0" cy="10" r="14" fill="#EC8B9F" stroke="#B84B66" stroke-width="1.8"/>
+    <!-- Mid petals -->
+    <path d="M-16 -6 C-16 -22, 16 -22, 16 -6 C16 10, -16 10, -16 -6 Z" fill="#F29BAD" stroke="#B84B66" stroke-width="1.8"/>
+    <path d="M-12 -2 C-6 -14, 10 -14, 12 2 C6 12, -10 10, -12 -2 Z" fill="#F7B2C1" stroke="#B84B66" stroke-width="1.6"/>
+    <!-- Inner swirl -->
+    <path d="M-4 -4 C-6 -9, 5 -10, 6 -3 C7 3, -4 5, -5 -1 C-5 -4, 1 -5, 2 -2" stroke="#B84B66" stroke-width="2" stroke-linecap="round" fill="none"/>
+  </g>
+  <!-- Sparkles -->
+  <path d="M44 26 L46 31 L51 33 L46 35 L44 40 L42 35 L37 33 L42 31 Z" fill="#FFE5A0"/>
+  <circle cx="116" cy="30" r="2.2" fill="#F7B2C1"/>
+  <!-- Cute Velvet Rose Pot -->
+  <path d="M46 96 L114 96 L104 139 C103 142, 99 144, 95 144 L65 144 C61 144, 57 142, 56 139 Z" fill="#F2A4B7" stroke="#B84B66" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="41" y="88" width="78" height="12" rx="6" fill="#F9C1CE" stroke="#B84B66" stroke-width="2.5"/>
+  <path d="M64 117 Q68 113 72 117" stroke="#4D2A37" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <path d="M88 117 Q92 113 96 117" stroke="#4D2A37" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <ellipse cx="62" cy="122" rx="4" ry="2.2" fill="#E36D88" opacity="0.65"/>
+  <ellipse cx="98" cy="122" rx="4" ry="2.2" fill="#E36D88" opacity="0.65"/>
+  <path d="M75 120 Q80 125 85 120" stroke="#4D2A37" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+</svg>

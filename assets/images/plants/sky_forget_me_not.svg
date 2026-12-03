@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <ellipse cx="80" cy="144" rx="38" ry="7" fill="#D8E6F2" opacity="0.75"/>
+  <ellipse cx="80" cy="96" rx="34" ry="8" fill="#8C6B5D"/>
+  <!-- Branching stems -->
+  <path d="M80 94 Q78 72 80 42" stroke="#6B9E70" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <path d="M79 72 Q62 62 54 50" stroke="#6B9E70" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M80 70 Q98 60 106 48" stroke="#6B9E70" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <!-- Leaves -->
+  <path d="M78 84 C62 72, 46 78, 54 90 C60 96, 72 90, 78 84 Z" fill="#A8D5AA" stroke="#6B9E70" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M81 84 C97 72, 113 78, 105 90 C99 96, 87 90, 81 84 Z" fill="#B5DFB7" stroke="#6B9E70" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Top Sky Forget-Me-Not -->
+  <g transform="translate(80, 36)">
+    <circle cx="0" cy="-10" r="7.5" fill="#AEE0FF" stroke="#6BA8D1" stroke-width="1.6"/>
+    <circle cx="9.5" cy="-3" r="7.5" fill="#C2E7FF" stroke="#6BA8D1" stroke-width="1.6"/>
+    <circle cx="6" cy="8" r="7.5" fill="#AEE0FF" stroke="#6BA8D1" stroke-width="1.6"/>
+    <circle cx="-6" cy="8" r="7.5" fill="#C2E7FF" stroke="#6BA8D1" stroke-width="1.6"/>
+    <circle cx="-9.5" cy="-3" r="7.5" fill="#AEE0FF" stroke="#6BA8D1" stroke-width="1.6"/>
+    <circle cx="0" cy="0" r="5" fill="#FFE5A0" stroke="#E0B65E" stroke-width="1.4"/>
+  </g>
+  <!-- Left Mini Blossom -->
+  <g transform="translate(52, 49) scale(0.75)">
+    <circle cx="0" cy="-10" r="7.5" fill="#C2E7FF" stroke="#6BA8D1" stroke-width="1.8"/>
+    <circle cx="9.5" cy="-3" r="7.5" fill="#AEE0FF" stroke="#6BA8D1" stroke-width="1.8"/>
+    <circle cx="6" cy="8" r="7.5" fill="#C2E7FF" stroke="#6BA8D1" stroke-width="1.8"/>
+    <circle cx="-6" cy="8" r="7.5" fill="#AEE0FF" stroke="#6BA8D1" stroke-width="1.8"/>
+    <circle cx="-9.5" cy="-3" r="7.5" fill="#C2E7FF" stroke="#6BA8D1" stroke-width="1.8"/>
+    <circle cx="0" cy="0" r="5" fill="#FFE5A0" stroke="#E0B65E" stroke-width="1.5"/>
+  </g>
+  <!-- Right Mini Blossom -->
+  <g transform="translate(108, 47) scale(0.75)">
+    <circle cx="0" cy="-10" r="7.5" fill="#C2E7FF" stroke="#6BA8D1" stroke-width="1.8"/>
+    <circle cx="9.5" cy="-3" r="7.5" fill="#AEE0FF" stroke="#6BA8D1" stroke-width="1.8"/>
+    <circle cx="6" cy="8" r="7.5" fill="#C2E7FF" stroke="#6BA8D1" stroke-width="1.8"/>
+    <circle cx="-6" cy="8" r="7.5" fill="#AEE0FF" stroke="#6BA8D1" stroke-width="1.8"/>
+    <circle cx="-9.5" cy="-3" r="7.5" fill="#C2E7FF" stroke="#6BA8D1" stroke-width="1.8"/>
+    <circle cx="0" cy="0" r="5" fill="#FFE5A0" stroke="#E0B65E" stroke-width="1.5"/>
+  </g>
+  <!-- Cute Sky Pot -->
+  <path d="M46 96 L114 96 L104 139 C103 142, 99 144, 95 144 L65 144 C61 144, 57 142, 56 139 Z" fill="#C2DCF0" stroke="#7FB8DC" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="41" y="88" width="78" height="12" rx="6" fill="#D8ECFA" stroke="#7FB8DC" stroke-width="2.5"/>
+  <path d="M64 117 Q68 113 72 117" stroke="#42586B" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <path d="M88 117 Q92 113 96 117" stroke="#42586B" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <ellipse cx="62" cy="122" rx="4" ry="2.2" fill="#F2AEBE" opacity="0.8"/>
+  <ellipse cx="98" cy="122" rx="4" ry="2.2" fill="#F2AEBE" opacity="0.8"/>
+  <path d="M75 120 Q80 125 85 120" stroke="#42586B" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+</svg>

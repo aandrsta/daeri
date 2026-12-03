@@ -1,24 +1,118 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
+
+import '../database/database_helper.dart';
+import '../models/plant_models.dart';
+
+export '../models/plant_models.dart';
 
 enum PlantStage { seedling, sprout, growing, blooming, thriving }
 
+class WaterResult {
+  const WaterResult({
+    required this.watered,
+    this.earnedFertilizer = false,
+  });
+
+  final bool watered;
+  final bool earnedFertilizer;
+}
+
+class HarvestResult {
+  const HarvestResult({
+    required this.harvestedRecord,
+    required this.harvestedSpecies,
+    required this.nextSpecies,
+    required this.isFirstHarvestOfSpecies,
+    required this.isNextSeedNewDiscovery,
+  });
+
+  final HarvestedPlant harvestedRecord;
+  final FlowerSpecies harvestedSpecies;
+  final FlowerSpecies nextSpecies;
+  final bool isFirstHarvestOfSpecies;
+  final bool isNextSeedNewDiscovery;
+}
+
+class RerollResult {
+  const RerollResult({
+    required this.previousSpecies,
+    required this.newSpecies,
+    required this.isNewDiscovery,
+  });
+
+  final FlowerSpecies previousSpecies;
+  final FlowerSpecies newSpecies;
+  final bool isNewDiscovery;
+}
+
+typedef LoadHarvestsFn = Future<List<HarvestedPlant>> Function();
+typedef InsertHarvestFn = Future<void> Function(HarvestedPlant record);
+
 class PlantProvider extends ChangeNotifier {
+  PlantProvider({
+    math.Random? random,
+    DatabaseHelper? dbHelper,
+    LoadHarvestsFn? loadHarvests,
+    InsertHarvestFn? insertHarvest,
+  })  : _random = random ?? math.Random(),
+        _db = dbHelper ?? DatabaseHelper(),
+        _loadHarvestsOverride = loadHarvests,
+        _insertHarvestOverride = insertHarvest;
+
+  static const int harvestThreshold = 21;
+  static const int watersPerFertilizer = 10;
+  static const int fertilizerBoostWaters = 3;
+
   static const _kWaterPoints = 'plant_water_points';
   static const _kLastWatered = 'plant_last_watered_date';
   static const _kStreak = 'plant_streak';
   static const _kBestStreak = 'plant_best_streak';
+  static const _kCurrentSpeciesId = 'plant_current_species_id';
+  static const _kTotalWatersAllTime = 'plant_total_waters_all_time';
+  static const _kTotalHarvests = 'plant_total_harvests';
+  static const _kGachaPity = 'plant_gacha_pity';
+  static const _kGachaEpicPity = 'plant_gacha_epic_pity';
+  static const _kFertilizerTickets = 'plant_fertilizer_tickets';
+
+  final math.Random _random;
+  final DatabaseHelper _db;
+  final LoadHarvestsFn? _loadHarvestsOverride;
+  final InsertHarvestFn? _insertHarvestOverride;
+  final _uuid = const Uuid();
 
   int _waterPoints = 0;
   String? _lastWateredDate; // YYYY-MM-DD
   int _streak = 0;
   int _bestStreak = 0;
 
+  String _currentSpeciesId = kFlowerCatalog.first.id;
+  int _totalWatersAllTime = 0;
+  int _totalHarvests = 0;
+  int _gachaPity = 0; // consecutive common pulls without rare+
+  int _gachaEpicPity = 0; // consecutive pulls without epic/secret
+  int _fertilizerTickets = 0;
+  List<HarvestedPlant> _harvests = [];
+
   int get waterPoints => _waterPoints;
   String? get lastWateredDate => _lastWateredDate;
   int get streak => _streak;
   int get bestStreak => _bestStreak;
+
+  String get currentSpeciesId => _currentSpeciesId;
+  FlowerSpecies get currentSpecies => findFlowerSpecies(_currentSpeciesId);
+  int get totalWatersAllTime => _totalWatersAllTime;
+  int get totalHarvests => _totalHarvests;
+  int get gachaPity => _gachaPity;
+  int get gachaEpicPity => _gachaEpicPity;
+  int get fertilizerTickets => _fertilizerTickets;
+  List<HarvestedPlant> get harvests => List.unmodifiable(_harvests);
+
+  bool get canHarvest => _waterPoints >= harvestThreshold;
 
   String get _todayKey => DateFormat('yyyy-MM-dd').format(DateTime.now());
 
@@ -34,48 +128,87 @@ class PlantProvider extends ChangeNotifier {
   }
 
   PlantStage get stage {
-    if (_waterPoints >= 30) return PlantStage.thriving;
-    if (_waterPoints >= 18) return PlantStage.blooming;
+    if (_waterPoints >= harvestThreshold) return PlantStage.thriving;
+    if (_waterPoints >= 15) return PlantStage.blooming;
     if (_waterPoints >= 9) return PlantStage.growing;
     if (_waterPoints >= 3) return PlantStage.sprout;
     return PlantStage.seedling;
   }
 
   String get stageLabel => switch (stage) {
-    PlantStage.seedling => 'seedling',
-    PlantStage.sprout => 'sprout',
-    PlantStage.growing => 'growing',
-    PlantStage.blooming => 'blooming',
-    PlantStage.thriving => 'thriving',
-  };
+        PlantStage.seedling => 'seedling',
+        PlantStage.sprout => 'sprout',
+        PlantStage.growing => 'growing',
+        PlantStage.blooming => 'blooming',
+        PlantStage.thriving => 'thriving',
+      };
 
   String get stageEmoji => switch (stage) {
-    PlantStage.seedling => '🌱',
-    PlantStage.sprout => '🌿',
-    PlantStage.growing => '🪴',
-    PlantStage.blooming => '🌷',
-    PlantStage.thriving => '🌸',
-  };
+        PlantStage.seedling => '🌱',
+        PlantStage.sprout => '🌿',
+        PlantStage.growing => '🪴',
+        PlantStage.blooming => '🌷',
+        PlantStage.thriving => '🌸',
+      };
+
+  String get currentSvgAsset {
+    if (isWilted) return kPotWiltedSvg;
+    return switch (stage) {
+      PlantStage.seedling => kPotSeedlingSvg,
+      PlantStage.sprout => kPotSproutSvg,
+      PlantStage.growing => kPotGrowingSvg,
+      PlantStage.blooming || PlantStage.thriving => currentSpecies.svgAsset,
+    };
+  }
+
+  String svgAssetForStage(PlantStage targetStage) {
+    return switch (targetStage) {
+      PlantStage.seedling => kPotSeedlingSvg,
+      PlantStage.sprout => kPotSproutSvg,
+      PlantStage.growing => kPotGrowingSvg,
+      PlantStage.blooming || PlantStage.thriving => currentSpecies.svgAsset,
+    };
+  }
 
   int get nextMilestonePoints => switch (stage) {
-    PlantStage.seedling => 3,
-    PlantStage.sprout => 9,
-    PlantStage.growing => 18,
-    PlantStage.blooming => 30,
-    PlantStage.thriving => 30,
-  };
+        PlantStage.seedling => 3,
+        PlantStage.sprout => 9,
+        PlantStage.growing => 15,
+        PlantStage.blooming => harvestThreshold,
+        PlantStage.thriving => harvestThreshold,
+      };
 
   double get stageProgress {
     final prev = switch (stage) {
       PlantStage.seedling => 0,
       PlantStage.sprout => 3,
       PlantStage.growing => 9,
-      PlantStage.blooming => 18,
-      PlantStage.thriving => 30,
+      PlantStage.blooming => 15,
+      PlantStage.thriving => harvestThreshold,
     };
     if (stage == PlantStage.thriving) return 1.0;
     final span = nextMilestonePoints - prev;
     return ((_waterPoints - prev) / span).clamp(0.0, 1.0);
+  }
+
+  Map<String, int> get harvestCountsBySpecies {
+    final counts = <String, int>{};
+    for (final h in _harvests) {
+      counts[h.speciesId] = (counts[h.speciesId] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  int harvestCountFor(String speciesId) =>
+      harvestCountsBySpecies[speciesId] ?? 0;
+
+  bool isSpeciesUnlocked(String speciesId) => harvestCountFor(speciesId) > 0;
+
+  int get unlockedSpeciesCount => harvestCountsBySpecies.keys.length;
+
+  int get watersUntilNextFertilizer {
+    final rem = _totalWatersAllTime % watersPerFertilizer;
+    return rem == 0 ? watersPerFertilizer : watersPerFertilizer - rem;
   }
 
   Future<void> load() async {
@@ -84,6 +217,23 @@ class PlantProvider extends ChangeNotifier {
     _lastWateredDate = prefs.getString(_kLastWatered);
     _streak = prefs.getInt(_kStreak) ?? 0;
     _bestStreak = prefs.getInt(_kBestStreak) ?? 0;
+
+    _currentSpeciesId =
+        prefs.getString(_kCurrentSpeciesId) ?? kFlowerCatalog.first.id;
+    _totalWatersAllTime =
+        prefs.getInt(_kTotalWatersAllTime) ?? _waterPoints;
+    _totalHarvests = prefs.getInt(_kTotalHarvests) ?? 0;
+    _gachaPity = prefs.getInt(_kGachaPity) ?? 0;
+    _gachaEpicPity = prefs.getInt(_kGachaEpicPity) ?? 0;
+    _fertilizerTickets = prefs.getInt(_kFertilizerTickets) ?? 0;
+
+    // Persist initialized species/all-time waters on first v2 load
+    if (!prefs.containsKey(_kCurrentSpeciesId)) {
+      await prefs.setString(_kCurrentSpeciesId, _currentSpeciesId);
+    }
+    if (!prefs.containsKey(_kTotalWatersAllTime)) {
+      await prefs.setInt(_kTotalWatersAllTime, _totalWatersAllTime);
+    }
 
     // Reset streak if missed > 1 day
     if (_lastWateredDate != null) {
@@ -97,11 +247,34 @@ class PlantProvider extends ChangeNotifier {
         }
       }
     }
+
+    await _loadHarvestsFromDb();
     notifyListeners();
   }
 
+  Future<void> _loadHarvestsFromDb() async {
+    if (_loadHarvestsOverride != null) {
+      _harvests = List<HarvestedPlant>.from(await _loadHarvestsOverride());
+    } else {
+      final db = await _db.database;
+      final rows = await db.query(
+        'harvested_plants',
+        orderBy: 'harvested_at DESC',
+      );
+      _harvests = rows.map(HarvestedPlant.fromMap).toList();
+    }
+    if (_harvests.length > _totalHarvests) {
+      _totalHarvests = _harvests.length;
+    }
+  }
+
   Future<bool> waterPlant() async {
-    if (wateredToday) return false;
+    final result = await waterPlantWithResult();
+    return result.watered;
+  }
+
+  Future<WaterResult> waterPlantWithResult() async {
+    if (wateredToday) return const WaterResult(watered: false);
 
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -119,15 +292,163 @@ class PlantProvider extends ChangeNotifier {
     }
 
     _waterPoints += 1;
+    _totalWatersAllTime += 1;
     _lastWateredDate = _todayKey;
+
+    var earnedFertilizer = false;
+    if (_totalWatersAllTime % watersPerFertilizer == 0) {
+      _fertilizerTickets += 1;
+      earnedFertilizer = true;
+    }
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_kWaterPoints, _waterPoints);
     await prefs.setString(_kLastWatered, _lastWateredDate!);
     await prefs.setInt(_kStreak, _streak);
     await prefs.setInt(_kBestStreak, _bestStreak);
+    await prefs.setInt(_kTotalWatersAllTime, _totalWatersAllTime);
+    await prefs.setInt(_kFertilizerTickets, _fertilizerTickets);
+
+    notifyListeners();
+    return WaterResult(watered: true, earnedFertilizer: earnedFertilizer);
+  }
+
+  Future<HarvestResult?> harvestPlant() async {
+    if (!canHarvest) return null;
+
+    final harvestedSpecies = currentSpecies;
+    final wasAlreadyUnlocked = isSpeciesUnlocked(harvestedSpecies.id);
+    final watersUsed = _waterPoints;
+    final streakAtHarvest = _streak;
+
+    final record = HarvestedPlant(
+      id: _uuid.v4(),
+      speciesId: harvestedSpecies.id,
+      rarity: harvestedSpecies.rarity,
+      watersUsed: watersUsed,
+      streakAtHarvest: streakAtHarvest,
+      harvestedAt: DateTime.now(),
+    );
+
+    if (_insertHarvestOverride != null) {
+      await _insertHarvestOverride(record);
+    } else {
+      final db = await _db.database;
+      await db.insert('harvested_plants', record.toMap());
+    }
+    _harvests.insert(0, record);
+
+    _totalHarvests += 1;
+    _waterPoints = 0;
+
+    final nextSpecies = _rollNextSpecies();
+    _currentSpeciesId = nextSpecies.id;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_kWaterPoints, _waterPoints);
+    await prefs.setInt(_kTotalHarvests, _totalHarvests);
+    await prefs.setString(_kCurrentSpeciesId, _currentSpeciesId);
+    await prefs.setInt(_kGachaPity, _gachaPity);
+    await prefs.setInt(_kGachaEpicPity, _gachaEpicPity);
+
+    notifyListeners();
+    return HarvestResult(
+      harvestedRecord: record,
+      harvestedSpecies: harvestedSpecies,
+      nextSpecies: nextSpecies,
+      isFirstHarvestOfSpecies: !wasAlreadyUnlocked,
+      isNextSeedNewDiscovery: !isSpeciesUnlocked(nextSpecies.id),
+    );
+  }
+
+  Future<bool> useFertilizerToBoost() async {
+    if (_fertilizerTickets <= 0 || canHarvest) return false;
+    _fertilizerTickets -= 1;
+    _waterPoints += fertilizerBoostWaters;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_kFertilizerTickets, _fertilizerTickets);
+    await prefs.setInt(_kWaterPoints, _waterPoints);
 
     notifyListeners();
     return true;
+  }
+
+  Future<RerollResult?> rerollSeedWithFertilizer() async {
+    if (_fertilizerTickets <= 0) return null;
+    final previousSpecies = currentSpecies;
+    _fertilizerTickets -= 1;
+
+    final nextSpecies = _rollNextSpecies(excludeSpeciesId: previousSpecies.id);
+    _currentSpeciesId = nextSpecies.id;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_kFertilizerTickets, _fertilizerTickets);
+    await prefs.setString(_kCurrentSpeciesId, _currentSpeciesId);
+    await prefs.setInt(_kGachaPity, _gachaPity);
+    await prefs.setInt(_kGachaEpicPity, _gachaEpicPity);
+
+    notifyListeners();
+    return RerollResult(
+      previousSpecies: previousSpecies,
+      newSpecies: nextSpecies,
+      isNewDiscovery: !isSpeciesUnlocked(nextSpecies.id),
+    );
+  }
+
+  Future<void> grantFertilizerTickets(int count) async {
+    if (count <= 0) return;
+    _fertilizerTickets += count;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_kFertilizerTickets, _fertilizerTickets);
+    notifyListeners();
+  }
+
+  /// Weighted gacha roll with dual pity:
+  /// - 5th pull without Epic/Secret (`_gachaEpicPity >= 4`) guarantees Epic/Secret.
+  /// - 3rd pull after 2 consecutive Commons (`_gachaPity >= 2`) guarantees Rare+.
+  FlowerSpecies _rollNextSpecies({String? excludeSpeciesId}) {
+    final rarity = _rollRarityWithPity();
+
+    switch (rarity) {
+      case FlowerRarity.common:
+        _gachaPity += 1;
+        _gachaEpicPity += 1;
+      case FlowerRarity.rare:
+        _gachaPity = 0;
+        _gachaEpicPity += 1;
+      case FlowerRarity.epic:
+      case FlowerRarity.secret:
+        _gachaPity = 0;
+        _gachaEpicPity = 0;
+    }
+
+    final candidates = kFlowerCatalog.where((s) => s.rarity == rarity).toList();
+    if (excludeSpeciesId != null && candidates.length > 1) {
+      candidates.removeWhere((s) => s.id == excludeSpeciesId);
+    }
+    return candidates[_random.nextInt(candidates.length)];
+  }
+
+  FlowerRarity _rollRarityWithPity() {
+    if (_gachaEpicPity >= 4) {
+      // 75% Epic, 25% Secret (preserves 15:5 ratio)
+      final roll = _random.nextInt(20);
+      return roll < 15 ? FlowerRarity.epic : FlowerRarity.secret;
+    }
+    if (_gachaPity >= 2) {
+      // 60% Rare, 30% Epic, 10% Secret (preserves 30:15:5 ratio)
+      final roll = _random.nextInt(50);
+      if (roll < 30) return FlowerRarity.rare;
+      if (roll < 45) return FlowerRarity.epic;
+      return FlowerRarity.secret;
+    }
+
+    // Standard weights: Common 50%, Rare 30%, Epic 15%, Secret 5%
+    final roll = _random.nextInt(100);
+    if (roll < 50) return FlowerRarity.common;
+    if (roll < 80) return FlowerRarity.rare;
+    if (roll < 95) return FlowerRarity.epic;
+    return FlowerRarity.secret;
   }
 }

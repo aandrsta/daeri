@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <ellipse cx="80" cy="144" rx="38" ry="7" fill="#E4DCF0" opacity="0.75"/>
+  <ellipse cx="80" cy="96" rx="34" ry="8" fill="#8C6B5D"/>
+  <!-- Three lavender stems -->
+  <path d="M78 94 Q68 64 62 32" stroke="#6B9E70" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+  <path d="M80 94 Q80 58 80 22" stroke="#6B9E70" stroke-width="3.6" stroke-linecap="round" fill="none"/>
+  <path d="M82 94 Q92 64 98 32" stroke="#6B9E70" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+  <!-- Narrow sage leaves -->
+  <path d="M76 92 C60 80, 50 70, 52 62 C60 72, 68 82, 77 92 Z" fill="#A8D5AA" stroke="#6B9E70" stroke-width="1.8"/>
+  <path d="M84 92 C100 80, 110 70, 108 62 C100 72, 92 82, 83 92 Z" fill="#B5DFB7" stroke="#6B9E70" stroke-width="1.8"/>
+  <!-- Lavender flower clusters -->
+  <g fill="#C9B8E8" stroke="#9B85CC" stroke-width="1.5">
+    <!-- Center spike -->
+    <ellipse cx="80" cy="22" rx="4.5" ry="6"/>
+    <ellipse cx="74" cy="30" rx="4.5" ry="5"/>
+    <ellipse cx="86" cy="30" rx="4.5" ry="5"/>
+    <ellipse cx="74" cy="40" rx="5" ry="5.5"/>
+    <ellipse cx="86" cy="40" rx="5" ry="5.5"/>
+    <ellipse cx="80" cy="48" rx="5" ry="5"/>
+    <!-- Left spike -->
+    <ellipse cx="62" cy="32" rx="4" ry="5"/>
+    <ellipse cx="58" cy="40" rx="4.2" ry="4.5"/>
+    <ellipse cx="67" cy="41" rx="4.2" ry="4.5"/>
+    <ellipse cx="63" cy="50" rx="4.5" ry="4.5"/>
+    <!-- Right spike -->
+    <ellipse cx="98" cy="32" rx="4" ry="5"/>
+    <ellipse cx="93" cy="41" rx="4.2" ry="4.5"/>
+    <ellipse cx="102" cy="40" rx="4.2" ry="4.5"/>
+    <ellipse cx="97" cy="50" rx="4.5" ry="4.5"/>
+  </g>
+  <circle cx="46" cy="28" r="2.2" fill="#FFE5A0"/>
+  <circle cx="114" cy="26" r="2" fill="#DECFF6"/>
+  <!-- Cute Lavender Pot -->
+  <path d="M46 96 L114 96 L104 139 C103 142, 99 144, 95 144 L65 144 C61 144, 57 142, 56 139 Z" fill="#DECFF6" stroke="#9B85CC" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="41" y="88" width="78" height="12" rx="6" fill="#ECE2FA" stroke="#9B85CC" stroke-width="2.5"/>
+  <circle cx="68" cy="117" r="2.8" fill="#5A3D4C"/>
+  <circle cx="92" cy="117" r="2.8" fill="#5A3D4C"/>
+  <ellipse cx="62" cy="122" rx="4" ry="2.2" fill="#E899AC" opacity="0.7"/>
+  <ellipse cx="98" cy="122" rx="4" ry="2.2" fill="#E899AC" opacity="0.7"/>
+  <path d="M75 120 Q80 125 85 120" stroke="#5A3D4C" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+</svg>
