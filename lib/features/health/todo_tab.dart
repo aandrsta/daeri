@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -328,47 +328,51 @@ class _TodoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isImportant = todo.priority == 1;
+    final hasNotes = todo.notes != null && todo.notes!.isNotEmpty;
+    final hasDueDate = todo.dueDate != null;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: DaeriCard(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         onTap: onToggle,
-        child: Row(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              margin: const EdgeInsets.only(top: 2),
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                color: todo.isDone ? AppColors.sageDark : Colors.transparent,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: todo.isDone
-                      ? AppColors.sageDark
-                      : (isImportant
-                            ? AppColors.roseDark
-                            : AppColors.dustyRose),
-                  width: 2,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: todo.isDone ? AppColors.sageDark : Colors.transparent,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: todo.isDone
+                          ? AppColors.sageDark
+                          : (isImportant
+                                ? AppColors.roseDark
+                                : AppColors.dustyRose),
+                      width: 2,
+                    ),
+                  ),
+                  child: todo.isDone
+                      ? const Icon(
+                          CupertinoIcons.checkmark,
+                          size: 13,
+                          color: Colors.white,
+                        )
+                      : null,
                 ),
-              ),
-              child: todo.isDone
-                  ? const Icon(
-                      CupertinoIcons.checkmark,
-                      size: 13,
-                      color: Colors.white,
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
                     todo.title.toLowerCase(),
                     style: AppTextStyles.bodyLarge.copyWith(
+                      height: 1.3,
                       fontWeight: FontWeight.w600,
                       decoration: todo.isDone
                           ? TextDecoration.lineThrough
@@ -378,55 +382,77 @@ class _TodoCard extends StatelessWidget {
                           : AppColors.textPrimary,
                     ),
                   ),
-                  if (todo.notes != null && todo.notes!.isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      todo.notes!.toLowerCase(),
-                      style: AppTextStyles.caption.copyWith(
-                        color: AppColors.textSecondary,
+                ),
+                const SizedBox(width: 6),
+                IconButton(
+                  onPressed: onTogglePriority,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 32,
+                    height: 32,
+                  ),
+                  style: IconButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: Icon(
+                    isImportant ? CupertinoIcons.star_fill : CupertinoIcons.star,
+                    size: 17,
+                    color: isImportant
+                        ? const Color(0xFFE6A817)
+                        : AppColors.textHint,
+                  ),
+                ),
+                IconButton(
+                  onPressed: onDelete,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 32,
+                    height: 32,
+                  ),
+                  style: IconButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: const Icon(
+                    CupertinoIcons.trash,
+                    size: 16,
+                    color: AppColors.textHint,
+                  ),
+                ),
+              ],
+            ),
+            if (hasNotes || hasDueDate)
+              Padding(
+                padding: const EdgeInsets.only(left: 34, top: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (hasNotes)
+                      Text(
+                        todo.notes!.toLowerCase(),
+                        style: AppTextStyles.caption.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
                       ),
-                    ),
+                    if (hasDueDate) ...[
+                      if (hasNotes) const SizedBox(height: 5),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.sky.withAlpha(80),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '📅 ${DateFormat('MMM d').format(DateTime.parse(todo.dueDate!)).toLowerCase()}',
+                          style: AppTextStyles.caption.copyWith(fontSize: 11),
+                        ),
+                      ),
+                    ],
                   ],
-                  if (todo.dueDate != null) ...[
-                    const SizedBox(height: 5),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.sky.withAlpha(80),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '📅 ${DateFormat('MMM d').format(DateTime.parse(todo.dueDate!)).toLowerCase()}',
-                        style: AppTextStyles.caption.copyWith(fontSize: 11),
-                      ),
-                    ),
-                  ],
-                ],
+                ),
               ),
-            ),
-            IconButton(
-              onPressed: onTogglePriority,
-              icon: Icon(
-                isImportant ? CupertinoIcons.star_fill : CupertinoIcons.star,
-                size: 17,
-                color: isImportant
-                    ? const Color(0xFFE6A817)
-                    : AppColors.textHint,
-              ),
-              visualDensity: VisualDensity.compact,
-            ),
-            IconButton(
-              onPressed: onDelete,
-              icon: const Icon(
-                CupertinoIcons.trash,
-                size: 16,
-                color: AppColors.textHint,
-              ),
-              visualDensity: VisualDensity.compact,
-            ),
           ],
         ),
       ),

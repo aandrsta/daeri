@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:gal/gal.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -228,6 +228,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
       songArtist: _song?.artist,
       songArtworkUrl: _song?.artworkUrl,
       songPreviewUrl: _song?.previewUrl,
+      songStartMs: _song?.startMs ?? 0,
     );
 
     if (mounted) {
@@ -260,7 +261,11 @@ class _ComposeScreenState extends State<ComposeScreen> {
             child: ValueListenableBuilder<TextEditingValue>(
               valueListenable: _controller,
               builder: (_, val, _) {
-                final canPost = val.text.trim().isNotEmpty;
+                final canPost =
+                    val.text.trim().isNotEmpty ||
+                    _imagePaths.isNotEmpty ||
+                    _voiceNotePath != null ||
+                    _song != null;
                 return ElevatedButton(
                   onPressed: canPost ? _submit : null,
                   style: ElevatedButton.styleFrom(
@@ -528,6 +533,21 @@ class _ComposeScreenState extends State<ComposeScreen> {
                       artist: _song!.artist,
                       artworkUrl: _song!.artworkUrl,
                       previewUrl: _song!.previewUrl,
+                      startMs: _song!.startMs,
+                      onEditStart:
+                          _song!.previewUrl != null &&
+                              _song!.previewUrl!.isNotEmpty
+                          ? () async {
+                              final updated =
+                                  await SongPickerSheet.editStartTime(
+                                    context,
+                                    _song!,
+                                  );
+                              if (updated != null && mounted) {
+                                setState(() => _song = updated);
+                              }
+                            }
+                          : null,
                       onRemove: () => setState(() => _song = null),
                     ),
                   ],

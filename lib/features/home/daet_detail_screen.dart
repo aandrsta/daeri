@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -341,6 +341,7 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                             artist: entry.songArtist ?? 'unknown artist',
                             artworkUrl: entry.songArtworkUrl,
                             previewUrl: entry.songPreviewUrl,
+                            startMs: entry.songStartMs,
                           ),
                         ],
                         if (entry.quotedEntryId != null) ...[

@@ -19,7 +19,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 7,
+      version: 8,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -77,6 +77,11 @@ class DatabaseHelper {
         )
       ''');
     }
+    if (oldVersion < 8) {
+      await db.execute(
+        'ALTER TABLE entries ADD COLUMN song_start_ms INTEGER NOT NULL DEFAULT 0',
+      );
+    }
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -100,6 +105,7 @@ class DatabaseHelper {
         song_artist     TEXT,
         song_artwork_url TEXT,
         song_preview_url TEXT,
+        song_start_ms   INTEGER NOT NULL DEFAULT 0,
         created_at    INTEGER NOT NULL,
         updated_at    INTEGER NOT NULL
       )

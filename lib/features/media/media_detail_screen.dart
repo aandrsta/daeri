@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -277,7 +277,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          '$_type',
+                          _type,
                           style: AppTextStyles.labelSmall.copyWith(
                             fontWeight: FontWeight.w700,
                             color: AppColors.lavenderDark,

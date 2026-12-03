@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../database/database_helper.dart';
@@ -80,6 +80,7 @@ class JournalProvider extends ChangeNotifier {
     String? songArtist,
     String? songArtworkUrl,
     String? songPreviewUrl,
+    int songStartMs = 0,
   }) async {
     final now = DateTime.now();
     final entry = EntryModel(
@@ -95,6 +96,7 @@ class JournalProvider extends ChangeNotifier {
       songArtist: songArtist,
       songArtworkUrl: songArtworkUrl,
       songPreviewUrl: songPreviewUrl,
+      songStartMs: songStartMs,
       createdAt: now,
       updatedAt: now,
     );

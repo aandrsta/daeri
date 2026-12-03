@@ -62,6 +62,7 @@ class EntryModel {
   final String? songArtist;
   final String? songArtworkUrl;
   final String? songPreviewUrl;
+  final int songStartMs;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -83,6 +84,7 @@ class EntryModel {
     this.songArtist,
     this.songArtworkUrl,
     this.songPreviewUrl,
+    this.songStartMs = 0,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -109,6 +111,7 @@ class EntryModel {
     songArtist: map['song_artist'] as String?,
     songArtworkUrl: map['song_artwork_url'] as String?,
     songPreviewUrl: map['song_preview_url'] as String?,
+    songStartMs: (map['song_start_ms'] as int?) ?? 0,
     createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
     updatedAt: DateTime.fromMillisecondsSinceEpoch(map['updated_at'] as int),
   );
@@ -131,6 +134,7 @@ class EntryModel {
     'song_artist': songArtist,
     'song_artwork_url': songArtworkUrl,
     'song_preview_url': songPreviewUrl,
+    'song_start_ms': songStartMs,
     'created_at': createdAt.millisecondsSinceEpoch,
     'updated_at': updatedAt.millisecondsSinceEpoch,
   };
@@ -153,6 +157,7 @@ class EntryModel {
     String? songArtist,
     String? songArtworkUrl,
     String? songPreviewUrl,
+    int? songStartMs,
   }) => EntryModel(
     id: id,
     body: body ?? this.body,
@@ -171,6 +176,7 @@ class EntryModel {
     songArtist: songArtist ?? this.songArtist,
     songArtworkUrl: songArtworkUrl ?? this.songArtworkUrl,
     songPreviewUrl: songPreviewUrl ?? this.songPreviewUrl,
+    songStartMs: songStartMs ?? this.songStartMs,
     createdAt: createdAt,
     updatedAt: DateTime.now(),
   );

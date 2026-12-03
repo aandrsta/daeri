@@ -144,8 +144,8 @@ if ($ReleaseType -ne "init" -and $newBuild -le $currentBuild) {
 }
 
 $newVersionName = "$newMajor.$newMinor.$newPatch"
-$newFullVersion = "$newVersionName"
-$targetApkName = "daeri-v$newFullVersion.apk"
+$newFullVersion = "$newVersionName+$newBuild"
+$targetApkName = "daeri-v$newVersionName.apk"
 $targetApkPath = Join-Path $releasesDir $targetApkName
 
 if (Test-Path $targetApkPath) {
@@ -203,9 +203,9 @@ try {
         throw "flutter pub get failed with exit code $LASTEXITCODE"
     }
 
-    # Build Android ARM64 release APK
-    Write-Step "Building Android ARM64 release APK..."
-    & flutter build apk --release --target-platform android-arm64
+    # Build universal Android release APK (supports arm64-v8a & armeabi-v7a)
+    Write-Step "Building Android release APK..."
+    & flutter build apk --release
     if ($LASTEXITCODE -ne 0) {
         throw "flutter build apk failed with exit code $LASTEXITCODE"
     }

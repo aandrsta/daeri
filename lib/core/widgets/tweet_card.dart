@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../models/models.dart';
@@ -347,6 +347,7 @@ class TweetCard extends StatelessWidget {
                             artist: entry.songArtist ?? 'unknown artist',
                             artworkUrl: entry.songArtworkUrl,
                             previewUrl: entry.songPreviewUrl,
+                            startMs: entry.songStartMs,
                           ),
                         ],
 

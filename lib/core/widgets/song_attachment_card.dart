@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../theme/app_colors.dart';
@@ -15,6 +15,8 @@ class SongAttachmentCard extends StatefulWidget {
     required this.artist,
     this.artworkUrl,
     this.previewUrl,
+    this.startMs = 0,
+    this.onEditStart,
     this.onRemove,
   });
 
@@ -22,6 +24,8 @@ class SongAttachmentCard extends StatefulWidget {
   final String artist;
   final String? artworkUrl;
   final String? previewUrl;
+  final int startMs;
+  final VoidCallback? onEditStart;
   final VoidCallback? onRemove;
 
   @override
@@ -38,7 +42,8 @@ class _SongAttachmentCardState extends State<SongAttachmentCard> {
   @override
   void didUpdateWidget(covariant SongAttachmentCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.previewUrl != widget.previewUrl) {
+    if (oldWidget.previewUrl != widget.previewUrl ||
+        oldWidget.startMs != widget.startMs) {
       _player?.stop();
       _loaded = false;
       _isPlaying = false;
@@ -61,7 +66,7 @@ class _SongAttachmentCardState extends State<SongAttachmentCard> {
     _sub ??= _player!.playerStateStream.listen((s) {
       if (!mounted) return;
       if (s.processingState == ProcessingState.completed) {
-        _player!.seek(Duration.zero);
+        _player!.seek(Duration(milliseconds: widget.startMs));
         _player!.pause();
         setState(() {
           _isPlaying = false;
@@ -81,6 +86,9 @@ class _SongAttachmentCardState extends State<SongAttachmentCard> {
       if (!_loaded) {
         setState(() => _isLoading = true);
         await _player!.setUrl(url);
+        if (widget.startMs > 0) {
+          await _player!.seek(Duration(milliseconds: widget.startMs));
+        }
         _loaded = true;
       }
       if (_isPlaying) {
@@ -97,12 +105,22 @@ class _SongAttachmentCardState extends State<SongAttachmentCard> {
     }
   }
 
+  String _formatStart(int ms) {
+    final totalSec = (ms / 1000).round().clamp(0, 5999);
+    final m = totalSec ~/ 60;
+    final s = (totalSec % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasArtwork =
         widget.artworkUrl != null && widget.artworkUrl!.isNotEmpty;
     final hasPreview =
         widget.previewUrl != null && widget.previewUrl!.isNotEmpty;
+    final subtitleText = widget.startMs > 0
+        ? '${widget.artist.toLowerCase()} · from ${_formatStart(widget.startMs)}'
+        : widget.artist.toLowerCase();
 
     return Container(
       padding: const EdgeInsets.all(10),
@@ -142,7 +160,7 @@ class _SongAttachmentCardState extends State<SongAttachmentCard> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  widget.artist.toLowerCase(),
+                  subtitleText,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.caption.copyWith(
@@ -152,6 +170,20 @@ class _SongAttachmentCardState extends State<SongAttachmentCard> {
               ],
             ),
           ),
+          if (hasPreview && widget.onEditStart != null)
+            IconButton(
+              onPressed: () {
+                _player?.stop();
+                widget.onEditStart!();
+              },
+              tooltip: 'change start second',
+              icon: const Icon(
+                CupertinoIcons.slider_horizontal_3,
+                size: 18,
+                color: AppColors.lavenderDark,
+              ),
+              visualDensity: VisualDensity.compact,
+            ),
           if (hasPreview)
             IconButton(
               onPressed: _togglePlay,
