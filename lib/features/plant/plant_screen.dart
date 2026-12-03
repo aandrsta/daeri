@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/achievement_hooks.dart';
 import '../../core/widgets/widgets.dart';
 
 class PlantScreen extends StatelessWidget {
@@ -44,6 +45,8 @@ class PlantScreen extends StatelessWidget {
   Future<void> _handleWater(BuildContext context, PlantProvider plant) async {
     final result = await plant.waterPlantWithResult();
     if (!result.watered || !context.mounted) return;
+    await syncAndEvaluateBadges(context, showToast: false);
+    if (!context.mounted) return;
     DaeriToast.show(
       context,
       message: result.earnedFertilizer
@@ -55,6 +58,8 @@ class PlantScreen extends StatelessWidget {
   Future<void> _handleHarvest(BuildContext context, PlantProvider plant) async {
     final result = await plant.harvestPlant();
     if (result == null || !context.mounted) return;
+    await syncAndEvaluateBadges(context, showToast: false);
+    if (!context.mounted) return;
     await showDialog<void>(
       context: context,
       barrierDismissible: false,

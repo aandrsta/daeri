@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/badges/badges_screen.dart';
 import '../features/media/add_media_review_screen.dart';
 import '../features/media/media_screen.dart';
 import '../features/media/media_detail_screen.dart';
@@ -12,6 +13,7 @@ import '../features/home/daet_detail_screen.dart';
 import '../features/plant/plant_screen.dart';
 import '../features/profile/edit_profile_screen.dart';
 import '../features/profile/profile_screen.dart';
+import '../features/quest/quest_screen.dart';
 
 CustomTransitionPage<void> _slideFadePage(GoRouterState state, Widget child) {
   return CustomTransitionPage<void>(
@@ -90,6 +92,18 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/plant',
       pageBuilder: (_, state) => _slideFadePage(state, const PlantScreen()),
+    ),
+    GoRoute(
+      path: '/badges',
+      pageBuilder: (_, state) => _slideFadePage(state, const BadgesScreen()),
+    ),
+    GoRoute(
+      path: '/achievements',
+      pageBuilder: (_, state) => _slideFadePage(state, const BadgesScreen()),
+    ),
+    GoRoute(
+      path: '/quest',
+      pageBuilder: (_, state) => _slideFadePage(state, const QuestScreen()),
     ),
     GoRoute(
       path: '/media/add',

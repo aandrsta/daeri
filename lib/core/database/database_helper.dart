@@ -19,7 +19,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 9,
+      version: 10,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -91,6 +91,37 @@ class DatabaseHelper {
           waters_used       INTEGER NOT NULL,
           streak_at_harvest INTEGER NOT NULL,
           harvested_at      INTEGER NOT NULL
+        )
+      ''');
+    }
+    if (oldVersion < 10) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS unlocked_badges (
+          badge_id    TEXT PRIMARY KEY,
+          unlocked_at INTEGER NOT NULL,
+          is_pinned   INTEGER NOT NULL DEFAULT 0
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS rpg_gear (
+          id          TEXT PRIMARY KEY,
+          template_id TEXT NOT NULL,
+          name        TEXT NOT NULL,
+          slot        TEXT NOT NULL,
+          rarity      TEXT NOT NULL,
+          level       INTEGER NOT NULL DEFAULT 1,
+          atk         INTEGER NOT NULL DEFAULT 0,
+          hp          INTEGER NOT NULL DEFAULT 0,
+          def         INTEGER NOT NULL DEFAULT 0,
+          crit        INTEGER NOT NULL DEFAULT 0,
+          is_equipped INTEGER NOT NULL DEFAULT 0,
+          obtained_at INTEGER NOT NULL
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS rpg_reward_claims (
+          claim_key  TEXT PRIMARY KEY,
+          claimed_at INTEGER NOT NULL
         )
       ''');
     }
@@ -236,6 +267,40 @@ class DatabaseHelper {
         waters_used       INTEGER NOT NULL,
         streak_at_harvest INTEGER NOT NULL,
         harvested_at      INTEGER NOT NULL
+      )
+    ''');
+
+    // ── Unlocked Badges ──────────────────────────────────────────
+    await db.execute('''
+      CREATE TABLE unlocked_badges (
+        badge_id    TEXT PRIMARY KEY,
+        unlocked_at INTEGER NOT NULL,
+        is_pinned   INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+
+    // ── Daeri Quest (RPG Gear & Reward Claims) ───────────────────
+    await db.execute('''
+      CREATE TABLE rpg_gear (
+        id          TEXT PRIMARY KEY,
+        template_id TEXT NOT NULL,
+        name        TEXT NOT NULL,
+        slot        TEXT NOT NULL,
+        rarity      TEXT NOT NULL,
+        level       INTEGER NOT NULL DEFAULT 1,
+        atk         INTEGER NOT NULL DEFAULT 0,
+        hp          INTEGER NOT NULL DEFAULT 0,
+        def         INTEGER NOT NULL DEFAULT 0,
+        crit        INTEGER NOT NULL DEFAULT 0,
+        is_equipped INTEGER NOT NULL DEFAULT 0,
+        obtained_at INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE rpg_reward_claims (
+        claim_key  TEXT PRIMARY KEY,
+        claimed_at INTEGER NOT NULL
       )
     ''');
 

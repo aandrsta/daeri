@@ -1,0 +1,608 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:uuid/uuid.dart';
+
+import '../database/database_helper.dart';
+import '../models/rpg_models.dart';
+
+export '../models/rpg_models.dart';
+
+class RpgRewardResult {
+  const RpgRewardResult({
+    required this.claimed,
+    this.expGained = 0,
+    this.shardsGained = 0,
+    this.raidKeysGained = 0,
+    this.leveledUp = false,
+    this.droppedGear,
+  });
+
+  final bool claimed;
+  final int expGained;
+  final int shardsGained;
+  final int raidKeysGained;
+  final bool leveledUp;
+  final RpgGear? droppedGear;
+}
+
+class BattleTurnLog {
+  const BattleTurnLog({
+    required this.turn,
+    required this.actorIsHero,
+    required this.damage,
+    required this.isCrit,
+    required this.heroHpAfter,
+    required this.bossHpAfter,
+    required this.message,
+  });
+
+  final int turn;
+  final bool actorIsHero;
+  final int damage;
+  final bool isCrit;
+  final int heroHpAfter;
+  final int bossHpAfter;
+  final String message;
+}
+
+class BossBattleResult {
+  const BossBattleResult({
+    required this.boss,
+    required this.victory,
+    required this.heroMaxHp,
+    required this.bossInitialHp,
+    required this.heroRemainingHp,
+    required this.bossRemainingHp,
+    required this.totalDamageDealt,
+    required this.turns,
+    required this.expGained,
+    required this.shardsGained,
+    required this.fertilizerTicketsGained,
+    this.droppedGear,
+    this.leveledUp = false,
+  });
+
+  final BossDefinition boss;
+  final bool victory;
+  final int heroMaxHp;
+  final int bossInitialHp;
+  final int heroRemainingHp;
+  final int bossRemainingHp;
+  final int totalDamageDealt;
+  final List<BattleTurnLog> turns;
+  final int expGained;
+  final int shardsGained;
+  final int fertilizerTicketsGained;
+  final RpgGear? droppedGear;
+  final bool leveledUp;
+}
+
+typedef LoadGearFn = Future<List<RpgGear>> Function();
+typedef InsertGearFn = Future<void> Function(RpgGear gear);
+typedef UpdateGearFn = Future<void> Function(RpgGear gear);
+typedef DeleteGearFn = Future<void> Function(String id);
+typedef HasClaimFn = Future<bool> Function(String claimKey);
+typedef InsertClaimFn = Future<void> Function(String claimKey);
+
+class RpgProvider extends ChangeNotifier {
+  RpgProvider({
+    math.Random? random,
+    DatabaseHelper? dbHelper,
+    LoadGearFn? loadGear,
+    InsertGearFn? insertGear,
+    UpdateGearFn? updateGear,
+    DeleteGearFn? deleteGear,
+    HasClaimFn? hasClaim,
+    InsertClaimFn? insertClaim,
+  })  : _random = random ?? math.Random(),
+        _db = dbHelper ?? DatabaseHelper(),
+        _loadGearOverride = loadGear,
+        _insertGearOverride = insertGear,
+        _updateGearOverride = updateGear,
+        _deleteGearOverride = deleteGear,
+        _hasClaimOverride = hasClaim,
+        _insertClaimOverride = insertClaim;
+
+  static const int maxRaidKeys = 10;
+  static const int taskRewardExp = 15;
+  static const int taskRewardShards = 10;
+  static const double taskGearDropChance = 0.20;
+
+  static const _kExp = 'rpg_exp';
+  static const _kLevel = 'rpg_level';
+  static const _kStarShards = 'rpg_star_shards';
+  static const _kRaidKeys = 'rpg_raid_keys';
+  static const _kHighestStage = 'rpg_highest_stage';
+  static const _kWeeklyBossId = 'rpg_weekly_boss_id';
+  static const _kWeeklyBossHp = 'rpg_weekly_boss_hp';
+  static const _kWeeklyBossDefeats = 'rpg_weekly_boss_defeats';
+
+  final math.Random _random;
+  final DatabaseHelper _db;
+  final LoadGearFn? _loadGearOverride;
+  final InsertGearFn? _insertGearOverride;
+  final UpdateGearFn? _updateGearOverride;
+  final DeleteGearFn? _deleteGearOverride;
+  final HasClaimFn? _hasClaimOverride;
+  final InsertClaimFn? _insertClaimOverride;
+  final _uuid = const Uuid();
+
+  int _exp = 0;
+  int _level = 1;
+  int _starShards = 0;
+  int _raidKeys = 1;
+  int _highestStage = 0;
+  String _weeklyBossId = kWeeklyRaidBoss.id;
+  int _weeklyBossHp = kWeeklyRaidBoss.maxHp;
+  int _weeklyBossDefeats = 0;
+
+  int _unlockedSpeciesBonusCount = 0;
+  int _unlockedBadgeBonusCount = 0;
+
+  List<RpgGear> _gear = [];
+
+  int get exp => _exp;
+  int get level => _level;
+  int get expToNextLevel => 100 * _level;
+  double get expProgress => (_exp / expToNextLevel).clamp(0.0, 1.0);
+  int get starShards => _starShards;
+  int get raidKeys => _raidKeys;
+  int get highestStage => _highestStage;
+  String get weeklyBossId => _weeklyBossId;
+  int get weeklyBossHp => _weeklyBossHp;
+  int get weeklyBossDefeats => _weeklyBossDefeats;
+  List<RpgGear> get gear => List.unmodifiable(_gear);
+
+  int get passivePowerBonus =>
+      (_unlockedSpeciesBonusCount * 4) + (_unlockedBadgeBonusCount * 3);
+
+  Map<GearSlot, RpgGear?> get equippedBySlot {
+    final map = <GearSlot, RpgGear?>{
+      for (final slot in GearSlot.values) slot: null,
+    };
+    for (final item in _gear) {
+      if (item.isEquipped) {
+        map[item.slot] = item;
+      }
+    }
+    return map;
+  }
+
+  int get equippedSlotsCount =>
+      equippedBySlot.values.where((g) => g != null).length;
+
+  bool get hasLegendaryGear =>
+      _gear.any((g) => g.rarity == GearRarity.legendary);
+
+  int get baseAtk => 14 + (_level - 1) * 4;
+  int get baseHp => 110 + (_level - 1) * 22;
+  int get baseDef => 5 + (_level - 1) * 2;
+  int get baseCrit => 6 + ((_level - 1) ~/ 2);
+
+  int get totalAtk {
+    var sum = baseAtk;
+    for (final g in _gear) {
+      if (g.isEquipped) sum += g.atk;
+    }
+    return sum;
+  }
+
+  int get totalHp {
+    var sum = baseHp;
+    for (final g in _gear) {
+      if (g.isEquipped) sum += g.hp;
+    }
+    return sum;
+  }
+
+  int get totalDef {
+    var sum = baseDef;
+    for (final g in _gear) {
+      if (g.isEquipped) sum += g.def;
+    }
+    return sum;
+  }
+
+  int get totalCrit {
+    var sum = baseCrit;
+    for (final g in _gear) {
+      if (g.isEquipped) sum += g.crit;
+    }
+    return sum.clamp(0, 75);
+  }
+
+  int get totalPower =>
+      ((totalAtk * 2.5) + (totalHp * 0.4) + (totalDef * 1.8) + (totalCrit * 5))
+          .round() +
+      passivePowerBonus;
+
+  void updatePassiveBonuses({
+    required int unlockedSpeciesCount,
+    required int unlockedBadgesCount,
+  }) {
+    if (_unlockedSpeciesBonusCount == unlockedSpeciesCount &&
+        _unlockedBadgeBonusCount == unlockedBadgesCount) {
+      return;
+    }
+    _unlockedSpeciesBonusCount = unlockedSpeciesCount;
+    _unlockedBadgeBonusCount = unlockedBadgesCount;
+    notifyListeners();
+  }
+
+  Future<void> grantStarShards(int amount) async {
+    if (amount <= 0) return;
+    _starShards += amount;
+    await _savePrefs();
+    notifyListeners();
+  }
+
+  Future<void> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    _exp = prefs.getInt(_kExp) ?? 0;
+    _level = prefs.getInt(_kLevel) ?? 1;
+    _starShards = prefs.getInt(_kStarShards) ?? 0;
+    _raidKeys = prefs.getInt(_kRaidKeys) ?? 1;
+    _highestStage = prefs.getInt(_kHighestStage) ?? 0;
+    _weeklyBossId = prefs.getString(_kWeeklyBossId) ?? kWeeklyRaidBoss.id;
+    _weeklyBossHp = prefs.getInt(_kWeeklyBossHp) ?? kWeeklyRaidBoss.maxHp;
+    _weeklyBossDefeats = prefs.getInt(_kWeeklyBossDefeats) ?? 0;
+
+    if (_weeklyBossHp <= 0 || _weeklyBossHp > kWeeklyRaidBoss.maxHp) {
+      _weeklyBossHp = kWeeklyRaidBoss.maxHp;
+    }
+
+    _gear = _loadGearOverride != null
+        ? List<RpgGear>.from(await _loadGearOverride())
+        : (await (await _db.database).query(
+            'rpg_gear',
+            orderBy: 'obtained_at DESC',
+          ))
+            .map(RpgGear.fromMap)
+            .toList();
+
+    notifyListeners();
+  }
+
+  Future<void> _savePrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_kExp, _exp);
+    await prefs.setInt(_kLevel, _level);
+    await prefs.setInt(_kStarShards, _starShards);
+    await prefs.setInt(_kRaidKeys, _raidKeys);
+    await prefs.setInt(_kHighestStage, _highestStage);
+    await prefs.setString(_kWeeklyBossId, _weeklyBossId);
+    await prefs.setInt(_kWeeklyBossHp, _weeklyBossHp);
+    await prefs.setInt(_kWeeklyBossDefeats, _weeklyBossDefeats);
+  }
+
+  bool _grantExp(int amount) {
+    _exp += amount;
+    var leveledUp = false;
+    while (_exp >= expToNextLevel) {
+      _exp -= expToNextLevel;
+      _level += 1;
+      leveledUp = true;
+    }
+    return leveledUp;
+  }
+
+  Future<bool> _hasClaim(String claimKey) async {
+    if (_hasClaimOverride != null) return _hasClaimOverride(claimKey);
+    final db = await _db.database;
+    final rows = await db.query(
+      'rpg_reward_claims',
+      where: 'claim_key = ?',
+      whereArgs: [claimKey],
+      limit: 1,
+    );
+    return rows.isNotEmpty;
+  }
+
+  Future<void> _recordClaim(String claimKey) async {
+    if (_insertClaimOverride != null) {
+      await _insertClaimOverride(claimKey);
+      return;
+    }
+    final db = await _db.database;
+    await db.insert(
+      'rpg_reward_claims',
+      {
+        'claim_key': claimKey,
+        'claimed_at': DateTime.now().millisecondsSinceEpoch,
+      },
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+  }
+
+  Future<void> _insertGearItem(RpgGear item) async {
+    if (_insertGearOverride != null) {
+      await _insertGearOverride(item);
+    } else {
+      final db = await _db.database;
+      await db.insert('rpg_gear', item.toMap());
+    }
+    _gear.insert(0, item);
+  }
+
+  Future<void> _updateGearItem(RpgGear item) async {
+    if (_updateGearOverride != null) {
+      await _updateGearOverride(item);
+    } else {
+      final db = await _db.database;
+      await db.update(
+        'rpg_gear',
+        item.toMap(),
+        where: 'id = ?',
+        whereArgs: [item.id],
+      );
+    }
+    final idx = _gear.indexWhere((g) => g.id == item.id);
+    if (idx >= 0) _gear[idx] = item;
+  }
+
+  Future<void> _deleteGearItem(String id) async {
+    if (_deleteGearOverride != null) {
+      await _deleteGearOverride(id);
+    } else {
+      final db = await _db.database;
+      await db.delete('rpg_gear', where: 'id = ?', whereArgs: [id]);
+    }
+    _gear.removeWhere((g) => g.id == id);
+  }
+
+  /// Anti-exploit guarded reward roll for completing a To-Do or Habit.
+  Future<RpgRewardResult> claimTaskReward(String claimKey) async {
+    if (await _hasClaim(claimKey)) {
+      return const RpgRewardResult(claimed: false);
+    }
+    await _recordClaim(claimKey);
+
+    final leveledUp = _grantExp(taskRewardExp);
+    _starShards += taskRewardShards;
+    final prevKeys = _raidKeys;
+    _raidKeys = (_raidKeys + 1).clamp(0, maxRaidKeys);
+    final keysGained = _raidKeys - prevKeys;
+
+    RpgGear? dropped;
+    if (_random.nextDouble() < taskGearDropChance) {
+      dropped = _generateRandomGear();
+      await _insertGearItem(dropped);
+    }
+
+    await _savePrefs();
+    notifyListeners();
+
+    return RpgRewardResult(
+      claimed: true,
+      expGained: taskRewardExp,
+      shardsGained: taskRewardShards,
+      raidKeysGained: keysGained,
+      leveledUp: leveledUp,
+      droppedGear: dropped,
+    );
+  }
+
+  RpgGear _generateRandomGear({GearRarity? minRarity}) {
+    final rarity = _rollRarity(minRarity: minRarity);
+    final template = kGearTemplates[_random.nextInt(kGearTemplates.length)];
+    final mult = rarity.statMultiplier;
+
+    return RpgGear(
+      id: _uuid.v4(),
+      templateId: template.templateId,
+      name: template.name,
+      slot: template.slot,
+      rarity: rarity,
+      level: 1,
+      atk: (template.baseAtk * mult).round(),
+      hp: (template.baseHp * mult).round(),
+      def: (template.baseDef * mult).round(),
+      crit: (template.baseCrit * (1 + (rarity.index * 0.35))).round(),
+      obtainedAt: DateTime.now(),
+    );
+  }
+
+  GearRarity _rollRarity({GearRarity? minRarity}) {
+    // Pool: Common 55%, Uncommon 25%, Rare 13%, Epic 5%, Legendary 2%
+    final roll = _random.nextInt(100);
+    GearRarity rolled;
+    if (roll < 55) {
+      rolled = GearRarity.common;
+    } else if (roll < 80) {
+      rolled = GearRarity.uncommon;
+    } else if (roll < 93) {
+      rolled = GearRarity.rare;
+    } else if (roll < 98) {
+      rolled = GearRarity.epic;
+    } else {
+      rolled = GearRarity.legendary;
+    }
+
+    if (minRarity != null && rolled.index < minRarity.index) {
+      return minRarity;
+    }
+    return rolled;
+  }
+
+  Future<void> equipGear(String gearId) async {
+    final targetIdx = _gear.indexWhere((g) => g.id == gearId);
+    if (targetIdx < 0) return;
+    final target = _gear[targetIdx];
+
+    if (target.isEquipped) {
+      await _updateGearItem(target.copyWith(isEquipped: false));
+      notifyListeners();
+      return;
+    }
+
+    for (final existing in List<RpgGear>.from(_gear)) {
+      if (existing.isEquipped && existing.slot == target.slot) {
+        await _updateGearItem(existing.copyWith(isEquipped: false));
+      }
+    }
+    await _updateGearItem(target.copyWith(isEquipped: true));
+    notifyListeners();
+  }
+
+  Future<bool> upgradeGear(String gearId) async {
+    final idx = _gear.indexWhere((g) => g.id == gearId);
+    if (idx < 0) return false;
+    final item = _gear[idx];
+    if (item.level >= RpgGear.maxLevel) return false;
+    final cost = item.upgradeCostShards;
+    if (_starShards < cost) return false;
+
+    _starShards -= cost;
+    final nextLevel = item.level + 1;
+    final nextItem = item.copyWith(
+      level: nextLevel,
+      atk: item.atk + math.max(1, (item.atk * 0.18).round()),
+      hp: item.hp + math.max(2, (item.hp * 0.16).round()),
+      def: item.def + (item.def > 0 ? math.max(1, (item.def * 0.18).round()) : 0),
+      crit: item.crit + (nextLevel.isEven && item.crit > 0 ? 1 : 0),
+    );
+
+    await _updateGearItem(nextItem);
+    await _savePrefs();
+    notifyListeners();
+    return true;
+  }
+
+  Future<int> dismantleGear(String gearId) async {
+    final idx = _gear.indexWhere((g) => g.id == gearId);
+    if (idx < 0) return 0;
+    final item = _gear[idx];
+    if (item.isEquipped) return 0;
+
+    final reward = item.dismantleRewardShards;
+    await _deleteGearItem(item.id);
+    _starShards += reward;
+    await _savePrefs();
+    notifyListeners();
+    return reward;
+  }
+
+  Future<BossBattleResult?> fightBoss(BossDefinition boss) async {
+    if (boss.isWeeklyRaid && _raidKeys <= 0) return null;
+    if (boss.isWeeklyRaid) {
+      _raidKeys -= 1;
+    }
+
+    final heroMaxHp = totalHp;
+    var heroHp = heroMaxHp;
+    final bossInitialHp = boss.isWeeklyRaid ? _weeklyBossHp : boss.maxHp;
+    var bossHp = bossInitialHp;
+    final logs = <BattleTurnLog>[];
+
+    const maxTurns = 12;
+    for (int turn = 1; turn <= maxTurns && heroHp > 0 && bossHp > 0; turn++) {
+      // Hero turn
+      final isCrit = _random.nextInt(100) < totalCrit;
+      final baseHit = math.max(8, totalAtk - (boss.def ~/ 2));
+      final variance = 0.9 + (_random.nextInt(21) / 100.0); // 0.90..1.10
+      var heroDmg = (baseHit * variance).round();
+      if (isCrit) heroDmg = (heroDmg * 1.65).round();
+      bossHp = math.max(0, bossHp - heroDmg);
+
+      logs.add(
+        BattleTurnLog(
+          turn: turn,
+          actorIsHero: true,
+          damage: heroDmg,
+          isCrit: isCrit,
+          heroHpAfter: heroHp,
+          bossHpAfter: bossHp,
+          message: isCrit
+              ? 'crit! you hit ${boss.name} for $heroDmg dmg!'
+              : 'you strike ${boss.name} for $heroDmg dmg.',
+        ),
+      );
+
+      if (bossHp <= 0) break;
+
+      // Boss turn
+      final bossBaseHit = math.max(5, boss.atk - (totalDef ~/ 2));
+      final bossVar = 0.9 + (_random.nextInt(21) / 100.0);
+      final bossDmg = (bossBaseHit * bossVar).round();
+      heroHp = math.max(0, heroHp - bossDmg);
+
+      logs.add(
+        BattleTurnLog(
+          turn: turn,
+          actorIsHero: false,
+          damage: bossDmg,
+          isCrit: false,
+          heroHpAfter: heroHp,
+          bossHpAfter: bossHp,
+          message: '${boss.name} counters for $bossDmg dmg.',
+        ),
+      );
+    }
+
+    final victory = bossHp <= 0;
+    final totalDamageDealt = bossInitialHp - bossHp;
+
+    var expGained = 0;
+    var shardsGained = 0;
+    var fertilizerGained = 0;
+    var leveledUp = false;
+    RpgGear? dropped;
+
+    if (boss.isWeeklyRaid) {
+      if (victory) {
+        expGained = boss.rewardExp;
+        shardsGained = boss.rewardShards;
+        fertilizerGained = 1;
+        _weeklyBossDefeats += 1;
+        _weeklyBossHp = boss.maxHp; // Reset for next weekly raid
+        dropped = _generateRandomGear(minRarity: GearRarity.rare);
+        await _insertGearItem(dropped);
+      } else {
+        _weeklyBossHp = bossHp;
+        expGained = 12;
+        shardsGained = 8;
+      }
+    } else if (victory) {
+      expGained = boss.rewardExp;
+      shardsGained = boss.rewardShards;
+      final isFirstClear = boss.stage > _highestStage;
+      if (isFirstClear) {
+        _highestStage = boss.stage;
+        fertilizerGained = 1;
+        dropped = _generateRandomGear(minRarity: GearRarity.uncommon);
+        await _insertGearItem(dropped);
+      } else if (_random.nextDouble() < 0.45) {
+        dropped = _generateRandomGear();
+        await _insertGearItem(dropped);
+      }
+    } else {
+      expGained = 8;
+      shardsGained = 4;
+    }
+
+    leveledUp = _grantExp(expGained);
+    _starShards += shardsGained;
+
+    await _savePrefs();
+    notifyListeners();
+
+    return BossBattleResult(
+      boss: boss,
+      victory: victory,
+      heroMaxHp: heroMaxHp,
+      bossInitialHp: bossInitialHp,
+      heroRemainingHp: heroHp,
+      bossRemainingHp: bossHp,
+      totalDamageDealt: totalDamageDealt,
+      turns: logs,
+      expGained: expGained,
+      shardsGained: shardsGained,
+      fertilizerTicketsGained: fertilizerGained,
+      droppedGear: dropped,
+      leveledUp: leveledUp,
+    );
+  }
+}

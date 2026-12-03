@@ -14,6 +14,7 @@ import 'package:record/record.dart';
 
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/achievement_hooks.dart';
 import '../../core/widgets/simple_markdown.dart';
 import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
@@ -232,6 +233,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
     );
 
     if (mounted) {
+      await syncAndEvaluateBadges(context, showToast: false);
+      if (!mounted) return;
       DaeriToast.show(context, message: 'Daet posted 🌸');
       context.pop();
     }
