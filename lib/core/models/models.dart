@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+export 'badge_models.dart';
 export 'plant_models.dart';
+export 'rpg_models.dart';
 
 List<String> _parseImagePaths(String? raw) {
   if (raw == null || raw.isEmpty) return const [];

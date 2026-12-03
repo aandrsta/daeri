@@ -38,18 +38,32 @@ class _DaeriAppState extends State<DaeriApp> {
   final _todos = TodoProvider();
   final _cycle = CycleProvider();
   final _plant = PlantProvider();
+  final _badges = BadgeProvider();
+  final _rpg = RpgProvider();
 
   @override
   void initState() {
     super.initState();
-    _settings.load();
-    _journal.loadEntries();
-    _mood.loadLogs();
-    _habits.loadHabits();
-    _media.loadMedia();
-    _todos.loadTodos();
-    _cycle.loadLogs();
-    _plant.load();
+    _initData();
+  }
+
+  Future<void> _initData() async {
+    await Future.wait([
+      _settings.load(),
+      _journal.loadEntries(),
+      _mood.loadLogs(),
+      _habits.loadHabits(),
+      _media.loadMedia(),
+      _todos.loadTodos(),
+      _cycle.loadLogs(),
+      _plant.load(),
+      _badges.load(),
+      _rpg.load(),
+    ]);
+    _rpg.updatePassiveBonuses(
+      unlockedSpeciesCount: _plant.unlockedSpeciesCount,
+      unlockedBadgesCount: _badges.unlockedCount,
+    );
   }
 
   @override
@@ -64,6 +78,8 @@ class _DaeriAppState extends State<DaeriApp> {
         ChangeNotifierProvider.value(value: _todos),
         ChangeNotifierProvider.value(value: _cycle),
         ChangeNotifierProvider.value(value: _plant),
+        ChangeNotifierProvider.value(value: _badges),
+        ChangeNotifierProvider.value(value: _rpg),
       ],
       child: MaterialApp.router(
         title: 'Daeri 🌸',

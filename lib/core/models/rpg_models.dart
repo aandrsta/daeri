@@ -1,0 +1,409 @@
+enum GearSlot {
+  weapon,
+  armor,
+  charm,
+  companion;
+
+  String get label => name;
+
+  String get emoji => switch (this) {
+        GearSlot.weapon => '🪄',
+        GearSlot.armor => '🎀',
+        GearSlot.charm => '🔮',
+        GearSlot.companion => '🐾',
+      };
+
+  static GearSlot fromString(String value) => GearSlot.values.firstWhere(
+        (s) => s.name == value,
+        orElse: () => GearSlot.weapon,
+      );
+}
+
+enum GearRarity {
+  common,
+  uncommon,
+  rare,
+  epic,
+  legendary;
+
+  String get label => name;
+
+  double get statMultiplier => switch (this) {
+        GearRarity.common => 1.0,
+        GearRarity.uncommon => 1.35,
+        GearRarity.rare => 1.8,
+        GearRarity.epic => 2.4,
+        GearRarity.legendary => 3.2,
+      };
+
+  int get dismantleBaseShards => switch (this) {
+        GearRarity.common => 12,
+        GearRarity.uncommon => 24,
+        GearRarity.rare => 45,
+        GearRarity.epic => 85,
+        GearRarity.legendary => 160,
+      };
+
+  static GearRarity fromString(String value) => GearRarity.values.firstWhere(
+        (r) => r.name == value,
+        orElse: () => GearRarity.common,
+      );
+}
+
+class GearTemplate {
+  const GearTemplate({
+    required this.templateId,
+    required this.name,
+    required this.slot,
+    required this.emoji,
+    required this.baseAtk,
+    required this.baseHp,
+    required this.baseDef,
+    required this.baseCrit,
+  });
+
+  final String templateId;
+  final String name;
+  final GearSlot slot;
+  final String emoji;
+  final int baseAtk;
+  final int baseHp;
+  final int baseDef;
+  final int baseCrit;
+}
+
+const List<GearTemplate> kGearTemplates = [
+  // Weapons (dominant ATK & CRIT%)
+  GearTemplate(
+    templateId: 'matcha_wand',
+    name: 'matcha wand',
+    slot: GearSlot.weapon,
+    emoji: '🪄',
+    baseAtk: 10,
+    baseHp: 6,
+    baseDef: 1,
+    baseCrit: 3,
+  ),
+  GearTemplate(
+    templateId: 'pastel_parasol',
+    name: 'pastel parasol',
+    slot: GearSlot.weapon,
+    emoji: '☂️',
+    baseAtk: 9,
+    baseHp: 10,
+    baseDef: 2,
+    baseCrit: 2,
+  ),
+  GearTemplate(
+    templateId: 'starlight_staff',
+    name: 'starlight staff',
+    slot: GearSlot.weapon,
+    emoji: '🌟',
+    baseAtk: 12,
+    baseHp: 4,
+    baseDef: 1,
+    baseCrit: 4,
+  ),
+
+  // Armor (dominant HP & DEF)
+  GearTemplate(
+    templateId: 'cozy_cardigan',
+    name: 'cozy cardigan',
+    slot: GearSlot.armor,
+    emoji: '🧶',
+    baseAtk: 1,
+    baseHp: 32,
+    baseDef: 7,
+    baseCrit: 0,
+  ),
+  GearTemplate(
+    templateId: 'cloud_cloak',
+    name: 'cloud cloak',
+    slot: GearSlot.armor,
+    emoji: '☁️',
+    baseAtk: 2,
+    baseHp: 28,
+    baseDef: 8,
+    baseCrit: 1,
+  ),
+  GearTemplate(
+    templateId: 'ribbon_robe',
+    name: 'ribbon robe',
+    slot: GearSlot.armor,
+    emoji: '🎀',
+    baseAtk: 2,
+    baseHp: 35,
+    baseDef: 6,
+    baseCrit: 1,
+  ),
+
+  // Charms (balanced ATK / HP / CRIT%)
+  GearTemplate(
+    templateId: 'boba_charm',
+    name: 'boba charm',
+    slot: GearSlot.charm,
+    emoji: '🧋',
+    baseAtk: 6,
+    baseHp: 18,
+    baseDef: 3,
+    baseCrit: 2,
+  ),
+  GearTemplate(
+    templateId: 'sakura_pendant',
+    name: 'sakura pendant',
+    slot: GearSlot.charm,
+    emoji: '🌸',
+    baseAtk: 5,
+    baseHp: 16,
+    baseDef: 4,
+    baseCrit: 3,
+  ),
+  GearTemplate(
+    templateId: 'moon_crystal',
+    name: 'moon crystal',
+    slot: GearSlot.charm,
+    emoji: '🔮',
+    baseAtk: 7,
+    baseHp: 14,
+    baseDef: 3,
+    baseCrit: 3,
+  ),
+
+  // Companions (flower/animal themed stat bonus)
+  GearTemplate(
+    templateId: 'mochi_bunny',
+    name: 'mochi bunny',
+    slot: GearSlot.companion,
+    emoji: '🐰',
+    baseAtk: 5,
+    baseHp: 20,
+    baseDef: 4,
+    baseCrit: 2,
+  ),
+  GearTemplate(
+    templateId: 'sleepy_kitten',
+    name: 'sleepy kitten',
+    slot: GearSlot.companion,
+    emoji: '🐱',
+    baseAtk: 6,
+    baseHp: 16,
+    baseDef: 3,
+    baseCrit: 3,
+  ),
+  GearTemplate(
+    templateId: 'sprout_spirit',
+    name: 'sprout spirit',
+    slot: GearSlot.companion,
+    emoji: '🌱',
+    baseAtk: 4,
+    baseHp: 24,
+    baseDef: 5,
+    baseCrit: 2,
+  ),
+];
+
+GearTemplate? findGearTemplate(String templateId) {
+  for (final t in kGearTemplates) {
+    if (t.templateId == templateId) return t;
+  }
+  return null;
+}
+
+class RpgGear {
+  const RpgGear({
+    required this.id,
+    required this.templateId,
+    required this.name,
+    required this.slot,
+    required this.rarity,
+    this.level = 1,
+    required this.atk,
+    required this.hp,
+    required this.def,
+    required this.crit,
+    this.isEquipped = false,
+    required this.obtainedAt,
+  });
+
+  static const int maxLevel = 10;
+
+  final String id;
+  final String templateId;
+  final String name;
+  final GearSlot slot;
+  final GearRarity rarity;
+  final int level;
+  final int atk;
+  final int hp;
+  final int def;
+  final int crit;
+  final bool isEquipped;
+  final DateTime obtainedAt;
+
+  String get emoji => findGearTemplate(templateId)?.emoji ?? slot.emoji;
+
+  int get upgradeCostShards => 15 * level;
+
+  int get dismantleRewardShards =>
+      rarity.dismantleBaseShards + ((level - 1) * 6);
+
+  int get powerScore =>
+      ((atk * 2.5) + (hp * 0.4) + (def * 1.8) + (crit * 5)).round();
+
+  String get summaryBonus {
+    final parts = <String>[];
+    if (atk > 0) parts.add('+$atk atk');
+    if (hp > 0) parts.add('+$hp hp');
+    if (def > 0) parts.add('+$def def');
+    if (crit > 0) parts.add('+$crit% crit');
+    return parts.join(' · ');
+  }
+
+  RpgGear copyWith({
+    int? level,
+    int? atk,
+    int? hp,
+    int? def,
+    int? crit,
+    bool? isEquipped,
+  }) =>
+      RpgGear(
+        id: id,
+        templateId: templateId,
+        name: name,
+        slot: slot,
+        rarity: rarity,
+        level: level ?? this.level,
+        atk: atk ?? this.atk,
+        hp: hp ?? this.hp,
+        def: def ?? this.def,
+        crit: crit ?? this.crit,
+        isEquipped: isEquipped ?? this.isEquipped,
+        obtainedAt: obtainedAt,
+      );
+
+  factory RpgGear.fromMap(Map<String, dynamic> map) => RpgGear(
+        id: map['id'] as String,
+        templateId: map['template_id'] as String,
+        name: map['name'] as String,
+        slot: GearSlot.fromString(map['slot'] as String),
+        rarity: GearRarity.fromString(map['rarity'] as String),
+        level: map['level'] as int? ?? 1,
+        atk: map['atk'] as int? ?? 0,
+        hp: map['hp'] as int? ?? 0,
+        def: map['def'] as int? ?? 0,
+        crit: map['crit'] as int? ?? 0,
+        isEquipped: (map['is_equipped'] as int? ?? 0) == 1,
+        obtainedAt: DateTime.fromMillisecondsSinceEpoch(
+          map['obtained_at'] as int,
+        ),
+      );
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'template_id': templateId,
+        'name': name,
+        'slot': slot.name,
+        'rarity': rarity.name,
+        'level': level,
+        'atk': atk,
+        'hp': hp,
+        'def': def,
+        'crit': crit,
+        'is_equipped': isEquipped ? 1 : 0,
+        'obtained_at': obtainedAt.millisecondsSinceEpoch,
+      };
+}
+
+class BossDefinition {
+  const BossDefinition({
+    required this.id,
+    required this.stage,
+    required this.name,
+    required this.emoji,
+    required this.recommendedPower,
+    required this.maxHp,
+    required this.atk,
+    required this.def,
+    required this.rewardExp,
+    required this.rewardShards,
+    this.isWeeklyRaid = false,
+  });
+
+  final String id;
+  final int stage;
+  final String name;
+  final String emoji;
+  final int recommendedPower;
+  final int maxHp;
+  final int atk;
+  final int def;
+  final int rewardExp;
+  final int rewardShards;
+  final bool isWeeklyRaid;
+}
+
+const List<BossDefinition> kDungeonBosses = [
+  BossDefinition(
+    id: 'sleepy_slime',
+    stage: 1,
+    name: 'sleepy slime',
+    emoji: '😴',
+    recommendedPower: 120,
+    maxHp: 220,
+    atk: 16,
+    def: 3,
+    rewardExp: 35,
+    rewardShards: 25,
+  ),
+  BossDefinition(
+    id: 'deadline_goblin',
+    stage: 2,
+    name: 'deadline goblin',
+    emoji: '👺',
+    recommendedPower: 260,
+    maxHp: 480,
+    atk: 30,
+    def: 8,
+    rewardExp: 65,
+    rewardShards: 45,
+  ),
+  BossDefinition(
+    id: 'midnight_overthinker',
+    stage: 3,
+    name: 'midnight overthinker',
+    emoji: '🌀',
+    recommendedPower: 480,
+    maxHp: 900,
+    atk: 52,
+    def: 15,
+    rewardExp: 110,
+    rewardShards: 80,
+  ),
+  BossDefinition(
+    id: 'burnout_dragon',
+    stage: 4,
+    name: 'burnout dragon',
+    emoji: '🐉',
+    recommendedPower: 800,
+    maxHp: 1550,
+    atk: 82,
+    def: 24,
+    rewardExp: 180,
+    rewardShards: 140,
+  ),
+];
+
+const BossDefinition kWeeklyRaidBoss = BossDefinition(
+  id: 'weekly_chaos_insomnia',
+  stage: 5,
+  name: 'chaos insomnia lord',
+  emoji: '🌙',
+  recommendedPower: 600,
+  maxHp: 2800,
+  atk: 64,
+  def: 18,
+  rewardExp: 220,
+  rewardShards: 180,
+  isWeeklyRaid: true,
+);

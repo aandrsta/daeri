@@ -7,8 +7,10 @@ import 'package:sqflite/sqflite.dart';
 import '../database/database_helper.dart';
 import '../models/models.dart';
 
+export 'badge_provider.dart';
 export 'cycle_provider.dart';
 export 'plant_provider.dart';
+export 'rpg_provider.dart';
 export 'todo_provider.dart';
 
 import 'package:uuid/uuid.dart';

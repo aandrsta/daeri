@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/achievement_hooks.dart';
 import '../../core/widgets/widgets.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -435,7 +436,17 @@ class _HabitTile extends StatelessWidget {
     final streak = habits.currentStreak(habit.id);
 
     return GestureDetector(
-      onTap: () => habits.toggleHabit(habit.id),
+      onTap: () async {
+        final wasDone = habits.todayStatus[habit.id] ?? false;
+        await habits.toggleHabit(habit.id);
+        if (!wasDone && context.mounted) {
+          final todayKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
+          await handleTaskCompletionRewards(
+            context,
+            'habit:${habit.id}:$todayKey',
+          );
+        }
+      },
       onLongPress: onLongPress,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),

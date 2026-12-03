@@ -1,7 +1,7 @@
 # 🌸 Daeri — Phase 3 Implementation Plan (Post-Phase 2)
 
 > [!NOTE]
-> Seluruh item pada Phase 2 (11 bug fix/UX, Health Hub 3-in-1, Voice Note, Song Picker, & Plant Streak) sudah selesai diimplementasikan (DB saat ini berada di `version: 7`). Dokumen ini adalah **rencana implementasi baru (Phase 3)** yang disusun berdasarkan kondisi codebase terkini.
+> **Status Terkini:** Phase 2 sudah selesai, dan **Batch 1–4 (Part 1, Part 2, Part 3 Achievements & Badges, serta Part 4 Mini RPG "Daeri Quest")** sudah selesai diimplementasikan dan teruji (DB saat ini di `version: 10`). **Berikutnya yang harus dikerjakan adalah Batch 5 (Part 5).**
 
 > [!IMPORTANT]
 > **UI Copy & Typography Rule:** Seluruh teks UI, label tombol, tab, badge, nama item RPG, snackbar/toast, dialog konfirmasi, dan placeholder **wajib menggunakan huruf kecil (`lowercase`)** agar konsisten dengan gaya kawaii/minimalis Daeri.
@@ -50,7 +50,7 @@
 
 ---
 
-## Part 2 — Plant Harvest, Flower Gacha & Custom Assets 🌺
+## Part 2 — Plant Harvest, Flower Gacha & Custom Assets 🌺 ✅ (Selesai)
 
 **Files:** `lib/core/providers/plant_provider.dart`, `lib/features/plant/plant_screen.dart`, `lib/features/profile/profile_screen.dart`, `assets/images/plants/*.svg`, `pubspec.yaml`
 
@@ -76,7 +76,7 @@
 
 ---
 
-## Part 3 — Sistem Badge (Achievements & Milestones) 🏅
+## Part 3 — Sistem Achievement & Badge (Milestones & Rewards) 🏆 ✅ (Selesai)
 
 **Files baru:** `lib/core/providers/badge_provider.dart`, `lib/features/badges/badges_screen.dart`
 **Files terkait:** `lib/features/profile/profile_screen.dart`, `lib/core/database/database_helper.dart`, `lib/core/router.dart`
@@ -91,12 +91,12 @@
 
 ### Integrasi UI & Database
 - **DB Table `unlocked_badges`:** `badge_id TEXT PRIMARY KEY`, `unlocked_at INTEGER NOT NULL`, `is_pinned INTEGER NOT NULL DEFAULT 0`.
-- **Auto-Evaluation Hook:** `BadgeProvider.checkAndUnlock(...)` dipanggil setelah aksi selesai (post daet, toggle todo/habit, water/harvest plant, loot gear/kill boss) dan memunculkan `DaeriToast` khusus (`🏅 badge unlocked: first harvest!`).
-- **UI di `ProfileScreen`:** Card ringkas **"my badges · X/Y"** dengan preview 4 badge terbaru/pinned → tap membuka `/badges` (`BadgesScreen`) dengan filter kategori (`all | garden | journal | health | quest`) dan progress bar per badge.
+- **Auto-Evaluation Hook:** `BadgeProvider.checkAndUnlock(...)` dipanggil setelah aksi selesai (post daet, toggle todo/habit, water/harvest plant, loot gear/kill boss), otomatis memberi bonus `rewardShards` & achievement points (`earnedPoints / totalPoints`), dan memunculkan `DaeriToast` khusus (`🏆 achievement unlocked: first harvest! (+20 pts · +20 ✨)`).
+- **UI di `ProfileScreen`:** Card ringkas **"achievements · X/20 (Y pts)"** dengan preview 4 achievement terbaru/pinned → tap membuka `/achievements` (alias `/badges`, `BadgesScreen`) dengan filter kategori (`all | garden | journal | health | quest`), progress bar per achievement, dan pin/unpin.
 
 ---
 
-## Part 4 — Mini RPG: "Daeri Quest" (Gear Drop, Power & Raid Boss) ⚔️🌸
+## Part 4 — Mini RPG: "Daeri Quest" (Gear Drop, Power & Raid Boss) ⚔️🌸 ✅ (Selesai)
 
 **Files baru:** `lib/core/providers/rpg_provider.dart`, `lib/features/quest/quest_screen.dart`, `lib/features/quest/boss_battle_sheet.dart`
 **Files terkait:** `lib/core/providers/todo_provider.dart`, `lib/core/providers/providers.dart` (`HabitProvider`), `lib/features/profile/profile_screen.dart`, `lib/core/database/database_helper.dart`, `lib/core/router.dart`
@@ -141,7 +141,7 @@
 
 ---
 
-## Part 5 — Fitur Tambahan yang Disetujui (Core Utility, Video & Reminders)
+## Part 5 — Fitur Tambahan Berikutnya (Core Utility, Video & Reminders) 🔜 (Selanjutnya)
 
 Seluruh fitur berikut **disetujui masuk ke rencana implementasi** untuk melengkapi pengalaman Daeri sehari-hari:
 
@@ -212,7 +212,7 @@ Seluruh fitur berikut **disetujui masuk ke rencana implementasi** untuk melengka
 
 ## Part 7 — Perubahan DB Schema, Assets, & Urutan Pengerjaan
 
-### 1. Database (`database_helper.dart` — sudah `version: 8`, naik bertahap mulai `version: 9`)
+### 1. Database (`database_helper.dart` — sudah `version: 10`, Batch 5 naik ke `version: 11`)
 - **`entries` (ALTER TABLE):**
   - `song_start_ms INTEGER NOT NULL DEFAULT 0` *(Batch 1 — v8 ✅)*
   - `video_paths TEXT` *(Batch 5 — JSON array path video lokal)*
@@ -220,17 +220,17 @@ Seluruh fitur berikut **disetujui masuk ke rencana implementasi** untuk melengka
   - `id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, color INTEGER NOT NULL, created_at INTEGER NOT NULL`
 - **`todos` & `habits` (ALTER TABLE — Batch 5, skema tag sinkron):**
   - `tags TEXT NOT NULL DEFAULT '[]'` *(JSON array `tag_id` yang merujuk ke `health_tags`)*
-- **`harvested_plants` (CREATE TABLE):**
+- **`harvested_plants` (CREATE TABLE — v9 ✅):**
   - `id TEXT PRIMARY KEY, species_id TEXT NOT NULL, rarity TEXT NOT NULL, waters_used INTEGER NOT NULL, streak_at_harvest INTEGER NOT NULL, harvested_at INTEGER NOT NULL`
-- **`unlocked_badges` (CREATE TABLE):**
+- **`unlocked_badges` (CREATE TABLE — v10 ✅):**
   - `badge_id TEXT PRIMARY KEY, unlocked_at INTEGER NOT NULL, is_pinned INTEGER NOT NULL DEFAULT 0`
-- **`rpg_gear` (CREATE TABLE):**
+- **`rpg_gear` (CREATE TABLE — v10 ✅):**
   - `id TEXT PRIMARY KEY, template_id TEXT NOT NULL, name TEXT NOT NULL, slot TEXT NOT NULL, rarity TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 1, atk INTEGER NOT NULL DEFAULT 0, hp INTEGER NOT NULL DEFAULT 0, def INTEGER NOT NULL DEFAULT 0, crit INTEGER NOT NULL DEFAULT 0, is_equipped INTEGER NOT NULL DEFAULT 0, obtained_at INTEGER NOT NULL`
-- **`rpg_reward_claims` (CREATE TABLE):**
+- **`rpg_reward_claims` (CREATE TABLE — v10 ✅):**
   - `claim_key TEXT PRIMARY KEY, claimed_at INTEGER NOT NULL`
-- **State RPG & Plant Gacha (`settings` / `SharedPreferences`):**
-  - Plant: `plant_current_species_id`, `plant_total_waters_all_time`, `plant_total_harvests`, `plant_gacha_pity`, `plant_fertilizer_tickets`
-  - RPG: `rpg_exp`, `rpg_level`, `rpg_star_shards`, `rpg_raid_keys`, `rpg_highest_stage`, `rpg_weekly_boss_id`, `rpg_weekly_boss_hp`
+- **State RPG & Plant Gacha (`SharedPreferences`):**
+  - Plant (✅): `plant_current_species_id`, `plant_total_waters_all_time`, `plant_total_harvests`, `plant_gacha_pity`, `plant_gacha_epic_pity`, `plant_fertilizer_tickets`
+  - RPG (✅): `rpg_exp`, `rpg_level`, `rpg_star_shards`, `rpg_raid_keys`, `rpg_highest_stage`, `rpg_weekly_boss_id`, `rpg_weekly_boss_hp`, `rpg_weekly_boss_defeats`
 
 ### 2. Assets & Packages (`pubspec.yaml`)
 - Tambah path asset di `pubspec.yaml`:
@@ -244,17 +244,17 @@ Seluruh fitur berikut **disetujui masuk ke rencana implementasi** untuk melengka
 
 ```mermaid
 flowchart TD
-    A["Batch 1 — Part 1 UX & Fixes ✅\n(Fix layout card To-Do List +\nInstagram-style Song Start Second Picker)"] --> B["Batch 2 — Plant Gacha & Assets\n(Buat SVG assets bunga, sistem panen,\ngacha seed & herbarium di PlantScreen)"]
-    B --> C["Batch 3 — Sistem Badge\n(BadgeProvider, tabel unlocked_badges,\nBadgesScreen & showcase di ProfileScreen)"]
-    C --> D["Batch 4 — Mini RPG: Daeri Quest\n(20% loot drop di To-Do & Habit, Gear & Power,\nRaid Boss / Dungeon Battle UI)"]
-    D --> E["Batch 5 — Video, Tags/Sort/Filter & Safety\n(Video attachment, Sort/Filter/Tag sinkron To-Do & Habit,\nwire Settings & Mood route, Edit To-Do/Habit, Backup .zip, Reminders)"]
+    A["Batch 1 — Part 1 UX & Fixes ✅\n(Fix layout card To-Do List +\nInstagram-style Song Start Second Picker)"] --> B["Batch 2 — Plant Gacha & Assets ✅\n(13 SVG assets bunga, sistem panen,\ngacha seed & herbarium di PlantScreen)"]
+    B --> C["Batch 3 — Sistem Achievement & Badge ✅\n(BadgeProvider, 20 achievements + pts,\ntabel unlocked_badges, showcase di ProfileScreen)"]
+    C --> D["Batch 4 — Mini RPG: Daeri Quest ✅\n(20% loot drop di To-Do & Habit, Gear & Power,\nRaid Boss / Dungeon Battle UI)"]
+    D --> E["Batch 5 — Video, Tags/Sort/Filter & Safety 🔜\n(Video attachment, Sort/Filter/Tag sinkron To-Do & Habit,\nwire Settings & Mood route, Edit To-Do/Habit, Backup .zip, Reminders)"]
 ```
 
 1. **Batch 1 (Part 1 — ✅ Selesai):** Fix layout `_TodoCard` (`todo_tab.dart`) + Song start-second trimmer (`song_picker_sheet.dart`, `song_attachment_card.dart`, `entries.song_start_ms` di DB v8).
-2. **Batch 2:** Buat custom SVG assets di `assets/images/plants/`, upgrade `PlantProvider` & `PlantScreen` untuk sistem Panen + Gacha bunga + Herbarium.
-3. **Batch 3:** Implementasi `BadgeProvider`, `BadgesScreen`, toast unlock, dan badge showcase di `ProfileScreen`.
-4. **Batch 4:** Implementasi `RpgProvider`, hook 20% drop di `TodoProvider` & `HabitProvider` (dengan anti-exploit `rpg_reward_claims`), inventory/equip/upgrade gear, dan Raid Boss battle di `QuestScreen`.
-5. **Batch 5:** Video attachment (`video_player` + `Gal.putVideo` + `VideoAttachmentPlayer`), Sort/Filter & `health_tags` sinkron untuk To-Do & Habits (termasuk sort by due date), wire `/settings` & `/mood` di `router.dart`, Edit To-Do & Edit Habit, Export/Import `.zip`, serta Local Daily Reminders (`flutter_local_notifications`).
+2. **Batch 2 (Part 2 — ✅ Selesai):** Custom SVG assets di `assets/images/plants/`, upgrade `PlantProvider` & `PlantScreen` untuk sistem Panen + Gacha bunga (9 spesies + dual pity + fertilizer) + Herbarium.
+3. **Batch 3 (Part 3 — ✅ Selesai):** Implementasi `BadgeProvider`, `BadgesScreen` (`/achievements` & `/badges`), 20 achievements + points + reward star shards, toast unlock, dan showcase di `ProfileScreen`.
+4. **Batch 4 (Part 4 — ✅ Selesai):** Implementasi `RpgProvider`, hook 20% drop di `TodoProvider` & `HabitProvider` (anti-exploit `rpg_reward_claims`), inventory/equip/upgrade/salvage gear, dan Dungeon + Weekly Raid Boss battle di `QuestScreen` & `BossBattleSheet`.
+5. **Batch 5 (Part 5 — 🔜 Selanjutnya):** Video attachment (`video_player` + `Gal.putVideo` + `VideoAttachmentPlayer`), Sort/Filter & `health_tags` sinkron untuk To-Do & Habits (termasuk sort by due date), wire `/settings` & `/mood` di `router.dart`, Edit To-Do & Edit Habit, Export/Import `.zip` (`archive` + `file_picker` + `share_plus`), serta Local Daily Reminders (`flutter_local_notifications` + `timezone`). *(Catatan opsional: siapkan `sqflite_common_ffi` untuk `test/widget_test.dart` jika ingin smoke test jalan di CI.)*
 
 ---
 

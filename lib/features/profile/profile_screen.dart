@@ -37,6 +37,8 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
     final plant = context.watch<PlantProvider>();
+    final badges = context.watch<BadgeProvider>();
+    final rpg = context.watch<RpgProvider>();
     final age = _calculateAge(settings.birthday);
     final hasPhoto =
         settings.avatarImagePath.isNotEmpty &&
@@ -264,6 +266,115 @@ class ProfileScreen extends StatelessWidget {
                             color: AppColors.textSecondary,
                           ),
                         ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    CupertinoIcons.chevron_right,
+                    size: 16,
+                    color: AppColors.textHint,
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // ── Daeri Quest Hero Card ─────────────────────────────────────
+            DaeriCard(
+              onTap: () => context.push('/quest'),
+              color: AppColors.lavender.withAlpha(65),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Row(
+                children: [
+                  const Text('⚔️', style: TextStyle(fontSize: 32)),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'daeri quest · lv. ${rpg.level}',
+                          style: AppTextStyles.titleMedium.copyWith(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '⚡ ${rpg.totalPower} power · 🗝️ ${rpg.raidKeys} raid key${rpg.raidKeys == 1 ? '' : 's'} · ${rpg.gear.length} gear',
+                          style: AppTextStyles.caption.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    CupertinoIcons.chevron_right,
+                    size: 16,
+                    color: AppColors.textHint,
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // ── Achievements Showcase Card ────────────────────────────────
+            DaeriCard(
+              onTap: () => context.push('/achievements'),
+              color: AppColors.study.withAlpha(80),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Row(
+                children: [
+                  const Text('🏆', style: TextStyle(fontSize: 30)),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'achievements · ${badges.unlockedCount}/${badges.totalCount} (${badges.earnedPoints} pts)',
+                          style: AppTextStyles.titleMedium.copyWith(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        if (badges.previewBadges.isEmpty)
+                          Text(
+                            'tap to view achievements & earn star shards',
+                            style: AppTextStyles.caption.copyWith(
+                              color: AppColors.textSecondary,
+                            ),
+                          )
+                        else
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: badges.previewBadges
+                                .map(
+                                  (b) => Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withAlpha(200),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      '${b.emoji} ${b.name}',
+                                      style: AppTextStyles.labelSmall.copyWith(
+                                        fontSize: 11,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                          ),
                       ],
                     ),
                   ),

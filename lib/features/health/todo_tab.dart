@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/achievement_hooks.dart';
 import '../../core/widgets/widgets.dart';
 
 class TodoTab extends StatefulWidget {
@@ -223,7 +224,15 @@ class _TodoTabState extends State<TodoTab> {
                 ...pending.map(
                   (todo) => _TodoCard(
                     todo: todo,
-                    onToggle: () => todos.toggleTodo(todo.id),
+                    onToggle: () async {
+                      await todos.toggleTodo(todo.id);
+                      if (context.mounted) {
+                        await handleTaskCompletionRewards(
+                          context,
+                          'todo:${todo.id}',
+                        );
+                      }
+                    },
                     onTogglePriority: () => todos.togglePriority(todo.id),
                     onDelete: () async {
                       final ok = await showDaeriConfirmDialog(
