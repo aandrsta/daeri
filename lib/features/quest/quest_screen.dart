@@ -1,5 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +6,8 @@ import '../../core/theme/theme.dart';
 import '../../core/utils/achievement_hooks.dart';
 import '../../core/widgets/widgets.dart';
 import 'boss_battle_sheet.dart';
+import 'gear_detail_sheet.dart';
+import 'quest_shop_sheet.dart';
 
 class QuestScreen extends StatefulWidget {
   const QuestScreen({super.key});
@@ -27,6 +27,27 @@ class _QuestScreenState extends State<QuestScreen> {
         syncAndEvaluateBadges(context, showToast: false);
       }
     });
+  }
+
+  Future<void> _openShop(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const QuestShopSheet(),
+    );
+  }
+
+  Future<void> _openGearDetail(BuildContext context, RpgGear item) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => GearDetailSheet(
+        gearId: item.id,
+        rarityColor: _gearRarityColor(item.rarity),
+      ),
+    );
   }
 
   Future<void> _startBossBattle(
@@ -65,6 +86,59 @@ class _QuestScreenState extends State<QuestScreen> {
     }
   }
 
+  Future<void> _handleAutoEquip(BuildContext context, RpgProvider rpg) async {
+    final changed = await rpg.autoEquipBest();
+    if (!context.mounted) return;
+    if (changed > 0) {
+      await syncAndEvaluateBadges(context);
+      if (!context.mounted) return;
+      DaeriToast.show(
+        context,
+        message: 'auto-equipped best gear ($changed slot${changed == 1 ? '' : 's'}) ✓',
+      );
+    } else {
+      DaeriToast.show(
+        context,
+        message: 'best gear is already equipped ✓',
+        type: DaeriToastType.info,
+      );
+    }
+  }
+
+  Future<void> _handleSalvageExtras(
+    BuildContext context,
+    RpgProvider rpg,
+  ) async {
+    final preview = rpg.salvageExtrasPreview();
+    if (preview.count == 0) {
+      DaeriToast.show(
+        context,
+        message: 'no unequipped common/uncommon gear to salvage',
+        type: DaeriToastType.info,
+      );
+      return;
+    }
+
+    final ok = await showDaeriConfirmDialog(
+      context,
+      title: 'salvage ${preview.count} extra gear?',
+      message:
+          'dismantle all unequipped common & uncommon gear for +${preview.totalShards} ✨?',
+      confirmLabel: 'salvage all',
+      isDestructive: false,
+    );
+    if (!ok || !context.mounted) return;
+
+    final res = await rpg.salvageExtras();
+    if (!context.mounted) return;
+    if (res.count > 0) {
+      DaeriToast.show(
+        context,
+        message: 'salvaged ${res.count} gear for +${res.totalShards} ✨',
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final rpg = context.watch<RpgProvider>();
@@ -72,51 +146,52 @@ class _QuestScreenState extends State<QuestScreen> {
     final filteredGear = _slotFilter == null
         ? rpg.gear
         : rpg.gear.where((g) => g.slot == _slotFilter).toList();
+    final extrasPreview = rpg.salvageExtrasPreview();
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(CupertinoIcons.back),
-          onPressed: () => context.pop(),
+        title: Text(
+          'daeri quest ⚔️',
+          style: PixelText.style(fontSize: 16, fontWeight: FontWeight.w800),
         ),
-        title: const Text('daeri quest ⚔️'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 44),
-        children: [
-          // ── Hero Banner Card ─────────────────────────────────────────────
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  AppColors.lavender.withAlpha(115),
-                  AppColors.dustyRose.withAlpha(105),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(26),
-              border: Border.all(
-                color: AppColors.lavenderDark.withAlpha(130),
-                width: 1.2,
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Center(
+              child: PixelButton(
+                label: 'shop 🛒',
+                backgroundColor: AppColors.lavenderDark,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                fontSize: 11,
+                onTap: () => _openShop(context),
               ),
             ),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 44),
+        children: [
+          // ── Pixel Hero Banner Card ───────────────────────────────────────
+          PixelBox(
+            color: AppColors.lavender.withAlpha(85),
+            borderColor: const Color(0xFF5D4C5C),
+            shadowColor: AppColors.lavenderDark.withAlpha(110),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 54,
-                      height: 54,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withAlpha(200),
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: const Center(
-                        child: Text('🌸', style: TextStyle(fontSize: 30)),
-                      ),
+                    PixelBox(
+                      color: AppColors.cardBg,
+                      borderColor: AppColors.lavenderDark,
+                      shadowOffset: 2,
+                      padding: const EdgeInsets.all(8),
+                      child: const PixelSprite(spriteId: 'hero', size: 46),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -125,16 +200,17 @@ class _QuestScreenState extends State<QuestScreen> {
                         children: [
                           Text(
                             'lv. ${rpg.level} · ⚡ ${rpg.totalPower} power',
-                            style: AppTextStyles.titleLarge.copyWith(
+                            style: PixelText.style(
+                              fontSize: 14,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 4),
                           Text(
-                            '✨ ${rpg.starShards} star shards · 🗝️ ${rpg.raidKeys}/${RpgProvider.maxRaidKeys} raid keys',
-                            style: AppTextStyles.caption.copyWith(
+                            '✨ ${rpg.starShards} star shards · 🗝️ ${rpg.raidKeys}/${RpgProvider.maxRaidKeys} keys',
+                            style: PixelText.style(
+                              fontSize: 10.5,
                               color: AppColors.textPrimary,
-                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ],
@@ -143,31 +219,28 @@ class _QuestScreenState extends State<QuestScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    value: rpg.expProgress,
-                    minHeight: 8,
-                    backgroundColor: Colors.white.withAlpha(170),
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      AppColors.lavenderDark,
-                    ),
-                  ),
+                PixelProgressBar(
+                  value: rpg.expProgress,
+                  fillColor: AppColors.lavenderDark,
+                  height: 10,
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: 6),
                 Text(
                   'exp ${rpg.exp} / ${rpg.expToNextLevel}'
-                  '${rpg.passivePowerBonus > 0 ? ' · +${rpg.passivePowerBonus} garden & badge bonus' : ''}',
-                  style: AppTextStyles.caption,
+                  '${rpg.passivePowerBonus > 0 ? ' · +${rpg.passivePowerBonus} garden & badge power' : ''}',
+                  style: PixelText.style(
+                    fontSize: 10,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _StatPill(label: 'atk', value: '${rpg.totalAtk}'),
-                    _StatPill(label: 'hp', value: '${rpg.totalHp}'),
-                    _StatPill(label: 'def', value: '${rpg.totalDef}'),
-                    _StatPill(label: 'crit', value: '${rpg.totalCrit}%'),
+                    _PixelStatPill(label: 'atk', value: '${rpg.totalAtk}'),
+                    _PixelStatPill(label: 'hp', value: '${rpg.totalHp}'),
+                    _PixelStatPill(label: 'def', value: '${rpg.totalDef}'),
+                    _PixelStatPill(label: 'crit', value: '${rpg.totalCrit}%'),
                   ],
                 ),
               ],
@@ -177,7 +250,10 @@ class _QuestScreenState extends State<QuestScreen> {
           const SizedBox(height: 18),
 
           // ── Equipped Gear (4 Slots) ──────────────────────────────────────
-          Text('equipped gear', style: AppTextStyles.titleMedium),
+          Text(
+            'equipped gear',
+            style: PixelText.style(fontSize: 13.5),
+          ),
           const SizedBox(height: 8),
           GridView.count(
             crossAxisCount: 2,
@@ -188,26 +264,23 @@ class _QuestScreenState extends State<QuestScreen> {
             childAspectRatio: 2.15,
             children: GearSlot.values.map((slot) {
               final item = equipped[slot];
-              return Container(
+              final rColor =
+                  item != null ? _gearRarityColor(item.rarity) : AppColors.divider;
+              return PixelBox(
+                onTap: item != null ? () => _openGearDetail(context, item) : null,
+                color: AppColors.cardBg,
+                borderColor: item != null ? rColor : const Color(0xFF9E8FA0),
+                shadowOffset: 2,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.cardBg,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: item != null
-                        ? _gearRarityColor(item.rarity).withAlpha(150)
-                        : AppColors.divider,
-                  ),
+                  horizontal: 10,
+                  vertical: 8,
                 ),
                 child: Row(
                   children: [
-                    Text(
-                      item?.emoji ?? slot.emoji,
-                      style: const TextStyle(fontSize: 22),
-                    ),
+                    if (item != null)
+                      PixelSprite(spriteId: item.templateId, size: 28)
+                    else
+                      Text(slot.emoji, style: const TextStyle(fontSize: 20)),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(
@@ -218,11 +291,11 @@ class _QuestScreenState extends State<QuestScreen> {
                             item != null
                                 ? '${item.name} +${item.level}'
                                 : '${slot.label} (empty)',
-                            style: AppTextStyles.labelSmall.copyWith(
+                            style: PixelText.style(
+                              fontSize: 10.5,
                               color: item != null
                                   ? AppColors.textPrimary
                                   : AppColors.textHint,
-                              fontWeight: FontWeight.w800,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -246,10 +319,14 @@ class _QuestScreenState extends State<QuestScreen> {
           const SizedBox(height: 20),
 
           // ── Weekly Raid Boss ─────────────────────────────────────────────
-          Text('weekly raid boss', style: AppTextStyles.titleMedium),
+          Text(
+            'weekly raid boss',
+            style: PixelText.style(fontSize: 13.5),
+          ),
           const SizedBox(height: 8),
           _BossCard(
             boss: kWeeklyRaidBoss,
+            heroPower: rpg.totalPower,
             currentHp: rpg.weeklyBossHp,
             clearedCount: rpg.weeklyBossDefeats,
             isLocked: false,
@@ -260,15 +337,19 @@ class _QuestScreenState extends State<QuestScreen> {
           const SizedBox(height: 18),
 
           // ── Dungeon Stages ───────────────────────────────────────────────
-          Text('dungeon stages', style: AppTextStyles.titleMedium),
+          Text(
+            'dungeon stages',
+            style: PixelText.style(fontSize: 13.5),
+          ),
           const SizedBox(height: 8),
           ...kDungeonBosses.map((boss) {
             final isCleared = rpg.highestStage >= boss.stage;
             final isLocked = boss.stage > rpg.highestStage + 1;
             return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: 10),
               child: _BossCard(
                 boss: boss,
+                heroPower: rpg.totalPower,
                 currentHp: boss.maxHp,
                 clearedCount: isCleared ? 1 : 0,
                 isLocked: isLocked,
@@ -284,21 +365,54 @@ class _QuestScreenState extends State<QuestScreen> {
 
           const SizedBox(height: 18),
 
-          // ── Gear Inventory ───────────────────────────────────────────────
+          // ── Clean Gear Bag ───────────────────────────────────────────────
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
                 'gear bag (${rpg.gear.length})',
-                style: AppTextStyles.titleMedium,
+                style: PixelText.style(fontSize: 13.5),
               ),
               Text(
-                '20% drop on tasks',
+                'tap item for details',
                 style: AppTextStyles.caption,
               ),
             ],
           ),
           const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: PixelButton(
+                  label: 'auto-equip best',
+                  backgroundColor: AppColors.sageDark,
+                  fontSize: 10.5,
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  enabled: rpg.gear.isNotEmpty,
+                  onTap: rpg.gear.isNotEmpty
+                      ? () => _handleAutoEquip(context, rpg)
+                      : null,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: PixelButton(
+                  label: extrasPreview.count > 0
+                      ? 'salvage extras (+${extrasPreview.totalShards}✨)'
+                      : 'salvage extras',
+                  backgroundColor: AppColors.study,
+                  foregroundColor: AppColors.textPrimary,
+                  fontSize: 10.5,
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  enabled: extrasPreview.count > 0,
+                  onTap: extrasPreview.count > 0
+                      ? () => _handleSalvageExtras(context, rpg)
+                      : null,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -325,7 +439,9 @@ class _QuestScreenState extends State<QuestScreen> {
           const SizedBox(height: 10),
 
           if (filteredGear.isEmpty)
-            DaeriCard(
+            PixelBox(
+              color: AppColors.cardBg,
+              shadowOffset: 2,
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
@@ -342,24 +458,22 @@ class _QuestScreenState extends State<QuestScreen> {
               final rColor = _gearRarityColor(item.rarity);
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: DaeriCard(
-                  padding: const EdgeInsets.all(12),
+                child: PixelBox(
+                  onTap: () => _openGearDetail(context, item),
+                  color: AppColors.cardBg,
+                  borderColor: item.isEquipped
+                      ? AppColors.sageDark
+                      : const Color(0xFF5D4C5C),
+                  shadowOffset: 2,
+                  padding: const EdgeInsets.all(10),
                   child: Row(
                     children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: rColor.withAlpha(45),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: rColor.withAlpha(120)),
-                        ),
-                        child: Center(
-                          child: Text(
-                            item.emoji,
-                            style: const TextStyle(fontSize: 22),
-                          ),
-                        ),
+                      PixelBox(
+                        color: rColor.withAlpha(45),
+                        borderColor: rColor,
+                        shadowOffset: 2,
+                        padding: const EdgeInsets.all(7),
+                        child: PixelSprite(spriteId: item.templateId, size: 28),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -371,34 +485,35 @@ class _QuestScreenState extends State<QuestScreen> {
                                 Flexible(
                                   child: Text(
                                     '${item.name} +${item.level}',
-                                    style: AppTextStyles.labelLarge.copyWith(
-                                      fontWeight: FontWeight.w800,
-                                    ),
+                                    style: PixelText.style(fontSize: 12),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                                 const SizedBox(width: 6),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
+                                    horizontal: 5,
                                     vertical: 1,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: rColor.withAlpha(45),
-                                    borderRadius: BorderRadius.circular(8),
+                                    color: rColor.withAlpha(40),
+                                    borderRadius: BorderRadius.circular(2),
+                                    border: Border.all(
+                                      color: rColor,
+                                      width: 1,
+                                    ),
                                   ),
                                   child: Text(
                                     item.rarity.label,
-                                    style: AppTextStyles.labelSmall.copyWith(
-                                      fontSize: 10,
+                                    style: PixelText.style(
+                                      fontSize: 9,
                                       color: rColor,
-                                      fontWeight: FontWeight.w800,
                                     ),
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: 3),
                             Text(
                               '${item.slot.label} · ${item.summaryBonus}',
                               style: AppTextStyles.caption.copyWith(
@@ -408,85 +523,29 @@ class _QuestScreenState extends State<QuestScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _SmallPillBtn(
-                                label: item.isEquipped ? 'equipped' : 'equip',
-                                bg: item.isEquipped
-                                    ? AppColors.sageDark
-                                    : AppColors.dustyRose.withAlpha(100),
-                                fg: item.isEquipped
-                                    ? Colors.white
-                                    : AppColors.roseDark,
-                                onTap: () async {
-                                  await rpg.equipGear(item.id);
-                                  if (context.mounted) {
-                                    await syncAndEvaluateBadges(context);
-                                  }
-                                },
-                              ),
-                              if (item.level < RpgGear.maxLevel) ...[
-                                const SizedBox(width: 6),
-                                _SmallPillBtn(
-                                  label: 'up ${item.upgradeCostShards}✨',
-                                  bg: AppColors.study.withAlpha(160),
-                                  fg: AppColors.textPrimary,
-                                  onTap: () async {
-                                    final ok = await rpg.upgradeGear(item.id);
-                                    if (!ok && context.mounted) {
-                                      DaeriToast.show(
-                                        context,
-                                        message:
-                                            'need ${item.upgradeCostShards} star shards ✨',
-                                        type: DaeriToastType.info,
-                                      );
-                                    }
-                                  },
-                                ),
-                              ],
-                            ],
-                          ),
-                          if (!item.isEquipped) ...[
-                            const SizedBox(height: 5),
-                            GestureDetector(
-                              onTap: () async {
-                                final ok = await showDaeriConfirmDialog(
-                                  context,
-                                  title: 'salvage ${item.name}?',
-                                  message:
-                                      'dismantle for +${item.dismantleRewardShards} star shards?',
-                                  confirmLabel: 'salvage',
-                                  isDestructive: false,
-                                );
-                                if (ok) {
-                                  final shards = await rpg.dismantleGear(
-                                    item.id,
-                                  );
-                                  if (shards > 0 && context.mounted) {
-                                    DaeriToast.show(
-                                      context,
-                                      message:
-                                          'salvaged +$shards star shards ✨',
-                                    );
-                                  }
-                                }
-                              },
-                              child: Text(
-                                'salvage (+${item.dismantleRewardShards}✨)',
-                                style: AppTextStyles.caption.copyWith(
-                                  fontSize: 10.5,
-                                  color: AppColors.textHint,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
+                      const SizedBox(width: 8),
+                      PixelButton(
+                        label: item.isEquipped ? 'equipped ✓' : 'equip',
+                        backgroundColor: item.isEquipped
+                            ? AppColors.sageDark
+                            : AppColors.dustyRose.withAlpha(110),
+                        foregroundColor: item.isEquipped
+                            ? Colors.white
+                            : AppColors.roseDark,
+                        borderColor: item.isEquipped
+                            ? AppColors.sageDark
+                            : AppColors.roseDark,
+                        fontSize: 10.5,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        onTap: () async {
+                          await rpg.equipGear(item.id);
+                          if (context.mounted) {
+                            await syncAndEvaluateBadges(context);
+                          }
+                        },
                       ),
                     ],
                   ),
@@ -507,29 +566,31 @@ Color _gearRarityColor(GearRarity rarity) => switch (rarity) {
       GearRarity.legendary => const Color(0xFFD69A1F),
     };
 
-class _StatPill extends StatelessWidget {
-  const _StatPill({required this.label, required this.value});
+class _PixelStatPill extends StatelessWidget {
+  const _PixelStatPill({required this.label, required this.value});
   final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return PixelBox(
+      color: Colors.white.withAlpha(220),
+      borderColor: AppColors.lavenderDark,
+      shadowOffset: 2,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withAlpha(185),
-        borderRadius: BorderRadius.circular(14),
-      ),
       child: Column(
         children: [
           Text(
             value,
-            style: AppTextStyles.labelLarge.copyWith(
-              fontWeight: FontWeight.w800,
-              fontSize: 13,
+            style: PixelText.style(fontSize: 12.5, fontWeight: FontWeight.w800),
+          ),
+          Text(
+            label,
+            style: PixelText.style(
+              fontSize: 9.5,
+              color: AppColors.textSecondary,
             ),
           ),
-          Text(label, style: AppTextStyles.caption.copyWith(fontSize: 10.5)),
         ],
       ),
     );
@@ -539,6 +600,7 @@ class _StatPill extends StatelessWidget {
 class _BossCard extends StatelessWidget {
   const _BossCard({
     required this.boss,
+    required this.heroPower,
     required this.currentHp,
     required this.clearedCount,
     required this.isLocked,
@@ -547,6 +609,7 @@ class _BossCard extends StatelessWidget {
   });
 
   final BossDefinition boss;
+  final int heroPower;
   final int currentHp;
   final int clearedCount;
   final bool isLocked;
@@ -557,17 +620,30 @@ class _BossCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ratio =
         boss.maxHp == 0 ? 0.0 : (currentHp / boss.maxHp).clamp(0.0, 1.0);
+    final isReady = heroPower >= boss.recommendedPower;
 
-    return DaeriCard(
+    return PixelBox(
       color: isLocked ? AppColors.scaffoldBg : AppColors.cardBg,
-      padding: const EdgeInsets.all(14),
+      borderColor: isLocked
+          ? AppColors.divider
+          : (boss.isWeeklyRaid
+              ? AppColors.lavenderDark
+              : const Color(0xFF5D4C5C)),
+      shadowOffset: isLocked ? 1 : 3,
+      padding: const EdgeInsets.all(12),
       child: Column(
         children: [
           Row(
             children: [
               Opacity(
                 opacity: isLocked ? 0.45 : 1.0,
-                child: Text(boss.emoji, style: const TextStyle(fontSize: 30)),
+                child: PixelBox(
+                  color: AppColors.lavender.withAlpha(45),
+                  borderColor: AppColors.lavenderDark.withAlpha(140),
+                  shadowOffset: 2,
+                  padding: const EdgeInsets.all(6),
+                  child: PixelSprite(spriteId: boss.id, size: 34),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -578,65 +654,59 @@ class _BossCard extends StatelessWidget {
                       boss.isWeeklyRaid
                           ? boss.name
                           : 'stage ${boss.stage}: ${boss.name}',
-                      style: AppTextStyles.titleMedium.copyWith(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
+                      style: PixelText.style(
+                        fontSize: 12.5,
                         color: isLocked
                             ? AppColors.textHint
                             : AppColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     Text(
-                      'rec. power ${boss.recommendedPower} · +${boss.rewardExp} exp · +${boss.rewardShards} ✨'
+                      '+${boss.rewardExp} exp · +${boss.rewardShards} ✨'
                       '${clearedCount > 0 ? (boss.isWeeklyRaid ? ' · $clearedCount defeats' : ' · cleared ✓') : ''}',
                       style: AppTextStyles.caption.copyWith(fontSize: 11),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'power $heroPower vs rec ${boss.recommendedPower} · ${isReady ? 'ready ✓' : 'risky !'}',
+                      style: PixelText.style(
+                        fontSize: 9.5,
+                        color: isReady
+                            ? AppColors.sageDark
+                            : const Color(0xFFD68910),
+                      ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              ElevatedButton(
-                onPressed: onFight,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: boss.isWeeklyRaid
-                      ? AppColors.lavenderDark
-                      : AppColors.roseDark,
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: AppColors.divider,
-                  disabledForegroundColor: AppColors.textHint,
-                  shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                ),
-                child: Text(
-                  buttonLabel,
-                  style: const TextStyle(fontSize: 12.5),
-                ),
+              PixelButton(
+                label: buttonLabel,
+                backgroundColor: boss.isWeeklyRaid
+                    ? AppColors.lavenderDark
+                    : AppColors.roseDark,
+                enabled: onFight != null,
+                onTap: onFight,
               ),
             ],
           ),
           if (boss.isWeeklyRaid) ...[
             const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: LinearProgressIndicator(
-                value: ratio,
-                minHeight: 7,
-                backgroundColor: AppColors.divider,
-                valueColor: const AlwaysStoppedAnimation<Color>(
-                  AppColors.error,
-                ),
-              ),
+            PixelProgressBar(
+              value: ratio,
+              fillColor: AppColors.error,
+              height: 9,
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 4),
             Align(
               alignment: Alignment.centerRight,
               child: Text(
                 'hp $currentHp / ${boss.maxHp}',
-                style: AppTextStyles.caption.copyWith(fontSize: 10.5),
+                style: PixelText.style(
+                  fontSize: 10,
+                  color: AppColors.textSecondary,
+                ),
               ),
             ),
           ],
@@ -662,54 +732,20 @@ class _SlotChip extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: selected ? AppColors.lavenderDark : AppColors.cardBg,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(3),
           border: Border.all(
-            color: selected ? AppColors.lavenderDark : AppColors.divider,
+            color: selected ? const Color(0xFF4A3649) : AppColors.divider,
+            width: 1.5,
           ),
         ),
         child: Text(
           label,
-          style: AppTextStyles.labelSmall.copyWith(
-            color: selected ? Colors.white : AppColors.textSecondary,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SmallPillBtn extends StatelessWidget {
-  const _SmallPillBtn({
-    required this.label,
-    required this.bg,
-    required this.fg,
-    required this.onTap,
-  });
-
-  final String label;
-  final Color bg;
-  final Color fg;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(
-          label,
-          style: AppTextStyles.labelSmall.copyWith(
+          style: PixelText.style(
             fontSize: 10.5,
-            color: fg,
-            fontWeight: FontWeight.w800,
+            color: selected ? Colors.white : AppColors.textSecondary,
           ),
         ),
       ),

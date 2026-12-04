@@ -80,6 +80,26 @@ class BossBattleResult {
   final bool leveledUp;
 }
 
+class ShopPurchaseResult {
+  const ShopPurchaseResult({
+    required this.success,
+    required this.message,
+    this.droppedGear,
+    this.expGained = 0,
+    this.leveledUp = false,
+    this.raidKeysGained = 0,
+    this.fertilizerTicketsGained = 0,
+  });
+
+  final bool success;
+  final String message;
+  final RpgGear? droppedGear;
+  final int expGained;
+  final bool leveledUp;
+  final int raidKeysGained;
+  final int fertilizerTicketsGained;
+}
+
 typedef LoadGearFn = Future<List<RpgGear>> Function();
 typedef InsertGearFn = Future<void> Function(RpgGear gear);
 typedef UpdateGearFn = Future<void> Function(RpgGear gear);
@@ -156,8 +176,16 @@ class RpgProvider extends ChangeNotifier {
   int get weeklyBossDefeats => _weeklyBossDefeats;
   List<RpgGear> get gear => List.unmodifiable(_gear);
 
+  int get passiveBonusCount =>
+      _unlockedSpeciesBonusCount + _unlockedBadgeBonusCount;
+
+  int get passiveAtkBonus => passiveBonusCount;
+  int get passiveHpBonus => passiveBonusCount * 4;
+  int get passiveDefBonus => (passiveBonusCount * 0.5).floor();
+
   int get passivePowerBonus =>
-      (_unlockedSpeciesBonusCount * 4) + (_unlockedBadgeBonusCount * 3);
+      ((passiveAtkBonus * 2.5) + (passiveHpBonus * 0.35) + (passiveDefBonus * 2.0))
+          .round();
 
   Map<GearSlot, RpgGear?> get equippedBySlot {
     final map = <GearSlot, RpgGear?>{
@@ -183,7 +211,7 @@ class RpgProvider extends ChangeNotifier {
   int get baseCrit => 6 + ((_level - 1) ~/ 2);
 
   int get totalAtk {
-    var sum = baseAtk;
+    var sum = baseAtk + passiveAtkBonus;
     for (final g in _gear) {
       if (g.isEquipped) sum += g.atk;
     }
@@ -191,7 +219,7 @@ class RpgProvider extends ChangeNotifier {
   }
 
   int get totalHp {
-    var sum = baseHp;
+    var sum = baseHp + passiveHpBonus;
     for (final g in _gear) {
       if (g.isEquipped) sum += g.hp;
     }
@@ -199,7 +227,7 @@ class RpgProvider extends ChangeNotifier {
   }
 
   int get totalDef {
-    var sum = baseDef;
+    var sum = baseDef + passiveDefBonus;
     for (final g in _gear) {
       if (g.isEquipped) sum += g.def;
     }
@@ -215,9 +243,8 @@ class RpgProvider extends ChangeNotifier {
   }
 
   int get totalPower =>
-      ((totalAtk * 2.5) + (totalHp * 0.4) + (totalDef * 1.8) + (totalCrit * 5))
-          .round() +
-      passivePowerBonus;
+      ((totalAtk * 2.5) + (totalHp * 0.35) + (totalDef * 2.0) + (totalCrit * 2.5))
+          .round();
 
   void updatePassiveBonuses({
     required int unlockedSpeciesCount,
@@ -447,6 +474,17 @@ class RpgProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  RpgGear previewNextUpgrade(RpgGear item) {
+    final nextLevel = item.level + 1;
+    return item.copyWith(
+      level: nextLevel,
+      atk: item.atk + math.max(1, (item.atk * 0.18).round()),
+      hp: item.hp + math.max(2, (item.hp * 0.16).round()),
+      def: item.def + (item.def > 0 ? math.max(1, (item.def * 0.18).round()) : 0),
+      crit: item.crit + (nextLevel.isEven && item.crit > 0 ? 1 : 0),
+    );
+  }
+
   Future<bool> upgradeGear(String gearId) async {
     final idx = _gear.indexWhere((g) => g.id == gearId);
     if (idx < 0) return false;
@@ -456,14 +494,7 @@ class RpgProvider extends ChangeNotifier {
     if (_starShards < cost) return false;
 
     _starShards -= cost;
-    final nextLevel = item.level + 1;
-    final nextItem = item.copyWith(
-      level: nextLevel,
-      atk: item.atk + math.max(1, (item.atk * 0.18).round()),
-      hp: item.hp + math.max(2, (item.hp * 0.16).round()),
-      def: item.def + (item.def > 0 ? math.max(1, (item.def * 0.18).round()) : 0),
-      crit: item.crit + (nextLevel.isEven && item.crit > 0 ? 1 : 0),
-    );
+    final nextItem = previewNextUpgrade(item);
 
     await _updateGearItem(nextItem);
     await _savePrefs();
@@ -485,6 +516,161 @@ class RpgProvider extends ChangeNotifier {
     return reward;
   }
 
+  Future<int> autoEquipBest() async {
+    var changed = 0;
+    for (final slot in GearSlot.values) {
+      final candidates = _gear.where((g) => g.slot == slot).toList();
+      if (candidates.isEmpty) continue;
+      candidates.sort((a, b) => b.powerScore.compareTo(a.powerScore));
+      final best = candidates.first;
+      if (!best.isEquipped) {
+        for (final existing in List<RpgGear>.from(_gear)) {
+          if (existing.isEquipped && existing.slot == slot) {
+            await _updateGearItem(existing.copyWith(isEquipped: false));
+          }
+        }
+        await _updateGearItem(best.copyWith(isEquipped: true));
+        changed += 1;
+      }
+    }
+    if (changed > 0) {
+      notifyListeners();
+    }
+    return changed;
+  }
+
+  ({int count, int totalShards}) salvageExtrasPreview() {
+    final extras = _gear.where(
+      (g) =>
+          !g.isEquipped &&
+          (g.rarity == GearRarity.common || g.rarity == GearRarity.uncommon),
+    );
+    var count = 0;
+    var totalShards = 0;
+    for (final g in extras) {
+      count += 1;
+      totalShards += g.dismantleRewardShards;
+    }
+    return (count: count, totalShards: totalShards);
+  }
+
+  Future<({int count, int totalShards})> salvageExtras() async {
+    final targets = _gear
+        .where(
+          (g) =>
+              !g.isEquipped &&
+              (g.rarity == GearRarity.common ||
+                  g.rarity == GearRarity.uncommon),
+        )
+        .toList();
+    if (targets.isEmpty) return (count: 0, totalShards: 0);
+
+    var totalShards = 0;
+    for (final item in targets) {
+      totalShards += item.dismantleRewardShards;
+      await _deleteGearItem(item.id);
+    }
+    _starShards += totalShards;
+    await _savePrefs();
+    notifyListeners();
+    return (count: targets.length, totalShards: totalShards);
+  }
+
+  GearRarity _rollShopRarity(ShopItemType type) {
+    final roll = _random.nextInt(100);
+    if (type == ShopItemType.mysteryGearBox) {
+      // Min Uncommon: Uncommon 55%, Rare 30%, Epic 12%, Legendary 3%
+      if (roll < 55) return GearRarity.uncommon;
+      if (roll < 85) return GearRarity.rare;
+      if (roll < 97) return GearRarity.epic;
+      return GearRarity.legendary;
+    }
+    // Royal Star Chest (min Rare): Rare 58%, Epic 30%, Legendary 12%
+    if (roll < 58) return GearRarity.rare;
+    if (roll < 88) return GearRarity.epic;
+    return GearRarity.legendary;
+  }
+
+  RpgGear _generateGearWithRarity(GearRarity rarity) {
+    final template = kGearTemplates[_random.nextInt(kGearTemplates.length)];
+    final mult = rarity.statMultiplier;
+    return RpgGear(
+      id: _uuid.v4(),
+      templateId: template.templateId,
+      name: template.name,
+      slot: template.slot,
+      rarity: rarity,
+      level: 1,
+      atk: (template.baseAtk * mult).round(),
+      hp: (template.baseHp * mult).round(),
+      def: (template.baseDef * mult).round(),
+      crit: (template.baseCrit * (1 + (rarity.index * 0.35))).round(),
+      obtainedAt: DateTime.now(),
+    );
+  }
+
+  Future<ShopPurchaseResult> buyShopItem(ShopItemType type) async {
+    final def = kShopItems.firstWhere((item) => item.type == type);
+    if (_starShards < def.costShards) {
+      return ShopPurchaseResult(
+        success: false,
+        message: 'need ${def.costShards} star shards ✨',
+      );
+    }
+    if (type == ShopItemType.raidKey && _raidKeys >= maxRaidKeys) {
+      return const ShopPurchaseResult(
+        success: false,
+        message: 'raid keys are already full ($maxRaidKeys/$maxRaidKeys) 🗝️',
+      );
+    }
+
+    _starShards -= def.costShards;
+
+    switch (type) {
+      case ShopItemType.mysteryGearBox:
+      case ShopItemType.royalStarChest:
+        final gear = _generateGearWithRarity(_rollShopRarity(type));
+        await _insertGearItem(gear);
+        await _savePrefs();
+        notifyListeners();
+        return ShopPurchaseResult(
+          success: true,
+          message: 'opened [${gear.rarity.label}] ${gear.name}!',
+          droppedGear: gear,
+        );
+      case ShopItemType.raidKey:
+        _raidKeys = (_raidKeys + 1).clamp(0, maxRaidKeys);
+        await _savePrefs();
+        notifyListeners();
+        return const ShopPurchaseResult(
+          success: true,
+          message: 'acquired +1 raid key 🗝️',
+          raidKeysGained: 1,
+        );
+      case ShopItemType.fertilizerTicket:
+        await _savePrefs();
+        notifyListeners();
+        return const ShopPurchaseResult(
+          success: true,
+          message: 'acquired +1 garden fertilizer ticket 🎟️',
+          fertilizerTicketsGained: 1,
+        );
+      case ShopItemType.expPotion:
+        const expAmount = 60;
+        final leveledUp = _grantExp(expAmount);
+        await _savePrefs();
+        notifyListeners();
+        return ShopPurchaseResult(
+          success: true,
+          message: leveledUp
+              ? '+$expAmount exp · level up! ✨'
+              : '+$expAmount exp gained ⚡',
+          expGained: expAmount,
+          leveledUp: leveledUp,
+        );
+    }
+  }
+
   Future<BossBattleResult?> fightBoss(BossDefinition boss) async {
     if (boss.isWeeklyRaid && _raidKeys <= 0) return null;
     if (boss.isWeeklyRaid) {
@@ -497,7 +683,7 @@ class RpgProvider extends ChangeNotifier {
     var bossHp = bossInitialHp;
     final logs = <BattleTurnLog>[];
 
-    const maxTurns = 12;
+    const maxTurns = 24;
     for (int turn = 1; turn <= maxTurns && heroHp > 0 && bossHp > 0; turn++) {
       // Hero turn
       final isCrit = _random.nextInt(100) < totalCrit;

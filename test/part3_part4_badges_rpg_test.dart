@@ -283,10 +283,16 @@ void main() {
       expect(dismantledShards, GearRarity.common.dismantleBaseShards);
       expect(rpg.gear.length, 1);
 
-      // Passive bonus from garden & badges
+      // Passive bonus from garden & badges channels into real combat stats
       final beforePassive = rpg.totalPower;
+      final beforeAtk = rpg.totalAtk;
+      final beforeHp = rpg.totalHp;
+      final beforeDef = rpg.totalDef;
       rpg.updatePassiveBonuses(unlockedSpeciesCount: 3, unlockedBadgesCount: 4);
-      expect(rpg.totalPower, beforePassive + (3 * 4) + (4 * 3));
+      expect(rpg.totalAtk, beforeAtk + 7);
+      expect(rpg.totalHp, beforeHp + 28);
+      expect(rpg.totalDef, beforeDef + 3);
+      expect(rpg.totalPower, greaterThan(beforePassive));
     });
 
     test('dungeon boss and persistent weekly raid boss work', () async {

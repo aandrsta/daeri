@@ -1,0 +1,271 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/providers/providers.dart';
+import '../../core/theme/theme.dart';
+import '../../core/utils/achievement_hooks.dart';
+import '../../core/widgets/widgets.dart';
+
+class QuestShopSheet extends StatefulWidget {
+  const QuestShopSheet({super.key});
+
+  @override
+  State<QuestShopSheet> createState() => _QuestShopSheetState();
+}
+
+class _QuestShopSheetState extends State<QuestShopSheet> {
+  bool _showInfo = false;
+
+  String _spriteForItem(ShopItemType type) => switch (type) {
+        ShopItemType.mysteryGearBox => 'mystery_box',
+        ShopItemType.royalStarChest => 'royal_chest',
+        ShopItemType.raidKey => 'raid_key',
+        ShopItemType.fertilizerTicket => 'fertilizer',
+        ShopItemType.expPotion => 'exp_potion',
+      };
+
+  Future<void> _buy(BuildContext context, ShopItemDefinition item) async {
+    final rpg = context.read<RpgProvider>();
+    final plant = context.read<PlantProvider>();
+    final res = await rpg.buyShopItem(item.type);
+    if (!context.mounted) return;
+
+    if (!res.success) {
+      DaeriToast.show(
+        context,
+        message: res.message,
+        type: DaeriToastType.info,
+      );
+      return;
+    }
+
+    if (res.fertilizerTicketsGained > 0) {
+      await plant.grantFertilizerTickets(res.fertilizerTicketsGained);
+    }
+    if (context.mounted) {
+      await syncAndEvaluateBadges(context);
+    }
+    if (!context.mounted) return;
+
+    if (res.droppedGear != null) {
+      final g = res.droppedGear!;
+      await showDialog<void>(
+        context: context,
+        builder: (_) => Dialog(
+          backgroundColor: Colors.transparent,
+          child: PixelBox(
+            color: AppColors.cardBg,
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '✨ new gear unlocked!',
+                  style: PixelText.style(
+                    fontSize: 12,
+                    color: AppColors.roseDark,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                PixelBox(
+                  color: AppColors.lavender.withAlpha(70),
+                  borderColor: AppColors.lavenderDark,
+                  padding: const EdgeInsets.all(14),
+                  child: PixelSprite(spriteId: g.templateId, size: 48),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '[${g.rarity.label}] ${g.name}',
+                  style: PixelText.style(fontSize: 13),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${g.slot.label} · ${g.summaryBonus}',
+                  style: AppTextStyles.caption.copyWith(
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: PixelButton(
+                    label: 'awesome! ✨',
+                    backgroundColor: AppColors.sageDark,
+                    onTap: () => Navigator.of(context).pop(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    } else {
+      DaeriToast.show(context, message: res.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rpg = context.watch<RpgProvider>();
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.scaffoldBg,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+        border: Border(
+          top: BorderSide(color: Color(0xFF5D4C5C), width: 2.5),
+          left: BorderSide(color: Color(0xFF5D4C5C), width: 2.5),
+          right: BorderSide(color: Color(0xFF5D4C5C), width: 2.5),
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                color: const Color(0xFF5D4C5C).withAlpha(110),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const PixelSprite(spriteId: 'star_shard', size: 24),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'star shard shop',
+                    style: PixelText.style(fontSize: 14),
+                  ),
+                ),
+                PixelBox(
+                  color: AppColors.study.withAlpha(170),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  shadowOffset: 2,
+                  child: Text(
+                    '✨ ${rpg.starShards}',
+                    style: PixelText.style(
+                      fontSize: 12,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            GestureDetector(
+              onTap: () => setState(() => _showInfo = !_showInfo),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _showInfo
+                        ? '▾ what are star shards?'
+                        : '▸ what are star shards?',
+                    style: PixelText.style(
+                      fontSize: 10.5,
+                      color: AppColors.lavenderDark,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (_showInfo) ...[
+              const SizedBox(height: 8),
+              PixelBox(
+                color: AppColors.cardBg,
+                borderColor: AppColors.lavenderDark,
+                shadowOffset: 2,
+                padding: const EdgeInsets.all(10),
+                child: Text(
+                  'star shards (✨) are daeri quest currency! earn them by finishing to-dos & habits (+10 ✨), unlocking achievements, beating bosses, and salvaging extra gear. spend them to upgrade gear or buy chests, keys, & garden boosts.',
+                  style: AppTextStyles.caption.copyWith(
+                    color: AppColors.textPrimary,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.56,
+              ),
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: kShopItems.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 10),
+                itemBuilder: (context, index) {
+                  final item = kShopItems[index];
+                  final canAfford = rpg.starShards >= item.costShards;
+                  final keysFull = item.type == ShopItemType.raidKey &&
+                      rpg.raidKeys >= RpgProvider.maxRaidKeys;
+                  final enabled = canAfford && !keysFull;
+
+                  return PixelBox(
+                    color: AppColors.cardBg,
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      children: [
+                        PixelBox(
+                          color: AppColors.lavender.withAlpha(65),
+                          borderColor: AppColors.lavenderDark,
+                          shadowOffset: 2,
+                          padding: const EdgeInsets.all(8),
+                          child: PixelSprite(
+                            spriteId: _spriteForItem(item.type),
+                            size: 28,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.name,
+                                style: PixelText.style(fontSize: 12),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                item.description,
+                                style: AppTextStyles.caption.copyWith(
+                                  fontSize: 11,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        PixelButton(
+                          label: keysFull ? 'maxed' : '${item.costShards} ✨',
+                          backgroundColor: enabled
+                              ? AppColors.roseDark
+                              : AppColors.divider,
+                          enabled: enabled,
+                          onTap: enabled ? () => _buy(context, item) : null,
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

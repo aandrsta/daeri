@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/providers.dart';
 import '../widgets/daeri_toast.dart';
+import '../widgets/raid_key_popup.dart';
 
 T? _maybeRead<T>(BuildContext context) {
   try {
@@ -117,22 +118,31 @@ Future<void> handleTaskCompletionRewards(
 
   if (!context.mounted) return;
   if (reward != null && reward.claimed) {
-    if (reward.droppedGear != null) {
-      final g = reward.droppedGear!;
-      DaeriToast.show(
-        context,
-        message:
-            '✨ lucky drop! [${g.rarity.label}] ${g.name} (${g.summaryBonus})',
-      );
-      return;
-    }
-    final keyText =
-        reward.raidKeysGained > 0 ? ' · +${reward.raidKeysGained} 🗝️' : '';
     final lvlText = reward.leveledUp ? ' · level up!' : '';
     DaeriToast.show(
       context,
       message:
-          '+${reward.expGained} exp · +${reward.shardsGained} ✨$keyText$lvlText',
+          '⚡ +${reward.expGained} exp · ✨ +${reward.shardsGained} star shards$lvlText',
     );
+
+    if (reward.droppedGear != null) {
+      final g = reward.droppedGear!;
+      Future.delayed(const Duration(milliseconds: 1900), () {
+        if (!context.mounted) return;
+        DaeriToast.show(
+          context,
+          message:
+              '✨ lucky drop! [${g.rarity.label}] ${g.name} (${g.summaryBonus})',
+        );
+      });
+    }
+
+    if (reward.raidKeysGained > 0 && rpg != null) {
+      await RaidKeyPopup.show(
+        context,
+        currentKeys: rpg.raidKeys,
+        maxKeys: RpgProvider.maxRaidKeys,
+      );
+    }
   }
 }

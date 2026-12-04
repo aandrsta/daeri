@@ -59,6 +59,11 @@ final GoRouter appRouter = GoRouter(
               const NoTransitionPage(child: HealthScreen()),
         ),
         GoRoute(
+          path: '/quest',
+          pageBuilder: (_, state) =>
+              const NoTransitionPage(child: QuestScreen()),
+        ),
+        GoRoute(
           path: '/media',
           pageBuilder: (_, state) =>
               const NoTransitionPage(child: AnimeScreen()),
@@ -101,10 +106,6 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/achievements',
       pageBuilder: (_, state) => _slideFadePage(state, const BadgesScreen()),
-    ),
-    GoRoute(
-      path: '/quest',
-      pageBuilder: (_, state) => _slideFadePage(state, const QuestScreen()),
     ),
     GoRoute(
       path: '/settings',
@@ -158,6 +159,11 @@ class _AppShellState extends State<AppShell> {
       path: '/health',
       icon: CupertinoIcons.heart_fill,
       label: 'health',
+    ),
+    _NavTab(
+      path: '/quest',
+      icon: CupertinoIcons.shield_fill,
+      label: 'quest',
     ),
     _NavTab(path: '/media', icon: CupertinoIcons.film, label: 'media'),
     _NavTab(
@@ -239,6 +245,7 @@ class _AppShellState extends State<AppShell> {
             scrollTopTrigger: _homeScrollTopTrigger,
           ),
           const HealthScreen(key: PageStorageKey('tab_health')),
+          const QuestScreen(key: PageStorageKey('tab_quest')),
           const AnimeScreen(key: PageStorageKey('tab_media')),
           const ProfileScreen(key: PageStorageKey('tab_profile')),
         ],

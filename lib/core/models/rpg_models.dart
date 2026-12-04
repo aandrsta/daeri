@@ -248,7 +248,7 @@ class RpgGear {
       rarity.dismantleBaseShards + ((level - 1) * 6);
 
   int get powerScore =>
-      ((atk * 2.5) + (hp * 0.4) + (def * 1.8) + (crit * 5)).round();
+      ((atk * 2.5) + (hp * 0.35) + (def * 2.0) + (crit * 2.5)).round();
 
   String get summaryBonus {
     final parts = <String>[];
@@ -350,9 +350,9 @@ const List<BossDefinition> kDungeonBosses = [
     name: 'sleepy slime',
     emoji: '😴',
     recommendedPower: 120,
-    maxHp: 220,
-    atk: 16,
-    def: 3,
+    maxHp: 155,
+    atk: 11,
+    def: 2,
     rewardExp: 35,
     rewardShards: 25,
   ),
@@ -362,9 +362,9 @@ const List<BossDefinition> kDungeonBosses = [
     name: 'deadline goblin',
     emoji: '👺',
     recommendedPower: 260,
-    maxHp: 480,
-    atk: 30,
-    def: 8,
+    maxHp: 340,
+    atk: 24,
+    def: 6,
     rewardExp: 65,
     rewardShards: 45,
   ),
@@ -374,9 +374,9 @@ const List<BossDefinition> kDungeonBosses = [
     name: 'midnight overthinker',
     emoji: '🌀',
     recommendedPower: 480,
-    maxHp: 900,
-    atk: 52,
-    def: 15,
+    maxHp: 650,
+    atk: 42,
+    def: 12,
     rewardExp: 110,
     rewardShards: 80,
   ),
@@ -386,9 +386,9 @@ const List<BossDefinition> kDungeonBosses = [
     name: 'burnout dragon',
     emoji: '🐉',
     recommendedPower: 800,
-    maxHp: 1550,
-    atk: 82,
-    def: 24,
+    maxHp: 1150,
+    atk: 68,
+    def: 20,
     rewardExp: 180,
     rewardShards: 140,
   ),
@@ -400,10 +400,72 @@ const BossDefinition kWeeklyRaidBoss = BossDefinition(
   name: 'chaos insomnia lord',
   emoji: '🌙',
   recommendedPower: 600,
-  maxHp: 2800,
-  atk: 64,
-  def: 18,
+  maxHp: 2200,
+  atk: 52,
+  def: 14,
   rewardExp: 220,
   rewardShards: 180,
   isWeeklyRaid: true,
 );
+
+enum ShopItemType {
+  mysteryGearBox,
+  royalStarChest,
+  raidKey,
+  fertilizerTicket,
+  expPotion,
+}
+
+class ShopItemDefinition {
+  const ShopItemDefinition({
+    required this.type,
+    required this.name,
+    required this.description,
+    required this.costShards,
+    required this.emoji,
+  });
+
+  final ShopItemType type;
+  final String name;
+  final String description;
+  final int costShards;
+  final String emoji;
+}
+
+const List<ShopItemDefinition> kShopItems = [
+  ShopItemDefinition(
+    type: ShopItemType.mysteryGearBox,
+    name: 'mystery gear box',
+    description: '1 random gear (min. uncommon, higher rare/epic odds)',
+    costShards: 40,
+    emoji: '🎁',
+  ),
+  ShopItemDefinition(
+    type: ShopItemType.royalStarChest,
+    name: 'royal star chest',
+    description: '1 random gear (min. rare, high epic/legendary odds)',
+    costShards: 120,
+    emoji: '👑',
+  ),
+  ShopItemDefinition(
+    type: ShopItemType.raidKey,
+    name: 'raid key',
+    description: '+1 raid key (max 10) to challenge weekly raid boss',
+    costShards: 45,
+    emoji: '🗝️',
+  ),
+  ShopItemDefinition(
+    type: ShopItemType.fertilizerTicket,
+    name: 'garden fertilizer',
+    description: '+1 fertilizer ticket to boost plant growth in garden',
+    costShards: 35,
+    emoji: '🎟️',
+  ),
+  ShopItemDefinition(
+    type: ShopItemType.expPotion,
+    name: 'exp starlight potion',
+    description: 'grants +60 exp immediately to your hero',
+    costShards: 30,
+    emoji: '🧪',
+  ),
+];
