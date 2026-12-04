@@ -25,14 +25,14 @@ class HabitsScreen extends StatefulWidget {
 
 class _HabitsScreenState extends State<HabitsScreen> {
   static const _defaultHabits = [
-    ('💊', 'Take medication', AppColors.health, 'health'),
-    ('💧', 'Drink 8 glasses', AppColors.sky, 'health'),
-    ('📚', 'Read 20 mins', AppColors.study, 'study'),
-    ('🛁', 'Self-care routine', AppColors.lavender, 'self-care'),
-    ('🌙', 'Sleep by 11pm', AppColors.mood, 'health'),
-    ('🏃', 'Move your body', AppColors.sage, 'health'),
-    ('🧘', 'Meditate', AppColors.lavender, 'self-care'),
-    ('🍎', 'Eat a veggie', AppColors.health, 'health'),
+    ('💊', 'take medication', AppColors.health, 'health'),
+    ('💧', 'drink 8 glasses', AppColors.sky, 'health'),
+    ('📚', 'sead 20 mins', AppColors.study, 'study'),
+    ('🛁', 'self-care routine', AppColors.lavender, 'self-care'),
+    ('🌙', 'sleep by 11pm', AppColors.mood, 'health'),
+    ('🏃', 'move your body', AppColors.sage, 'health'),
+    ('🧘', 'meditate', AppColors.lavender, 'self-care'),
+    ('🍎', 'eat a veggie', AppColors.health, 'health'),
   ];
 
   @override
@@ -138,7 +138,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                         const SizedBox(height: 4),
                         Text(
                           allDone
-                              ? 'All done! You\'re amazing 🎉'
+                              ? 'all done! you\'re amazing 🎉'
                               : '${habits.completedToday} of ${habits.totalToday} done',
                           style: AppTextStyles.titleMedium.copyWith(
                             color: allDone

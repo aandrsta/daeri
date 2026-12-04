@@ -14,6 +14,7 @@ import '../features/plant/plant_screen.dart';
 import '../features/profile/edit_profile_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/quest/quest_screen.dart';
+import '../features/settings/settings_screen.dart';
 
 CustomTransitionPage<void> _slideFadePage(GoRouterState state, Widget child) {
   return CustomTransitionPage<void>(
@@ -106,6 +107,10 @@ final GoRouter appRouter = GoRouter(
       pageBuilder: (_, state) => _slideFadePage(state, const QuestScreen()),
     ),
     GoRoute(
+      path: '/settings',
+      pageBuilder: (_, state) => _slideFadePage(state, const SettingsScreen()),
+    ),
+    GoRoute(
       path: '/media/add',
       pageBuilder: (_, state) => _slideFadePage(
         state,
@@ -163,6 +168,7 @@ class _AppShellState extends State<AppShell> {
   ];
 
   late final PageController _pageCtrl;
+  final ValueNotifier<int> _homeScrollTopTrigger = ValueNotifier<int>(0);
   bool _isAnimatingTab = false;
 
   int _selectedIndex(BuildContext context) {
@@ -179,6 +185,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    _homeScrollTopTrigger.dispose();
     _pageCtrl.dispose();
     super.dispose();
   }
@@ -190,6 +197,11 @@ class _AppShellState extends State<AppShell> {
 
   Future<void> _onTabTap(int i, BuildContext context) async {
     if (_isAnimatingTab) return;
+    final currentIdx = _selectedIndex(context);
+    if (i == 0 && currentIdx == 0) {
+      _homeScrollTopTrigger.value++;
+      return;
+    }
     _isAnimatingTab = true;
     context.go(_tabs[i].path);
     if (_pageCtrl.hasClients) {
@@ -221,11 +233,14 @@ class _AppShellState extends State<AppShell> {
         controller: _pageCtrl,
         physics: const BouncingScrollPhysics(),
         onPageChanged: (i) => _onSwipe(i, context),
-        children: const [
-          HomeScreen(key: PageStorageKey('tab_home')),
-          HealthScreen(key: PageStorageKey('tab_health')),
-          AnimeScreen(key: PageStorageKey('tab_media')),
-          ProfileScreen(key: PageStorageKey('tab_profile')),
+        children: [
+          HomeScreen(
+            key: const PageStorageKey('tab_home'),
+            scrollTopTrigger: _homeScrollTopTrigger,
+          ),
+          const HealthScreen(key: PageStorageKey('tab_health')),
+          const AnimeScreen(key: PageStorageKey('tab_media')),
+          const ProfileScreen(key: PageStorageKey('tab_profile')),
         ],
       ),
       bottomNavigationBar: Container(

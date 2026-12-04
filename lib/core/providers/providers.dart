@@ -648,6 +648,10 @@ class MediaProvider extends ChangeNotifier {
     String? coverUrl,
     int? anilistId,
     List<String> tags = const [],
+    bool isRewatch = false,
+    int rewatchCount = 0,
+    DateTime? startedAt,
+    DateTime? finishedAt,
   }) async {
     final now = DateTime.now();
     final entry = MediaEntry(
@@ -662,8 +666,10 @@ class MediaProvider extends ChangeNotifier {
       total: total,
       coverUrl: coverUrl,
       tags: tags,
-      startedAt: status == 'watching' ? now : null,
-      finishedAt: status == 'completed' ? now : null,
+      isRewatch: isRewatch,
+      rewatchCount: rewatchCount,
+      startedAt: startedAt ?? (status == 'watching' ? now : null),
+      finishedAt: finishedAt ?? (status == 'completed' ? now : null),
       createdAt: now,
       updatedAt: now,
     );

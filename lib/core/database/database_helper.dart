@@ -350,7 +350,10 @@ class DatabaseHelper {
   }
 
   Future<void> close() async {
-    final db = await database;
-    db.close();
+    final db = _db;
+    if (db != null) {
+      await db.close();
+      _db = null;
+    }
   }
 }

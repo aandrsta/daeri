@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -13,7 +14,9 @@ import '../../core/widgets/widgets.dart';
 enum _FeedFilter { all, saved }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.scrollTopTrigger});
+
+  final ValueListenable<int>? scrollTopTrigger;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -23,18 +26,44 @@ class _HomeScreenState extends State<HomeScreen> {
   _FeedFilter _filter = _FeedFilter.all;
   bool _isSearching = false;
   final _searchCtrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
   String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
+    widget.scrollTopTrigger?.addListener(_handleScrollTopTrigger);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) UpdateChecker.check(context);
     });
   }
 
   @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.scrollTopTrigger != widget.scrollTopTrigger) {
+      oldWidget.scrollTopTrigger?.removeListener(_handleScrollTopTrigger);
+      widget.scrollTopTrigger?.addListener(_handleScrollTopTrigger);
+    }
+  }
+
+  void _handleScrollTopTrigger() {
+    if (!mounted || !_scrollCtrl.hasClients) return;
+    if (_scrollCtrl.offset > 0) {
+      _scrollCtrl.animateTo(
+        0.0,
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      context.read<JournalProvider>().loadEntries();
+    }
+  }
+
+  @override
   void dispose() {
+    widget.scrollTopTrigger?.removeListener(_handleScrollTopTrigger);
+    _scrollCtrl.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -197,6 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 220),
                       child: ListView.separated(
+                        controller: _scrollCtrl,
                         key: ValueKey(
                           '${_filter.name}-${_searchQuery.hashCode}-${filtered.length}',
                         ),

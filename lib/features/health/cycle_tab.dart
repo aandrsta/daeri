@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/backup_service.dart';
 import '../../core/widgets/widgets.dart';
 
 class CycleTab extends StatefulWidget {
@@ -262,11 +263,33 @@ class _CycleTabState extends State<CycleTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        _phaseTitle(todayPhase),
-                        style: AppTextStyles.titleMedium.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _phaseTitle(todayPhase),
+                              style: AppTextStyles.titleMedium.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          if (cycle.logs.isNotEmpty)
+                            IconButton(
+                              tooltip: 'export cycle summary',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => BackupService.shareCycleSummary(
+                                logs: cycle.logs,
+                                avgCycleLength:
+                                    cycle.averageCycleLength.toDouble(),
+                                nextPredicted: cycle.predictedNextPeriod,
+                              ),
+                              icon: const Icon(
+                                CupertinoIcons.share,
+                                size: 18,
+                                color: AppColors.roseDark,
+                              ),
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 6),
                       Text(
