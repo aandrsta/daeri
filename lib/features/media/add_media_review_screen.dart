@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import 'media_detail_screen.dart';
+import 'media_review_widgets.dart';
 
 /// Full-page screen to search/pick a title and write a review.
 class AddMediaReviewScreen extends StatefulWidget {
@@ -47,6 +48,14 @@ class _AddMediaReviewScreenState extends State<AddMediaReviewScreen> {
   String _selectedType = '';
 
   double _rating = 0;
+  String _status = 'completed';
+  int _progress = 0;
+  bool _isRewatch = false;
+  int _rewatchCount = 0;
+  DateTime? _startedAt;
+  DateTime? _finishedAt = DateTime.now();
+  final List<String> _selectedTags = [];
+  bool _saving = false;
   late String _subType;
 
   @override
@@ -152,6 +161,26 @@ class _AddMediaReviewScreenState extends State<AddMediaReviewScreen> {
     });
   }
 
+  Future<void> _pickDate({required bool isStarted}) async {
+    final initial =
+        (isStarted ? _startedAt : _finishedAt) ?? DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(1990),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        if (isStarted) {
+          _startedAt = picked;
+        } else {
+          _finishedAt = picked;
+        }
+      });
+    }
+  }
+
   void _openSelectedDetail() {
     final title = _selectedTitle?.trim() ?? _searchCtrl.text.trim();
     if (title.isEmpty) return;
@@ -171,6 +200,13 @@ class _AddMediaReviewScreenState extends State<AddMediaReviewScreen> {
           mediaType: _selectedType.isEmpty ? _subType : _selectedType,
           initialRating: _rating,
           initialReview: _reviewCtrl.text,
+          initialStatus: _status,
+          initialProgress: _progress,
+          initialIsRewatch: _isRewatch,
+          initialRewatchCount: _rewatchCount,
+          initialStartedAt: _startedAt,
+          initialFinishedAt: _finishedAt,
+          initialTags: _selectedTags,
           popCountOnSave: 2,
         ),
       ),
@@ -191,19 +227,31 @@ class _AddMediaReviewScreenState extends State<AddMediaReviewScreen> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final title = _selectedTitle?.trim() ?? _searchCtrl.text.trim();
     if (title.isEmpty) return;
+    setState(() => _saving = true);
     final review = _reviewCtrl.text.trim();
+    final tags = extractMediaTags(review, _selectedTags);
+    final effectiveRewatchCount = _isRewatch
+        ? (_rewatchCount > 0 ? _rewatchCount : 1)
+        : 0;
 
     await context.read<MediaProvider>().addMedia(
       title: title,
       type: _selectedType.isEmpty ? _subType : _selectedType,
-      status: 'completed',
+      status: _status,
       rating: _rating > 0 ? _rating : null,
       review: review.isEmpty ? null : review,
+      progress: _progress,
       coverUrl: (_selectedCoverUrl ?? '').isNotEmpty ? _selectedCoverUrl : null,
       total: _selectedTotal,
       anilistId: _selectedAnilistId,
+      tags: tags,
+      isRewatch: _isRewatch,
+      rewatchCount: effectiveRewatchCount,
+      startedAt: _startedAt,
+      finishedAt: _finishedAt,
     );
 
     if (mounted) context.pop();
@@ -568,52 +616,54 @@ class _AddMediaReviewScreenState extends State<AddMediaReviewScreen> {
 
             const SizedBox(height: 18),
 
-            // Rating
-            Row(
-              children: [
-                Text('your rating', style: AppTextStyles.labelLarge),
-                const SizedBox(width: 12),
-                MediaStarRow(
-                  rating: _rating,
-                  size: 28,
-                  onChanged: (v) => setState(() => _rating = v),
-                ),
-                if (_rating > 0) ...[
-                  const SizedBox(width: 6),
-                  Text(
-                    _rating.toStringAsFixed(1),
-                    style: AppTextStyles.labelLarge.copyWith(
-                      color: const Color(0xFFF6B73C),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 14),
-
-            // Review text
-            TextField(
-              controller: _reviewCtrl,
-              maxLines: 5,
-              minLines: 3,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                hintText: 'write your thoughts...',
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: canSave ? _save : null,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.roseDark,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
-                child: const Text('save to diary'),
-              ),
+            // Daet-style comment composer card
+            MediaReviewComposerCard(
+              settings: context.watch<SettingsProvider>(),
+              mediaType: _selectedType.isEmpty ? _subType : _selectedType,
+              rating: _rating,
+              onRatingChanged: (v) => setState(() => _rating = v),
+              reviewController: _reviewCtrl,
+              status: _status,
+              onStatusChanged: (s) => setState(() {
+                _status = s;
+                if (s == 'completed') {
+                  _finishedAt ??= DateTime.now();
+                  if (_selectedTotal != null && _selectedTotal! > 0) {
+                    _progress = _selectedTotal!;
+                  }
+                } else if (s == 'watching') {
+                  _startedAt ??= DateTime.now();
+                }
+              }),
+              progress: _progress,
+              total: _selectedTotal,
+              onProgressChanged: (v) => setState(() => _progress = v),
+              isRewatch: _isRewatch,
+              rewatchCount: _rewatchCount,
+              onRewatchChanged: (v) => setState(() {
+                _isRewatch = v;
+                if (v && _rewatchCount <= 0) _rewatchCount = 1;
+              }),
+              onRewatchCountChanged: (c) => setState(() => _rewatchCount = c),
+              startedAt: _startedAt,
+              finishedAt: _finishedAt,
+              onPickStartedAt: () => _pickDate(isStarted: true),
+              onClearStartedAt: () => setState(() => _startedAt = null),
+              onPickFinishedAt: () => _pickDate(isStarted: false),
+              onSetFinishedToday: () =>
+                  setState(() => _finishedAt = DateTime.now()),
+              selectedTags: _selectedTags,
+              onToggleTag: (t) => setState(() {
+                if (_selectedTags.contains(t)) {
+                  _selectedTags.remove(t);
+                } else {
+                  _selectedTags.add(t);
+                }
+              }),
+              saving: _saving,
+              canSubmit: canSave,
+              submitLabel: 'post review 🌸',
+              onSubmit: _save,
             ),
           ],
         ),

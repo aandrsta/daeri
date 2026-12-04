@@ -65,6 +65,15 @@ class ProfileScreen extends StatelessWidget {
               size: 24,
             ),
           ),
+          IconButton(
+            onPressed: () => context.push('/settings'),
+            tooltip: 'settings',
+            icon: const Icon(
+              CupertinoIcons.gear_solid,
+              color: AppColors.textPrimary,
+              size: 22,
+            ),
+          ),
         ],
       ),
       body: SingleChildScrollView(
@@ -258,7 +267,7 @@ class ProfileScreen extends StatelessWidget {
                           plant.canHarvest
                               ? '${plant.currentSpecies.name} is blooming! tap to harvest 🌸'
                               : plant.wateredToday
-                              ? 'watered today ✓ · ${plant.streak}d streak · ${plant.totalHarvests} harvested'
+                              ? 'watered today · ${plant.streak}d streak · ${plant.totalHarvests} harvested'
                               : (plant.isWilted
                                     ? 'thirsty! tap to water 💧'
                                     : '${plant.currentSpecies.name} · tap to water 💧'),

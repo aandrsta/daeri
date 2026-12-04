@@ -2,13 +2,15 @@ import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import 'media_review_widgets.dart';
+
+export 'media_review_widgets.dart' show MediaStarRow;
 
 /// Full-page Media Detail + Review screen.
 ///
@@ -23,6 +25,13 @@ class MediaDetailScreen extends StatefulWidget {
     this.mediaType,
     this.initialRating = 0,
     this.initialReview = '',
+    this.initialStatus = 'completed',
+    this.initialProgress,
+    this.initialIsRewatch = false,
+    this.initialRewatchCount = 0,
+    this.initialStartedAt,
+    this.initialFinishedAt,
+    this.initialTags = const [],
     this.popCountOnSave = 1,
   }) : assert(entry != null || catalogItem != null);
 
@@ -31,6 +40,13 @@ class MediaDetailScreen extends StatefulWidget {
   final String? mediaType;
   final double initialRating;
   final String initialReview;
+  final String initialStatus;
+  final int? initialProgress;
+  final bool initialIsRewatch;
+  final int initialRewatchCount;
+  final DateTime? initialStartedAt;
+  final DateTime? initialFinishedAt;
+  final List<String> initialTags;
   final int popCountOnSave;
 
   @override
@@ -38,37 +54,60 @@ class MediaDetailScreen extends StatefulWidget {
 }
 
 class _MediaDetailScreenState extends State<MediaDetailScreen> {
+  MediaEntry? _currentEntry;
   late double _rating;
   late TextEditingController _reviewCtrl;
+  late String _status;
+  late int _progress;
+  late bool _isRewatch;
+  late int _rewatchCount;
+  DateTime? _startedAt;
+  DateTime? _finishedAt;
+  late List<String> _selectedTags;
+  bool _isComposerOpen = false;
 
   Map<String, dynamic>? _extraMeta;
   bool _loadingMeta = false;
   bool _saving = false;
 
-  bool get _isEditingExisting => widget.entry != null;
+  bool get _isEditingExisting => _currentEntry != null;
 
   String get _title =>
-      widget.entry?.title ?? (widget.catalogItem?['title'] ?? '').toString();
+      _currentEntry?.title ?? (widget.catalogItem?['title'] ?? '').toString();
 
-  String get _type => widget.entry?.type ?? widget.mediaType ?? 'anime';
+  String get _type => _currentEntry?.type ?? widget.mediaType ?? 'anime';
 
   String get _coverUrl =>
-      widget.entry?.coverUrl ??
+      _currentEntry?.coverUrl ??
       (widget.catalogItem?['coverUrl'] ?? '').toString();
 
   int? get _total =>
-      widget.entry?.total ?? widget.catalogItem?['total'] as int?;
+      _currentEntry?.total ?? widget.catalogItem?['total'] as int?;
 
   int? get _anilistId =>
-      widget.entry?.anilistId ?? widget.catalogItem?['id'] as int?;
+      _currentEntry?.anilistId ?? widget.catalogItem?['id'] as int?;
 
   @override
   void initState() {
     super.initState();
-    _rating = widget.entry?.rating ?? widget.initialRating;
+    _currentEntry = widget.entry;
+    _rating = _currentEntry?.rating ?? widget.initialRating;
     _reviewCtrl = TextEditingController(
-      text: widget.entry?.review ?? widget.initialReview,
+      text: _currentEntry?.review ?? widget.initialReview,
     );
+    _status = _currentEntry?.status ?? widget.initialStatus;
+    _progress = _currentEntry?.progress ?? widget.initialProgress ?? 0;
+    _isRewatch = _currentEntry?.isRewatch ?? widget.initialIsRewatch;
+    _rewatchCount = _currentEntry?.rewatchCount ?? widget.initialRewatchCount;
+    _startedAt = _currentEntry?.startedAt ?? widget.initialStartedAt;
+    _finishedAt =
+        _currentEntry?.finishedAt ??
+        widget.initialFinishedAt ??
+        (_status == 'completed' ? DateTime.now() : null);
+    _selectedTags = List<String>.from(
+      _currentEntry?.tags ?? widget.initialTags,
+    );
+    _isComposerOpen = !_isEditingExisting;
     _extraMeta = widget.catalogItem;
     _maybeLoadDetails();
   }
@@ -130,48 +169,85 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
     }
   }
 
+  Future<void> _pickDate({required bool isStarted}) async {
+    final initial =
+        (isStarted ? _startedAt : _finishedAt) ?? DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(1990),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        if (isStarted) {
+          _startedAt = picked;
+        } else {
+          _finishedAt = picked;
+        }
+      });
+    }
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     setState(() => _saving = true);
     final prov = context.read<MediaProvider>();
     final review = _reviewCtrl.text.trim();
+    final tags = extractMediaTags(review, _selectedTags);
+    final effectiveRewatchCount = _isRewatch
+        ? (_rewatchCount > 0 ? _rewatchCount : 1)
+        : 0;
 
     if (_isEditingExisting) {
-      final e = widget.entry!;
-      await prov.updateMedia(
-        MediaEntry(
-          id: e.id,
-          anilistId: e.anilistId,
-          title: e.title,
-          type: e.type,
-          status: e.status,
-          rating: _rating > 0 ? _rating : null,
-          review: review.isEmpty ? null : review,
-          progress: e.progress,
-          total: e.total,
-          coverUrl: e.coverUrl,
-          tags: e.tags,
-          isRewatch: e.isRewatch,
-          rewatchCount: e.rewatchCount,
-          startedAt: e.startedAt,
-          finishedAt: e.finishedAt,
-          createdAt: e.createdAt,
-          updatedAt: DateTime.now(),
-        ),
+      final e = _currentEntry!;
+      final updated = MediaEntry(
+        id: e.id,
+        anilistId: e.anilistId,
+        title: e.title,
+        type: e.type,
+        status: _status,
+        rating: _rating > 0 ? _rating : null,
+        review: review.isEmpty ? null : review,
+        progress: _progress,
+        total: e.total,
+        coverUrl: e.coverUrl,
+        tags: tags,
+        isRewatch: _isRewatch,
+        rewatchCount: effectiveRewatchCount,
+        startedAt: _startedAt,
+        finishedAt: _finishedAt,
+        createdAt: e.createdAt,
+        updatedAt: DateTime.now(),
       );
-      if (mounted) context.pop();
+      await prov.updateMedia(updated);
+      if (mounted) {
+        setState(() {
+          _currentEntry = updated;
+          _selectedTags = tags;
+          _rewatchCount = effectiveRewatchCount;
+          _saving = false;
+          _isComposerOpen = false;
+        });
+      }
       return;
     }
 
     await prov.addMedia(
       title: _title,
       type: _type,
-      status: 'completed',
+      status: _status,
       rating: _rating > 0 ? _rating : null,
       review: review.isEmpty ? null : review,
+      progress: _progress,
       coverUrl: _coverUrl.isNotEmpty ? _coverUrl : null,
       total: _total,
       anilistId: _anilistId,
+      tags: tags,
+      isRewatch: _isRewatch,
+      rewatchCount: effectiveRewatchCount,
+      startedAt: _startedAt,
+      finishedAt: _finishedAt,
     );
 
     if (!mounted) return;
@@ -205,13 +281,15 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
       ),
     );
     if (ok == true && mounted) {
-      await context.read<MediaProvider>().deleteMedia(widget.entry!.id);
+      await context.read<MediaProvider>().deleteMedia(_currentEntry!.id);
       if (mounted) context.pop();
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final settings = context.watch<SettingsProvider>();
+    final isScreens = isScreenMediaType(_type);
     final description = (_extraMeta?['description'] ?? '').toString().trim();
     final genres = (_extraMeta?['genres'] as List<dynamic>? ?? [])
         .map((g) => g.toString())
@@ -313,6 +391,21 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
                               label: '★ ${score.toStringAsFixed(1)}',
                               highlight: true,
                             ),
+                          if (_isEditingExisting) ...[
+                            _MetaPill(
+                              label: mediaStatusLabel(_status, isScreens),
+                            ),
+                            if (_isRewatch)
+                              _MetaPill(
+                                label:
+                                    '${isScreens ? 'rewatch' : 'reread'} ${_rewatchCount > 0 ? _rewatchCount : 1}x',
+                              ),
+                            if (_finishedAt != null)
+                              _MetaPill(
+                                label:
+                                    '${isScreens ? 'watched' : 'read'} ${formatMediaDate(_finishedAt!)}',
+                              ),
+                          ],
                         ],
                       ),
                     ],
@@ -387,59 +480,76 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
             const Divider(height: 1),
             const SizedBox(height: 20),
 
-            // ── Bottom Section: Your Rating & Review ───────────────────────
+            // ── Bottom Section: Daet-Style Review Card / Composer ─────────
             Text(
-              'your rating & review',
+              _isEditingExisting && !_isComposerOpen
+                  ? 'your review'
+                  : 'write a review',
               style: AppTextStyles.titleMedium.copyWith(
                 fontWeight: FontWeight.w800,
               ),
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                MediaStarRow(
-                  rating: _rating,
-                  size: 32,
-                  onChanged: (v) => setState(() => _rating = v),
-                ),
-                if (_rating > 0) ...[
-                  const SizedBox(width: 8),
-                  Text(
-                    '${_rating.toStringAsFixed(1)} / 5.0',
-                    style: AppTextStyles.labelLarge.copyWith(
-                      color: const Color(0xFFF6B73C),
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _reviewCtrl,
-              maxLines: 6,
-              minLines: 3,
-              textCapitalization: TextCapitalization.sentences,
-              style: AppTextStyles.bodyLarge,
-              decoration: const InputDecoration(
-                hintText: 'what did you think? ✨',
+            if (_isEditingExisting && !_isComposerOpen)
+              MediaReviewDaetCard(
+                entry: _currentEntry!,
+                settings: settings,
+                onEdit: () => setState(() => _isComposerOpen = true),
+                onDelete: _delete,
+              )
+            else
+              MediaReviewComposerCard(
+                settings: settings,
+                mediaType: _type,
+                rating: _rating,
+                onRatingChanged: (v) => setState(() => _rating = v),
+                reviewController: _reviewCtrl,
+                status: _status,
+                onStatusChanged: (s) => setState(() {
+                  _status = s;
+                  if (s == 'completed') {
+                    _finishedAt ??= DateTime.now();
+                    if (_total != null && _total! > 0) {
+                      _progress = _total!;
+                    }
+                  } else if (s == 'watching') {
+                    _startedAt ??= DateTime.now();
+                  }
+                }),
+                progress: _progress,
+                total: _total,
+                onProgressChanged: (v) => setState(() => _progress = v),
+                isRewatch: _isRewatch,
+                rewatchCount: _rewatchCount,
+                onRewatchChanged: (v) => setState(() {
+                  _isRewatch = v;
+                  if (v && _rewatchCount <= 0) _rewatchCount = 1;
+                }),
+                onRewatchCountChanged: (c) =>
+                    setState(() => _rewatchCount = c),
+                startedAt: _startedAt,
+                finishedAt: _finishedAt,
+                onPickStartedAt: () => _pickDate(isStarted: true),
+                onClearStartedAt: () => setState(() => _startedAt = null),
+                onPickFinishedAt: () => _pickDate(isStarted: false),
+                onSetFinishedToday: () =>
+                    setState(() => _finishedAt = DateTime.now()),
+                selectedTags: _selectedTags,
+                onToggleTag: (t) => setState(() {
+                  if (_selectedTags.contains(t)) {
+                    _selectedTags.remove(t);
+                  } else {
+                    _selectedTags.add(t);
+                  }
+                }),
+                saving: _saving,
+                canSubmit: true,
+                submitLabel: _isEditingExisting ? 'save' : 'post review 🌸',
+                onSubmit: _save,
+                onCancelEdit: _isEditingExisting
+                    ? () => setState(() => _isComposerOpen = false)
+                    : null,
               ),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _saving ? null : _save,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.roseDark,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
-                child: Text(
-                  _isEditingExisting ? 'save changes' : 'save to diary 🌸',
-                ),
-              ),
-            ),
           ],
         ),
       ),
@@ -504,60 +614,6 @@ class _MetaPill extends StatelessWidget {
           color: highlight ? const Color(0xFFC48B16) : AppColors.textSecondary,
         ),
       ),
-    );
-  }
-}
-
-/// Interactive star row (0.5–5.0, tap cycles full -> half -> clear).
-class MediaStarRow extends StatelessWidget {
-  const MediaStarRow({
-    super.key,
-    required this.rating,
-    required this.onChanged,
-    this.size = 24,
-  });
-
-  final double rating;
-  final ValueChanged<double> onChanged;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: List.generate(5, (i) {
-        final starNum = i + 1.0;
-        IconData icon;
-        if (rating >= starNum) {
-          icon = Icons.star_rounded;
-        } else if (rating >= starNum - 0.5) {
-          icon = Icons.star_half_rounded;
-        } else {
-          icon = Icons.star_outline_rounded;
-        }
-        return GestureDetector(
-          onTap: () {
-            HapticFeedback.selectionClick();
-            if (rating == starNum) {
-              onChanged(starNum - 0.5);
-            } else if (rating == starNum - 0.5) {
-              onChanged(0);
-            } else {
-              onChanged(starNum);
-            }
-          },
-          child: Padding(
-            padding: const EdgeInsets.only(right: 2),
-            child: Icon(
-              icon,
-              size: size,
-              color: rating > i + 0.1
-                  ? const Color(0xFFF6B73C)
-                  : AppColors.textHint,
-            ),
-          ),
-        );
-      }),
     );
   }
 }

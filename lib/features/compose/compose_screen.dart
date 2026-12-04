@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:record/record.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
@@ -39,11 +40,16 @@ class _ComposeScreenState extends State<ComposeScreen> {
     "what made you smile or sigh today?",
   ];
 
+  static const _draftTextKey = 'draft_daet_text';
+  static const _draftMoodKey = 'draft_daet_mood';
+
   final _controller = TextEditingController();
   late final String _hintPrompt;
   String? _selectedMoodId;
   final List<String> _imagePaths = [];
   bool _isPreview = false;
+  Timer? _draftTimer;
+  bool _draftCleared = false;
 
   final AudioRecorder _recorder = AudioRecorder();
   bool _isRecording = false;
@@ -57,10 +63,68 @@ class _ComposeScreenState extends State<ComposeScreen> {
   void initState() {
     super.initState();
     _hintPrompt = _prompts[Random().nextInt(_prompts.length)];
+    if (widget.quotedEntryId == null) {
+      _loadDraft();
+      _controller.addListener(_scheduleDraftSave);
+    }
+  }
+
+  Future<void> _loadDraft() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedText = prefs.getString(_draftTextKey) ?? '';
+    final savedMood = prefs.getString(_draftMoodKey);
+    if (!mounted) return;
+    if (savedText.isNotEmpty || (savedMood != null && savedMood.isNotEmpty)) {
+      setState(() {
+        if (savedText.isNotEmpty) {
+          _controller.text = savedText;
+          _controller.selection = TextSelection.collapsed(
+            offset: savedText.length,
+          );
+        }
+        if (savedMood != null && savedMood.isNotEmpty) {
+          _selectedMoodId = savedMood;
+        }
+      });
+    }
+  }
+
+  void _scheduleDraftSave() {
+    if (widget.quotedEntryId != null || _draftCleared) return;
+    _draftTimer?.cancel();
+    _draftTimer = Timer(const Duration(milliseconds: 300), _saveDraftNow);
+  }
+
+  Future<void> _saveDraftNow() async {
+    if (widget.quotedEntryId != null || _draftCleared) return;
+    final prefs = await SharedPreferences.getInstance();
+    final text = _controller.text;
+    if (text.trim().isEmpty && _selectedMoodId == null) {
+      await prefs.remove(_draftTextKey);
+      await prefs.remove(_draftMoodKey);
+    } else {
+      await prefs.setString(_draftTextKey, text);
+      if (_selectedMoodId != null) {
+        await prefs.setString(_draftMoodKey, _selectedMoodId!);
+      } else {
+        await prefs.remove(_draftMoodKey);
+      }
+    }
+  }
+
+  Future<void> _clearDraft() async {
+    _draftCleared = true;
+    _draftTimer?.cancel();
+    if (widget.quotedEntryId != null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_draftTextKey);
+    await prefs.remove(_draftMoodKey);
   }
 
   @override
   void dispose() {
+    _draftTimer?.cancel();
+    _controller.removeListener(_scheduleDraftSave);
     _recordTimer?.cancel();
     _recorder.dispose();
     _controller.dispose();
@@ -232,10 +296,12 @@ class _ComposeScreenState extends State<ComposeScreen> {
       songStartMs: _song?.startMs ?? 0,
     );
 
+    await _clearDraft();
+
     if (mounted) {
       await syncAndEvaluateBadges(context, showToast: false);
       if (!mounted) return;
-      DaeriToast.show(context, message: 'Daet posted 🌸');
+      DaeriToast.show(context, message: 'daet posted 🌸');
       context.pop();
     }
   }
@@ -353,7 +419,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                               : CupertinoIcons.eye,
                           size: 16,
                         ),
-                        label: Text(_isPreview ? 'Edit' : 'Preview'),
+                        label: Text(_isPreview ? 'edit' : 'preview'),
                       ),
                     ],
                   ),
@@ -812,6 +878,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                           setState(() {
                             _selectedMoodId = isSelected ? null : m.id;
                           });
+                          _scheduleDraftSave();
                         },
                       );
                     }).toList(),
