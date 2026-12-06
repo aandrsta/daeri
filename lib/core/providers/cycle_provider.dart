@@ -8,6 +8,32 @@ import '../models/models.dart';
 
 enum CyclePhase { menstruation, follicular, ovulation, luteal, unknown }
 
+class CycleHistoryRecord {
+  const CycleHistoryRecord({
+    required this.startDate,
+    this.endDate,
+    required this.periodDurationDays,
+    this.cycleLengthDays,
+  });
+
+  final String startDate;
+  final String? endDate;
+  final int periodDurationDays;
+  final int? cycleLengthDays;
+}
+
+class CyclePhaseTip {
+  const CyclePhaseTip({
+    required this.title,
+    required this.body,
+    required this.selfCare,
+  });
+
+  final String title;
+  final String body;
+  final List<String> selfCare;
+}
+
 class CycleProvider extends ChangeNotifier {
   final _db = DatabaseHelper();
   final _uuid = const Uuid();
@@ -192,4 +218,99 @@ class CycleProvider extends ChangeNotifier {
     if (dayInCycle < ovulationDay) return CyclePhase.follicular;
     return CyclePhase.luteal;
   }
+
+  /// Logs that are daily symptom check-ins (no period flow / end date).
+  List<CycleLog> get dailySymptomLogs =>
+      _logs.where((l) => l.flow == null && l.endDate == null).toList()
+        ..sort((a, b) => b.startDate.compareTo(a.startDate));
+
+  /// Quick-log daily symptoms outside of period days.
+  Future<void> logDailySymptoms({
+    required String date,
+    required List<String> symptoms,
+    String? notes,
+  }) async {
+    await addLog(
+      startDate: date,
+      endDate: null,
+      flow: null,
+      symptoms: symptoms,
+      notes: notes,
+    );
+  }
+
+  /// True if the date falls in the predicted fertile window (ovulation -4 to +1).
+  bool isFertileDate(DateTime date) {
+    final start = lastPeriodStart;
+    if (start == null) return false;
+    final target = DateTime(date.year, date.month, date.day);
+    final diff = target.difference(start).inDays;
+    if (diff < 0) return false;
+    final cycleLen = averageCycleLength;
+    final dayInCycle = (diff % cycleLen) + 1;
+    final periodDur = averagePeriodDuration;
+    final ovulationDay = (cycleLen - 14).clamp(periodDur + 2, cycleLen - 4);
+    return dayInCycle >= (ovulationDay - 4) && dayInCycle <= (ovulationDay + 1);
+  }
+
+  /// Historical period entries paired with their cycle length for comparison.
+  List<CycleHistoryRecord> get cycleHistory {
+    final pLogs = _periodLogs;
+    final records = <CycleHistoryRecord>[];
+    for (int i = 0; i < pLogs.length; i++) {
+      final log = pLogs[i];
+      final s = DateTime.tryParse(log.startDate);
+      final e = log.endDate != null ? DateTime.tryParse(log.endDate!) : null;
+      final dur = (s != null && e != null)
+          ? (e.difference(s).inDays + 1).clamp(1, 14)
+          : averagePeriodDuration;
+      int? cycleLen;
+      if (i > 0 && s != null) {
+        final newer = DateTime.tryParse(pLogs[i - 1].startDate);
+        if (newer != null) {
+          final diff = newer.difference(s).inDays;
+          if (diff >= 15 && diff <= 60) {
+            cycleLen = diff;
+          }
+        }
+      }
+      records.add(
+        CycleHistoryRecord(
+          startDate: log.startDate,
+          endDate: log.endDate,
+          periodDurationDays: dur,
+          cycleLengthDays: cycleLen,
+        ),
+      );
+    }
+    return records;
+  }
+
+  static CyclePhaseTip tipForPhase(CyclePhase phase) => switch (phase) {
+    CyclePhase.menstruation => const CyclePhaseTip(
+      title: 'gentle rest phase',
+      body: 'energy dips naturally right now. keep things slow, warm, and cozy.',
+      selfCare: ['warm tea', 'light stretch', 'extra sleep', 'iron-rich foods'],
+    ),
+    CyclePhase.follicular => const CyclePhaseTip(
+      title: 'rising energy phase',
+      body: 'estrogen is climbing — great window for planning, learning, and fresh starts.',
+      selfCare: ['brainstorm ideas', 'try new habits', 'brisk walk', 'fresh greens'],
+    ),
+    CyclePhase.ovulation => const CyclePhaseTip(
+      title: 'peak glow & fertile window',
+      body: 'social battery and focus tend to peak here. stay hydrated and enjoy the momentum.',
+      selfCare: ['connect with friends', 'big tasks', 'hydrate well', 'light cardio'],
+    ),
+    CyclePhase.luteal => const CyclePhaseTip(
+      title: 'wind-down phase',
+      body: 'progesterone rises and pms may appear. prioritize comfort and clear boundaries.',
+      selfCare: ['cozy meals', 'journal feelings', 'magnesium snacks', 'early bedtime'],
+    ),
+    CyclePhase.unknown => const CyclePhaseTip(
+      title: 'track to unlock insights',
+      body: 'log your period dates to see phase tips, fertile window, and cycle trends.',
+      selfCare: ['log start date', 'track symptoms', 'stay hydrated'],
+    ),
+  };
 }

@@ -11,6 +11,7 @@ import 'package:record/record.dart';
 import '../../features/compose/song_picker_sheet.dart';
 import '../theme/theme.dart';
 import 'daeri_toast.dart';
+import 'profile_photo_cropper.dart';
 import 'song_attachment_card.dart';
 import 'video_attachment_player.dart';
 import 'voice_note_player.dart';
@@ -359,6 +360,36 @@ class MediaAttachmentPreviewList extends StatelessWidget {
                         width: 86,
                         height: 86,
                         fit: BoxFit.cover,
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 4,
+                      right: 4,
+                      child: GestureDetector(
+                        onTap: () async {
+                          final cropped =
+                              await ProfilePhotoCropper.cropAttachment(
+                                context,
+                                path,
+                              );
+                          if (cropped != null) {
+                            final next = List<String>.from(draft.imagePaths);
+                            next[i] = cropped;
+                            onChanged(draft.copyWith(imagePaths: next));
+                          }
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withAlpha(165),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            CupertinoIcons.crop,
+                            color: Colors.white,
+                            size: 12,
+                          ),
+                        ),
                       ),
                     ),
                     Positioned(

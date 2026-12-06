@@ -144,6 +144,17 @@ class GearDetailSheet extends StatelessWidget {
                             fontWeight: FontWeight.w800,
                           ),
                         ),
+                        if (findGearSet(item.setId) case final setDef?) ...[
+                          const SizedBox(height: 5),
+                          Text(
+                            '${setDef.name}: 2pc (+${setDef.twoPieceAtk} atk / +${setDef.twoPieceHp} hp / +${setDef.twoPieceDef} def / +${setDef.twoPieceCrit}% crit)',
+                            style: AppTextStyles.caption.copyWith(
+                              fontSize: 10.5,
+                              color: AppColors.starGoldDeep,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

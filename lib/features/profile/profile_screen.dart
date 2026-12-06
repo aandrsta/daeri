@@ -2,13 +2,13 @@ import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/time_formatter.dart';
 import '../../core/widgets/widgets.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -16,8 +16,8 @@ class ProfileScreen extends StatelessWidget {
 
   String _formatBirthday(String isoDate) {
     final parsed = DateTime.tryParse(isoDate);
-    if (parsed == null) return isoDate.isEmpty ? 'Not set' : isoDate;
-    return DateFormat('MMM d, yyyy').format(parsed);
+    if (parsed == null) return isoDate.isEmpty ? 'not set' : isoDate.toLowerCase();
+    return formatMediumDate(parsed);
   }
 
   int? _calculateAge(String isoDate) {
@@ -36,8 +36,6 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
     final plant = context.watch<PlantProvider>();
-    final badges = context.watch<BadgeProvider>();
-    final rpg = context.watch<RpgProvider>();
     final age = _calculateAge(settings.birthday);
     final hasPhoto =
         settings.avatarImagePath.isNotEmpty &&
@@ -235,195 +233,62 @@ class ProfileScreen extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // ── Virtual Plant & Streak Card ──────────────────────────────
-            DaeriCard(
-              onTap: () => context.push('/plant'),
-              color: AppColors.sage.withAlpha(55),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              child: Row(
-                children: [
-                  SvgPicture.asset(
+            // ── 2x2 Cute Pastel Grid (1-tap shortcuts) ─────────────────────
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 2.25,
+              children: [
+                _ProfileGridTile(
+                  leading: SvgPicture.asset(
                     plant.currentSvgAsset,
-                    width: 46,
-                    height: 46,
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          plant.canHarvest
-                              ? 'my little plant · ready to harvest'
-                              : 'my little plant · ${plant.stageLabel}',
-                          style: AppTextStyles.titleMedium.copyWith(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          plant.canHarvest
-                              ? '${plant.currentSpecies.name} is blooming! tap to harvest'
-                              : plant.wateredToday
-                              ? 'watered today · ${plant.streak}d streak · ${plant.totalHarvests} harvested'
-                              : (plant.isWilted
-                                    ? 'thirsty! tap to water 💧'
-                                    : '${plant.currentSpecies.name} · tap to water 💧'),
-                          style: AppTextStyles.caption.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(
-                    CupertinoIcons.chevron_right,
-                    size: 16,
-                    color: AppColors.textHint,
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            // ── Daeri Quest Hero Card ─────────────────────────────────────
-            DaeriCard(
-              onTap: () => context.go('/quest'),
-              color: AppColors.lavender.withAlpha(65),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              child: Row(
-                children: [
-                  const Text('⚔️', style: TextStyle(fontSize: 28)),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      'daeri quest · lv. ${rpg.level}',
-                      style: AppTextStyles.titleMedium.copyWith(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                      ),
-                    ),
-                  ),
-                  const Icon(
-                    CupertinoIcons.chevron_right,
-                    size: 16,
-                    color: AppColors.textHint,
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            // ── Achievements Showcase Card ────────────────────────────────
-            DaeriCard(
-              onTap: () => context.push('/achievements'),
-              color: AppColors.study.withAlpha(80),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              child: Row(
-                children: [
-                  const Text('🏆', style: TextStyle(fontSize: 28)),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      'achievements · ${badges.unlockedCount}/${badges.totalCount} (${badges.earnedPoints} pts)',
-                      style: AppTextStyles.titleMedium.copyWith(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                      ),
-                    ),
-                  ),
-                  const Icon(
-                    CupertinoIcons.chevron_right,
-                    size: 16,
-                    color: AppColors.textHint,
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            // ── Uploaded Media Gallery Card ───────────────────────────────
-            DaeriCard(
-              onTap: () => context.push('/profile/media'),
-              color: AppColors.sky.withAlpha(70),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              child: Row(
-                children: [
-                  Container(
                     width: 34,
                     height: 34,
-                    decoration: BoxDecoration(
-                      color: AppColors.skyDark.withAlpha(35),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      CupertinoIcons.photo_on_rectangle,
-                      size: 18,
-                      color: AppColors.skyDark,
-                    ),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      'uploaded media',
-                      style: AppTextStyles.titleMedium.copyWith(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                      ),
-                    ),
+                  label: 'my little plant',
+                  color: AppColors.sage.withAlpha(60),
+                  statusDotColor: plant.canHarvest
+                      ? AppColors.sageDark
+                      : (plant.isWilted ? AppColors.error : null),
+                  onTap: () => context.push('/plant'),
+                ),
+                _ProfileGridTile(
+                  leading: DaeriIconBadge(
+                    icon: CupertinoIcons.rosette,
+                    backgroundColor: AppColors.amberDark.withAlpha(35),
+                    iconColor: AppColors.amberDark,
+                    borderRadius: 18,
                   ),
-                  const Icon(
-                    CupertinoIcons.chevron_right,
-                    size: 16,
-                    color: AppColors.textHint,
+                  label: 'achievements',
+                  color: AppColors.study.withAlpha(85),
+                  onTap: () => context.push('/achievements'),
+                ),
+                _ProfileGridTile(
+                  leading: DaeriIconBadge(
+                    icon: CupertinoIcons.photo_on_rectangle,
+                    backgroundColor: AppColors.skyDark.withAlpha(35),
+                    iconColor: AppColors.skyDark,
+                    borderRadius: 18,
                   ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            // ── Expense Tracker Card ──────────────────────────────────────
-            DaeriCard(
-              onTap: () => context.push('/expenses'),
-              color: AppColors.sage.withAlpha(75),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              child: Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: AppColors.sageDark.withAlpha(35),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      CupertinoIcons.creditcard_fill,
-                      size: 18,
-                      color: AppColors.sageDark,
-                    ),
+                  label: 'uploaded media',
+                  color: AppColors.sky.withAlpha(75),
+                  onTap: () => context.push('/profile/media'),
+                ),
+                _ProfileGridTile(
+                  leading: DaeriIconBadge(
+                    icon: CupertinoIcons.creditcard_fill,
+                    backgroundColor: AppColors.roseDark.withAlpha(30),
+                    iconColor: AppColors.roseDark,
+                    borderRadius: 18,
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      'expenses',
-                      style: AppTextStyles.titleMedium.copyWith(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                      ),
-                    ),
-                  ),
-                  const Icon(
-                    CupertinoIcons.chevron_right,
-                    size: 16,
-                    color: AppColors.textHint,
-                  ),
-                ],
-              ),
+                  label: 'expenses',
+                  color: AppColors.dustyRose.withAlpha(70),
+                  onTap: () => context.push('/expenses'),
+                ),
+              ],
             ),
 
             const SizedBox(height: 16),
@@ -477,7 +342,7 @@ class ProfileScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('🌷 hobbies', style: AppTextStyles.titleMedium),
+                  Text('hobbies', style: AppTextStyles.titleMedium),
                   const SizedBox(height: 12),
                   if (settings.hobbies.isEmpty)
                     Text(
@@ -543,11 +408,11 @@ class ProfileScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('🎵 music taste', style: AppTextStyles.titleMedium),
+                  Text('music taste', style: AppTextStyles.titleMedium),
                   const SizedBox(height: 12),
                   if (settings.musicInterests.isEmpty)
                     Text(
-                      'Add your favorite artists or songs in Edit Profile.',
+                      'add your favorite artists or songs in edit profile.',
                       style: AppTextStyles.caption,
                     )
                   else
@@ -608,6 +473,68 @@ class _PastelPill extends StatelessWidget {
             style: AppTextStyles.labelSmall.copyWith(
               color: AppColors.textPrimary,
               fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileGridTile extends StatelessWidget {
+  const _ProfileGridTile({
+    required this.leading,
+    required this.label,
+    required this.color,
+    required this.onTap,
+    this.statusDotColor,
+  });
+
+  final Widget leading;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  final Color? statusDotColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return DaeriCard(
+      onTap: onTap,
+      color: color,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      borderRadius: BorderRadius.circular(20),
+      child: Row(
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              leading,
+              if (statusDotColor != null)
+                Positioned(
+                  right: -2,
+                  top: -2,
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: statusDotColor,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.cardBg, width: 1.5),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              style: AppTextStyles.labelLarge.copyWith(
+                fontWeight: FontWeight.w800,
+                fontSize: 13.5,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],

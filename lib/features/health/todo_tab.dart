@@ -8,6 +8,7 @@ import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/achievement_hooks.dart';
 import '../../core/widgets/widgets.dart';
+import 'pomodoro_sheet.dart';
 
 class TodoTab extends StatefulWidget {
   const TodoTab({super.key});
@@ -30,9 +31,12 @@ class _TodoTabState extends State<TodoTab> {
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
     final newTagCtrl = TextEditingController();
+    final newSubtaskCtrl = TextEditingController();
     int priority = existing?.priority ?? 0;
     String? dueDate = existing?.dueDate;
+    String? recurrence = existing?.recurrence;
     final selectedTags = List<String>.from(existing?.tags ?? const []);
+    final subtasks = List<TodoSubtask>.from(existing?.subtasks ?? const []);
     final isEditing = existing != null;
 
     await showModalBottomSheet<void>(
@@ -135,6 +139,94 @@ class _TodoTabState extends State<TodoTab> {
                     ],
                   ),
                   const SizedBox(height: 10),
+                  // Recurrence selector
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final opt in [
+                          (null, 'one-time'),
+                          ('daily', 'daily'),
+                          ('weekly', 'weekly'),
+                          ('monthly', 'monthly'),
+                        ]) ...[
+                          ChoiceChip(
+                            label: Text(opt.$2),
+                            selected: recurrence == opt.$1,
+                            selectedColor: AppColors.lavender.withAlpha(120),
+                            onSelected: (_) =>
+                                setSheetState(() => recurrence = opt.$1),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  // Subtasks editor
+                  if (subtasks.isNotEmpty) ...[
+                    ...subtasks.asMap().entries.map((entry) {
+                      final idx = entry.key;
+                      final st = entry.value;
+                      return Row(
+                        children: [
+                          Icon(
+                            st.isDone
+                                ? CupertinoIcons.check_mark_circled_solid
+                                : CupertinoIcons.circle,
+                            size: 16,
+                            color: st.isDone
+                                ? AppColors.sageDark
+                                : AppColors.textHint,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              st.title.toLowerCase(),
+                              style: AppTextStyles.bodyMedium,
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(CupertinoIcons.xmark, size: 14),
+                            onPressed: () =>
+                                setSheetState(() => subtasks.removeAt(idx)),
+                          ),
+                        ],
+                      );
+                    }),
+                    const SizedBox(height: 4),
+                  ],
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: newSubtaskCtrl,
+                          decoration: const InputDecoration(
+                            hintText: 'add subtask step...',
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      TextButton(
+                        onPressed: () {
+                          final txt = newSubtaskCtrl.text.trim();
+                          if (txt.isEmpty) return;
+                          newSubtaskCtrl.clear();
+                          setSheetState(() {
+                            subtasks.add(
+                              TodoSubtask(
+                                id: 'st_${DateTime.now().microsecondsSinceEpoch}',
+                                title: txt,
+                              ),
+                            );
+                          });
+                        },
+                        child: const Text('add step'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
                   // Shared health tags selector + inline creator
                   Wrap(
                     spacing: 6,
@@ -204,6 +296,9 @@ class _TodoTabState extends State<TodoTab> {
                             dueDate: dueDate,
                             clearDueDate: dueDate == null,
                             tags: selectedTags,
+                            subtasks: subtasks,
+                            recurrence: recurrence,
+                            clearRecurrence: recurrence == null,
                           ),
                         );
                       } else {
@@ -213,6 +308,8 @@ class _TodoTabState extends State<TodoTab> {
                           priority: priority,
                           dueDate: dueDate,
                           tags: selectedTags,
+                          subtasks: subtasks,
+                          recurrence: recurrence,
                         );
                       }
                       if (ctx.mounted) Navigator.pop(ctx);
@@ -449,12 +546,15 @@ class _TodoTabState extends State<TodoTab> {
                   (todo) => _TodoCard(
                     todo: todo,
                     onEdit: () => _openAddTodoSheet(existing: todo),
+                    onFocus: () => PomodoroSheet.show(context, todo),
+                    onToggleSubtask: (stId) =>
+                        todos.toggleSubtask(todo.id, stId),
                     onToggle: () async {
                       await todos.toggleTodo(todo.id);
                       if (context.mounted) {
                         await handleTaskCompletionRewards(
                           context,
-                          'todo:${todo.id}',
+                          'todo_${todo.id}',
                         );
                       }
                     },
@@ -554,6 +654,8 @@ class _TodoCard extends StatelessWidget {
     required this.onToggle,
     required this.onTogglePriority,
     required this.onDelete,
+    this.onFocus,
+    this.onToggleSubtask,
   });
 
   final TodoModel todo;
@@ -561,12 +663,18 @@ class _TodoCard extends StatelessWidget {
   final VoidCallback onToggle;
   final VoidCallback onTogglePriority;
   final VoidCallback onDelete;
+  final VoidCallback? onFocus;
+  final ValueChanged<String>? onToggleSubtask;
 
   @override
   Widget build(BuildContext context) {
     final isImportant = todo.priority == 1;
     final hasNotes = todo.notes != null && todo.notes!.isNotEmpty;
     final hasDueDate = todo.dueDate != null;
+    final hasRecurrence =
+        todo.recurrence != null && todo.recurrence!.isNotEmpty;
+    final hasSubtasks = todo.subtasks.isNotEmpty;
+    final doneSubtasks = todo.subtasks.where((s) => s.isDone).length;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -625,7 +733,25 @@ class _TodoCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 4),
+                if (onFocus != null && !todo.isDone)
+                  IconButton(
+                    onPressed: onFocus,
+                    tooltip: 'focus timer',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 30,
+                      height: 30,
+                    ),
+                    style: IconButton.styleFrom(
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: const Icon(
+                      CupertinoIcons.timer,
+                      size: 16,
+                      color: AppColors.lavenderDark,
+                    ),
+                  ),
                 IconButton(
                   onPressed: onTogglePriority,
                   padding: EdgeInsets.zero,
@@ -662,7 +788,7 @@ class _TodoCard extends StatelessWidget {
                 ),
               ],
             ),
-            if (hasNotes || hasDueDate)
+            if (hasNotes || hasDueDate || hasRecurrence || hasSubtasks)
               Padding(
                 padding: const EdgeInsets.only(left: 34, top: 4),
                 child: Column(
@@ -675,33 +801,130 @@ class _TodoCard extends StatelessWidget {
                           color: AppColors.textSecondary,
                         ),
                       ),
-                    if (hasDueDate) ...[
+                    if (hasDueDate || hasRecurrence || hasSubtasks) ...[
                       if (hasNotes) const SizedBox(height: 5),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.sky.withAlpha(80),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              CupertinoIcons.calendar,
-                              size: 11,
-                              color: AppColors.skyDark,
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          if (hasDueDate)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.sky.withAlpha(80),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    CupertinoIcons.calendar,
+                                    size: 11,
+                                    color: AppColors.skyDark,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    DateFormat('MMM d')
+                                        .format(DateTime.parse(todo.dueDate!))
+                                        .toLowerCase(),
+                                    style: AppTextStyles.caption.copyWith(
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                            const SizedBox(width: 4),
-                            Text(
-                              DateFormat(
-                                'MMM d',
-                              ).format(DateTime.parse(todo.dueDate!)).toLowerCase(),
-                              style: AppTextStyles.caption.copyWith(fontSize: 11),
+                          if (hasRecurrence)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.lavender.withAlpha(80),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    CupertinoIcons.repeat,
+                                    size: 11,
+                                    color: AppColors.lavenderDark,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    todo.recurrence!,
+                                    style: AppTextStyles.caption.copyWith(
+                                      fontSize: 11,
+                                      color: AppColors.lavenderDark,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ],
+                          if (hasSubtasks)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.sage.withAlpha(80),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                '$doneSubtasks/${todo.subtasks.length} steps',
+                                style: AppTextStyles.caption.copyWith(
+                                  fontSize: 11,
+                                  color: AppColors.sageDark,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                    if (hasSubtasks && !todo.isDone) ...[
+                      const SizedBox(height: 6),
+                      ...todo.subtasks.map(
+                        (st) => GestureDetector(
+                          onTap: () => onToggleSubtask?.call(st.id),
+                          behavior: HitTestBehavior.opaque,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  st.isDone
+                                      ? CupertinoIcons.check_mark_circled_solid
+                                      : CupertinoIcons.circle,
+                                  size: 15,
+                                  color: st.isDone
+                                      ? AppColors.sageDark
+                                      : AppColors.textHint,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    st.title.toLowerCase(),
+                                    style: AppTextStyles.caption.copyWith(
+                                      decoration: st.isDone
+                                          ? TextDecoration.lineThrough
+                                          : TextDecoration.none,
+                                      color: st.isDone
+                                          ? AppColors.textHint
+                                          : AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ],

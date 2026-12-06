@@ -82,6 +82,7 @@ class TweetCard extends StatelessWidget {
     required this.onRetweet,
     this.onQuoteEcho,
     required this.onSave,
+    this.onPin,
     this.onDelete,
     this.onHashtagTap,
   });
@@ -100,6 +101,7 @@ class TweetCard extends StatelessWidget {
   final VoidCallback onRetweet;
   final VoidCallback? onQuoteEcho;
   final VoidCallback onSave;
+  final VoidCallback? onPin;
   final VoidCallback? onDelete;
 
   @override
@@ -120,12 +122,14 @@ class TweetCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
           decoration: BoxDecoration(
-            color: AppColors.cardBg,
+            color: Theme.of(context).cardTheme.color ?? AppColors.cardBg,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: entry.isRetweeted
+              color: entry.isPinned
+                  ? AppColors.roseDark.withAlpha(170)
+                  : entry.isRetweeted
                   ? AppColors.sage.withAlpha(180)
-                  : AppColors.divider,
+                  : Theme.of(context).dividerColor,
               width: 1.2,
             ),
             boxShadow: [
@@ -139,6 +143,28 @@ class TweetCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (entry.isPinned) ...[
+                Padding(
+                  padding: const EdgeInsets.only(left: 44, bottom: 6),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.push_pin_rounded,
+                        size: 13,
+                        color: AppColors.roseDark,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'pinned',
+                        style: AppTextStyles.caption.copyWith(
+                          color: AppColors.roseDark,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               if (entry.isRetweeted) ...[
                 Padding(
                   padding: const EdgeInsets.only(left: 44, bottom: 6),
@@ -258,6 +284,23 @@ class TweetCard extends StatelessWidget {
                                 ],
                               ),
                             ),
+                            if (onPin != null)
+                              InkWell(
+                                onTap: onPin,
+                                borderRadius: BorderRadius.circular(12),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: Icon(
+                                    entry.isPinned
+                                        ? Icons.push_pin_rounded
+                                        : Icons.push_pin_outlined,
+                                    size: 16,
+                                    color: entry.isPinned
+                                        ? AppColors.roseDark
+                                        : AppColors.textHint,
+                                  ),
+                                ),
+                              ),
                             if (onDelete != null)
                               InkWell(
                                 onTap: onDelete,

@@ -54,10 +54,10 @@ class _HabitsScreenState extends State<HabitsScreen> {
 
   String _greeting() {
     final h = DateTime.now().hour;
-    if (h < 12) return 'good morning ☀️';
+    if (h < 12) return 'good morning';
     if (h < 17) return 'good afternoon';
-    if (h < 21) return 'good evening 🌙';
-    return 'good night 💤';
+    if (h < 21) return 'good evening';
+    return 'good night';
   }
 
   @override
@@ -211,7 +211,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                               category: h.$4,
                             );
                           },
-                          child: const Text('Add'),
+                          child: const Text('add'),
                         ),
                       ],
                     ),
@@ -449,6 +449,30 @@ class _HabitsScreenState extends State<HabitsScreen> {
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(
+                  CupertinoIcons.snow,
+                  color: AppColors.skyDark,
+                ),
+                title: Text(
+                  provider.isFrozenToday(habit.id)
+                      ? 'cancel rest day'
+                      : 'rest day (freeze streak)',
+                ),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final wasFrozen = provider.isFrozenToday(habit.id);
+                  await provider.toggleFreezeToday(habit.id);
+                  if (context.mounted) {
+                    DaeriToast.show(
+                      context,
+                      message: wasFrozen
+                          ? 'rest day removed'
+                          : 'streak frozen for today',
+                    );
+                  }
+                },
+              ),
+              ListTile(
+                leading: const Icon(
                   CupertinoIcons.pencil,
                   color: AppColors.roseDark,
                 ),
@@ -560,9 +584,9 @@ class _StreakBadges extends StatelessWidget {
     final lng = provider.longestStreak(habit.id);
     return Row(
       children: [
-        _badge('🔥 $cur day${cur == 1 ? '' : 's'}', AppColors.moodBurntOut),
+        _badge('$cur day${cur == 1 ? '' : 's'} streak', AppColors.moodBurntOut),
         const SizedBox(width: 8),
-        _badge('⭐ best $lng', AppColors.moodHappy),
+        _badge('best $lng', AppColors.moodHappy),
       ],
     );
   }
@@ -596,98 +620,200 @@ class _HabitTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final done = habits.todayStatus[habit.id] ?? false;
+    final frozen = habits.isFrozenToday(habit.id);
+    final progress = habits.progressToday(habit.id);
+    final isScheduledToday = habit.isScheduledOn(DateTime.now());
     final color = Color(habit.color);
     final streak = habits.currentStreak(habit.id);
+    final isCounter = habit.targetCount > 1;
+    final unitText = habit.unit != null ? ' ${habit.unit}' : '';
+
+    Future<void> triggerRewardIfDone(bool newlyDone) async {
+      if (newlyDone && context.mounted) {
+        final todayKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
+        await handleTaskCompletionRewards(
+          context,
+          'habit_${habit.id}_$todayKey',
+        );
+      }
+    }
 
     return GestureDetector(
       onTap: () async {
-        final wasDone = habits.todayStatus[habit.id] ?? false;
-        await habits.toggleHabit(habit.id);
-        if (!wasDone && context.mounted) {
-          final todayKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
-          await handleTaskCompletionRewards(
-            context,
-            'habit:${habit.id}:$todayKey',
-          );
-        }
+        final newlyDone = await habits.toggleHabit(habit.id);
+        await triggerRewardIfDone(newlyDone);
       },
       onLongPress: onLongPress,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
-          color: done ? color.withAlpha(75) : AppColors.cardBg,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: done ? color : AppColors.divider,
-            width: done ? 1.5 : 1.2,
-          ),
-          boxShadow: done
-              ? [
-                  BoxShadow(
-                    color: color.withAlpha(60),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ]
-              : null,
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-        child: Row(
-          children: [
-            Text(habit.icon, style: const TextStyle(fontSize: 26)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    habit.name,
-                    style: AppTextStyles.bodyLarge.copyWith(
-                      decoration: done ? TextDecoration.lineThrough : null,
-                      decorationColor: AppColors.textSecondary,
-                      color: done
-                          ? AppColors.textSecondary
-                          : AppColors.textPrimary,
+      child: Opacity(
+        opacity: isScheduledToday || done ? 1.0 : 0.65,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          decoration: BoxDecoration(
+            color: done
+                ? color.withAlpha(75)
+                : frozen
+                ? AppColors.sky.withAlpha(55)
+                : (Theme.of(context).cardTheme.color ?? AppColors.cardBg),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: done
+                  ? color
+                  : frozen
+                  ? AppColors.skyDark
+                  : Theme.of(context).dividerColor,
+              width: done || frozen ? 1.5 : 1.2,
+            ),
+            boxShadow: done
+                ? [
+                    BoxShadow(
+                      color: color.withAlpha(60),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
                     ),
-                  ),
-                  if (streak > 0) ...[
-                    const SizedBox(height: 2),
+                  ]
+                : null,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          child: Row(
+            children: [
+              Text(habit.icon, style: const TextStyle(fontSize: 26)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      '🔥 $streak day streak',
-                      style: AppTextStyles.caption.copyWith(
+                      habit.name.toLowerCase(),
+                      style: AppTextStyles.bodyLarge.copyWith(
+                        decoration: done ? TextDecoration.lineThrough : null,
+                        decorationColor: AppColors.textSecondary,
                         color: done
                             ? AppColors.textSecondary
-                            : AppColors.textPrimary,
-                        fontWeight: FontWeight.w700,
+                            : Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
+                    const SizedBox(height: 2),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 2,
+                      children: [
+                        if (streak > 0)
+                          Text(
+                            '$streak day streak',
+                            style: AppTextStyles.caption.copyWith(
+                              color: AppColors.roseDark,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        if (isCounter)
+                          Text(
+                            '$progress/${habit.targetCount}$unitText',
+                            style: AppTextStyles.caption.copyWith(
+                              color: done
+                                  ? AppColors.sageDark
+                                  : AppColors.textSecondary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        if (frozen)
+                          Text(
+                            'rest day',
+                            style: AppTextStyles.caption.copyWith(
+                              color: AppColors.skyDark,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        if (!isScheduledToday && !done)
+                          Text(
+                            'off today',
+                            style: AppTextStyles.caption.copyWith(
+                              color: AppColors.textHint,
+                            ),
+                          ),
+                      ],
+                    ),
                   ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: done ? color : Colors.transparent,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: done ? color : AppColors.textHint,
-                  width: 2,
                 ),
               ),
-              child: done
-                  ? const Icon(
-                      Icons.check_rounded,
-                      size: 17,
+              const SizedBox(width: 8),
+              if (isCounter) ...[
+                GestureDetector(
+                  onTap: () => habits.incrementHabit(habit.id, delta: -1),
+                  child: Container(
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      color: AppColors.divider.withAlpha(140),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      CupertinoIcons.minus,
+                      size: 14,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                GestureDetector(
+                  onTap: () async {
+                    final newlyDone = await habits.incrementHabit(
+                      habit.id,
+                      delta: 1,
+                    );
+                    await triggerRewardIfDone(newlyDone);
+                  },
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: done ? color : color.withAlpha(140),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      done ? Icons.check_rounded : CupertinoIcons.plus,
+                      size: 16,
                       color: Colors.white,
-                    )
-                  : null,
-            ),
-          ],
+                    ),
+                  ),
+                ),
+              ] else
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: done
+                        ? color
+                        : frozen
+                        ? AppColors.skyDark
+                        : Colors.transparent,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: done
+                          ? color
+                          : frozen
+                          ? AppColors.skyDark
+                          : AppColors.textHint,
+                      width: 2,
+                    ),
+                  ),
+                  child: done
+                      ? const Icon(
+                          Icons.check_rounded,
+                          size: 17,
+                          color: Colors.white,
+                        )
+                      : frozen
+                      ? const Icon(
+                          CupertinoIcons.snow,
+                          size: 15,
+                          color: Colors.white,
+                        )
+                      : null,
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -707,22 +833,29 @@ class _AddHabitSheet extends StatefulWidget {
 
 class _AddHabitSheetState extends State<_AddHabitSheet> {
   late final TextEditingController _nameCtrl;
+  late final TextEditingController _unitCtrl;
   final _newTagCtrl = TextEditingController();
   late String _icon;
   late int _colorIdx;
   late List<String> _selectedTags;
+  late int _targetCount;
+  late Set<int> _scheduledDays;
 
   bool get _isEditing => widget.existing != null;
 
   static const _colors = AppColors.pastelSwatches;
+  static const _dayLabels = ['m', 't', 'w', 't', 'f', 's', 's'];
 
   @override
   void initState() {
     super.initState();
     final e = widget.existing;
     _nameCtrl = TextEditingController(text: e?.name ?? '');
+    _unitCtrl = TextEditingController(text: e?.unit ?? '');
     _icon = e?.icon ?? '✨';
     _selectedTags = List<String>.from(e?.tags ?? const []);
+    _targetCount = e?.targetCount ?? 1;
+    _scheduledDays = Set<int>.from(e?.scheduledDays ?? const [1, 2, 3, 4, 5, 6, 7]);
     final foundColor = e != null
         ? _colors.indexWhere((c) => c.toARGB32() == e.color)
         : 0;
@@ -732,6 +865,7 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
   @override
   void dispose() {
     _nameCtrl.dispose();
+    _unitCtrl.dispose();
     _newTagCtrl.dispose();
     super.dispose();
   }
@@ -746,7 +880,7 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
         color: AppColors.cardBg,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -763,7 +897,10 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
               ),
             ),
             const SizedBox(height: 20),
-            Text('new habit', style: AppTextStyles.titleLarge),
+            Text(
+              _isEditing ? 'edit habit' : 'new habit',
+              style: AppTextStyles.titleLarge,
+            ),
             const SizedBox(height: 16),
             Row(
               children: [
@@ -822,6 +959,82 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
                   ),
                 ),
               ),
+            ),
+            const SizedBox(height: 14),
+            // Target Counter & Unit
+            Text('daily target', style: AppTextStyles.labelLarge),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                IconButton(
+                  onPressed: _targetCount > 1
+                      ? () => setState(() => _targetCount -= 1)
+                      : null,
+                  icon: const Icon(CupertinoIcons.minus_circle),
+                ),
+                Text(
+                  '$_targetCount',
+                  style: AppTextStyles.titleMedium.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => setState(() => _targetCount += 1),
+                  icon: const Icon(CupertinoIcons.plus_circle),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _unitCtrl,
+                    decoration: const InputDecoration(
+                      hintText: 'unit (e.g. glasses, mins)',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            // Scheduled Days
+            Text('schedule', style: AppTextStyles.labelLarge),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: List.generate(7, (idx) {
+                final dayNum = idx + 1;
+                final active = _scheduledDays.contains(dayNum);
+                return GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      if (active && _scheduledDays.length > 1) {
+                        _scheduledDays.remove(dayNum);
+                      } else {
+                        _scheduledDays.add(dayNum);
+                      }
+                    });
+                  },
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: active ? AppColors.roseDark : AppColors.scaffoldBg,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: active ? AppColors.roseDark : AppColors.divider,
+                      ),
+                    ),
+                    child: Center(
+                      child: Text(
+                        _dayLabels[idx],
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: active ? Colors.white : AppColors.textSecondary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
             ),
             const SizedBox(height: 14),
             Builder(
@@ -908,6 +1121,8 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) return;
     final provider = context.read<HabitProvider>();
+    final days = _scheduledDays.toList()..sort();
+    final unit = _unitCtrl.text.trim();
     if (_isEditing) {
       await provider.updateHabit(
         widget.existing!.copyWith(
@@ -915,6 +1130,10 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
           icon: _icon,
           color: _colors[_colorIdx].toARGB32(),
           tags: _selectedTags,
+          targetCount: _targetCount,
+          unit: unit.isEmpty ? null : unit,
+          clearUnit: unit.isEmpty,
+          scheduledDays: days,
         ),
       );
     } else {
@@ -923,6 +1142,9 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
         icon: _icon,
         color: _colors[_colorIdx].toARGB32(),
         tags: _selectedTags,
+        targetCount: _targetCount,
+        unit: unit.isEmpty ? null : unit,
+        scheduledDays: days,
       );
     }
     if (mounted) Navigator.pop(context);
@@ -956,6 +1178,7 @@ class _HabitCalendarSheetState extends State<_HabitCalendarSheet> {
     final habit = widget.habit;
     final provider = widget.provider;
     final completedSet = provider.completedDatesFor(habit.id).toSet();
+    final frozenSet = provider.frozenDatesFor(habit.id);
     final color = Color(habit.color);
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -1106,12 +1329,15 @@ class _HabitCalendarSheetState extends State<_HabitCalendarSheet> {
                 final key =
                     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
                 final done = completedSet.contains(key);
+                final isFrozen = frozenSet.contains(key);
                 final isToday = d == today;
                 final isFuture = d.isAfter(today);
                 return Container(
                   decoration: BoxDecoration(
                     color: done
                         ? color
+                        : isFrozen
+                        ? AppColors.sky
                         : isFuture
                         ? Colors.transparent
                         : AppColors.scaffoldBg,
@@ -1148,9 +1374,11 @@ class _HabitCalendarSheetState extends State<_HabitCalendarSheet> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _LegendDot(color: color, label: 'done'),
-                const SizedBox(width: 16),
+                const SizedBox(width: 14),
+                const _LegendDot(color: AppColors.sky, label: 'rest'),
+                const SizedBox(width: 14),
                 const _LegendDot(color: AppColors.scaffoldBg, label: 'missed'),
-                const SizedBox(width: 16),
+                const SizedBox(width: 14),
                 _LegendDot(
                   color: Colors.transparent,
                   borderColor: color,

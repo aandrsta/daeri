@@ -303,6 +303,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
     await _clearDraft();
 
     if (mounted) {
+      await trackBounty(context, BountyType.journalEntry);
+      if (!mounted) return;
       await syncAndEvaluateBadges(context, showToast: false);
       if (!mounted) return;
       DaeriToast.show(context, message: 'daet posted');
@@ -490,6 +492,51 @@ class _ComposeScreenState extends State<ComposeScreen> {
                                   width: 150,
                                   height: 150,
                                   fit: BoxFit.cover,
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              bottom: 6,
+                              right: 6,
+                              child: InkWell(
+                                onTap: () async {
+                                  final cropped =
+                                      await ProfilePhotoCropper.cropAttachment(
+                                        context,
+                                        _imagePaths[idx],
+                                      );
+                                  if (cropped != null && mounted) {
+                                    setState(() => _imagePaths[idx] = cropped);
+                                  }
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.textPrimary.withAlpha(190),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        CupertinoIcons.crop,
+                                        size: 12,
+                                        color: Colors.white,
+                                      ),
+                                      SizedBox(width: 4),
+                                      Text(
+                                        'crop',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),

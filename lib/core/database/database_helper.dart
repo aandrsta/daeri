@@ -19,7 +19,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 11,
+      version: 12,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -182,6 +182,51 @@ class DatabaseHelper {
         )
       ''');
     }
+    if (oldVersion < 12) {
+      await db.execute(
+        'ALTER TABLE entries ADD COLUMN is_pinned INTEGER NOT NULL DEFAULT 0',
+      );
+      await db.execute(
+        "ALTER TABLE todos ADD COLUMN subtasks TEXT NOT NULL DEFAULT '[]'",
+      );
+      await db.execute('ALTER TABLE todos ADD COLUMN recurrence TEXT');
+      await db.execute(
+        'ALTER TABLE habits ADD COLUMN target_count INTEGER NOT NULL DEFAULT 1',
+      );
+      await db.execute('ALTER TABLE habits ADD COLUMN unit TEXT');
+      await db.execute(
+        "ALTER TABLE habits ADD COLUMN scheduled_days TEXT NOT NULL DEFAULT '[1,2,3,4,5,6,7]'",
+      );
+      await db.execute(
+        'ALTER TABLE habit_logs ADD COLUMN progress INTEGER NOT NULL DEFAULT 0',
+      );
+      await db.execute(
+        "ALTER TABLE habit_logs ADD COLUMN status TEXT NOT NULL DEFAULT 'done'",
+      );
+      await db.execute(
+        "UPDATE habit_logs SET progress = completed, status = CASE WHEN completed = 1 THEN 'done' ELSE 'none' END",
+      );
+      // Recreate mood_logs without UNIQUE(date) to support multi check-in per day + activities
+      await db.execute('''
+        CREATE TABLE mood_logs_v12 (
+          id          TEXT PRIMARY KEY,
+          date        TEXT NOT NULL,
+          emotion     TEXT NOT NULL,
+          energy      INTEGER NOT NULL DEFAULT 50,
+          anxiety     INTEGER NOT NULL DEFAULT 50,
+          motivation  INTEGER NOT NULL DEFAULT 50,
+          activities  TEXT NOT NULL DEFAULT '[]',
+          note        TEXT,
+          created_at  INTEGER NOT NULL
+        )
+      ''');
+      await db.execute('''
+        INSERT INTO mood_logs_v12 (id, date, emotion, energy, anxiety, motivation, note, created_at)
+        SELECT id, date, emotion, energy, anxiety, motivation, note, created_at FROM mood_logs
+      ''');
+      await db.execute('DROP TABLE mood_logs');
+      await db.execute('ALTER TABLE mood_logs_v12 RENAME TO mood_logs');
+    }
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -197,6 +242,7 @@ class DatabaseHelper {
         is_liked        INTEGER NOT NULL DEFAULT 0,
         is_retweeted  INTEGER NOT NULL DEFAULT 0,
         is_saved      INTEGER NOT NULL DEFAULT 0,
+        is_pinned     INTEGER NOT NULL DEFAULT 0,
         retweet_count INTEGER NOT NULL DEFAULT 0,
         echoed_at     INTEGER,
         voice_note_path TEXT,
@@ -238,11 +284,12 @@ class DatabaseHelper {
     await db.execute('''
       CREATE TABLE mood_logs (
         id          TEXT PRIMARY KEY,
-        date        TEXT NOT NULL UNIQUE,
+        date        TEXT NOT NULL,
         emotion     TEXT NOT NULL,
         energy      INTEGER NOT NULL DEFAULT 50,
         anxiety     INTEGER NOT NULL DEFAULT 50,
         motivation  INTEGER NOT NULL DEFAULT 50,
+        activities  TEXT NOT NULL DEFAULT '[]',
         note        TEXT,
         created_at  INTEGER NOT NULL
       )
@@ -264,15 +311,18 @@ class DatabaseHelper {
     // ── Habits ───────────────────────────────────────────────────
     await db.execute('''
       CREATE TABLE habits (
-        id          TEXT PRIMARY KEY,
-        name        TEXT NOT NULL,
-        icon        TEXT NOT NULL DEFAULT '✨',
-        color       INTEGER NOT NULL,
-        frequency   TEXT NOT NULL DEFAULT 'daily',
-        category    TEXT NOT NULL DEFAULT 'general',
-        tags        TEXT NOT NULL DEFAULT '[]',
-        is_active   INTEGER NOT NULL DEFAULT 1,
-        created_at  INTEGER NOT NULL
+        id            TEXT PRIMARY KEY,
+        name          TEXT NOT NULL,
+        icon          TEXT NOT NULL DEFAULT '✨',
+        color         INTEGER NOT NULL,
+        frequency     TEXT NOT NULL DEFAULT 'daily',
+        category      TEXT NOT NULL DEFAULT 'general',
+        tags          TEXT NOT NULL DEFAULT '[]',
+        target_count  INTEGER NOT NULL DEFAULT 1,
+        unit          TEXT,
+        scheduled_days TEXT NOT NULL DEFAULT '[1,2,3,4,5,6,7]',
+        is_active     INTEGER NOT NULL DEFAULT 1,
+        created_at    INTEGER NOT NULL
       )
     ''');
 
@@ -283,6 +333,8 @@ class DatabaseHelper {
         habit_id    TEXT NOT NULL,
         date        TEXT NOT NULL,
         completed   INTEGER NOT NULL DEFAULT 0,
+        progress    INTEGER NOT NULL DEFAULT 0,
+        status      TEXT NOT NULL DEFAULT 'done',
         note        TEXT,
         created_at  INTEGER NOT NULL,
         FOREIGN KEY (habit_id) REFERENCES habits(id) ON DELETE CASCADE,
@@ -323,6 +375,8 @@ class DatabaseHelper {
         priority     INTEGER NOT NULL DEFAULT 0,
         due_date     TEXT,
         tags         TEXT NOT NULL DEFAULT '[]',
+        subtasks     TEXT NOT NULL DEFAULT '[]',
+        recurrence   TEXT,
         created_at   INTEGER NOT NULL,
         completed_at INTEGER
       )

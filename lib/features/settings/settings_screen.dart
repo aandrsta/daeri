@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +13,7 @@ import '../../core/utils/backup_service.dart';
 import '../../core/utils/notification_service.dart';
 import '../../core/utils/update_checker.dart';
 import '../../core/widgets/widgets.dart';
+import 'app_lock_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -267,208 +271,430 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final settings = context.watch<SettingsProvider>();
+    final hasPhoto = settings.avatarImagePath.isNotEmpty &&
+        File(settings.avatarImagePath).existsSync();
+
     return Scaffold(
       appBar: AppBar(title: const Text('settings')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 60),
         children: [
-          // Data & Backup
-          const Text('data & backup', style: AppTextStyles.labelLarge),
-          const SizedBox(height: 10),
-          _SettingsActionCard(
-            icon: CupertinoIcons.cloud_upload,
-            iconBg: AppColors.dustyRose.withAlpha(80),
-            iconColor: AppColors.roseDark,
-            title: 'export full backup (.zip)',
-            subtitle: 'database, settings, rpg, garden & media',
-            isLoading: _exporting,
-            onTap: _exporting ? null : _handleExportBackup,
-          ),
-          const SizedBox(height: 10),
-          _SettingsActionCard(
-            icon: CupertinoIcons.cloud_download,
-            iconBg: AppColors.lavender.withAlpha(80),
-            iconColor: AppColors.lavenderDark,
-            title: 'restore from backup (.zip)',
-            subtitle: 'import & reload all data safely',
-            isLoading: _restoring,
-            onTap: _restoring ? null : _handleRestoreBackup,
-          ),
-          const SizedBox(height: 10),
-          _SettingsActionCard(
-            icon: CupertinoIcons.heart_fill,
-            iconBg: AppColors.dustyRose.withAlpha(80),
-            iconColor: AppColors.roseDark,
-            title: 'export cycle summary',
-            subtitle: 'markdown, json, or copy to clipboard',
-            onTap: _handleExportCycle,
-          ),
-          const SizedBox(height: 20),
-
-          // Storage Cleaner
-          const Text('storage', style: AppTextStyles.labelLarge),
-          const SizedBox(height: 10),
-          _SettingsActionCard(
-            icon: CupertinoIcons.sparkles,
-            iconBg: AppColors.lavender.withAlpha(80),
-            iconColor: AppColors.lavenderDark,
-            title: 'orphan media cleaner',
-            subtitle: _orphanResult == null
-                ? 'scan unused media'
-                : (_orphanResult!.files.isEmpty
-                      ? 'no unused files found'
-                      : '${_orphanResult!.files.length} unused files · ${_orphanResult!.formattedSize}'),
-            isLoading: _scanningOrphans,
-            onTap: _scanningOrphans ? null : _handleScanOrphans,
-            footer: (_orphanResult != null && _orphanResult!.files.isNotEmpty)
-                ? Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: _cleaningOrphans
-                            ? null
-                            : _handleCleanOrphans,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.roseDark,
-                          foregroundColor: Colors.white,
-                        ),
-                        child: Text(
-                          _cleaningOrphans
-                              ? 'cleaning...'
-                              : 'clean ${_orphanResult!.formattedSize}',
-                        ),
-                      ),
-                    ),
-                  )
-                : null,
-          ),
-          const SizedBox(height: 20),
-
-          // Daily Reminders
-          const Text('daily reminders', style: AppTextStyles.labelLarge),
-          const SizedBox(height: 10),
+          // 1. Profile
+          const _SettingsSectionLabel('profile'),
+          const SizedBox(height: 8),
           DaeriCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: Column(
-              children: [
-                _ReminderRow(
-                  title: 'plant watering',
-                  subtitle: 'daily at ${_plantRem.formattedTime}',
-                  enabled: _plantRem.enabled,
-                  onTapTime: () => _pickReminderTime(_plantRem, (next) async {
-                    setState(() => _plantRem = next);
-                    await NotificationService.setPlantReminder(next);
-                  }),
-                  onToggle: (v) async {
-                    final next = ReminderConfig(
-                      enabled: v,
-                      hour: _plantRem.hour,
-                      minute: _plantRem.minute,
-                    );
-                    setState(() => _plantRem = next);
-                    await NotificationService.setPlantReminder(next);
-                  },
-                ),
-                _ReminderRow(
-                  title: 'daily habit check-in',
-                  subtitle: 'daily at ${_habitRem.formattedTime}',
-                  enabled: _habitRem.enabled,
-                  onTapTime: () => _pickReminderTime(_habitRem, (next) async {
-                    setState(() => _habitRem = next);
-                    await NotificationService.setHabitReminder(next);
-                  }),
-                  onToggle: (v) async {
-                    final next = ReminderConfig(
-                      enabled: v,
-                      hour: _habitRem.hour,
-                      minute: _habitRem.minute,
-                    );
-                    setState(() => _habitRem = next);
-                    await NotificationService.setHabitReminder(next);
-                  },
-                ),
-                _ReminderRow(
-                  title: 'cycle prediction (2 days before)',
-                  subtitle: 'notify at ${_cycleRem.formattedTime}',
-                  enabled: _cycleRem.enabled,
-                  onTapTime: () => _pickReminderTime(_cycleRem, (next) async {
-                    final predicted = context
-                        .read<CycleProvider>()
-                        .predictedNextPeriod;
-                    setState(() => _cycleRem = next);
-                    await NotificationService.setCycleReminder(
-                      next,
-                      predictedStart: predicted,
-                    );
-                  }),
-                  onToggle: (v) async {
-                    final predicted = context
-                        .read<CycleProvider>()
-                        .predictedNextPeriod;
-                    final next = ReminderConfig(
-                      enabled: v,
-                      hour: _cycleRem.hour,
-                      minute: _cycleRem.minute,
-                    );
-                    setState(() => _cycleRem = next);
-                    await NotificationService.setCycleReminder(
-                      next,
-                      predictedStart: predicted,
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 20),
-
-          // About
-          const Text('about', style: AppTextStyles.labelLarge),
-          const SizedBox(height: 10),
-          DaeriCard(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            onTap: () => context.push('/profile/edit'),
             child: Row(
               children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: AppColors.dustyRose.withAlpha(80),
-                    shape: BoxShape.circle,
+                if (hasPhoto)
+                  ClipOval(
+                    child: Image.file(
+                      File(settings.avatarImagePath),
+                      width: 44,
+                      height: 44,
+                      fit: BoxFit.cover,
+                    ),
+                  )
+                else
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: settings.avatarEmojiColor,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: Text(
+                        settings.avatarEmoji,
+                        style: const TextStyle(fontSize: 22),
+                      ),
+                    ),
                   ),
-                  child: const Center(
-                    child: Text('🌸', style: TextStyle(fontSize: 18)),
-                  ),
-                ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _versionLabel,
-                        style: AppTextStyles.titleMedium.copyWith(fontSize: 14),
+                        settings.displayName.toLowerCase(),
+                        style: AppTextStyles.titleMedium.copyWith(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        settings.nickname.toLowerCase(),
+                        style: AppTextStyles.caption,
                       ),
                     ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.dustyRose.withAlpha(75),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(
+                    'edit',
+                    style: AppTextStyles.labelSmall.copyWith(
+                      color: AppColors.roseDark,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
 
-          const SizedBox(height: 10),
+          const SizedBox(height: 20),
 
-          // ── Check for Updates ───────────────────────────────────────────
-          _SettingsActionCard(
-            icon: CupertinoIcons.arrow_down_circle,
-            iconBg: AppColors.dustyRose.withAlpha(80),
-            iconColor: AppColors.roseDark,
-            title: 'check for updates',
-            subtitle: 'cek versi terbaru dari github releases',
-            onTap: () => UpdateChecker.checkManual(context),
+          // 2. Appearance (Theme Mode & Accent Color)
+          const _SettingsSectionLabel('appearance'),
+          const SizedBox(height: 8),
+          DaeriCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DaeriSegmentBar<String>(
+                  options: const [
+                    DaeriSegmentOption(value: 'light', label: 'light'),
+                    DaeriSegmentOption(value: 'dark', label: 'dark'),
+                    DaeriSegmentOption(value: 'system', label: 'system'),
+                  ],
+                  selected: settings.themeModeKey,
+                  onChanged: (mode) => settings.setThemeMode(mode),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Text('accent color', style: AppTextStyles.labelLarge),
+                    const Spacer(),
+                    ...AppTheme.accentPalettes.entries.map((entry) {
+                      final active = settings.accentTheme == entry.key;
+                      return GestureDetector(
+                        onTap: () => settings.setAccentTheme(entry.key),
+                        child: Container(
+                          width: 26,
+                          height: 26,
+                          margin: const EdgeInsets.only(left: 8),
+                          decoration: BoxDecoration(
+                            color: entry.value.$2,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: active
+                                  ? entry.value.$1
+                                  : Colors.transparent,
+                              width: 2.5,
+                            ),
+                          ),
+                          child: active
+                              ? Center(
+                                  child: Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                      color: entry.value.$1,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                )
+                              : null,
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ],
+            ),
           ),
+
+          const SizedBox(height: 20),
+
+          // 3. Privacy (App Lock PIN & Biometric)
+          const _SettingsSectionLabel('privacy'),
+          const SizedBox(height: 8),
+          _SettingsGroupCard(
+            children: [
+              _SettingsGroupTile(
+                icon: CupertinoIcons.lock_fill,
+                iconBg: AppColors.lavender.withAlpha(80),
+                iconColor: AppColors.lavenderDark,
+                title: settings.appLockEnabled ? 'change pin' : 'set app lock pin',
+                trailing: Switch.adaptive(
+                  value: settings.appLockEnabled,
+                  activeTrackColor: AppColors.lavenderDark,
+                  onChanged: (v) async {
+                    if (v) {
+                      final pin = await Navigator.of(context).push<String>(
+                        MaterialPageRoute(
+                          builder: (_) => const AppLockScreen(isSetupMode: true),
+                        ),
+                      );
+                      if (pin != null && pin.length == 4 && context.mounted) {
+                        await settings.setAppLockPin(pin);
+                        if (context.mounted) {
+                          DaeriToast.show(context, message: 'app lock enabled');
+                        }
+                      }
+                    } else {
+                      await settings.disableAppLock();
+                      if (context.mounted) {
+                        DaeriToast.show(
+                          context,
+                          message: 'app lock disabled',
+                          type: DaeriToastType.info,
+                        );
+                      }
+                    }
+                  },
+                ),
+                onTap: () async {
+                  final pin = await Navigator.of(context).push<String>(
+                    MaterialPageRoute(
+                      builder: (_) => const AppLockScreen(isSetupMode: true),
+                    ),
+                  );
+                  if (pin != null && pin.length == 4 && context.mounted) {
+                    await settings.setAppLockPin(pin);
+                    if (context.mounted) {
+                      DaeriToast.show(context, message: 'pin updated');
+                    }
+                  }
+                },
+              ),
+              if (settings.appLockEnabled)
+                _SettingsGroupTile(
+                  icon: CupertinoIcons.person_crop_circle_badge_checkmark,
+                  iconBg: AppColors.sage.withAlpha(80),
+                  iconColor: AppColors.sageDark,
+                  title: 'biometric unlock',
+                  trailing: Switch.adaptive(
+                    value: settings.biometricEnabled,
+                    activeTrackColor: AppColors.sageDark,
+                    onChanged: (v) => settings.setBiometricEnabled(v),
+                  ),
+                ),
+            ],
+          ),
+
+          const SizedBox(height: 20),
+
+          // 4. Reminders
+          const _SettingsSectionLabel('reminders'),
+          const SizedBox(height: 8),
+          _SettingsGroupCard(
+            children: [
+              _ReminderRow(
+                icon: CupertinoIcons.leaf_arrow_circlepath,
+                iconBg: AppColors.sage.withAlpha(80),
+                iconColor: AppColors.sageDark,
+                title: 'plant watering',
+                timeLabel: _plantRem.formattedTime,
+                enabled: _plantRem.enabled,
+                onTapTime: () => _pickReminderTime(_plantRem, (next) async {
+                  setState(() => _plantRem = next);
+                  await NotificationService.setPlantReminder(next);
+                }),
+                onToggle: (v) async {
+                  final next = ReminderConfig(
+                    enabled: v,
+                    hour: _plantRem.hour,
+                    minute: _plantRem.minute,
+                  );
+                  setState(() => _plantRem = next);
+                  await NotificationService.setPlantReminder(next);
+                },
+              ),
+              _ReminderRow(
+                icon: CupertinoIcons.sparkles,
+                iconBg: AppColors.lavender.withAlpha(80),
+                iconColor: AppColors.lavenderDark,
+                title: 'habit check-in',
+                timeLabel: _habitRem.formattedTime,
+                enabled: _habitRem.enabled,
+                onTapTime: () => _pickReminderTime(_habitRem, (next) async {
+                  setState(() => _habitRem = next);
+                  await NotificationService.setHabitReminder(next);
+                }),
+                onToggle: (v) async {
+                  final next = ReminderConfig(
+                    enabled: v,
+                    hour: _habitRem.hour,
+                    minute: _habitRem.minute,
+                  );
+                  setState(() => _habitRem = next);
+                  await NotificationService.setHabitReminder(next);
+                },
+              ),
+              _ReminderRow(
+                icon: CupertinoIcons.drop_fill,
+                iconBg: AppColors.dustyRose.withAlpha(80),
+                iconColor: AppColors.roseDark,
+                title: 'cycle prediction',
+                timeLabel: _cycleRem.formattedTime,
+                enabled: _cycleRem.enabled,
+                onTapTime: () => _pickReminderTime(_cycleRem, (next) async {
+                  final predicted = context
+                      .read<CycleProvider>()
+                      .predictedNextPeriod;
+                  setState(() => _cycleRem = next);
+                  await NotificationService.setCycleReminder(
+                    next,
+                    predictedStart: predicted,
+                  );
+                }),
+                onToggle: (v) async {
+                  final predicted = context
+                      .read<CycleProvider>()
+                      .predictedNextPeriod;
+                  final next = ReminderConfig(
+                    enabled: v,
+                    hour: _cycleRem.hour,
+                    minute: _cycleRem.minute,
+                  );
+                  setState(() => _cycleRem = next);
+                  await NotificationService.setCycleReminder(
+                    next,
+                    predictedStart: predicted,
+                  );
+                },
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 20),
+
+          // 3. Data & Storage
+          const _SettingsSectionLabel('data & storage'),
+          const SizedBox(height: 8),
+          _SettingsGroupCard(
+            children: [
+              _SettingsGroupTile(
+                icon: CupertinoIcons.cloud_upload,
+                iconBg: AppColors.dustyRose.withAlpha(80),
+                iconColor: AppColors.roseDark,
+                title: 'export backup',
+                isLoading: _exporting,
+                onTap: _exporting ? null : _handleExportBackup,
+              ),
+              _SettingsGroupTile(
+                icon: CupertinoIcons.cloud_download,
+                iconBg: AppColors.lavender.withAlpha(80),
+                iconColor: AppColors.lavenderDark,
+                title: 'restore backup',
+                isLoading: _restoring,
+                onTap: _restoring ? null : _handleRestoreBackup,
+              ),
+              _SettingsGroupTile(
+                icon: CupertinoIcons.trash,
+                iconBg: AppColors.sky.withAlpha(80),
+                iconColor: AppColors.skyDark,
+                title: 'clean unused media',
+                isLoading: _scanningOrphans || _cleaningOrphans,
+                trailing: _orphanResult == null
+                    ? null
+                    : (_orphanResult!.files.isEmpty
+                          ? const _SettingsStatusPill(
+                              label: 'clean',
+                              bgColor: AppColors.sage,
+                              textColor: AppColors.sageDark,
+                            )
+                          : GestureDetector(
+                              onTap: _cleaningOrphans
+                                  ? null
+                                  : _handleCleanOrphans,
+                              child: _SettingsStatusPill(
+                                label: _cleaningOrphans
+                                    ? 'cleaning...'
+                                    : 'clean ${_orphanResult!.formattedSize}',
+                                bgColor: AppColors.roseDark,
+                                textColor: Colors.white,
+                              ),
+                            )),
+                onTap: _scanningOrphans ? null : _handleScanOrphans,
+              ),
+              _SettingsGroupTile(
+                icon: CupertinoIcons.heart_fill,
+                iconBg: AppColors.dustyRose.withAlpha(80),
+                iconColor: AppColors.roseDark,
+                title: 'export cycle summary',
+                onTap: _handleExportCycle,
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 20),
+
+          // 4. App
+          const _SettingsSectionLabel('app'),
+          const SizedBox(height: 8),
+          _SettingsGroupCard(
+            children: [
+              _SettingsGroupTile(
+                icon: CupertinoIcons.info,
+                iconBg: AppColors.study.withAlpha(110),
+                iconColor: AppColors.amberDark,
+                title: _versionLabel,
+                showChevron: false,
+              ),
+              _SettingsGroupTile(
+                icon: CupertinoIcons.arrow_down_circle,
+                iconBg: AppColors.dustyRose.withAlpha(80),
+                iconColor: AppColors.roseDark,
+                title: 'check for updates',
+                onTap: () => UpdateChecker.checkManual(context),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsSectionLabel extends StatelessWidget {
+  const _SettingsSectionLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Text(
+        text,
+        style: AppTextStyles.labelLarge.copyWith(
+          color: AppColors.textSecondary,
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsGroupCard extends StatelessWidget {
+  const _SettingsGroupCard({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return DaeriCard(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            children[i],
+            if (i < children.length - 1)
+              const Divider(height: 1, indent: 64, endIndent: 16),
+          ],
         ],
       ),
     );
@@ -477,50 +703,83 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
 class _ReminderRow extends StatelessWidget {
   const _ReminderRow({
+    required this.icon,
+    required this.iconBg,
+    required this.iconColor,
     required this.title,
-    required this.subtitle,
+    required this.timeLabel,
     required this.enabled,
     required this.onTapTime,
     required this.onToggle,
   });
 
+  final IconData icon;
+  final Color iconBg;
+  final Color iconColor;
   final String title;
-  final String subtitle;
+  final String timeLabel;
   final bool enabled;
   final VoidCallback onTapTime;
   final ValueChanged<bool> onToggle;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      dense: true,
-      title: Text(title, style: AppTextStyles.labelLarge),
-      subtitle: GestureDetector(
-        onTap: onTapTime,
-        child: Text(
-          subtitle,
-          style: AppTextStyles.caption.copyWith(color: AppColors.lavenderDark),
-        ),
-      ),
-      trailing: Switch.adaptive(
-        value: enabled,
-        activeTrackColor: AppColors.roseDark,
-        onChanged: onToggle,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        children: [
+          DaeriIconBadge(
+            icon: icon,
+            backgroundColor: iconBg,
+            iconColor: iconColor,
+            iconSize: 18,
+            borderRadius: 18,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              title,
+              style: AppTextStyles.labelLarge.copyWith(fontSize: 14),
+            ),
+          ),
+          GestureDetector(
+            onTap: onTapTime,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: AppColors.lavender.withAlpha(65),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                timeLabel,
+                style: AppTextStyles.labelSmall.copyWith(
+                  color: AppColors.lavenderDark,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Switch.adaptive(
+            value: enabled,
+            activeTrackColor: AppColors.roseDark,
+            onChanged: onToggle,
+          ),
+        ],
       ),
     );
   }
 }
 
-class _SettingsActionCard extends StatelessWidget {
-  const _SettingsActionCard({
+class _SettingsGroupTile extends StatelessWidget {
+  const _SettingsGroupTile({
     required this.icon,
     required this.iconBg,
     required this.iconColor,
     required this.title,
-    required this.subtitle,
     this.isLoading = false,
-    this.footer,
+    this.showChevron = true,
+    this.trailing,
     this.onTap,
   });
 
@@ -528,57 +787,80 @@ class _SettingsActionCard extends StatelessWidget {
   final Color iconBg;
   final Color iconColor;
   final String title;
-  final String subtitle;
   final bool isLoading;
-  final Widget? footer;
+  final bool showChevron;
+  final Widget? trailing;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return DaeriCard(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+    return InkWell(
       onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              DaeriIconBadge(
-                icon: icon,
-                backgroundColor: iconBg,
-                iconColor: iconColor,
-                iconSize: 19,
-                borderRadius: 18,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            DaeriIconBadge(
+              icon: icon,
+              backgroundColor: iconBg,
+              iconColor: iconColor,
+              iconSize: 18,
+              borderRadius: 18,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: AppTextStyles.labelLarge.copyWith(fontSize: 14),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: AppTextStyles.titleMedium.copyWith(fontSize: 14),
-                    ),
-                    Text(subtitle, style: AppTextStyles.caption),
-                  ],
-                ),
+            ),
+            if (isLoading)
+              const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else if (trailing != null)
+              trailing!
+            else if (showChevron)
+              const Icon(
+                CupertinoIcons.chevron_forward,
+                size: 16,
+                color: AppColors.textHint,
               ),
-              if (isLoading)
-                const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              else
-                const Icon(
-                  CupertinoIcons.chevron_forward,
-                  size: 16,
-                  color: AppColors.textHint,
-                ),
-            ],
-          ),
-          ?footer,
-        ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsStatusPill extends StatelessWidget {
+  const _SettingsStatusPill({
+    required this.label,
+    required this.bgColor,
+    required this.textColor,
+  });
+
+  final String label;
+  final Color bgColor;
+  final Color textColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bgColor.withAlpha(bgColor == AppColors.roseDark ? 255 : 70),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        label,
+        style: AppTextStyles.labelSmall.copyWith(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }

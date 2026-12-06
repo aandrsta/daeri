@@ -9,6 +9,8 @@ import 'boss_battle_sheet.dart';
 import 'gear_detail_sheet.dart';
 import 'quest_shop_sheet.dart';
 
+enum _QuestTab { battle, gear }
+
 class QuestScreen extends StatefulWidget {
   const QuestScreen({super.key});
 
@@ -17,6 +19,7 @@ class QuestScreen extends StatefulWidget {
 }
 
 class _QuestScreenState extends State<QuestScreen> {
+  _QuestTab _activeTab = _QuestTab.battle;
   GearSlot? _slotFilter;
 
   @override
@@ -188,12 +191,12 @@ class _QuestScreenState extends State<QuestScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 44),
         children: [
-          // ── Dynamic Pixel Hero Banner Card ───────────────────────────────
+          // ── Compact Visual-First Hero Header ─────────────────────────────
           PixelBox(
             color: AppColors.lavender.withAlpha(85),
-            borderColor: const Color(0xFF5D4C5C),
+            borderColor: AppColors.pixelBorder,
             shadowColor: AppColors.lavenderDark.withAlpha(110),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -206,7 +209,7 @@ class _QuestScreenState extends State<QuestScreen> {
                       padding: const EdgeInsets.all(6),
                       child: DynamicHeroPixelSprite(
                         equippedBySlot: equipped,
-                        size: 52,
+                        size: 50,
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -214,20 +217,41 @@ class _QuestScreenState extends State<QuestScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'lv. ${rpg.level} · ${rpg.totalPower} power',
-                            style: PixelText.style(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                            ),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Text(
+                                'lv. ${rpg.level}',
+                                style: PixelText.style(
+                                  fontSize: 12,
+                                  color: AppColors.lavenderDark,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                '${rpg.totalPower}',
+                                style: PixelText.style(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'power',
+                                style: PixelText.style(
+                                  fontSize: 10,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${rpg.starShards} shards · ${rpg.dungeonKeys}/${RpgProvider.maxDungeonKeys} d-keys · ${rpg.raidKeys}/${RpgProvider.maxRaidKeys} r-keys',
-                            style: PixelText.style(
-                              fontSize: 10,
-                              color: AppColors.textPrimary,
-                            ),
+                          const SizedBox(height: 6),
+                          PixelProgressBar(
+                            value: rpg.expProgress,
+                            fillColor: AppColors.lavenderDark,
+                            height: 8,
                           ),
                         ],
                       ),
@@ -235,372 +259,502 @@ class _QuestScreenState extends State<QuestScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                PixelProgressBar(
-                  value: rpg.expProgress,
-                  fillColor: AppColors.lavenderDark,
-                  height: 10,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'exp ${rpg.exp} / ${rpg.expToNextLevel}'
-                  '${rpg.passivePowerBonus > 0 ? ' · +${rpg.passivePowerBonus} garden & badge power' : ''}',
-                  style: PixelText.style(
-                    fontSize: 10,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 12),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _PixelStatPill(label: 'atk', value: '${rpg.totalAtk}'),
-                    _PixelStatPill(label: 'hp', value: '${rpg.totalHp}'),
-                    _PixelStatPill(label: 'def', value: '${rpg.totalDef}'),
-                    _PixelStatPill(label: 'crit', value: '${rpg.totalCrit}%'),
+                    _CurrencyBadge(
+                      spriteId: 'star_shard',
+                      value: '${rpg.starShards}',
+                    ),
+                    const SizedBox(width: 6),
+                    _CurrencyBadge(
+                      spriteId: 'dungeon_key',
+                      value: '${rpg.dungeonKeys}',
+                    ),
+                    const SizedBox(width: 6),
+                    _CurrencyBadge(
+                      spriteId: 'raid_key',
+                      value: '${rpg.raidKeys}',
+                    ),
+                    const Spacer(),
+                    _MiniStat(label: 'atk', value: '${rpg.totalAtk}'),
+                    const SizedBox(width: 8),
+                    _MiniStat(label: 'hp', value: '${rpg.totalHp}'),
+                    const SizedBox(width: 8),
+                    _MiniStat(label: 'def', value: '${rpg.totalDef}'),
+                    const SizedBox(width: 8),
+                    _MiniStat(label: 'crit', value: '${rpg.totalCrit}%'),
                   ],
                 ),
               ],
             ),
           ),
 
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
 
-          // ── Equipped Gear (4 Slots) ──────────────────────────────────────
-          Text(
-            'equipped gear',
-            style: PixelText.style(fontSize: 13.5),
+          // ── Sub-Tab Pills (battle | gear) ────────────────────────────────
+          DaeriSegmentBar<_QuestTab>(
+            options: const [
+              DaeriSegmentOption(value: _QuestTab.battle, label: 'battle'),
+              DaeriSegmentOption(value: _QuestTab.gear, label: 'gear'),
+            ],
+            selected: _activeTab,
+            activeColor: AppColors.lavender.withAlpha(135),
+            onChanged: (v) => setState(() => _activeTab = v),
           ),
-          const SizedBox(height: 8),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            childAspectRatio: 2.15,
-            children: GearSlot.values.map((slot) {
-              final item = equipped[slot];
-              final rColor =
-                  item != null ? _gearRarityColor(item.rarity) : AppColors.divider;
-              return PixelBox(
-                onTap: item != null ? () => _openGearDetail(context, item) : null,
-                color: AppColors.cardBg,
-                borderColor: item != null ? rColor : const Color(0xFF9E8FA0),
-                shadowOffset: 2,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
-                child: Row(
-                  children: [
-                    if (item != null)
-                      PixelSprite(spriteId: item.templateId, size: 28)
-                    else
-                      Text(slot.emoji, style: const TextStyle(fontSize: 20)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            item != null
-                                ? '${item.name} +${item.level}'
-                                : '${slot.label} (empty)',
-                            style: PixelText.style(
-                              fontSize: 10.5,
-                              color: item != null
-                                  ? AppColors.textPrimary
-                                  : AppColors.textHint,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+
+          const SizedBox(height: 16),
+
+          if (_activeTab == _QuestTab.battle) ...[
+            // ── Daily Bounty Board (3 Random Daily Quests) ─────────────────
+            Text(
+              'daily bounties',
+              style: PixelText.style(fontSize: 13),
+            ),
+            const SizedBox(height: 8),
+            PixelBox(
+              color: AppColors.cardBg,
+              shadowOffset: 2,
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: rpg.dailyBounties.asMap().entries.map((entry) {
+                  final i = entry.key;
+                  final b = entry.value;
+                  return Padding(
+                    padding: EdgeInsets.only(bottom: i < 2 ? 10 : 0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      b.title,
+                                      style: PixelText.style(
+                                        fontSize: 11,
+                                        color: b.claimed
+                                            ? AppColors.textHint
+                                            : AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    '${b.progress}/${b.target}',
+                                    style: PixelText.style(
+                                      fontSize: 10,
+                                      color: b.isCompleted
+                                          ? AppColors.sageDark
+                                          : AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              PixelProgressBar(
+                                value: b.target == 0
+                                    ? 0
+                                    : (b.progress / b.target).clamp(0.0, 1.0),
+                                fillColor: b.claimed
+                                    ? AppColors.textHint
+                                    : b.isCompleted
+                                    ? AppColors.sageDark
+                                    : AppColors.lavenderDark,
+                                height: 6,
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '+${b.rewardExp} exp · +${b.rewardShards} shards',
+                                style: AppTextStyles.caption.copyWith(
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            item?.summaryBonus ?? 'complete tasks for loot',
-                            style: AppTextStyles.caption.copyWith(fontSize: 10),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(width: 10),
+                        PixelButton(
+                          label: b.claimed
+                              ? 'claimed'
+                              : (b.canClaim ? 'claim' : 'active'),
+                          backgroundColor: b.canClaim
+                              ? AppColors.sageDark
+                              : AppColors.divider,
+                          foregroundColor: b.canClaim
+                              ? Colors.white
+                              : AppColors.textSecondary,
+                          fontSize: 10,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          enabled: b.canClaim,
+                          onTap: b.canClaim
+                              ? () async {
+                                  final res = await rpg.claimBounty(b.id);
+                                  if (res.claimed && context.mounted) {
+                                    final lvl = res.leveledUp
+                                        ? ' · level up!'
+                                        : '';
+                                    DaeriToast.show(
+                                      context,
+                                      message:
+                                          'bounty claimed! +${res.expGained} exp · +${res.shardsGained} shards$lvl',
+                                    );
+                                  }
+                                }
+                              : null,
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            // ── Weekly Raid Boss ───────────────────────────────────────────
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'weekly raid',
+                  style: PixelText.style(fontSize: 13),
+                ),
+                if (rpg.canCraftRaidKey)
+                  PixelButton(
+                    label: 'craft key',
+                    backgroundColor: AppColors.lavenderDark,
+                    fontSize: 10,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    onTap: () async {
+                      final ok = await rpg.craftRaidKeyFromDungeonKeys();
+                      if (ok && context.mounted) {
+                        DaeriToast.show(
+                          context,
+                          message: 'crafted +1 raid key from 5 dungeon keys',
+                        );
+                      }
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            _BossCard(
+              boss: kWeeklyRaidBoss,
+              heroPower: rpg.totalPower,
+              currentHp: rpg.weeklyBossHp,
+              isLocked: false,
+              buttonLabel: 'raid',
+              onFight: () => _startBossBattle(context, rpg, kWeeklyRaidBoss),
+            ),
+
+            const SizedBox(height: 16),
+
+            // ── Dungeon Stages ─────────────────────────────────────────────
+            Text(
+              'dungeon stages',
+              style: PixelText.style(fontSize: 13),
+            ),
+            const SizedBox(height: 8),
+            ...kDungeonBosses.map((boss) {
+              final isCleared = rpg.highestStage >= boss.stage;
+              final isLocked = boss.stage > rpg.highestStage + 1;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _BossCard(
+                  boss: boss,
+                  heroPower: rpg.totalPower,
+                  currentHp: boss.maxHp,
+                  isLocked: isLocked,
+                  buttonLabel: isLocked
+                      ? 'locked'
+                      : (isCleared ? 'rematch' : 'fight'),
+                  onFight: isLocked
+                      ? null
+                      : () => _startBossBattle(context, rpg, boss),
+                ),
+              );
+            }),
+          ] else ...[
+            // ── Equipped Gear (4 Slots) ────────────────────────────────────
+            Text(
+              'equipped',
+              style: PixelText.style(fontSize: 13),
+            ),
+            const SizedBox(height: 8),
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 2.6,
+              children: GearSlot.values.map((slot) {
+                final item = equipped[slot];
+                final rColor = item != null
+                    ? _gearRarityColor(item.rarity)
+                    : AppColors.divider;
+                return PixelBox(
+                  onTap: item != null
+                      ? () => _openGearDetail(context, item)
+                      : null,
+                  color: AppColors.cardBg,
+                  borderColor: item != null ? rColor : AppColors.textHint,
+                  shadowOffset: 2,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    children: [
+                      if (item != null)
+                        PixelSprite(spriteId: item.templateId, size: 26)
+                      else
+                        Text(slot.emoji, style: const TextStyle(fontSize: 18)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          item != null
+                              ? '${item.name} +${item.level}'
+                              : slot.label,
+                          style: PixelText.style(
+                            fontSize: 10.5,
+                            color: item != null
+                                ? AppColors.textPrimary
+                                : AppColors.textHint,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+
+            // ── Active Gear Set Bonuses ────────────────────────────────────
+            const SizedBox(height: 10),
+            if (rpg.activeSetBonuses.isNotEmpty)
+              PixelBox(
+                color: AppColors.cream,
+                borderColor: AppColors.starGoldDark,
+                shadowOffset: 2,
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: rpg.activeSetBonuses.map((bonus) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.starGoldBg,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: AppColors.starGoldDark),
+                            ),
+                            child: Text(
+                              '${bonus.setDef.name} (${bonus.equippedCount}pc)',
+                              style: PixelText.style(
+                                fontSize: 9.5,
+                                color: AppColors.starGoldDeep,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              bonus.summary,
+                              style: AppTextStyles.caption.copyWith(
+                                color: AppColors.textPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                  ],
+                    );
+                  }).toList(),
                 ),
-              );
-            }).toList(),
-          ),
-
-          const SizedBox(height: 20),
-
-          // ── Weekly Raid Boss ─────────────────────────────────────────────
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
+              )
+            else
               Text(
-                'weekly raid boss',
-                style: PixelText.style(fontSize: 13.5),
+                'tip: equip 2+ pieces from the same set (sakura, matcha, starlight, cloud) for set bonus stats',
+                style: AppTextStyles.caption.copyWith(fontSize: 11),
               ),
-              if (rpg.canCraftRaidKey)
-                GestureDetector(
-                  onTap: () async {
-                    final ok = await rpg.craftRaidKeyFromDungeonKeys();
-                    if (ok && context.mounted) {
-                      DaeriToast.show(
-                        context,
-                        message: 'crafted +1 raid key from 5 dungeon keys',
-                      );
-                    }
-                  },
-                  child: Text(
-                    'craft raid key (5 d-keys)',
-                    style: PixelText.style(
-                      fontSize: 10,
-                      color: AppColors.lavenderDark,
-                    ),
-                  ),
+
+            const SizedBox(height: 14),
+
+            // ── Gear Bag ───────────────────────────────────────────────────
+            Row(
+              children: [
+                Text(
+                  'gear bag (${rpg.gear.length})',
+                  style: PixelText.style(fontSize: 13),
                 ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          _BossCard(
-            boss: kWeeklyRaidBoss,
-            heroPower: rpg.totalPower,
-            currentHp: rpg.weeklyBossHp,
-            clearedCount: rpg.weeklyBossDefeats,
-            isLocked: false,
-            buttonLabel: 'raid (1 r-key)',
-            onFight: () => _startBossBattle(context, rpg, kWeeklyRaidBoss),
-          ),
-
-          const SizedBox(height: 18),
-
-          // ── Dungeon Stages ───────────────────────────────────────────────
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'dungeon stages',
-                style: PixelText.style(fontSize: 13.5),
-              ),
-              Text(
-                '1 d-key per stage',
-                style: AppTextStyles.caption,
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ...kDungeonBosses.map((boss) {
-            final isCleared = rpg.highestStage >= boss.stage;
-            final isLocked = boss.stage > rpg.highestStage + 1;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _BossCard(
-                boss: boss,
-                heroPower: rpg.totalPower,
-                currentHp: boss.maxHp,
-                clearedCount: isCleared ? 1 : 0,
-                isLocked: isLocked,
-                buttonLabel: isLocked
-                    ? 'locked'
-                    : (isCleared ? 'rematch' : 'fight'),
-                onFight: isLocked
-                    ? null
-                    : () => _startBossBattle(context, rpg, boss),
-              ),
-            );
-          }),
-
-          const SizedBox(height: 18),
-
-          // ── Clean Gear Bag ───────────────────────────────────────────────
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'gear bag (${rpg.gear.length})',
-                style: PixelText.style(fontSize: 13.5),
-              ),
-              Text(
-                'tap item for details',
-                style: AppTextStyles.caption,
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: PixelButton(
-                  label: 'auto-equip best',
+                const Spacer(),
+                PixelButton(
+                  label: 'auto-equip',
                   backgroundColor: AppColors.sageDark,
-                  fontSize: 10.5,
-                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  fontSize: 10,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
                   enabled: rpg.gear.isNotEmpty,
                   onTap: rpg.gear.isNotEmpty
                       ? () => _handleAutoEquip(context, rpg)
                       : null,
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: PixelButton(
+                const SizedBox(width: 6),
+                PixelButton(
                   label: extrasPreview.count > 0
-                      ? 'salvage extras (+${extrasPreview.totalShards})'
-                      : 'salvage extras',
+                      ? 'salvage (+${extrasPreview.totalShards})'
+                      : 'salvage',
                   backgroundColor: AppColors.study,
                   foregroundColor: AppColors.textPrimary,
-                  fontSize: 10.5,
-                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  fontSize: 10,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
                   enabled: extrasPreview.count > 0,
                   onTap: extrasPreview.count > 0
                       ? () => _handleSalvageExtras(context, rpg)
                       : null,
                 ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _SlotChip(
+                    label: 'all',
+                    selected: _slotFilter == null,
+                    onTap: () => setState(() => _slotFilter = null),
+                  ),
+                  const SizedBox(width: 6),
+                  ...GearSlot.values.map(
+                    (slot) => Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: _SlotChip(
+                        label: slot.label,
+                        selected: _slotFilter == slot,
+                        onTap: () => setState(() => _slotFilter = slot),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _SlotChip(
-                  label: 'all',
-                  selected: _slotFilter == null,
-                  onTap: () => setState(() => _slotFilter = null),
-                ),
-                const SizedBox(width: 6),
-                ...GearSlot.values.map(
-                  (slot) => Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: _SlotChip(
-                      label: slot.label,
-                      selected: _slotFilter == slot,
-                      onTap: () => setState(() => _slotFilter = slot),
+            ),
+            const SizedBox(height: 10),
+
+            if (filteredGear.isEmpty)
+              PixelBox(
+                color: AppColors.cardBg,
+                shadowOffset: 2,
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Text(
+                      'no gear yet',
+                      style: AppTextStyles.caption,
+                      textAlign: TextAlign.center,
                     ),
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          if (filteredGear.isEmpty)
-            PixelBox(
-              color: AppColors.cardBg,
-              shadowOffset: 2,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text(
-                    'no gear yet — complete to-dos, habits, or bosses to loot',
-                    style: AppTextStyles.caption,
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ),
-            )
-          else
-            ...filteredGear.map((item) {
-              final rColor = _gearRarityColor(item.rarity);
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: PixelBox(
-                  onTap: () => _openGearDetail(context, item),
-                  color: AppColors.cardBg,
-                  borderColor: item.isEquipped
-                      ? AppColors.sageDark
-                      : const Color(0xFF5D4C5C),
-                  shadowOffset: 2,
-                  padding: const EdgeInsets.all(10),
-                  child: Row(
-                    children: [
-                      PixelBox(
-                        color: rColor.withAlpha(45),
-                        borderColor: rColor,
-                        shadowOffset: 2,
-                        padding: const EdgeInsets.all(7),
-                        child: PixelSprite(spriteId: item.templateId, size: 28),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    '${item.name} +${item.level}',
-                                    style: PixelText.style(fontSize: 12),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+              )
+            else
+              ...filteredGear.map((item) {
+                final rColor = _gearRarityColor(item.rarity);
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: PixelBox(
+                    onTap: () => _openGearDetail(context, item),
+                    color: AppColors.cardBg,
+                    borderColor: item.isEquipped
+                        ? AppColors.sageDark
+                        : AppColors.pixelBorder,
+                    shadowOffset: 2,
+                    padding: const EdgeInsets.all(10),
+                    child: Row(
+                      children: [
+                        PixelBox(
+                          color: rColor.withAlpha(45),
+                          borderColor: rColor,
+                          shadowOffset: 2,
+                          padding: const EdgeInsets.all(6),
+                          child: PixelSprite(
+                            spriteId: item.templateId,
+                            size: 26,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: rColor,
+                                  shape: BoxShape.circle,
                                 ),
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: rColor.withAlpha(40),
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(
-                                      color: rColor,
-                                      width: 1,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    item.rarity.label,
-                                    style: PixelText.style(
-                                      fontSize: 9,
-                                      color: rColor,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              '${item.slot.label} · ${item.summaryBonus}',
-                              style: AppTextStyles.caption.copyWith(
-                                fontSize: 11,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  '${item.name} +${item.level}',
+                                  style: PixelText.style(fontSize: 11.5),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      PixelButton(
-                        label: item.isEquipped ? 'equipped' : 'equip',
-                        backgroundColor: item.isEquipped
-                            ? AppColors.sageDark
-                            : AppColors.dustyRose.withAlpha(110),
-                        foregroundColor: item.isEquipped
-                            ? Colors.white
-                            : AppColors.roseDark,
-                        borderColor: item.isEquipped
-                            ? AppColors.sageDark
-                            : AppColors.roseDark,
-                        fontSize: 10.5,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
+                        const SizedBox(width: 8),
+                        PixelButton(
+                          label: item.isEquipped ? 'equipped' : 'equip',
+                          backgroundColor: item.isEquipped
+                              ? AppColors.sageDark
+                              : AppColors.dustyRose.withAlpha(110),
+                          foregroundColor: item.isEquipped
+                              ? Colors.white
+                              : AppColors.roseDark,
+                          borderColor: item.isEquipped
+                              ? AppColors.sageDark
+                              : AppColors.roseDark,
+                          fontSize: 10,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          onTap: () async {
+                            await rpg.equipGear(item.id);
+                            if (context.mounted) {
+                              await syncAndEvaluateBadges(context);
+                            }
+                          },
                         ),
-                        onTap: () async {
-                          await rpg.equipGear(item.id);
-                          if (context.mounted) {
-                            await syncAndEvaluateBadges(context);
-                          }
-                        },
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              );
-            }),
+                );
+              }),
+          ],
         ],
       ),
     );
@@ -612,36 +766,62 @@ Color _gearRarityColor(GearRarity rarity) => switch (rarity) {
       GearRarity.uncommon => AppColors.skyDark,
       GearRarity.rare => AppColors.lavenderDark,
       GearRarity.epic => AppColors.roseDark,
-      GearRarity.legendary => const Color(0xFFD69A1F),
+      GearRarity.legendary => AppColors.amberDark,
     };
 
-class _PixelStatPill extends StatelessWidget {
-  const _PixelStatPill({required this.label, required this.value});
+class _CurrencyBadge extends StatelessWidget {
+  const _CurrencyBadge({required this.spriteId, required this.value});
+
+  final String spriteId;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: Colors.white.withAlpha(220),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.lavenderDark.withAlpha(140)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          PixelSprite(spriteId: spriteId, size: 14),
+          const SizedBox(width: 4),
+          Text(
+            value,
+            style: PixelText.style(fontSize: 10.5, fontWeight: FontWeight.w800),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniStat extends StatelessWidget {
+  const _MiniStat({required this.label, required this.value});
+
   final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
-    return PixelBox(
-      color: Colors.white.withAlpha(220),
-      borderColor: AppColors.lavenderDark,
-      shadowOffset: 2,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: PixelText.style(fontSize: 12.5, fontWeight: FontWeight.w800),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          value,
+          style: PixelText.style(fontSize: 10.5, fontWeight: FontWeight.w800),
+        ),
+        Text(
+          label,
+          style: PixelText.style(
+            fontSize: 8.5,
+            color: AppColors.textSecondary,
           ),
-          Text(
-            label,
-            style: PixelText.style(
-              fontSize: 9.5,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -651,7 +831,6 @@ class _BossCard extends StatelessWidget {
     required this.boss,
     required this.heroPower,
     required this.currentHp,
-    required this.clearedCount,
     required this.isLocked,
     required this.buttonLabel,
     required this.onFight,
@@ -660,7 +839,6 @@ class _BossCard extends StatelessWidget {
   final BossDefinition boss;
   final int heroPower;
   final int currentHp;
-  final int clearedCount;
   final bool isLocked;
   final String buttonLabel;
   final VoidCallback? onFight;
@@ -677,7 +855,7 @@ class _BossCard extends StatelessWidget {
           ? AppColors.divider
           : (boss.isWeeklyRaid
               ? AppColors.lavenderDark
-              : const Color(0xFF5D4C5C)),
+              : AppColors.pixelBorder),
       shadowOffset: isLocked ? 1 : 3,
       padding: const EdgeInsets.all(12),
       child: Column(
@@ -691,7 +869,7 @@ class _BossCard extends StatelessWidget {
                   borderColor: AppColors.lavenderDark.withAlpha(140),
                   shadowOffset: 2,
                   padding: const EdgeInsets.all(6),
-                  child: PixelSprite(spriteId: boss.id, size: 34),
+                  child: PixelSprite(spriteId: boss.id, size: 32),
                 ),
               ),
               const SizedBox(width: 12),
@@ -704,26 +882,31 @@ class _BossCard extends StatelessWidget {
                           ? boss.name
                           : 'stage ${boss.stage}: ${boss.name}',
                       style: PixelText.style(
-                        fontSize: 12.5,
+                        fontSize: 12,
                         color: isLocked
                             ? AppColors.textHint
                             : AppColors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '+${boss.rewardExp} exp · +${boss.rewardShards} shards'
-                      '${clearedCount > 0 ? (boss.isWeeklyRaid ? ' · $clearedCount defeats' : ' · cleared') : ''}',
-                      style: AppTextStyles.caption.copyWith(fontSize: 11),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'power $heroPower vs rec ${boss.recommendedPower} · ${isReady ? 'ready' : 'risky'}',
-                      style: PixelText.style(
-                        fontSize: 9.5,
-                        color: isReady
-                            ? AppColors.sageDark
-                            : const Color(0xFFD68910),
+                    const SizedBox(height: 5),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: (isReady ? AppColors.sage : AppColors.study)
+                            .withAlpha(140),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'rec ${boss.recommendedPower}',
+                        style: PixelText.style(
+                          fontSize: 9.5,
+                          color: isReady
+                              ? AppColors.sageDark
+                              : AppColors.amberDark,
+                        ),
                       ),
                     ),
                   ],
@@ -745,7 +928,7 @@ class _BossCard extends StatelessWidget {
             PixelProgressBar(
               value: ratio,
               fillColor: AppColors.error,
-              height: 9,
+              height: 8,
             ),
             const SizedBox(height: 4),
             Align(
@@ -753,7 +936,7 @@ class _BossCard extends StatelessWidget {
               child: Text(
                 'hp $currentHp / ${boss.maxHp}',
                 style: PixelText.style(
-                  fontSize: 10,
+                  fontSize: 9.5,
                   color: AppColors.textSecondary,
                 ),
               ),
@@ -786,7 +969,7 @@ class _SlotChip extends StatelessWidget {
           color: selected ? AppColors.lavenderDark : AppColors.cardBg,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: selected ? const Color(0xFF4A3649) : AppColors.divider,
+            color: selected ? AppColors.pixelButtonBorder : AppColors.divider,
             width: 1.5,
           ),
         ),
