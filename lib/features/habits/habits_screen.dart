@@ -23,7 +23,15 @@ class HabitsScreen extends StatefulWidget {
   State<HabitsScreen> createState() => _HabitsScreenState();
 }
 
+enum _HabitFilter { all, undone, done }
+
+enum _HabitSort { defaultOrder, streak, undoneFirst, az }
+
 class _HabitsScreenState extends State<HabitsScreen> {
+  _HabitFilter _filter = _HabitFilter.all;
+  _HabitSort _sort = _HabitSort.defaultOrder;
+  String? _selectedTagId;
+
   static const _defaultHabits = [
     ('💊', 'take medication', AppColors.health, 'health'),
     ('💧', 'drink 8 glasses', AppColors.sky, 'health'),
@@ -47,7 +55,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
   String _greeting() {
     final h = DateTime.now().hour;
     if (h < 12) return 'good morning ☀️';
-    if (h < 17) return 'good afternoon 🌸';
+    if (h < 17) return 'good afternoon';
     if (h < 21) return 'good evening 🌙';
     return 'good night 💤';
   }
@@ -138,7 +146,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                         const SizedBox(height: 4),
                         Text(
                           allDone
-                              ? 'all done! you\'re amazing 🎉'
+                              ? 'all done! you\'re amazing'
                               : '${habits.completedToday} of ${habits.totalToday} done',
                           style: AppTextStyles.titleMedium.copyWith(
                             color: allDone
@@ -173,7 +181,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
             // ── Habit list or empty state ────────────────────────────────
             if (habits.habits.isEmpty) ...[
               Text(
-                'suggested habits 💡',
+                'suggested habits',
                 style: AppTextStyles.labelLarge.copyWith(
                   color: AppColors.textSecondary,
                 ),
@@ -211,30 +219,175 @@ class _HabitsScreenState extends State<HabitsScreen> {
                 },
               ),
             ] else ...[
-              Row(
-                children: [
-                  Text('today\'s habits', style: AppTextStyles.titleMedium),
-                  const Spacer(),
-                  Text(
-                    '${habits.completedToday}/${habits.totalToday}',
-                    style: AppTextStyles.labelLarge.copyWith(
-                      color: AppColors.sageDark,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: habits.habits.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (_, i) => _HabitTile(
-                  habit: habits.habits[i],
-                  habits: habits,
-                  onLongPress: () =>
-                      _showHabitOptions(context, habits.habits[i], habits),
-                ),
+              Builder(
+                builder: (context) {
+                  final healthTags = context.watch<HealthTagProvider>();
+                  final visibleHabits = habits.habits.where((h) {
+                    if (_selectedTagId != null &&
+                        !h.tags.contains(_selectedTagId)) {
+                      return false;
+                    }
+                    final isDone = habits.todayStatus[h.id] ?? false;
+                    return switch (_filter) {
+                      _HabitFilter.all => true,
+                      _HabitFilter.undone => !isDone,
+                      _HabitFilter.done => isDone,
+                    };
+                  }).toList();
+
+                  switch (_sort) {
+                    case _HabitSort.defaultOrder:
+                      break;
+                    case _HabitSort.streak:
+                      visibleHabits.sort(
+                        (a, b) => habits
+                            .currentStreak(b.id)
+                            .compareTo(habits.currentStreak(a.id)),
+                      );
+                    case _HabitSort.undoneFirst:
+                      visibleHabits.sort((a, b) {
+                        final aDone = (habits.todayStatus[a.id] ?? false) ? 1 : 0;
+                        final bDone = (habits.todayStatus[b.id] ?? false) ? 1 : 0;
+                        return aDone.compareTo(bDone);
+                      });
+                    case _HabitSort.az:
+                      visibleHabits.sort(
+                        (a, b) => a.name
+                            .toLowerCase()
+                            .compareTo(b.name.toLowerCase()),
+                      );
+                  }
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            'today\'s habits',
+                            style: AppTextStyles.titleMedium,
+                          ),
+                          const Spacer(),
+                          Text(
+                            '${habits.completedToday}/${habits.totalToday}',
+                            style: AppTextStyles.labelLarge.copyWith(
+                              color: AppColors.sageDark,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            ..._HabitFilter.values.map(
+                              (f) => Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: ChoiceChip(
+                                  label: Text(f.name),
+                                  selected: _filter == f,
+                                  selectedColor:
+                                      AppColors.sage.withAlpha(110),
+                                  onSelected: (_) =>
+                                      setState(() => _filter = f),
+                                ),
+                              ),
+                            ),
+                            PopupMenuButton<_HabitSort>(
+                              onSelected: (s) => setState(() => _sort = s),
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                  value: _HabitSort.defaultOrder,
+                                  child: Text('sort: default'),
+                                ),
+                                PopupMenuItem(
+                                  value: _HabitSort.streak,
+                                  child: Text('sort: streak'),
+                                ),
+                                PopupMenuItem(
+                                  value: _HabitSort.undoneFirst,
+                                  child: Text('sort: undone first'),
+                                ),
+                                PopupMenuItem(
+                                  value: _HabitSort.az,
+                                  child: Text('sort: a-z'),
+                                ),
+                              ],
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.cardBg,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: AppColors.divider),
+                                ),
+                                child: Text(
+                                  'sort: ${_sort == _HabitSort.defaultOrder ? 'default' : (_sort == _HabitSort.undoneFirst ? 'undone' : _sort.name)}',
+                                  style: AppTextStyles.labelSmall,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (healthTags.tags.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: ChoiceChip(
+                                  label: const Text('all tags'),
+                                  selected: _selectedTagId == null,
+                                  onSelected: (_) =>
+                                      setState(() => _selectedTagId = null),
+                                ),
+                              ),
+                              ...healthTags.tags.map(
+                                (tag) => Padding(
+                                  padding: const EdgeInsets.only(right: 6),
+                                  child: ChoiceChip(
+                                    label: Text('#${tag.name}'),
+                                    selected: _selectedTagId == tag.id,
+                                    selectedColor:
+                                        Color(tag.color).withAlpha(110),
+                                    onSelected: (_) => setState(
+                                      () => _selectedTagId =
+                                          _selectedTagId == tag.id
+                                              ? null
+                                              : tag.id,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: visibleHabits.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (_, i) => _HabitTile(
+                          habit: visibleHabits[i],
+                          habits: habits,
+                          onLongPress: () => _showHabitOptions(
+                            context,
+                            visibleHabits[i],
+                            habits,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ],
           ],
@@ -247,12 +400,12 @@ class _HabitsScreenState extends State<HabitsScreen> {
     );
   }
 
-  void _showAddSheet(BuildContext context) {
+  void _showAddSheet(BuildContext context, {HabitModel? existing}) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const _AddHabitSheet(),
+      builder: (_) => _AddHabitSheet(existing: existing),
     );
   }
 
@@ -294,6 +447,17 @@ class _HabitsScreenState extends State<HabitsScreen> {
                 ),
               ),
               const Divider(height: 1),
+              ListTile(
+                leading: const Icon(
+                  CupertinoIcons.pencil,
+                  color: AppColors.roseDark,
+                ),
+                title: const Text('edit habit'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _showAddSheet(context, existing: habit);
+                },
+              ),
               ListTile(
                 leading: const Icon(
                   CupertinoIcons.calendar,
@@ -534,16 +698,21 @@ class _HabitTile extends StatelessWidget {
 // Add Habit Bottom Sheet
 // ─────────────────────────────────────────────────────────────────────────────
 class _AddHabitSheet extends StatefulWidget {
-  const _AddHabitSheet();
+  const _AddHabitSheet({this.existing});
+  final HabitModel? existing;
 
   @override
   State<_AddHabitSheet> createState() => _AddHabitSheetState();
 }
 
 class _AddHabitSheetState extends State<_AddHabitSheet> {
-  final _nameCtrl = TextEditingController();
-  String _icon = '✨';
-  int _colorIdx = 0;
+  late final TextEditingController _nameCtrl;
+  final _newTagCtrl = TextEditingController();
+  late String _icon;
+  late int _colorIdx;
+  late List<String> _selectedTags;
+
+  bool get _isEditing => widget.existing != null;
 
   static const _colors = [
     AppColors.dustyRose,
@@ -565,8 +734,22 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    _nameCtrl = TextEditingController(text: e?.name ?? '');
+    _icon = e?.icon ?? '✨';
+    _selectedTags = List<String>.from(e?.tags ?? const []);
+    final foundColor = e != null
+        ? _colors.indexWhere((c) => c.toARGB32() == e.color)
+        : 0;
+    _colorIdx = foundColor >= 0 ? foundColor : 0;
+  }
+
+  @override
   void dispose() {
     _nameCtrl.dispose();
+    _newTagCtrl.dispose();
     super.dispose();
   }
 
@@ -657,7 +840,70 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
                 ),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
+            Builder(
+              builder: (context) {
+                final healthTags = context.watch<HealthTagProvider>();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (healthTags.tags.isNotEmpty) ...[
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: healthTags.tags.map((tag) {
+                          final active = _selectedTags.contains(tag.id);
+                          return FilterChip(
+                            label: Text('#${tag.name}'),
+                            selected: active,
+                            selectedColor: Color(tag.color).withAlpha(110),
+                            onSelected: (v) => setState(() {
+                              if (v) {
+                                _selectedTags.add(tag.id);
+                              } else {
+                                _selectedTags.remove(tag.id);
+                              }
+                            }),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 6),
+                    ],
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _newTagCtrl,
+                            decoration: const InputDecoration(
+                              hintText: 'add new tag...',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        TextButton(
+                          onPressed: () async {
+                            final created = await context
+                                .read<HealthTagProvider>()
+                                .addTag(_newTagCtrl.text);
+                            if (created != null && mounted) {
+                              _newTagCtrl.clear();
+                              setState(() {
+                                if (!_selectedTags.contains(created.id)) {
+                                  _selectedTags.add(created.id);
+                                }
+                              });
+                            }
+                          },
+                          child: const Text('add tag'),
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
@@ -666,7 +912,7 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
                   backgroundColor: AppColors.roseDark,
                   foregroundColor: Colors.white,
                 ),
-                child: const Text('add habit'),
+                child: Text(_isEditing ? 'save changes' : 'add habit'),
               ),
             ),
           ],
@@ -678,11 +924,24 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
   Future<void> _save() async {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) return;
-    await context.read<HabitProvider>().addHabit(
-      name: name,
-      icon: _icon,
-      color: _colors[_colorIdx].toARGB32(),
-    );
+    final provider = context.read<HabitProvider>();
+    if (_isEditing) {
+      await provider.updateHabit(
+        widget.existing!.copyWith(
+          name: name,
+          icon: _icon,
+          color: _colors[_colorIdx].toARGB32(),
+          tags: _selectedTags,
+        ),
+      );
+    } else {
+      await provider.addHabit(
+        name: name,
+        icon: _icon,
+        color: _colors[_colorIdx].toARGB32(),
+        tags: _selectedTags,
+      );
+    }
     if (mounted) Navigator.pop(context);
   }
 }

@@ -61,41 +61,46 @@ class BackupService {
     '.mov',
   };
 
+  static void _addPathOrJsonList(Set<String> paths, String? raw) {
+    if (raw == null || raw.isEmpty) return;
+    if (raw.startsWith('[')) {
+      try {
+        final list = List<String>.from(jsonDecode(raw));
+        for (final item in list) {
+          if (item.isNotEmpty && !item.startsWith('http')) {
+            paths.add(item);
+          }
+        }
+      } catch (_) {}
+      return;
+    }
+    if (!raw.startsWith('http')) {
+      paths.add(raw);
+    }
+  }
+
   /// Collects all local file paths referenced in SQLite tables.
   static Future<Set<String>> _collectReferencedMediaPaths(Database db) async {
     final paths = <String>{};
 
     final entries = await db.query(
       'entries',
-      columns: ['image_paths', 'voice_note_path'],
+      columns: ['image_path', 'video_paths', 'voice_note_path'],
     );
     for (final row in entries) {
-      final rawImages = row['image_paths'] as String?;
-      if (rawImages != null && rawImages.isNotEmpty) {
-        try {
-          final list = List<String>.from(jsonDecode(rawImages));
-          for (final item in list) {
-            if (item.isNotEmpty && !item.startsWith('http')) {
-              paths.add(item);
-            }
-          }
-        } catch (_) {}
-      }
-      final vn = row['voice_note_path'] as String?;
-      if (vn != null && vn.isNotEmpty && !vn.startsWith('http')) {
-        paths.add(vn);
-      }
+      _addPathOrJsonList(paths, row['image_path'] as String?);
+      _addPathOrJsonList(paths, row['video_paths'] as String?);
+      _addPathOrJsonList(paths, row['voice_note_path'] as String?);
     }
 
     final replies = await db.query(
       'entry_replies',
-      columns: ['image_path'],
+      columns: ['image_path', 'video_paths', 'voice_note_path'],
     );
     for (final row in replies) {
-      final img = row['image_path'] as String?;
-      if (img != null && img.isNotEmpty && !img.startsWith('http')) {
-        paths.add(img);
-      }
+      _addPathOrJsonList(paths, row['image_path'] as String?);
+      _addPathOrJsonList(paths, row['video_paths'] as String?);
+      _addPathOrJsonList(paths, row['voice_note_path'] as String?);
     }
 
     final media = await db.query('media_entries', columns: ['cover_url']);
@@ -212,7 +217,7 @@ class BackupService {
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(zipFile.path)],
-        text: 'daeri backup 🌸',
+        text: 'daeri backup',
       ),
     );
     return zipFile;
@@ -365,7 +370,7 @@ class BackupService {
 
     return const RestoreResult(
       success: true,
-      message: 'backup restored ✨',
+      message: 'backup restored',
     );
   }
 
@@ -535,7 +540,7 @@ class BackupService {
     DateTime? nextPredicted,
   }) {
     final buf = StringBuffer();
-    buf.writeln('# 🌸 daeri cycle summary');
+    buf.writeln('# daeri cycle summary');
     buf.writeln();
     if (avgCycleLength != null) {
       buf.writeln('- average cycle length: ${avgCycleLength.round()} days');
@@ -607,7 +612,7 @@ class BackupService {
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(file.path)],
-        text: 'daeri cycle summary 🌸',
+        text: 'daeri cycle summary',
       ),
     );
   }

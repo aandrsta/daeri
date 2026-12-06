@@ -48,7 +48,7 @@ class _BadgesScreenState extends State<BadgesScreen> {
           icon: const Icon(CupertinoIcons.back),
           onPressed: () => context.pop(),
         ),
-        title: const Text('achievements 🏆'),
+        title: const Text('achievements'),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
@@ -234,7 +234,7 @@ class _BadgesScreenState extends State<BadgesScreen> {
                           const SizedBox(height: 8),
                           if (isUnlocked)
                             Text(
-                              'unlocked ${DateFormat('MMM d, yyyy').format(unlocked.unlockedAt).toLowerCase()} · +${badge.points} pts · +${badge.rewardShards} ✨',
+                              'unlocked ${DateFormat('MMM d, yyyy').format(unlocked.unlockedAt).toLowerCase()} · +${badge.points} pts · +${badge.rewardShards} shards',
                               style: AppTextStyles.labelSmall.copyWith(
                                 color: AppColors.sageDark,
                                 fontWeight: FontWeight.w700,
@@ -254,7 +254,7 @@ class _BadgesScreenState extends State<BadgesScreen> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              '$clamped / ${badge.target} · reward: +${badge.points} pts · +${badge.rewardShards} ✨',
+                              '$clamped / ${badge.target} · reward: +${badge.points} pts · +${badge.rewardShards} shards',
                               style: AppTextStyles.caption.copyWith(
                                 fontSize: 11,
                               ),

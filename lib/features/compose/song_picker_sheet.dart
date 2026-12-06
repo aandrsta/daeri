@@ -15,6 +15,7 @@ class SongSelection {
   final String? artworkUrl;
   final String? previewUrl;
   final int startMs;
+  final int? endMs;
 
   const SongSelection({
     required this.title,
@@ -22,14 +23,16 @@ class SongSelection {
     this.artworkUrl,
     this.previewUrl,
     this.startMs = 0,
+    this.endMs,
   });
 
-  SongSelection copyWith({int? startMs}) => SongSelection(
+  SongSelection copyWith({int? startMs, int? endMs}) => SongSelection(
     title: title,
     artist: artist,
     artworkUrl: artworkUrl,
     previewUrl: previewUrl,
     startMs: startMs ?? this.startMs,
+    endMs: endMs ?? this.endMs,
   );
 }
 
@@ -92,10 +95,12 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
   bool _isPreviewPlaying = false;
   bool _isPreviewLoading = false;
 
-  // Clip trimmer state (Instagram-style start second picker)
+  // Dynamic range clip trimmer state (resizable start & end rectangular window)
+  static const int _minClipMs = 3000;
   SongSelection? _trimmingSong;
   int _trimTotalMs = 30000;
   int _trimStartMs = 0;
+  int _trimEndMs = 15000;
   int _trimCurrentPosMs = 0;
   bool _isDraggingTrim = false;
 
@@ -105,6 +110,8 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
     if (widget.initialTrimSong != null) {
       _trimmingSong = widget.initialTrimSong;
       _trimStartMs = widget.initialTrimSong!.startMs;
+      _trimEndMs = widget.initialTrimSong!.endMs ??
+          (_trimStartMs + 15000).clamp(_minClipMs, _trimTotalMs);
       _trimCurrentPosMs = _trimStartMs;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _trimmingSong?.previewUrl != null) {
@@ -157,15 +164,24 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
     });
     _posSub ??= _previewPlayer!.positionStream.listen((pos) {
       if (!mounted || _trimmingSong == null || _isDraggingTrim) return;
+      final ms = pos.inMilliseconds.clamp(0, _trimTotalMs);
+      if (ms >= _trimEndMs && _trimEndMs > _trimStartMs) {
+        _previewPlayer?.seek(Duration(milliseconds: _trimStartMs));
+        setState(() => _trimCurrentPosMs = _trimStartMs);
+        return;
+      }
       setState(() {
-        _trimCurrentPosMs = pos.inMilliseconds.clamp(0, _trimTotalMs);
+        _trimCurrentPosMs = ms;
       });
     });
     _durSub ??= _previewPlayer!.durationStream.listen((dur) {
       if (!mounted || dur == null || dur.inMilliseconds <= 0) return;
       setState(() {
         _trimTotalMs = dur.inMilliseconds;
-        final maxStart = _maxStartMs;
+        if (_trimEndMs > _trimTotalMs || _trimEndMs <= _trimStartMs) {
+          _trimEndMs = (_trimStartMs + 15000).clamp(_minClipMs, _trimTotalMs);
+        }
+        final maxStart = (_trimEndMs - _minClipMs).clamp(0, _trimTotalMs);
         if (_trimStartMs > maxStart) {
           _trimStartMs = maxStart;
         }
@@ -252,8 +268,10 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
     setState(() {
       _trimmingSong = song;
       _trimStartMs = song.startMs;
-      _trimCurrentPosMs = song.startMs;
       _trimTotalMs = 30000;
+      _trimEndMs = song.endMs ??
+          (song.startMs + 15000).clamp(_minClipMs, _trimTotalMs);
+      _trimCurrentPosMs = song.startMs;
     });
     await _startTrimAudition(song.previewUrl!, song.startMs);
   }
@@ -442,7 +460,7 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
               ),
             Expanded(
               child: Text(
-                'choose start time 🎵',
+                'trim song clip',
                 style: AppTextStyles.titleMedium.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -455,7 +473,7 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
-                'starts at ${_formatSec(startSec * 1000)}',
+                '${_formatSec(_trimStartMs)} - ${_formatSec(_trimEndMs)} (${((_trimEndMs - _trimStartMs) / 1000).round()}s)',
                 style: AppTextStyles.labelSmall.copyWith(
                   color: AppColors.lavenderDark,
                   fontWeight: FontWeight.w800,
@@ -535,7 +553,9 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
         ),
         const SizedBox(height: 18),
 
-        // Instagram-style waveform + draggable start indicator
+        // Dynamic rectangular range window over waveform:
+        // - Drag left/right handles to resize clip duration
+        // - Drag inside the rectangle to pan start & end together
         Container(
           padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
           decoration: BoxDecoration(
@@ -546,96 +566,172 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
           child: Column(
             children: [
               SizedBox(
-                height: 54,
+                height: 62,
                 child: LayoutBuilder(
                   builder: (ctx, constraints) {
-                    return GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTapDown: (d) {
-                        final ratio = (d.localPosition.dx / constraints.maxWidth)
-                            .clamp(0.0, 1.0);
-                        final sec = ((ratio * _trimTotalMs) / 1000)
-                            .round()
-                            .clamp(0, maxStartSec);
-                        _seekTrimStart(sec * 1000);
-                      },
-                      onHorizontalDragStart: (_) =>
-                          setState(() => _isDraggingTrim = true),
-                      onHorizontalDragUpdate: (d) {
-                        final ratio = (d.localPosition.dx / constraints.maxWidth)
-                            .clamp(0.0, 1.0);
-                        final sec = ((ratio * _trimTotalMs) / 1000)
-                            .round()
-                            .clamp(0, maxStartSec);
-                        setState(() {
-                          _trimStartMs = sec * 1000;
-                          _trimCurrentPosMs = _trimStartMs;
-                        });
-                      },
-                      onHorizontalDragEnd: (_) {
-                        setState(() => _isDraggingTrim = false);
-                        _seekTrimStart(_trimStartMs);
-                      },
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: List.generate(bars.length, (i) {
-                          final barRatio = i / (bars.length - 1);
-                          final isAfterStart = barRatio >= startRatio;
-                          final isPlayed =
-                              barRatio >= startRatio &&
-                              barRatio <= progressRatio;
-                          final barColor = isPlayed
-                              ? AppColors.roseDark
-                              : isAfterStart
-                              ? AppColors.lavenderDark.withAlpha(155)
-                              : AppColors.divider;
-                          return AnimatedContainer(
-                            duration: const Duration(milliseconds: 120),
-                            width: 4.2,
-                            height: 12 + (bars[i] * 38),
+                    final width = constraints.maxWidth;
+                    final total = _trimTotalMs > 0 ? _trimTotalMs : 30000;
+                    final endRatio = (_trimEndMs / total).clamp(0.0, 1.0);
+                    final leftPx = (startRatio * width).clamp(0.0, width);
+                    final rightPx = (endRatio * width).clamp(leftPx + 24, width);
+                    final boxWidth = (rightPx - leftPx).clamp(24.0, width);
+
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        // Waveform bars
+                        Positioned.fill(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: List.generate(bars.length, (i) {
+                              final barRatio = i / (bars.length - 1);
+                              final inRange =
+                                  barRatio >= startRatio && barRatio <= endRatio;
+                              final isPlayed =
+                                  inRange && barRatio <= progressRatio;
+                              final barColor = isPlayed
+                                  ? AppColors.roseDark
+                                  : inRange
+                                  ? AppColors.lavenderDark.withAlpha(180)
+                                  : AppColors.divider;
+                              return AnimatedContainer(
+                                duration: const Duration(milliseconds: 90),
+                                width: 4.0,
+                                height: 12 + (bars[i] * 38),
+                                decoration: BoxDecoration(
+                                  color: barColor,
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                              );
+                            }),
+                          ),
+                        ),
+                        // Draggable rectangular selection window
+                        Positioned(
+                          left: leftPx,
+                          top: 0,
+                          bottom: 0,
+                          width: boxWidth,
+                          child: Container(
                             decoration: BoxDecoration(
-                              color: barColor,
-                              borderRadius: BorderRadius.circular(3),
+                              color: AppColors.lavender.withAlpha(45),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: AppColors.roseDark,
+                                width: 2,
+                              ),
                             ),
-                          );
-                        }),
-                      ),
+                            child: Row(
+                              children: [
+                                // Left resize handle
+                                GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onHorizontalDragStart: (_) =>
+                                      setState(() => _isDraggingTrim = true),
+                                  onHorizontalDragUpdate: (d) {
+                                    final deltaMs =
+                                        ((d.delta.dx / width) * total).round();
+                                    final nextStart = (_trimStartMs + deltaMs)
+                                        .clamp(0, _trimEndMs - _minClipMs);
+                                    setState(() {
+                                      _trimStartMs = nextStart;
+                                      _trimCurrentPosMs = nextStart;
+                                    });
+                                  },
+                                  onHorizontalDragEnd: (_) {
+                                    setState(() => _isDraggingTrim = false);
+                                    _seekTrimStart(_trimStartMs);
+                                  },
+                                  child: Container(
+                                    width: 16,
+                                    height: double.infinity,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.roseDark,
+                                      borderRadius: BorderRadius.horizontal(
+                                        left: Radius.circular(8),
+                                      ),
+                                    ),
+                                    child: const Center(
+                                      child: Icon(
+                                        CupertinoIcons.chevron_left,
+                                        size: 11,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                // Center pan area (shifts start & end together)
+                                Expanded(
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onHorizontalDragStart: (_) =>
+                                        setState(() => _isDraggingTrim = true),
+                                    onHorizontalDragUpdate: (d) {
+                                      final deltaMs =
+                                          ((d.delta.dx / width) * total).round();
+                                      final span = _trimEndMs - _trimStartMs;
+                                      final nextStart = (_trimStartMs + deltaMs)
+                                          .clamp(0, total - span);
+                                      setState(() {
+                                        _trimStartMs = nextStart;
+                                        _trimEndMs = nextStart + span;
+                                        _trimCurrentPosMs = nextStart;
+                                      });
+                                    },
+                                    onHorizontalDragEnd: (_) {
+                                      setState(() => _isDraggingTrim = false);
+                                      _seekTrimStart(_trimStartMs);
+                                    },
+                                    child: const SizedBox.expand(),
+                                  ),
+                                ),
+                                // Right resize handle
+                                GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onHorizontalDragStart: (_) =>
+                                      setState(() => _isDraggingTrim = true),
+                                  onHorizontalDragUpdate: (d) {
+                                    final deltaMs =
+                                        ((d.delta.dx / width) * total).round();
+                                    final nextEnd = (_trimEndMs + deltaMs)
+                                        .clamp(_trimStartMs + _minClipMs, total);
+                                    setState(() {
+                                      _trimEndMs = nextEnd;
+                                    });
+                                  },
+                                  onHorizontalDragEnd: (_) {
+                                    setState(() => _isDraggingTrim = false);
+                                    _seekTrimStart(_trimStartMs);
+                                  },
+                                  child: Container(
+                                    width: 16,
+                                    height: double.infinity,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.roseDark,
+                                      borderRadius: BorderRadius.horizontal(
+                                        right: Radius.circular(8),
+                                      ),
+                                    ),
+                                    child: const Center(
+                                      child: Icon(
+                                        CupertinoIcons.chevron_right,
+                                        size: 11,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     );
                   },
                 ),
               ),
-              const SizedBox(height: 6),
-              SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  trackHeight: 4,
-                  activeTrackColor: AppColors.lavenderDark,
-                  inactiveTrackColor: AppColors.divider,
-                  thumbColor: AppColors.roseDark,
-                  overlayColor: AppColors.dustyRose.withAlpha(70),
-                  thumbShape: const RoundSliderThumbShape(
-                    enabledThumbRadius: 8,
-                  ),
-                ),
-                child: Slider(
-                  value: startSec.toDouble(),
-                  min: 0,
-                  max: maxStartSec > 0 ? maxStartSec.toDouble() : 1,
-                  divisions: maxStartSec > 0 ? maxStartSec : 1,
-                  onChangeStart: (_) => setState(() => _isDraggingTrim = true),
-                  onChanged: (v) {
-                    final sec = v.round().clamp(0, maxStartSec);
-                    setState(() {
-                      _trimStartMs = sec * 1000;
-                      _trimCurrentPosMs = _trimStartMs;
-                    });
-                  },
-                  onChangeEnd: (v) {
-                    setState(() => _isDraggingTrim = false);
-                    _seekTrimStart(v.round() * 1000);
-                  },
-                ),
-              ),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Text(
@@ -645,13 +741,21 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                   const Spacer(),
                   _StepSecondChip(
                     label: '-1s',
-                    onTap: startSec > 0
-                        ? () => _seekTrimStart((startSec - 1) * 1000)
+                    onTap: _trimStartMs >= 1000
+                        ? () {
+                            final span = _trimEndMs - _trimStartMs;
+                            final nextStart = (_trimStartMs - 1000).clamp(0, _trimTotalMs - span);
+                            setState(() {
+                              _trimStartMs = nextStart;
+                              _trimEndMs = nextStart + span;
+                            });
+                            _seekTrimStart(nextStart);
+                          }
                         : null,
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '${_formatSec(startSec * 1000)} / ${_formatSec(totalSec * 1000)}',
+                    '${_formatSec(_trimStartMs)} - ${_formatSec(_trimEndMs)}',
                     style: AppTextStyles.labelSmall.copyWith(
                       fontWeight: FontWeight.w800,
                       color: AppColors.textPrimary,
@@ -660,8 +764,16 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                   const SizedBox(width: 8),
                   _StepSecondChip(
                     label: '+1s',
-                    onTap: startSec < maxStartSec
-                        ? () => _seekTrimStart((startSec + 1) * 1000)
+                    onTap: _trimEndMs + 1000 <= _trimTotalMs
+                        ? () {
+                            final span = _trimEndMs - _trimStartMs;
+                            final nextStart = (_trimStartMs + 1000).clamp(0, _trimTotalMs - span);
+                            setState(() {
+                              _trimStartMs = nextStart;
+                              _trimEndMs = nextStart + span;
+                            });
+                            _seekTrimStart(nextStart);
+                          }
                         : null,
                   ),
                   const Spacer(),
@@ -676,7 +788,7 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
         ),
         const SizedBox(height: 10),
         Text(
-          'slide or tap the bars to pick which second the song starts from',
+          'drag edges to resize clip duration, or drag inside to shift range',
           textAlign: TextAlign.center,
           style: AppTextStyles.caption,
         ),
@@ -686,7 +798,7 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
             _previewPlayer?.stop();
             Navigator.pop(
               context,
-              song.copyWith(startMs: startSec * 1000),
+              song.copyWith(startMs: _trimStartMs, endMs: _trimEndMs),
             );
           },
           style: ElevatedButton.styleFrom(
@@ -811,7 +923,7 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                     ? Center(
                         child: Text(
                           _searchCtrl.text.trim().isEmpty
-                              ? 'type a song or artist to search ✨'
+                              ? 'type a song or artist to search'
                               : 'no songs found',
                           style: AppTextStyles.caption,
                         ),

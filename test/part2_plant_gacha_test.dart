@@ -268,7 +268,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SvgPicture), findsWidgets);
-      expect(find.text('harvest flower 🌸'), findsOneWidget);
+      expect(find.text('harvest flower'), findsOneWidget);
 
       await tester.scrollUntilVisible(
         find.text('herbarium · 1/9 species'),
@@ -283,17 +283,17 @@ void main() {
 
       // Scroll back to top and tap harvest to verify Gacha Seed Reveal modal appears
       await tester.scrollUntilVisible(
-        find.text('harvest flower 🌸'),
+        find.text('harvest flower'),
         -300,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('harvest flower 🌸'));
+      await tester.tap(find.text('harvest flower'));
       await tester.pumpAndSettle();
 
       expect(find.text('your next seed'), findsOneWidget);
       expect(find.text('plant this seed 🌱'), findsOneWidget);
-      expect(find.text('new discovery! ✨'), findsOneWidget);
+      expect(find.text('new discovery!'), findsOneWidget);
     });
   });
 }

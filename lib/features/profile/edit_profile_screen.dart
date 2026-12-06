@@ -202,7 +202,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ? 'Dini'
           : _nameCtrl.text.trim(),
       nickname: _daetagCtrl.text.trim().isEmpty
-          ? '@dini.diary'
+          ? '@dimsseung'
           : _daetagCtrl.text.trim(),
       avatarEmoji: _avatarEmoji,
       avatarEmojiColorValue: _avatarEmojiColorValue,
@@ -215,7 +215,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       musicInterests: _musicInterests,
     );
     if (mounted) {
-      DaeriToast.show(context, message: 'Profile updated ✨');
+      DaeriToast.show(context, message: 'profile updated');
       context.pop();
     }
   }
@@ -592,7 +592,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('✨ interests', style: AppTextStyles.titleMedium),
+                  Text('interests', style: AppTextStyles.titleMedium),
                   const SizedBox(height: 4),
                   Text(
                     'pick things you enjoy or care about.',

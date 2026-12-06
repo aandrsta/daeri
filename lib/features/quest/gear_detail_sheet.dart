@@ -163,7 +163,7 @@ class GearDetailSheet extends StatelessWidget {
                 children: [
                   Text(
                     item.isEquipped
-                        ? 'status: currently equipped ✓'
+                        ? 'status: currently equipped'
                         : (currentEquipped == null
                               ? 'vs empty ${item.slot.label} slot:'
                               : 'vs ${currentEquipped.name} +${currentEquipped.level}:'),
@@ -220,7 +220,7 @@ class GearDetailSheet extends StatelessWidget {
               children: [
                 Expanded(
                   child: PixelButton(
-                    label: item.isEquipped ? 'unequip' : 'equip ✓',
+                    label: item.isEquipped ? 'unequip' : 'equip',
                     backgroundColor: item.isEquipped
                         ? AppColors.textSecondary
                         : AppColors.sageDark,
@@ -237,8 +237,8 @@ class GearDetailSheet extends StatelessWidget {
                 Expanded(
                   child: PixelButton(
                     label: isMax
-                        ? 'max level ✓'
-                        : 'upgrade (${item.upgradeCostShards} ✨)',
+                        ? 'max level'
+                        : 'upgrade (${item.upgradeCostShards})',
                     backgroundColor: !isMax && canAffordUpgrade
                         ? AppColors.lavenderDark
                         : AppColors.divider,
@@ -252,7 +252,7 @@ class GearDetailSheet extends StatelessWidget {
                               DaeriToast.show(
                                 context,
                                 message:
-                                    'need ${item.upgradeCostShards} star shards ✨',
+                                    'need ${item.upgradeCostShards} star shards',
                                 type: DaeriToastType.info,
                               );
                             }
@@ -268,7 +268,7 @@ class GearDetailSheet extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: PixelButton(
-                  label: 'salvage (+${item.dismantleRewardShards} ✨)',
+                  label: 'salvage (+${item.dismantleRewardShards} shards)',
                   backgroundColor: AppColors.cardBg,
                   foregroundColor: AppColors.error,
                   borderColor: AppColors.error,
@@ -289,7 +289,7 @@ class GearDetailSheet extends StatelessWidget {
                     if (shards > 0) {
                       DaeriToast.show(
                         context,
-                        message: 'salvaged +$shards star shards ✨',
+                        message: 'salvaged +$shards star shards',
                       );
                     }
                   },

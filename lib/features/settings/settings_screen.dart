@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/backup_service.dart';
+import '../../core/utils/notification_service.dart';
 import '../../core/utils/update_checker.dart';
 import '../../core/widgets/widgets.dart';
 
@@ -25,11 +26,56 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _scanningOrphans = false;
   bool _cleaningOrphans = false;
   OrphanScanResult? _orphanResult;
+  ReminderConfig _plantRem = const ReminderConfig(
+    enabled: false,
+    hour: 9,
+    minute: 0,
+  );
+  ReminderConfig _habitRem = const ReminderConfig(
+    enabled: false,
+    hour: 20,
+    minute: 0,
+  );
+  ReminderConfig _cycleRem = const ReminderConfig(
+    enabled: false,
+    hour: 10,
+    minute: 0,
+  );
 
   @override
   void initState() {
     super.initState();
     _loadVersion();
+    _loadReminders();
+  }
+
+  Future<void> _loadReminders() async {
+    final p = await NotificationService.loadPlantConfig();
+    final h = await NotificationService.loadHabitConfig();
+    final c = await NotificationService.loadCycleConfig();
+    if (!mounted) return;
+    setState(() {
+      _plantRem = p;
+      _habitRem = h;
+      _cycleRem = c;
+    });
+  }
+
+  Future<void> _pickReminderTime(
+    ReminderConfig current,
+    Future<void> Function(ReminderConfig next) onSave,
+  ) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: current.hour, minute: current.minute),
+    );
+    if (picked == null || !mounted) return;
+    final next = ReminderConfig(
+      enabled: current.enabled,
+      hour: picked.hour,
+      minute: picked.minute,
+    );
+    await onSave(next);
   }
 
   Future<void> _loadVersion() async {
@@ -48,7 +94,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       await BackupService.exportAndShareBackup();
       if (mounted) {
-        DaeriToast.show(context, message: 'backup zip ready 🌸');
+        DaeriToast.show(context, message: 'backup zip ready');
       }
     } catch (e) {
       if (mounted) {
@@ -68,8 +114,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final confirmed = await showDaeriConfirmDialog(
       context,
       title: 'restore from backup?',
-      message:
-          'this will replace your current daets, media diary, cycle logs, garden, and rpg progress with the selected .zip backup.',
+      message: 'this will replace your current daets, media diary, cycle logs, garden, and rpg progress with the selected .zip backup.',
       confirmLabel: 'restore',
     );
     if (!confirmed || !mounted) return;
@@ -106,7 +151,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (!mounted) return;
       setState(() => _orphanResult = res);
       if (res.files.isEmpty) {
-        DaeriToast.show(context, message: 'storage is already clean ✨');
+        DaeriToast.show(context, message: 'storage is already clean');
       }
     } finally {
       if (mounted) setState(() => _scanningOrphans = false);
@@ -129,10 +174,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       await BackupService.cleanOrphanMedia(res.files);
       if (!mounted) return;
-      setState(() => _orphanResult = const OrphanScanResult(files: [], totalBytes: 0));
+      setState(
+        () => _orphanResult = const OrphanScanResult(files: [], totalBytes: 0),
+      );
       DaeriToast.show(
         context,
-        message: 'freed ${res.formattedSize} ✨',
+        message: 'freed ${res.formattedSize}',
         type: DaeriToastType.success,
       );
     } finally {
@@ -165,7 +212,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'export cycle summary 🌸',
+                'export cycle summary',
                 style: AppTextStyles.titleMedium.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -208,10 +255,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   );
                   await Clipboard.setData(ClipboardData(text: md));
                   if (mounted) {
-                    DaeriToast.show(
-                      context,
-                      message: 'cycle summary copied ✨',
-                    );
+                    DaeriToast.show(context, message: 'cycle summary copied');
                   }
                 },
               ),
@@ -227,206 +271,167 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final settings = context.watch<SettingsProvider>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('settings ⚙️')),
+      appBar: AppBar(title: const Text('settings')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 60),
         children: [
-          // Profile card
-          DaeriCard(
-            color: AppColors.dustyRose.withAlpha(50),
-            child: Row(
-              children: [
-                GestureDetector(
-                  onTap: () => context.push('/profile/edit'),
-                  child: Container(
-                    width: 60,
-                    height: 60,
-                    decoration: const BoxDecoration(
-                      color: AppColors.dustyRose,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Text(
-                        (settings.displayName.isEmpty
-                                ? 'd'
-                                : settings.displayName[0])
-                            .toLowerCase(),
-                        style: AppTextStyles.titleLarge.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        settings.displayName.toLowerCase(),
-                        style: AppTextStyles.titleLarge,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'your personal space 🌸',
-                        style: AppTextStyles.bodyMedium,
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.edit_rounded),
-                  onPressed: () => _editName(context, settings),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-
           // Data & Backup
           const Text('data & backup', style: AppTextStyles.labelLarge),
           const SizedBox(height: 10),
-          DaeriCard(
-            child: Column(
-              children: [
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  leading: const Icon(
-                    CupertinoIcons.cloud_upload,
-                    color: AppColors.roseDark,
-                  ),
-                  title: const Text('export full backup (.zip)'),
-                  subtitle: const Text(
-                    'database, settings, rpg, garden & media',
-                    style: AppTextStyles.caption,
-                  ),
-                  trailing: _exporting
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(CupertinoIcons.chevron_right, size: 16),
-                  onTap: _exporting ? null : _handleExportBackup,
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  leading: const Icon(
-                    CupertinoIcons.cloud_download,
-                    color: AppColors.lavenderDark,
-                  ),
-                  title: const Text('restore from backup (.zip)'),
-                  subtitle: const Text(
-                    'import & reload all data safely',
-                    style: AppTextStyles.caption,
-                  ),
-                  trailing: _restoring
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(CupertinoIcons.chevron_right, size: 16),
-                  onTap: _restoring ? null : _handleRestoreBackup,
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  leading: const Icon(
-                    CupertinoIcons.heart_fill,
-                    color: AppColors.roseDark,
-                  ),
-                  title: const Text('export cycle summary'),
-                  subtitle: const Text(
-                    'markdown, json, or copy to clipboard',
-                    style: AppTextStyles.caption,
-                  ),
-                  trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-                  onTap: _handleExportCycle,
-                ),
-              ],
-            ),
+          _SettingsActionCard(
+            icon: CupertinoIcons.cloud_upload,
+            iconBg: AppColors.dustyRose.withAlpha(80),
+            iconColor: AppColors.roseDark,
+            title: 'export full backup (.zip)',
+            subtitle: 'database, settings, rpg, garden & media',
+            isLoading: _exporting,
+            onTap: _exporting ? null : _handleExportBackup,
+          ),
+          const SizedBox(height: 10),
+          _SettingsActionCard(
+            icon: CupertinoIcons.cloud_download,
+            iconBg: AppColors.lavender.withAlpha(80),
+            iconColor: AppColors.lavenderDark,
+            title: 'restore from backup (.zip)',
+            subtitle: 'import & reload all data safely',
+            isLoading: _restoring,
+            onTap: _restoring ? null : _handleRestoreBackup,
+          ),
+          const SizedBox(height: 10),
+          _SettingsActionCard(
+            icon: CupertinoIcons.heart_fill,
+            iconBg: AppColors.dustyRose.withAlpha(80),
+            iconColor: AppColors.roseDark,
+            title: 'export cycle summary',
+            subtitle: 'markdown, json, or copy to clipboard',
+            onTap: _handleExportCycle,
           ),
           const SizedBox(height: 20),
 
           // Storage Cleaner
           const Text('storage', style: AppTextStyles.labelLarge),
           const SizedBox(height: 10),
-          DaeriCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  leading: const Icon(
-                    CupertinoIcons.sparkles,
-                    color: AppColors.lavenderDark,
-                  ),
-                  title: const Text('orphan media cleaner'),
-                  subtitle: Text(
-                    _orphanResult == null
-                        ? 'scan unused photos, voice notes & covers'
-                        : (_orphanResult!.files.isEmpty
-                              ? 'no unused files found ✨'
-                              : '${_orphanResult!.files.length} unused files · ${_orphanResult!.formattedSize}'),
-                    style: AppTextStyles.caption,
-                  ),
-                  trailing: _scanningOrphans
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : TextButton(
-                          onPressed: _handleScanOrphans,
-                          child: const Text('scan'),
+          _SettingsActionCard(
+            icon: CupertinoIcons.sparkles,
+            iconBg: AppColors.lavender.withAlpha(80),
+            iconColor: AppColors.lavenderDark,
+            title: 'orphan media cleaner',
+            subtitle: _orphanResult == null
+                ? 'scan unused media'
+                : (_orphanResult!.files.isEmpty
+                      ? 'no unused files found'
+                      : '${_orphanResult!.files.length} unused files · ${_orphanResult!.formattedSize}'),
+            isLoading: _scanningOrphans,
+            onTap: _scanningOrphans ? null : _handleScanOrphans,
+            footer: (_orphanResult != null && _orphanResult!.files.isNotEmpty)
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: _cleaningOrphans
+                            ? null
+                            : _handleCleanOrphans,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.roseDark,
+                          foregroundColor: Colors.white,
                         ),
+                        child: Text(
+                          _cleaningOrphans
+                              ? 'cleaning...'
+                              : 'clean ${_orphanResult!.formattedSize}',
+                        ),
+                      ),
+                    ),
+                  )
+                : null,
+          ),
+          const SizedBox(height: 20),
+
+          // Daily Reminders
+          const Text('daily reminders', style: AppTextStyles.labelLarge),
+          const SizedBox(height: 10),
+          DaeriCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Column(
+              children: [
+                _ReminderRow(
+                  title: 'plant watering',
+                  subtitle: 'daily at ${_plantRem.formattedTime}',
+                  enabled: _plantRem.enabled,
+                  onTapTime: () => _pickReminderTime(_plantRem, (next) async {
+                    setState(() => _plantRem = next);
+                    await NotificationService.setPlantReminder(next);
+                  }),
+                  onToggle: (v) async {
+                    final next = ReminderConfig(
+                      enabled: v,
+                      hour: _plantRem.hour,
+                      minute: _plantRem.minute,
+                    );
+                    setState(() => _plantRem = next);
+                    await NotificationService.setPlantReminder(next);
+                  },
                 ),
-                if (_orphanResult != null && _orphanResult!.files.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  ElevatedButton(
-                    onPressed: _cleaningOrphans ? null : _handleCleanOrphans,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.roseDark,
-                      foregroundColor: Colors.white,
-                    ),
-                    child: Text(
-                      _cleaningOrphans
-                          ? 'cleaning...'
-                          : 'clean ${_orphanResult!.formattedSize} ✨',
-                    ),
-                  ),
-                ],
+                _ReminderRow(
+                  title: 'daily habit check-in',
+                  subtitle: 'daily at ${_habitRem.formattedTime}',
+                  enabled: _habitRem.enabled,
+                  onTapTime: () => _pickReminderTime(_habitRem, (next) async {
+                    setState(() => _habitRem = next);
+                    await NotificationService.setHabitReminder(next);
+                  }),
+                  onToggle: (v) async {
+                    final next = ReminderConfig(
+                      enabled: v,
+                      hour: _habitRem.hour,
+                      minute: _habitRem.minute,
+                    );
+                    setState(() => _habitRem = next);
+                    await NotificationService.setHabitReminder(next);
+                  },
+                ),
+                _ReminderRow(
+                  title: 'cycle prediction (2 days before)',
+                  subtitle: 'notify at ${_cycleRem.formattedTime}',
+                  enabled: _cycleRem.enabled,
+                  onTapTime: () => _pickReminderTime(_cycleRem, (next) async {
+                    final predicted = context
+                        .read<CycleProvider>()
+                        .predictedNextPeriod;
+                    setState(() => _cycleRem = next);
+                    await NotificationService.setCycleReminder(
+                      next,
+                      predictedStart: predicted,
+                    );
+                  }),
+                  onToggle: (v) async {
+                    final predicted = context
+                        .read<CycleProvider>()
+                        .predictedNextPeriod;
+                    final next = ReminderConfig(
+                      enabled: v,
+                      hour: _cycleRem.hour,
+                      minute: _cycleRem.minute,
+                    );
+                    setState(() => _cycleRem = next);
+                    await NotificationService.setCycleReminder(
+                      next,
+                      predictedStart: predicted,
+                    );
+                  },
+                ),
               ],
             ),
           ),
+
           const SizedBox(height: 20),
 
           // About
           const Text('about', style: AppTextStyles.labelLarge),
           const SizedBox(height: 10),
           DaeriCard(
-            child: Column(
-              children: [
-                _AboutTile(icon: '🌸', label: _versionLabel),
-                const Divider(height: 1),
-                const _AboutTile(
-                  icon: '💜',
-                  label: 'made with love, just for you',
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 14),
-
-          // ── Check for Updates ───────────────────────────────────────────
-          DaeriCard(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            onTap: () => UpdateChecker.checkManual(context),
             child: Row(
               children: [
                 Container(
@@ -436,10 +441,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     color: AppColors.dustyRose.withAlpha(80),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
-                    CupertinoIcons.arrow_down_circle,
-                    color: AppColors.roseDark,
-                    size: 19,
+                  child: const Center(
+                    child: Text('🌸', style: TextStyle(fontSize: 18)),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -448,25 +451,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'check for updates',
-                        style: AppTextStyles.titleMedium.copyWith(
-                          fontSize: 14,
-                        ),
-                      ),
-                      Text(
-                        'cek versi terbaru dari github releases',
-                        style: AppTextStyles.caption,
+                        _versionLabel,
+                        style: AppTextStyles.titleMedium.copyWith(fontSize: 14),
                       ),
                     ],
                   ),
                 ),
-                const Icon(
-                  CupertinoIcons.chevron_forward,
-                  size: 16,
-                  color: AppColors.textHint,
-                ),
               ],
             ),
+          ),
+
+          const SizedBox(height: 10),
+
+          // ── Check for Updates ───────────────────────────────────────────
+          _SettingsActionCard(
+            icon: CupertinoIcons.arrow_down_circle,
+            iconBg: AppColors.dustyRose.withAlpha(80),
+            iconColor: AppColors.roseDark,
+            title: 'check for updates',
+            subtitle: 'cek versi terbaru dari github releases',
+            onTap: () => UpdateChecker.checkManual(context),
           ),
         ],
       ),
@@ -503,15 +507,113 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
-class _AboutTile extends StatelessWidget {
-  const _AboutTile({required this.icon, required this.label});
-  final String icon, label;
+class _ReminderRow extends StatelessWidget {
+  const _ReminderRow({
+    required this.title,
+    required this.subtitle,
+    required this.enabled,
+    required this.onTapTime,
+    required this.onToggle,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool enabled;
+  final VoidCallback onTapTime;
+  final ValueChanged<bool> onToggle;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    leading: Text(icon, style: const TextStyle(fontSize: 20)),
-    title: Text(label, style: AppTextStyles.bodyLarge),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-    dense: true,
-  );
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      dense: true,
+      title: Text(title, style: AppTextStyles.labelLarge),
+      subtitle: GestureDetector(
+        onTap: onTapTime,
+        child: Text(
+          subtitle,
+          style: AppTextStyles.caption.copyWith(color: AppColors.lavenderDark),
+        ),
+      ),
+      trailing: Switch.adaptive(
+        value: enabled,
+        activeTrackColor: AppColors.roseDark,
+        onChanged: onToggle,
+      ),
+    );
+  }
+}
+
+class _SettingsActionCard extends StatelessWidget {
+  const _SettingsActionCard({
+    required this.icon,
+    required this.iconBg,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    this.isLoading = false,
+    this.footer,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconBg;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final bool isLoading;
+  final Widget? footer;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return DaeriCard(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: iconColor, size: 19),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: AppTextStyles.titleMedium.copyWith(fontSize: 14),
+                    ),
+                    Text(subtitle, style: AppTextStyles.caption),
+                  ],
+                ),
+              ),
+              if (isLoading)
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                const Icon(
+                  CupertinoIcons.chevron_forward,
+                  size: 16,
+                  color: AppColors.textHint,
+                ),
+            ],
+          ),
+          ?footer,
+        ],
+      ),
+    );
+  }
 }

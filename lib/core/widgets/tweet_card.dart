@@ -9,6 +9,7 @@ import '../theme/app_text_styles.dart';
 import '../utils/time_formatter.dart';
 import 'fullscreen_image_viewer.dart';
 import 'song_attachment_card.dart';
+import 'video_attachment_player.dart';
 import 'voice_note_player.dart';
 import 'simple_markdown.dart';
 
@@ -330,6 +331,14 @@ class TweetCard extends StatelessWidget {
                           ),
                         ],
 
+                        if (entry.videoPaths.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          VideoAttachmentPlayer(
+                            videoPath: entry.videoPaths.first,
+                            height: 200,
+                          ),
+                        ],
+
                         if (entry.voiceNotePath != null &&
                             File(entry.voiceNotePath!).existsSync()) ...[
                           const SizedBox(height: 8),
@@ -348,6 +357,7 @@ class TweetCard extends StatelessWidget {
                             artworkUrl: entry.songArtworkUrl,
                             previewUrl: entry.songPreviewUrl,
                             startMs: entry.songStartMs,
+                            endMs: entry.songEndMs,
                           ),
                         ],
 

@@ -267,7 +267,7 @@ class MediaReviewDaetCard extends StatelessWidget {
                   SimpleMarkdownText(content: reviewText)
                 else
                   Text(
-                    'logged without written notes ✨',
+                    'logged without written notes',
                     style: AppTextStyles.bodyMedium.copyWith(
                       color: AppColors.textHint,
                       fontStyle: FontStyle.italic,

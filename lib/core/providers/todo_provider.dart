@@ -44,6 +44,7 @@ class TodoProvider extends ChangeNotifier {
     String? notes,
     int priority = 0,
     String? dueDate,
+    List<String> tags = const [],
   }) async {
     final trimmed = title.trim();
     if (trimmed.isEmpty) return;
@@ -53,11 +54,26 @@ class TodoProvider extends ChangeNotifier {
       notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
       priority: priority,
       dueDate: dueDate,
+      tags: tags,
       createdAt: DateTime.now(),
     );
     final db = await _db.database;
     await db.insert('todos', todo.toMap());
     _todos.insert(0, todo);
+    notifyListeners();
+  }
+
+  Future<void> updateTodo(TodoModel updated) async {
+    final idx = _todos.indexWhere((t) => t.id == updated.id);
+    if (idx < 0) return;
+    final db = await _db.database;
+    await db.update(
+      'todos',
+      updated.toMap(),
+      where: 'id = ?',
+      whereArgs: [updated.id],
+    );
+    _todos[idx] = updated;
     notifyListeners();
   }
 

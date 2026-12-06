@@ -362,8 +362,8 @@ class _MediaGrid extends StatelessWidget {
   String get _emptyLabel =>
       isScreens ? 'no screens reviewed yet' : 'no reads reviewed yet';
   String get _emptyHint => isScreens
-      ? 'tap + to log your first watch 🌸'
-      : 'tap + to log your first read 🌸';
+      ? 'tap + to log your first watch'
+      : 'tap + to log your first read';
 
   @override
   Widget build(BuildContext context) {
@@ -377,7 +377,7 @@ class _MediaGrid extends StatelessWidget {
         action: ElevatedButton(
           onPressed: onAddReview,
           child: Text(
-            searchQuery.isEmpty ? 'write a review' : 'review "$searchQuery" 🌸',
+            searchQuery.isEmpty ? 'write a review' : 'review "$searchQuery"',
           ),
         ),
       );

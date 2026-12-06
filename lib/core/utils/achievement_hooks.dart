@@ -98,7 +98,7 @@ Future<void> syncAndEvaluateBadges(
     DaeriToast.show(
       context,
       message:
-          '🏆 achievement unlocked: ${first.name}! (+${first.points} pts · +${first.rewardShards} ✨)$extra',
+          'achievement unlocked: ${first.name} (+${first.points} pts · +${first.rewardShards} shards)$extra',
     );
   }
 }
@@ -118,11 +118,14 @@ Future<void> handleTaskCompletionRewards(
 
   if (!context.mounted) return;
   if (reward != null && reward.claimed) {
+    final keyText = reward.dungeonKeysGained > 0
+        ? ' · +${reward.dungeonKeysGained} dungeon key'
+        : '';
     final lvlText = reward.leveledUp ? ' · level up!' : '';
     DaeriToast.show(
       context,
       message:
-          '⚡ +${reward.expGained} exp · ✨ +${reward.shardsGained} star shards$lvlText',
+          '+${reward.expGained} exp · +${reward.shardsGained} shards$keyText$lvlText',
     );
 
     if (reward.droppedGear != null) {
@@ -132,7 +135,7 @@ Future<void> handleTaskCompletionRewards(
         DaeriToast.show(
           context,
           message:
-              '✨ lucky drop! [${g.rarity.label}] ${g.name} (${g.summaryBonus})',
+              'lucky drop! [${g.rarity.label}] ${g.name} (${g.summaryBonus})',
         );
       });
     }

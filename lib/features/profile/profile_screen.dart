@@ -254,7 +254,7 @@ class ProfileScreen extends StatelessWidget {
                       children: [
                         Text(
                           plant.canHarvest
-                              ? 'my little plant · ready to harvest 🌸'
+                              ? 'my little plant · ready to harvest'
                               : 'my little plant · ${plant.stageLabel}',
                           style: AppTextStyles.titleMedium.copyWith(
                             fontWeight: FontWeight.w800,
@@ -264,7 +264,7 @@ class ProfileScreen extends StatelessWidget {
                         const SizedBox(height: 3),
                         Text(
                           plant.canHarvest
-                              ? '${plant.currentSpecies.name} is blooming! tap to harvest 🌸'
+                              ? '${plant.currentSpecies.name} is blooming! tap to harvest'
                               : plant.wateredToday
                               ? 'watered today · ${plant.streak}d streak · ${plant.totalHarvests} harvested'
                               : (plant.isWilted
@@ -295,27 +295,15 @@ class ProfileScreen extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               child: Row(
                 children: [
-                  const Text('⚔️', style: TextStyle(fontSize: 32)),
+                  const Text('⚔️', style: TextStyle(fontSize: 28)),
                   const SizedBox(width: 14),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'daeri quest · lv. ${rpg.level}',
-                          style: AppTextStyles.titleMedium.copyWith(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '⚡ ${rpg.totalPower} power · 🗝️ ${rpg.raidKeys} raid key${rpg.raidKeys == 1 ? '' : 's'} · ${rpg.gear.length} gear',
-                          style: AppTextStyles.caption.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      'daeri quest · lv. ${rpg.level}',
+                      style: AppTextStyles.titleMedium.copyWith(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
                     ),
                   ),
                   const Icon(
@@ -336,54 +324,97 @@ class ProfileScreen extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               child: Row(
                 children: [
-                  const Text('🏆', style: TextStyle(fontSize: 30)),
+                  const Text('🏆', style: TextStyle(fontSize: 28)),
                   const SizedBox(width: 14),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'achievements · ${badges.unlockedCount}/${badges.totalCount} (${badges.earnedPoints} pts)',
-                          style: AppTextStyles.titleMedium.copyWith(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        if (badges.previewBadges.isEmpty)
-                          Text(
-                            'tap to view achievements & earn star shards',
-                            style: AppTextStyles.caption.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                          )
-                        else
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            children: badges.previewBadges
-                                .map(
-                                  (b) => Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withAlpha(200),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Text(
-                                      '${b.emoji} ${b.name}',
-                                      style: AppTextStyles.labelSmall.copyWith(
-                                        fontSize: 11,
-                                        color: AppColors.textPrimary,
-                                      ),
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                          ),
-                      ],
+                    child: Text(
+                      'achievements · ${badges.unlockedCount}/${badges.totalCount} (${badges.earnedPoints} pts)',
+                      style: AppTextStyles.titleMedium.copyWith(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                  const Icon(
+                    CupertinoIcons.chevron_right,
+                    size: 16,
+                    color: AppColors.textHint,
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // ── Uploaded Media Gallery Card ───────────────────────────────
+            DaeriCard(
+              onTap: () => context.push('/profile/media'),
+              color: AppColors.sky.withAlpha(70),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: AppColors.skyDark.withAlpha(35),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      CupertinoIcons.photo_on_rectangle,
+                      size: 18,
+                      color: AppColors.skyDark,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      'uploaded media',
+                      style: AppTextStyles.titleMedium.copyWith(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                  const Icon(
+                    CupertinoIcons.chevron_right,
+                    size: 16,
+                    color: AppColors.textHint,
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // ── Expense Tracker Card ──────────────────────────────────────
+            DaeriCard(
+              onTap: () => context.push('/expenses'),
+              color: AppColors.sage.withAlpha(75),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: AppColors.sageDark.withAlpha(35),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      CupertinoIcons.creditcard_fill,
+                      size: 18,
+                      color: AppColors.sageDark,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      'expenses',
+                      style: AppTextStyles.titleMedium.copyWith(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
                     ),
                   ),
                   const Icon(
@@ -479,7 +510,7 @@ class ProfileScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('✨ interests', style: AppTextStyles.titleMedium),
+                  Text('interests', style: AppTextStyles.titleMedium),
                   const SizedBox(height: 12),
                   if (settings.interests.isEmpty)
                     Text(

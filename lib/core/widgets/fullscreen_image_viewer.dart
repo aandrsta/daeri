@@ -56,7 +56,7 @@ class _FullscreenImageViewerState extends State<FullscreenImageViewer> {
       final path = widget.imagePaths[_currentIndex];
       await Gal.putImage(path, album: 'Daeri');
       if (mounted) {
-        DaeriToast.show(context, message: 'Photo saved to gallery 🌸');
+        DaeriToast.show(context, message: 'photo saved to gallery');
       }
     } catch (_) {
       if (mounted) {

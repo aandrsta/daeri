@@ -4,7 +4,6 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -25,33 +24,14 @@ class TweetDetailScreen extends StatefulWidget {
 }
 
 class _TweetDetailScreenState extends State<TweetDetailScreen> {
-  static const _maxReplyPhotos = 4;
   final _replyCtrl = TextEditingController();
-  final List<String> _replyImages = [];
+  MediaAttachmentDraft _replyMedia = const MediaAttachmentDraft();
   bool _showReplyMarkdown = false;
 
   @override
   void dispose() {
     _replyCtrl.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickReplyPhotos() async {
-    final remaining = _maxReplyPhotos - _replyImages.length;
-    if (remaining <= 0) return;
-    final picked = await ImagePicker().pickMultiImage(
-      imageQuality: 85,
-      limit: remaining,
-    );
-    if (picked.isNotEmpty && mounted) {
-      setState(() {
-        for (final file in picked) {
-          if (_replyImages.length < _maxReplyPhotos) {
-            _replyImages.add(file.path);
-          }
-        }
-      });
-    }
   }
 
   void _wrapReplySelection(String prefix, String suffix, String placeholder) {
@@ -77,68 +57,30 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
     );
   }
 
-  void _showReplyOptions() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.cardBg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(
-                  CupertinoIcons.photo_on_rectangle,
-                  color: AppColors.roseDark,
-                ),
-                title: Text(
-                  _replyImages.isEmpty
-                      ? 'Add Photo'
-                      : 'Add Photo (${_replyImages.length}/$_maxReplyPhotos)',
-                ),
-                enabled: _replyImages.length < _maxReplyPhotos,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _pickReplyPhotos();
-                },
-              ),
-              ListTile(
-                leading: const Icon(
-                  CupertinoIcons.bold,
-                  color: AppColors.lavenderDark,
-                ),
-                title: Text(_showReplyMarkdown ? 'Hide Markdown' : 'Markdown'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  setState(() => _showReplyMarkdown = !_showReplyMarkdown);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Future<void> _sendReply() async {
     final text = _replyCtrl.text.trim();
-    if (text.isEmpty && _replyImages.isEmpty) return;
+    if (text.isEmpty && !_replyMedia.hasAny) return;
     await context.read<JournalProvider>().addReply(
       widget.entryId,
       text,
-      imagePaths: List<String>.from(_replyImages),
+      imagePaths: List<String>.from(_replyMedia.imagePaths),
+      videoPaths: List<String>.from(_replyMedia.videoPaths),
+      voiceNotePath: _replyMedia.voiceNotePath,
+      voiceNoteDurationMs: _replyMedia.voiceNoteDurationMs,
+      songTitle: _replyMedia.song?.title,
+      songArtist: _replyMedia.song?.artist,
+      songArtworkUrl: _replyMedia.song?.artworkUrl,
+      songPreviewUrl: _replyMedia.song?.previewUrl,
+      songStartMs: _replyMedia.song?.startMs ?? 0,
+      songEndMs: _replyMedia.song?.endMs,
     );
     _replyCtrl.clear();
     if (mounted) {
       setState(() {
-        _replyImages.clear();
+        _replyMedia = const MediaAttachmentDraft();
         _showReplyMarkdown = false;
       });
-      DaeriToast.show(context, message: 'Reply posted 🌸');
+      DaeriToast.show(context, message: 'reply posted');
     }
   }
 
@@ -558,6 +500,33 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                                       ),
                                     ),
                                   ],
+                                  if (reply.videoPaths.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    VideoAttachmentPlayer(
+                                      videoPath: reply.videoPaths.first,
+                                      height: 165,
+                                    ),
+                                  ],
+                                  if (reply.voiceNotePath != null &&
+                                      File(reply.voiceNotePath!).existsSync()) ...[
+                                    const SizedBox(height: 8),
+                                    VoiceNotePlayer(
+                                      filePath: reply.voiceNotePath!,
+                                      durationMs: reply.voiceNoteDurationMs,
+                                    ),
+                                  ],
+                                  if (reply.songTitle != null &&
+                                      reply.songTitle!.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    SongAttachmentCard(
+                                      title: reply.songTitle!,
+                                      artist: reply.songArtist ?? 'unknown artist',
+                                      artworkUrl: reply.songArtworkUrl,
+                                      previewUrl: reply.songPreviewUrl,
+                                      startMs: reply.songStartMs,
+                                      endMs: reply.songEndMs,
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -624,62 +593,39 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                   ),
                   const SizedBox(height: 4),
                 ],
-                if (_replyImages.isNotEmpty) ...[
-                  SizedBox(
-                    height: 76,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _replyImages.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 8),
-                      itemBuilder: (_, idx) => Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Image.file(
-                              File(_replyImages[idx]),
-                              width: 76,
-                              height: 76,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                          Positioned(
-                            top: 4,
-                            right: 4,
-                            child: InkWell(
-                              onTap: () =>
-                                  setState(() => _replyImages.removeAt(idx)),
-                              child: Container(
-                                padding: const EdgeInsets.all(3),
-                                decoration: BoxDecoration(
-                                  color: AppColors.textPrimary.withAlpha(185),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  CupertinoIcons.xmark,
-                                  size: 11,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                if (_replyMedia.hasAny) ...[
+                  MediaAttachmentPreviewList(
+                    draft: _replyMedia,
+                    onChanged: (next) => setState(() => _replyMedia = next),
+                  ),
+                ],
+                Row(
+                  children: [
+                    MediaAttachmentToolbar(
+                      draft: _replyMedia,
+                      compact: true,
+                      onChanged: (next) => setState(() => _replyMedia = next),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: 'markdown',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => setState(
+                        () => _showReplyMarkdown = !_showReplyMarkdown,
+                      ),
+                      icon: Icon(
+                        CupertinoIcons.bold,
+                        size: 18,
+                        color: _showReplyMarkdown
+                            ? AppColors.lavenderDark
+                            : AppColors.textSecondary,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                ],
+                  ],
+                ),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    IconButton(
-                      tooltip: 'Add photo or markdown',
-                      onPressed: _showReplyOptions,
-                      icon: const Icon(
-                        Icons.add_circle_outline_rounded,
-                        color: AppColors.textSecondary,
-                        size: 24,
-                      ),
-                    ),
                     Expanded(
                       child: TextField(
                         controller: _replyCtrl,

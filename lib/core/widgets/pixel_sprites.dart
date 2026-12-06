@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/rpg_models.dart';
+
 /// Renders crisp 8x8 or 12x12 pixel-art sprites using [CustomPainter]
 /// with zero external image assets required.
 class PixelSprite extends StatelessWidget {
@@ -186,7 +188,20 @@ const Map<String, List<String>> _spriteMap = {
     '..kk....kk..',
     '............',
   ],
-  // Raid Key (10x10)
+  // Dungeon Key (10x10 - silver/sage)
+  'dungeon_key': [
+    '..ssss....',
+    '.swwwws...',
+    '.sw..ws...',
+    '.swwwws...',
+    '..ssss....',
+    '...gg.....',
+    '...ggs....',
+    '...gg.....',
+    '...ggs....',
+    '...gg.....',
+  ],
+  // Raid Key (10x10 - gold)
   'raid_key': [
     '..yyyy....',
     '.ywwwwy...',
@@ -370,6 +385,227 @@ const Map<String, List<String>> _spriteMap = {
     '..........',
     '..........',
   ],
+  // New Weapons
+  'sakura_katana': [
+    '........pp',
+    '.......pww',
+    '......pww.',
+    '.....pww..',
+    '....pww...',
+    '...ryy....',
+    '..mry.....',
+    '.mm.......',
+    'mm........',
+    '..........',
+  ],
+  'honeycomb_bow': [
+    '....yy....',
+    '..yy..w...',
+    '.yo...w...',
+    'yo....w...',
+    'yo....w...',
+    '.yo...w...',
+    '..yy..w...',
+    '....yy....',
+    '..........',
+    '..........',
+  ],
+  'lavender_lantern': [
+    '....kk....',
+    '...kllk...',
+    '..klwwlk..',
+    '..klyylk..',
+    '..klyylk..',
+    '..kllllk..',
+    '...kllk...',
+    '....yy....',
+    '..........',
+    '..........',
+  ],
+  'crystal_dagger': [
+    '.......bb.',
+    '......bww.',
+    '.....bww..',
+    '....bww...',
+    '...bvv....',
+    '..yvy.....',
+    '.my.......',
+    'mm........',
+    '..........',
+    '..........',
+  ],
+  // New Armors
+  'starlight_hoodie': [
+    '...llll...',
+    '..llwwll..',
+    '.lvvvvvvl.',
+    'lvvyyyyvvl',
+    'lvvvvvvvvl',
+    '.lvvvvvvl.',
+    '..lvvvvl..',
+    '..lvvvvl..',
+    '..........',
+    '..........',
+  ],
+  'matcha_kimono': [
+    '..ss..ss..',
+    '.ssssssss.',
+    'ssggwwggss',
+    '.ssggggss.',
+    '.ssyyyyss.',
+    '.ssssssss.',
+    '.ssggggss.',
+    '.ssssssss.',
+    '..........',
+    '..........',
+  ],
+  'petal_mantle': [
+    '..pp..pp..',
+    '.pppwwppp.',
+    'ppprrrrppp',
+    'pprrrrrrpp',
+    '.prrrrrrp.',
+    '.pprrrrpp.',
+    '..pp..pp..',
+    '..........',
+    '..........',
+    '..........',
+  ],
+  'velvet_cape': [
+    '...rrrr...',
+    '..ryyyyr..',
+    '.rrrrrrrr.',
+    'rreeeeeerr',
+    'rreeeeeerr',
+    'rreeeeeerr',
+    '.rrrrrrrr.',
+    '.rr....rr.',
+    '..........',
+    '..........',
+  ],
+  // New Charms
+  'lucky_clover': [
+    '..ss..ss..',
+    '.sggs.sggs',
+    '..ssggss..',
+    '.sggs.sggs',
+    '..ssggss..',
+    '....gg....',
+    '....gg....',
+    '...gg.....',
+    '..........',
+    '..........',
+  ],
+  'starlight_bell': [
+    '....yy....',
+    '...ywwy...',
+    '..yyyyyy..',
+    '..yyyyyy..',
+    '.yyyyyyyy.',
+    '.oooooooo.',
+    '....yy....',
+    '..........',
+    '..........',
+    '..........',
+  ],
+  'aurora_brooch': [
+    '....bb....',
+    '..bbwwll..',
+    '.bbwwwwll.',
+    'bbwwppwwll',
+    '.bbpppppl.',
+    '..bbpppl..',
+    '...bbbb...',
+    '....bb....',
+    '..........',
+    '..........',
+  ],
+  'paper_crane': [
+    '......ww..',
+    '....wwww..',
+    '..wwwwbb..',
+    'wwwwwwbbw.',
+    '..wwwwww..',
+    '...wwww...',
+    '..ww..ww..',
+    '..........',
+    '..........',
+    '..........',
+  ],
+  // New Companions
+  'cloud_puppy': [
+    '.bb....bb.',
+    'bwwbbbbwwb',
+    'bwwwwwwwwb',
+    '.wwkwwkww.',
+    '.wwwppwww.',
+    '.wwwwwwww.',
+    '..wwwwww..',
+    '..ww..ww..',
+    '..........',
+    '..........',
+  ],
+  'teacup_fox': [
+    '.oo....oo.',
+    'oowo..owoo',
+    'oooooooooo',
+    '.ookookoo.',
+    '.oowppwoo.',
+    '..wwwwww..',
+    '..bbbbbb..',
+    '...bbbb...',
+    '..........',
+    '..........',
+  ],
+  'star_owl': [
+    '..vv..vv..',
+    '.vvvvvvvv.',
+    'vvykvykvvv',
+    'vvvvoovvvv',
+    '.vvwwwwvv.',
+    '.vvwwwwvv.',
+    '..vvvvvv..',
+    '...yy.yy..',
+    '..........',
+    '..........',
+  ],
+  'strawberry_frog': [
+    '..rr..rr..',
+    '.rkr..rkr.',
+    '.rrrrrrrr.',
+    'rrryrryrrr',
+    'rrrrrrrrrr',
+    '.rrwwwwrr.',
+    '..rrrrrr..',
+    '..rr..rr..',
+    '..........',
+    '..........',
+  ],
+  // Shop Crates
+  'weapon_crate': [
+    '..rrrrrr..',
+    '.rwwwwwwr.',
+    'rrrmmmmrrr',
+    'rrmrwwrmrr',
+    'rrmrwwrmrr',
+    'rrrmmmmrrr',
+    '.rrrrrrrr.',
+    '..........',
+    '..........',
+    '..........',
+  ],
+  'armor_crate': [
+    '..bbbbbb..',
+    '.bwwwwwwb.',
+    'bbbmmmmbbb',
+    'bbmbwwbmbb',
+    'bbmbwwbmbb',
+    'bbbmmmmbbb',
+    '.bbbbbbbb.',
+    '..........',
+    '..........',
+    '..........',
+  ],
   // Shop items
   'mystery_box': [
     '..oooooo..',
@@ -420,3 +656,298 @@ const Map<String, List<String>> _spriteMap = {
     '..........',
   ],
 };
+
+/// Composite 16x16 pixel hero that dynamically reflects equipped armor, weapon,
+/// charm aura, and companion pet.
+class DynamicHeroPixelSprite extends StatelessWidget {
+  const DynamicHeroPixelSprite({
+    super.key,
+    required this.equippedBySlot,
+    this.size = 52,
+    this.flashColor,
+  });
+
+  final Map<GearSlot, RpgGear?> equippedBySlot;
+  final double size;
+  final Color? flashColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _DynamicHeroPainter(
+          weaponId: equippedBySlot[GearSlot.weapon]?.templateId,
+          armorId: equippedBySlot[GearSlot.armor]?.templateId,
+          charmId: equippedBySlot[GearSlot.charm]?.templateId,
+          companionId: equippedBySlot[GearSlot.companion]?.templateId,
+          flashColor: flashColor,
+        ),
+      ),
+    );
+  }
+}
+
+class _DynamicHeroPainter extends CustomPainter {
+  const _DynamicHeroPainter({
+    this.weaponId,
+    this.armorId,
+    this.charmId,
+    this.companionId,
+    this.flashColor,
+  });
+
+  final String? weaponId;
+  final String? armorId;
+  final String? charmId;
+  final String? companionId;
+  final Color? flashColor;
+
+  ({Color main, Color accent, Color trim}) _armorColors() => switch (armorId) {
+        'cozy_cardigan' => (
+          main: const Color(0xFFF3B5C8),
+          accent: const Color(0xFFD96B8D),
+          trim: const Color(0xFFFFFFFF),
+        ),
+        'cloud_cloak' => (
+          main: const Color(0xFFA7D3F5),
+          accent: const Color(0xFF4E89B8),
+          trim: const Color(0xFFFFFFFF),
+        ),
+        'ribbon_robe' => (
+          main: const Color(0xFFE57A9E),
+          accent: const Color(0xFFB5486F),
+          trim: const Color(0xFFF6D365),
+        ),
+        'starlight_hoodie' => (
+          main: const Color(0xFF8C6BB1),
+          accent: const Color(0xFF5D4C7A),
+          trim: const Color(0xFFF6D365),
+        ),
+        'matcha_kimono' => (
+          main: const Color(0xFFA8D5BA),
+          accent: const Color(0xFF4F9D69),
+          trim: const Color(0xFFF6D365),
+        ),
+        'petal_mantle' => (
+          main: const Color(0xFFF7C5D8),
+          accent: const Color(0xFFD96B8D),
+          trim: const Color(0xFFA8D5BA),
+        ),
+        'velvet_cape' => (
+          main: const Color(0xFFD9536F),
+          accent: const Color(0xFF8E243B),
+          trim: const Color(0xFFF6D365),
+        ),
+        _ => (
+          main: const Color(0xFFCBB2E8),
+          accent: const Color(0xFF8C6BB1),
+          trim: const Color(0xFFF6D365),
+        ),
+      };
+
+  Color _weaponTipColor() => switch (weaponId) {
+        'matcha_wand' => const Color(0xFF4F9D69),
+        'pastel_parasol' => const Color(0xFFF3B5C8),
+        'starlight_staff' => const Color(0xFFF6D365),
+        'sakura_katana' => const Color(0xFFF3B5C8),
+        'honeycomb_bow' => const Color(0xFFE09F3E),
+        'lavender_lantern' => const Color(0xFFCBB2E8),
+        'crystal_dagger' => const Color(0xFFA7D3F5),
+        _ => const Color(0xFFF6D365),
+      };
+
+  Color _charmAuraColor() => switch (charmId) {
+        'boba_charm' => const Color(0xFFD9B38C),
+        'sakura_pendant' => const Color(0xFFF3B5C8),
+        'moon_crystal' => const Color(0xFFCBB2E8),
+        'lucky_clover' => const Color(0xFF4F9D69),
+        'starlight_bell' => const Color(0xFFF6D365),
+        'aurora_brooch' => const Color(0xFFA7D3F5),
+        'paper_crane' => const Color(0xFFFFFFFF),
+        _ => const Color(0xFFF6D365),
+      };
+
+  ({Color body, Color ear}) _companionColors() => switch (companionId) {
+        'mochi_bunny' => (
+          body: const Color(0xFFFFFFFF),
+          ear: const Color(0xFFF3B5C8),
+        ),
+        'sleepy_kitten' => (
+          body: const Color(0xFFE09F3E),
+          ear: const Color(0xFFF6D365),
+        ),
+        'sprout_spirit' => (
+          body: const Color(0xFFA8D5BA),
+          ear: const Color(0xFF4F9D69),
+        ),
+        'cloud_puppy' => (
+          body: const Color(0xFFFFFFFF),
+          ear: const Color(0xFFA7D3F5),
+        ),
+        'teacup_fox' => (
+          body: const Color(0xFFE09F3E),
+          ear: const Color(0xFFFFFFFF),
+        ),
+        'star_owl' => (
+          body: const Color(0xFF8C6BB1),
+          ear: const Color(0xFFF6D365),
+        ),
+        'strawberry_frog' => (
+          body: const Color(0xFFE5596B),
+          ear: const Color(0xFFA8D5BA),
+        ),
+        _ => (
+          body: const Color(0xFFFFFFFF),
+          ear: const Color(0xFFF3B5C8),
+        ),
+      };
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const grid = 16;
+    final cell = size.width / grid;
+    final paint = Paint()..style = PaintingStyle.fill;
+
+    void px(int x, int y, Color c) {
+      if (x < 0 || y < 0 || x >= grid || y >= grid) return;
+      paint.color = flashColor ?? c;
+      canvas.drawRect(
+        Rect.fromLTWH(
+          (x * cell).floorToDouble(),
+          (y * cell).floorToDouble(),
+          cell.ceilToDouble(),
+          cell.ceilToDouble(),
+        ),
+        paint,
+      );
+    }
+
+    const outline = Color(0xFF3E313D);
+    const skin = Color(0xFFFAF3E0);
+    const hair = Color(0xFFF3B5C8);
+    const hairHi = Color(0xFFFFFFFF);
+    const boots = Color(0xFF9C7A63);
+    final armor = _armorColors();
+
+    // 1. Charm floating aura (top-left sparkle)
+    if (charmId != null) {
+      final aura = _charmAuraColor();
+      px(1, 2, aura);
+      px(2, 1, aura);
+      px(2, 3, aura);
+      px(3, 2, aura);
+      px(2, 2, const Color(0xFFFFFFFF));
+    }
+
+    // 2. Hero head & hair (centered at x: 4..11, y: 1..7)
+    const heroRows = [
+      '....pppp....',
+      '...pwwwwp...',
+      '..kppppppk..',
+      '..kcccccck..',
+      '..kckkkckk..',
+      '..kcccccck..',
+      '...kAAAAk...',
+      '..kAAaaAAk..',
+      '..kAAttAAk..',
+      '...kAAAAk...',
+      '...kk..kk...',
+      '..kmm..mmk..',
+    ];
+
+    for (var r = 0; r < heroRows.length; r++) {
+      final row = heroRows[r];
+      for (var c = 0; c < row.length; c++) {
+        final ch = row[c];
+        if (ch == '.') continue;
+        final color = switch (ch) {
+          'k' => outline,
+          'p' => hair,
+          'w' => hairHi,
+          'c' => skin,
+          'A' => armor.main,
+          'a' => armor.accent,
+          't' => armor.trim,
+          'm' => boots,
+          _ => null,
+        };
+        if (color != null) {
+          px(c + 2, r + 2, color);
+        }
+      }
+    }
+
+    // 3. Equipped Weapon in right hand (x: 12..15, y: 4..11)
+    if (weaponId != null) {
+      final tip = _weaponTipColor();
+      const handle = Color(0xFF9C7A63);
+      if (weaponId == 'sakura_katana' || weaponId == 'crystal_dagger') {
+        px(12, 10, handle);
+        px(13, 9, const Color(0xFFF6D365));
+        px(13, 8, tip);
+        px(14, 7, const Color(0xFFFFFFFF));
+        px(14, 6, tip);
+        if (weaponId == 'sakura_katana') {
+          px(15, 5, tip);
+          px(15, 4, const Color(0xFFFFFFFF));
+        }
+      } else if (weaponId == 'honeycomb_bow') {
+        px(13, 5, tip);
+        px(14, 6, tip);
+        px(14, 7, tip);
+        px(14, 8, tip);
+        px(14, 9, tip);
+        px(13, 10, tip);
+        px(12, 6, const Color(0xFFFFFFFF));
+        px(12, 7, const Color(0xFFFFFFFF));
+        px(12, 8, const Color(0xFFFFFFFF));
+        px(12, 9, const Color(0xFFFFFFFF));
+      } else if (weaponId == 'pastel_parasol') {
+        px(13, 10, handle);
+        px(13, 9, handle);
+        px(13, 8, handle);
+        px(12, 7, tip);
+        px(13, 7, const Color(0xFFFFFFFF));
+        px(14, 7, tip);
+        px(13, 6, tip);
+      } else {
+        // Wand / Staff / Lantern
+        px(12, 11, handle);
+        px(13, 10, handle);
+        px(13, 9, handle);
+        px(14, 8, handle);
+        px(14, 7, tip);
+        px(13, 6, tip);
+        px(14, 6, const Color(0xFFFFFFFF));
+        px(15, 6, tip);
+        px(14, 5, tip);
+      }
+    }
+
+    // 4. Equipped Companion mini pet at bottom-left (x: 0..3, y: 11..14)
+    if (companionId != null) {
+      final pet = _companionColors();
+      px(0, 11, pet.ear);
+      px(2, 11, pet.ear);
+      px(0, 12, pet.body);
+      px(1, 12, pet.body);
+      px(2, 12, pet.body);
+      px(0, 13, outline);
+      px(1, 13, pet.body);
+      px(2, 13, outline);
+      px(0, 14, pet.body);
+      px(1, 14, pet.body);
+      px(2, 14, pet.body);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DynamicHeroPainter oldDelegate) =>
+      oldDelegate.weaponId != weaponId ||
+      oldDelegate.armorId != armorId ||
+      oldDelegate.charmId != charmId ||
+      oldDelegate.companionId != companionId ||
+      oldDelegate.flashColor != flashColor;
+}

@@ -75,7 +75,7 @@ class RaidKeyPopup extends StatelessWidget {
                 ),
               ),
               child: Text(
-                '🗝️ raid key discovered!',
+                'rare raid key discovered!',
                 style: PixelText.style(
                   fontSize: 11.5,
                   color: AppColors.textPrimary,
@@ -122,7 +122,7 @@ class RaidKeyPopup extends StatelessWidget {
               children: [
                 Expanded(
                   child: PixelButton(
-                    label: 'keep key ✨',
+                    label: 'keep key',
                     backgroundColor: AppColors.sageDark,
                     onTap: () => Navigator.of(context).pop(),
                   ),
@@ -130,7 +130,7 @@ class RaidKeyPopup extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: PixelButton(
-                    label: 'go to quest ⚔️',
+                    label: 'go to quest',
                     backgroundColor: AppColors.lavenderDark,
                     onTap: () {
                       Navigator.of(context).pop();

@@ -1,0 +1,436 @@
+import 'dart:io';
+
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:gal/gal.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
+
+import '../../features/compose/song_picker_sheet.dart';
+import '../theme/theme.dart';
+import 'daeri_toast.dart';
+import 'song_attachment_card.dart';
+import 'video_attachment_player.dart';
+import 'voice_note_player.dart';
+
+/// Unified attachment state shared by ComposeScreen and Reply Composer.
+class MediaAttachmentDraft {
+  const MediaAttachmentDraft({
+    this.imagePaths = const [],
+    this.videoPaths = const [],
+    this.voiceNotePath,
+    this.voiceNoteDurationMs,
+    this.song,
+  });
+
+  final List<String> imagePaths;
+  final List<String> videoPaths;
+  final String? voiceNotePath;
+  final int? voiceNoteDurationMs;
+  final SongSelection? song;
+
+  bool get hasAny =>
+      imagePaths.isNotEmpty ||
+      videoPaths.isNotEmpty ||
+      voiceNotePath != null ||
+      song != null;
+
+  MediaAttachmentDraft copyWith({
+    List<String>? imagePaths,
+    List<String>? videoPaths,
+    String? voiceNotePath,
+    int? voiceNoteDurationMs,
+    bool clearVoiceNote = false,
+    SongSelection? song,
+    bool clearSong = false,
+  }) =>
+      MediaAttachmentDraft(
+        imagePaths: imagePaths ?? this.imagePaths,
+        videoPaths: videoPaths ?? this.videoPaths,
+        voiceNotePath:
+            clearVoiceNote ? null : (voiceNotePath ?? this.voiceNotePath),
+        voiceNoteDurationMs: clearVoiceNote
+            ? null
+            : (voiceNoteDurationMs ?? this.voiceNoteDurationMs),
+        song: clearSong ? null : (song ?? this.song),
+      );
+}
+
+/// Reusable media attachment toolbar (Camera Photo/Video, Gallery Photo/Video,
+/// Voice Note, and Song with dynamic range trimmer).
+class MediaAttachmentToolbar extends StatefulWidget {
+  const MediaAttachmentToolbar({
+    super.key,
+    required this.draft,
+    required this.onChanged,
+    this.maxPhotos = 4,
+    this.compact = false,
+  });
+
+  final MediaAttachmentDraft draft;
+  final ValueChanged<MediaAttachmentDraft> onChanged;
+  final int maxPhotos;
+  final bool compact;
+
+  @override
+  State<MediaAttachmentToolbar> createState() => _MediaAttachmentToolbarState();
+}
+
+class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
+  final AudioRecorder _recorder = AudioRecorder();
+  bool _isRecording = false;
+  DateTime? _recordStart;
+
+  @override
+  void dispose() {
+    _recorder.dispose();
+    super.dispose();
+  }
+
+  Future<String> _persistMediaFile(String srcPath, String prefix) async {
+    final dir = await getApplicationDocumentsDirectory();
+    final folder = Directory(p.join(dir.path, 'daeri_media'));
+    if (!folder.existsSync()) folder.createSync(recursive: true);
+    final ext = p.extension(srcPath).isEmpty ? '.bin' : p.extension(srcPath);
+    final dest = p.join(
+      folder.path,
+      '${prefix}_${DateTime.now().millisecondsSinceEpoch}$ext',
+    );
+    await File(srcPath).copy(dest);
+    return dest;
+  }
+
+  Future<void> _pickGalleryPhotos() async {
+    final remaining = widget.maxPhotos - widget.draft.imagePaths.length;
+    if (remaining <= 0) return;
+    final picked = await ImagePicker().pickMultiImage(
+      imageQuality: 85,
+      limit: remaining,
+    );
+    if (picked.isEmpty || !mounted) return;
+    final next = List<String>.from(widget.draft.imagePaths);
+    for (final file in picked) {
+      if (next.length < widget.maxPhotos) {
+        final saved = await _persistMediaFile(file.path, 'img');
+        next.add(saved);
+      }
+    }
+    widget.onChanged(widget.draft.copyWith(imagePaths: next));
+  }
+
+  Future<void> _pickGalleryVideo() async {
+    if (widget.draft.videoPaths.isNotEmpty) {
+      DaeriToast.show(
+        context,
+        message: 'only 1 video per post',
+        type: DaeriToastType.info,
+      );
+      return;
+    }
+    final picked = await ImagePicker().pickVideo(
+      source: ImageSource.gallery,
+      maxDuration: const Duration(minutes: 2),
+    );
+    if (picked == null || !mounted) return;
+    final saved = await _persistMediaFile(picked.path, 'vid');
+    widget.onChanged(widget.draft.copyWith(videoPaths: [saved]));
+  }
+
+  Future<void> _openCameraOptions() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(
+                  CupertinoIcons.camera,
+                  color: AppColors.roseDark,
+                ),
+                title: const Text('take photo'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  if (widget.draft.imagePaths.length >= widget.maxPhotos) return;
+                  final file = await ImagePicker().pickImage(
+                    source: ImageSource.camera,
+                    imageQuality: 85,
+                  );
+                  if (file == null || !mounted) return;
+                  try {
+                    await Gal.putImage(file.path);
+                  } catch (_) {}
+                  final saved = await _persistMediaFile(file.path, 'cam');
+                  final next = [...widget.draft.imagePaths, saved];
+                  widget.onChanged(widget.draft.copyWith(imagePaths: next));
+                },
+              ),
+              ListTile(
+                leading: const Icon(
+                  CupertinoIcons.videocam,
+                  color: AppColors.lavenderDark,
+                ),
+                title: const Text('record video'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  if (widget.draft.videoPaths.isNotEmpty) return;
+                  final file = await ImagePicker().pickVideo(
+                    source: ImageSource.camera,
+                    maxDuration: const Duration(minutes: 2),
+                  );
+                  if (file == null || !mounted) return;
+                  try {
+                    await Gal.putVideo(file.path);
+                  } catch (_) {}
+                  final saved = await _persistMediaFile(file.path, 'vid');
+                  widget.onChanged(widget.draft.copyWith(videoPaths: [saved]));
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _toggleVoiceRecord() async {
+    if (_isRecording) {
+      final path = await _recorder.stop();
+      final elapsed = _recordStart != null
+          ? DateTime.now().difference(_recordStart!).inMilliseconds
+          : 0;
+      setState(() => _isRecording = false);
+      if (path != null && mounted) {
+        widget.onChanged(
+          widget.draft.copyWith(
+            voiceNotePath: path,
+            voiceNoteDurationMs: elapsed,
+          ),
+        );
+      }
+      return;
+    }
+
+    if (!await _recorder.hasPermission()) {
+      if (mounted) {
+        DaeriToast.show(
+          context,
+          message: 'microphone permission needed',
+          type: DaeriToastType.info,
+        );
+      }
+      return;
+    }
+    final dir = await getApplicationDocumentsDirectory();
+    final folder = Directory(p.join(dir.path, 'daeri_media'));
+    if (!folder.existsSync()) folder.createSync(recursive: true);
+    final path = p.join(
+      folder.path,
+      'vn_${DateTime.now().millisecondsSinceEpoch}.m4a',
+    );
+    await _recorder.start(const RecordConfig(), path: path);
+    setState(() {
+      _isRecording = true;
+      _recordStart = DateTime.now();
+    });
+  }
+
+  Future<void> _pickSong() async {
+    final selected = await SongPickerSheet.show(context);
+    if (selected != null && mounted) {
+      widget.onChanged(widget.draft.copyWith(song: selected));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final iconSize = widget.compact ? 19.0 : 21.0;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          onPressed: _openCameraOptions,
+          icon: Icon(
+            CupertinoIcons.camera,
+            size: iconSize,
+            color: AppColors.textSecondary,
+          ),
+          tooltip: 'camera',
+          visualDensity: VisualDensity.compact,
+        ),
+        IconButton(
+          onPressed: widget.draft.imagePaths.length < widget.maxPhotos
+              ? _pickGalleryPhotos
+              : null,
+          icon: Icon(
+            CupertinoIcons.photo,
+            size: iconSize,
+            color: widget.draft.imagePaths.isNotEmpty
+                ? AppColors.roseDark
+                : AppColors.textSecondary,
+          ),
+          tooltip: 'photo',
+          visualDensity: VisualDensity.compact,
+        ),
+        IconButton(
+          onPressed: _pickGalleryVideo,
+          icon: Icon(
+            CupertinoIcons.videocam_fill,
+            size: iconSize,
+            color: widget.draft.videoPaths.isNotEmpty
+                ? AppColors.lavenderDark
+                : AppColors.textSecondary,
+          ),
+          tooltip: 'video',
+          visualDensity: VisualDensity.compact,
+        ),
+        IconButton(
+          onPressed: _toggleVoiceRecord,
+          icon: Icon(
+            _isRecording ? CupertinoIcons.stop_circle_fill : CupertinoIcons.mic,
+            size: iconSize,
+            color: _isRecording
+                ? AppColors.error
+                : (widget.draft.voiceNotePath != null
+                    ? AppColors.sageDark
+                    : AppColors.textSecondary),
+          ),
+          tooltip: _isRecording ? 'stop recording' : 'voice note',
+          visualDensity: VisualDensity.compact,
+        ),
+        IconButton(
+          onPressed: _pickSong,
+          icon: Icon(
+            CupertinoIcons.music_note_2,
+            size: iconSize,
+            color: widget.draft.song != null
+                ? AppColors.lavenderDark
+                : AppColors.textSecondary,
+          ),
+          tooltip: 'song',
+          visualDensity: VisualDensity.compact,
+        ),
+      ],
+    );
+  }
+}
+
+/// Reusable preview stack for photos, videos, voice note, and song attachments.
+class MediaAttachmentPreviewList extends StatelessWidget {
+  const MediaAttachmentPreviewList({
+    super.key,
+    required this.draft,
+    required this.onChanged,
+  });
+
+  final MediaAttachmentDraft draft;
+  final ValueChanged<MediaAttachmentDraft> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!draft.hasAny) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (draft.imagePaths.isNotEmpty) ...[
+          SizedBox(
+            height: 86,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: draft.imagePaths.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (_, i) {
+                final path = draft.imagePaths[i];
+                return Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Image.file(
+                        File(path),
+                        width: 86,
+                        height: 86,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    Positioned(
+                      top: 4,
+                      right: 4,
+                      child: GestureDetector(
+                        onTap: () {
+                          final next = List<String>.from(draft.imagePaths)
+                            ..removeAt(i);
+                          onChanged(draft.copyWith(imagePaths: next));
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withAlpha(160),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            CupertinoIcons.xmark,
+                            color: Colors.white,
+                            size: 12,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (draft.videoPaths.isNotEmpty) ...[
+          VideoAttachmentPlayer(
+            videoPath: draft.videoPaths.first,
+            height: 170,
+            onRemove: () => onChanged(draft.copyWith(videoPaths: const [])),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (draft.voiceNotePath != null) ...[
+          VoiceNotePlayer(
+            filePath: draft.voiceNotePath!,
+            durationMs: draft.voiceNoteDurationMs,
+            onRemove: () => onChanged(draft.copyWith(clearVoiceNote: true)),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (draft.song != null) ...[
+          SongAttachmentCard(
+            title: draft.song!.title,
+            artist: draft.song!.artist,
+            artworkUrl: draft.song!.artworkUrl,
+            previewUrl: draft.song!.previewUrl,
+            startMs: draft.song!.startMs,
+            endMs: draft.song!.endMs,
+            onEditStart: draft.song!.previewUrl != null
+                ? () async {
+                    final edited = await SongPickerSheet.editStartTime(
+                      context,
+                      draft.song!,
+                    );
+                    if (edited != null) {
+                      onChanged(draft.copyWith(song: edited));
+                    }
+                  }
+                : null,
+            onRemove: () => onChanged(draft.copyWith(clearSong: true)),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ],
+    );
+  }
+}

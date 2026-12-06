@@ -9,6 +9,7 @@ import '../models/models.dart';
 
 export 'badge_provider.dart';
 export 'cycle_provider.dart';
+export 'expense_provider.dart';
 export 'plant_provider.dart';
 export 'rpg_provider.dart';
 export 'todo_provider.dart';
@@ -74,6 +75,7 @@ class JournalProvider extends ChangeNotifier {
     String body, {
     String? moodId,
     List<String> imagePaths = const [],
+    List<String> videoPaths = const [],
     List<String> tags = const [],
     String? quotedEntryId,
     String? voiceNotePath,
@@ -83,6 +85,7 @@ class JournalProvider extends ChangeNotifier {
     String? songArtworkUrl,
     String? songPreviewUrl,
     int songStartMs = 0,
+    int? songEndMs,
   }) async {
     final now = DateTime.now();
     final entry = EntryModel(
@@ -90,6 +93,7 @@ class JournalProvider extends ChangeNotifier {
       body: body,
       moodId: moodId,
       imagePaths: imagePaths,
+      videoPaths: videoPaths,
       tags: tags,
       quotedEntryId: quotedEntryId,
       voiceNotePath: voiceNotePath,
@@ -99,6 +103,7 @@ class JournalProvider extends ChangeNotifier {
       songArtworkUrl: songArtworkUrl,
       songPreviewUrl: songPreviewUrl,
       songStartMs: songStartMs,
+      songEndMs: songEndMs,
       createdAt: now,
       updatedAt: now,
     );
@@ -121,12 +126,30 @@ class JournalProvider extends ChangeNotifier {
     String entryId,
     String body, {
     List<String> imagePaths = const [],
+    List<String> videoPaths = const [],
+    String? voiceNotePath,
+    int? voiceNoteDurationMs,
+    String? songTitle,
+    String? songArtist,
+    String? songArtworkUrl,
+    String? songPreviewUrl,
+    int songStartMs = 0,
+    int? songEndMs,
   }) async {
     final reply = EntryReply(
       id: _uuid.v4(),
       entryId: entryId,
       body: body.trim(),
       imagePaths: imagePaths,
+      videoPaths: videoPaths,
+      voiceNotePath: voiceNotePath,
+      voiceNoteDurationMs: voiceNoteDurationMs,
+      songTitle: songTitle,
+      songArtist: songArtist,
+      songArtworkUrl: songArtworkUrl,
+      songPreviewUrl: songPreviewUrl,
+      songStartMs: songStartMs,
+      songEndMs: songEndMs,
       createdAt: DateTime.now(),
     );
     final db = await _db.database;
@@ -377,6 +400,7 @@ class HabitProvider extends ChangeNotifier {
     String icon = '✨',
     required int color,
     String category = 'general',
+    List<String> tags = const [],
   }) async {
     final now = DateTime.now();
     final habit = HabitModel(
@@ -385,11 +409,26 @@ class HabitProvider extends ChangeNotifier {
       icon: icon,
       color: color,
       category: category,
+      tags: tags,
       createdAt: now,
     );
     final db = await _db.database;
     await db.insert('habits', habit.toMap());
     _habits.add(habit);
+    notifyListeners();
+  }
+
+  Future<void> updateHabit(HabitModel updated) async {
+    final idx = _habits.indexWhere((h) => h.id == updated.id);
+    if (idx < 0) return;
+    final db = await _db.database;
+    await db.update(
+      'habits',
+      updated.toMap(),
+      where: 'id = ?',
+      whereArgs: [updated.id],
+    );
+    _habits[idx] = updated;
     notifyListeners();
   }
 
@@ -1127,5 +1166,59 @@ class MediaProvider extends ChangeNotifier {
       _detailsCache[cacheKey] = result;
     }
     return result;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Shared Health Tag Provider (To-Do & Habits)
+// ─────────────────────────────────────────────────────────────────────────────
+class HealthTagProvider extends ChangeNotifier {
+  final _db = DatabaseHelper();
+  List<HealthTag> _tags = [];
+
+  List<HealthTag> get tags => List.unmodifiable(_tags);
+
+  HealthTag? tagById(String id) {
+    for (final t in _tags) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+
+  Future<void> load() async {
+    final db = await _db.database;
+    final rows = await db.query('health_tags', orderBy: 'created_at ASC');
+    _tags = rows.map(HealthTag.fromMap).toList();
+    notifyListeners();
+  }
+
+  Future<HealthTag?> addTag(String name, {int color = 0xFFCBB2E8}) async {
+    final normalized = name.trim().toLowerCase();
+    if (normalized.isEmpty) return null;
+    final existing = _tags.where((t) => t.name == normalized).firstOrNull;
+    if (existing != null) return existing;
+
+    final tag = HealthTag(
+      id: _uuid.v4(),
+      name: normalized,
+      color: color,
+      createdAt: DateTime.now(),
+    );
+    final db = await _db.database;
+    await db.insert(
+      'health_tags',
+      tag.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+    _tags.add(tag);
+    notifyListeners();
+    return tag;
+  }
+
+  Future<void> deleteTag(String id) async {
+    final db = await _db.database;
+    await db.delete('health_tags', where: 'id = ?', whereArgs: [id]);
+    _tags.removeWhere((t) => t.id == id);
+    notifyListeners();
   }
 }

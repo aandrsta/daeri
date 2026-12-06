@@ -209,7 +209,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ? 'your timeline is quiet'
                                   : 'nothing here yet'),
                         subtitle: _searchQuery.isNotEmpty
-                            ? 'try another keyword, #tag, or mood ✨'
+                            ? 'try another keyword, #tag, or mood'
                             : (_filter == _FeedFilter.all
                                   ? 'tap the + button below to write your first daet.'
                                   : 'tap Save on any daet to collect it here.'),

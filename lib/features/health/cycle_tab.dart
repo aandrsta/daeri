@@ -72,7 +72,7 @@ class _CycleTabState extends State<CycleTab> {
                     ),
                   ),
                   Text(
-                    'log cycle 🌸',
+                    'log cycle',
                     style: AppTextStyles.titleMedium.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -188,7 +188,7 @@ class _CycleTabState extends State<CycleTab> {
                       );
                       if (ctx.mounted) Navigator.pop(ctx);
                       if (mounted) {
-                        DaeriToast.show(context, message: 'cycle logged 🌸');
+                        DaeriToast.show(context, message: 'cycle logged');
                       }
                     },
                     style: ElevatedButton.styleFrom(
@@ -217,9 +217,9 @@ class _CycleTabState extends State<CycleTab> {
   String _phaseTitle(CyclePhase phase) => switch (phase) {
     CyclePhase.menstruation => 'menstruation phase 🩸',
     CyclePhase.follicular => 'follicular phase 🌱',
-    CyclePhase.ovulation => 'ovulation window ✨',
+    CyclePhase.ovulation => 'ovulation window',
     CyclePhase.luteal => 'luteal / pms phase 🌙',
-    CyclePhase.unknown => 'no cycle logged yet 🌸',
+    CyclePhase.unknown => 'no cycle logged yet',
   };
 
   @override

@@ -40,6 +40,8 @@ class _DaeriAppState extends State<DaeriApp> {
   final _plant = PlantProvider();
   final _badges = BadgeProvider();
   final _rpg = RpgProvider();
+  final _expenses = ExpenseProvider();
+  final _healthTags = HealthTagProvider();
 
   @override
   void initState() {
@@ -59,6 +61,8 @@ class _DaeriAppState extends State<DaeriApp> {
       _plant.load(),
       _badges.load(),
       _rpg.load(),
+      _expenses.load(),
+      _healthTags.load(),
     ]);
     _rpg.updatePassiveBonuses(
       unlockedSpeciesCount: _plant.unlockedSpeciesCount,
@@ -80,9 +84,11 @@ class _DaeriAppState extends State<DaeriApp> {
         ChangeNotifierProvider.value(value: _plant),
         ChangeNotifierProvider.value(value: _badges),
         ChangeNotifierProvider.value(value: _rpg),
+        ChangeNotifierProvider.value(value: _expenses),
+        ChangeNotifierProvider.value(value: _healthTags),
       ],
       child: MaterialApp.router(
-        title: 'Daeri 🌸',
+        title: 'daeri',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         themeMode: ThemeMode.light,

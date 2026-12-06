@@ -58,12 +58,21 @@ class _QuestScreenState extends State<QuestScreen> {
     if (boss.isWeeklyRaid && rpg.raidKeys <= 0) {
       DaeriToast.show(
         context,
-        message: 'need 1 raid key! finish a to-do or habit first 🗝️',
+        message: 'need 1 raid key — craft from 5 dungeon keys or buy in shop',
+        type: DaeriToastType.info,
+      );
+      return;
+    }
+    if (!boss.isWeeklyRaid && rpg.dungeonKeys <= 0) {
+      DaeriToast.show(
+        context,
+        message: 'need 1 dungeon key — finish a to-do or habit first',
         type: DaeriToastType.info,
       );
       return;
     }
 
+    final equippedSnapshot = Map<GearSlot, RpgGear?>.from(rpg.equippedBySlot);
     final result = await rpg.fightBoss(boss);
     if (result == null || !context.mounted) return;
 
@@ -78,7 +87,10 @@ class _QuestScreenState extends State<QuestScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => BossBattleSheet(result: result),
+      builder: (_) => BossBattleSheet(
+        result: result,
+        equippedBySlot: equippedSnapshot,
+      ),
     );
 
     if (context.mounted) {
@@ -94,12 +106,13 @@ class _QuestScreenState extends State<QuestScreen> {
       if (!context.mounted) return;
       DaeriToast.show(
         context,
-        message: 'auto-equipped best gear ($changed slot${changed == 1 ? '' : 's'}) ✓',
+        message:
+            'auto-equipped best gear ($changed slot${changed == 1 ? '' : 's'})',
       );
     } else {
       DaeriToast.show(
         context,
-        message: 'best gear is already equipped ✓',
+        message: 'best gear is already equipped',
         type: DaeriToastType.info,
       );
     }
@@ -123,7 +136,7 @@ class _QuestScreenState extends State<QuestScreen> {
       context,
       title: 'salvage ${preview.count} extra gear?',
       message:
-          'dismantle all unequipped common & uncommon gear for +${preview.totalShards} ✨?',
+          'dismantle all unequipped common & uncommon gear for +${preview.totalShards} shards?',
       confirmLabel: 'salvage all',
       isDestructive: false,
     );
@@ -134,7 +147,7 @@ class _QuestScreenState extends State<QuestScreen> {
     if (res.count > 0) {
       DaeriToast.show(
         context,
-        message: 'salvaged ${res.count} gear for +${res.totalShards} ✨',
+        message: 'salvaged ${res.count} gear for +${res.totalShards} shards',
       );
     }
   }
@@ -151,7 +164,7 @@ class _QuestScreenState extends State<QuestScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'daeri quest ⚔️',
+          'daeri quest',
           style: PixelText.style(fontSize: 16, fontWeight: FontWeight.w800),
         ),
         actions: [
@@ -159,10 +172,10 @@ class _QuestScreenState extends State<QuestScreen> {
             padding: const EdgeInsets.only(right: 12),
             child: Center(
               child: PixelButton(
-                label: 'shop 🛒',
+                label: 'shop',
                 backgroundColor: AppColors.lavenderDark,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
+                  horizontal: 12,
                   vertical: 6,
                 ),
                 fontSize: 11,
@@ -175,7 +188,7 @@ class _QuestScreenState extends State<QuestScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 44),
         children: [
-          // ── Pixel Hero Banner Card ───────────────────────────────────────
+          // ── Dynamic Pixel Hero Banner Card ───────────────────────────────
           PixelBox(
             color: AppColors.lavender.withAlpha(85),
             borderColor: const Color(0xFF5D4C5C),
@@ -190,8 +203,11 @@ class _QuestScreenState extends State<QuestScreen> {
                       color: AppColors.cardBg,
                       borderColor: AppColors.lavenderDark,
                       shadowOffset: 2,
-                      padding: const EdgeInsets.all(8),
-                      child: const PixelSprite(spriteId: 'hero', size: 46),
+                      padding: const EdgeInsets.all(6),
+                      child: DynamicHeroPixelSprite(
+                        equippedBySlot: equipped,
+                        size: 52,
+                      ),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -199,7 +215,7 @@ class _QuestScreenState extends State<QuestScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'lv. ${rpg.level} · ⚡ ${rpg.totalPower} power',
+                            'lv. ${rpg.level} · ${rpg.totalPower} power',
                             style: PixelText.style(
                               fontSize: 14,
                               fontWeight: FontWeight.w800,
@@ -207,9 +223,9 @@ class _QuestScreenState extends State<QuestScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '✨ ${rpg.starShards} star shards · 🗝️ ${rpg.raidKeys}/${RpgProvider.maxRaidKeys} keys',
+                            '${rpg.starShards} shards · ${rpg.dungeonKeys}/${RpgProvider.maxDungeonKeys} d-keys · ${rpg.raidKeys}/${RpgProvider.maxRaidKeys} r-keys',
                             style: PixelText.style(
-                              fontSize: 10.5,
+                              fontSize: 10,
                               color: AppColors.textPrimary,
                             ),
                           ),
@@ -319,9 +335,33 @@ class _QuestScreenState extends State<QuestScreen> {
           const SizedBox(height: 20),
 
           // ── Weekly Raid Boss ─────────────────────────────────────────────
-          Text(
-            'weekly raid boss',
-            style: PixelText.style(fontSize: 13.5),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'weekly raid boss',
+                style: PixelText.style(fontSize: 13.5),
+              ),
+              if (rpg.canCraftRaidKey)
+                GestureDetector(
+                  onTap: () async {
+                    final ok = await rpg.craftRaidKeyFromDungeonKeys();
+                    if (ok && context.mounted) {
+                      DaeriToast.show(
+                        context,
+                        message: 'crafted +1 raid key from 5 dungeon keys',
+                      );
+                    }
+                  },
+                  child: Text(
+                    'craft raid key (5 d-keys)',
+                    style: PixelText.style(
+                      fontSize: 10,
+                      color: AppColors.lavenderDark,
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 8),
           _BossCard(
@@ -330,16 +370,25 @@ class _QuestScreenState extends State<QuestScreen> {
             currentHp: rpg.weeklyBossHp,
             clearedCount: rpg.weeklyBossDefeats,
             isLocked: false,
-            buttonLabel: 'raid (1 🗝️)',
+            buttonLabel: 'raid (1 r-key)',
             onFight: () => _startBossBattle(context, rpg, kWeeklyRaidBoss),
           ),
 
           const SizedBox(height: 18),
 
           // ── Dungeon Stages ───────────────────────────────────────────────
-          Text(
-            'dungeon stages',
-            style: PixelText.style(fontSize: 13.5),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'dungeon stages',
+                style: PixelText.style(fontSize: 13.5),
+              ),
+              Text(
+                '1 d-key per stage',
+                style: AppTextStyles.caption,
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           ...kDungeonBosses.map((boss) {
@@ -355,7 +404,7 @@ class _QuestScreenState extends State<QuestScreen> {
                 isLocked: isLocked,
                 buttonLabel: isLocked
                     ? 'locked'
-                    : (isCleared ? 'rematch' : 'fight!'),
+                    : (isCleared ? 'rematch' : 'fight'),
                 onFight: isLocked
                     ? null
                     : () => _startBossBattle(context, rpg, boss),
@@ -398,7 +447,7 @@ class _QuestScreenState extends State<QuestScreen> {
               Expanded(
                 child: PixelButton(
                   label: extrasPreview.count > 0
-                      ? 'salvage extras (+${extrasPreview.totalShards}✨)'
+                      ? 'salvage extras (+${extrasPreview.totalShards})'
                       : 'salvage extras',
                   backgroundColor: AppColors.study,
                   foregroundColor: AppColors.textPrimary,
@@ -427,7 +476,7 @@ class _QuestScreenState extends State<QuestScreen> {
                   (slot) => Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: _SlotChip(
-                      label: '${slot.emoji} ${slot.label}',
+                      label: slot.label,
                       selected: _slotFilter == slot,
                       onTap: () => setState(() => _slotFilter = slot),
                     ),
@@ -446,7 +495,7 @@ class _QuestScreenState extends State<QuestScreen> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(
-                    'no gear yet — complete to-dos, habits, or bosses to loot!',
+                    'no gear yet — complete to-dos, habits, or bosses to loot',
                     style: AppTextStyles.caption,
                     textAlign: TextAlign.center,
                   ),
@@ -492,12 +541,12 @@ class _QuestScreenState extends State<QuestScreen> {
                                 const SizedBox(width: 6),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 5,
+                                    horizontal: 6,
                                     vertical: 1,
                                   ),
                                   decoration: BoxDecoration(
                                     color: rColor.withAlpha(40),
-                                    borderRadius: BorderRadius.circular(2),
+                                    borderRadius: BorderRadius.circular(6),
                                     border: Border.all(
                                       color: rColor,
                                       width: 1,
@@ -525,7 +574,7 @@ class _QuestScreenState extends State<QuestScreen> {
                       ),
                       const SizedBox(width: 8),
                       PixelButton(
-                        label: item.isEquipped ? 'equipped ✓' : 'equip',
+                        label: item.isEquipped ? 'equipped' : 'equip',
                         backgroundColor: item.isEquipped
                             ? AppColors.sageDark
                             : AppColors.dustyRose.withAlpha(110),
@@ -663,13 +712,13 @@ class _BossCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '+${boss.rewardExp} exp · +${boss.rewardShards} ✨'
-                      '${clearedCount > 0 ? (boss.isWeeklyRaid ? ' · $clearedCount defeats' : ' · cleared ✓') : ''}',
+                      '+${boss.rewardExp} exp · +${boss.rewardShards} shards'
+                      '${clearedCount > 0 ? (boss.isWeeklyRaid ? ' · $clearedCount defeats' : ' · cleared') : ''}',
                       style: AppTextStyles.caption.copyWith(fontSize: 11),
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'power $heroPower vs rec ${boss.recommendedPower} · ${isReady ? 'ready ✓' : 'risky !'}',
+                      'power $heroPower vs rec ${boss.recommendedPower} · ${isReady ? 'ready' : 'risky'}',
                       style: PixelText.style(
                         fontSize: 9.5,
                         color: isReady
@@ -732,10 +781,10 @@ class _SlotChip extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           color: selected ? AppColors.lavenderDark : AppColors.cardBg,
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: selected ? const Color(0xFF4A3649) : AppColors.divider,
             width: 1.5,

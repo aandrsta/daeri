@@ -15,6 +15,7 @@ class RpgRewardResult {
     required this.claimed,
     this.expGained = 0,
     this.shardsGained = 0,
+    this.dungeonKeysGained = 0,
     this.raidKeysGained = 0,
     this.leveledUp = false,
     this.droppedGear,
@@ -23,6 +24,7 @@ class RpgRewardResult {
   final bool claimed;
   final int expGained;
   final int shardsGained;
+  final int dungeonKeysGained;
   final int raidKeysGained;
   final bool leveledUp;
   final RpgGear? droppedGear;
@@ -87,6 +89,7 @@ class ShopPurchaseResult {
     this.droppedGear,
     this.expGained = 0,
     this.leveledUp = false,
+    this.dungeonKeysGained = 0,
     this.raidKeysGained = 0,
     this.fertilizerTicketsGained = 0,
   });
@@ -96,6 +99,7 @@ class ShopPurchaseResult {
   final RpgGear? droppedGear;
   final int expGained;
   final bool leveledUp;
+  final int dungeonKeysGained;
   final int raidKeysGained;
   final int fertilizerTicketsGained;
 }
@@ -126,14 +130,19 @@ class RpgProvider extends ChangeNotifier {
         _hasClaimOverride = hasClaim,
         _insertClaimOverride = insertClaim;
 
+  static const int maxDungeonKeys = 20;
   static const int maxRaidKeys = 10;
+  static const int dungeonKeysPerRaidKey = 5;
   static const int taskRewardExp = 15;
   static const int taskRewardShards = 10;
   static const double taskGearDropChance = 0.20;
+  static const double taskDungeonKeyDropChance = 0.70;
+  static const double taskRaidKeyDropChance = 0.15;
 
   static const _kExp = 'rpg_exp';
   static const _kLevel = 'rpg_level';
   static const _kStarShards = 'rpg_star_shards';
+  static const _kDungeonKeys = 'rpg_dungeon_keys';
   static const _kRaidKeys = 'rpg_raid_keys';
   static const _kHighestStage = 'rpg_highest_stage';
   static const _kWeeklyBossId = 'rpg_weekly_boss_id';
@@ -153,6 +162,7 @@ class RpgProvider extends ChangeNotifier {
   int _exp = 0;
   int _level = 1;
   int _starShards = 0;
+  int _dungeonKeys = 3;
   int _raidKeys = 1;
   int _highestStage = 0;
   String _weeklyBossId = kWeeklyRaidBoss.id;
@@ -169,7 +179,10 @@ class RpgProvider extends ChangeNotifier {
   int get expToNextLevel => 100 * _level;
   double get expProgress => (_exp / expToNextLevel).clamp(0.0, 1.0);
   int get starShards => _starShards;
+  int get dungeonKeys => _dungeonKeys;
   int get raidKeys => _raidKeys;
+  bool get canCraftRaidKey =>
+      _dungeonKeys >= dungeonKeysPerRaidKey && _raidKeys < maxRaidKeys;
   int get highestStage => _highestStage;
   String get weeklyBossId => _weeklyBossId;
   int get weeklyBossHp => _weeklyBossHp;
@@ -271,6 +284,7 @@ class RpgProvider extends ChangeNotifier {
     _exp = prefs.getInt(_kExp) ?? 0;
     _level = prefs.getInt(_kLevel) ?? 1;
     _starShards = prefs.getInt(_kStarShards) ?? 0;
+    _dungeonKeys = prefs.getInt(_kDungeonKeys) ?? 3;
     _raidKeys = prefs.getInt(_kRaidKeys) ?? 1;
     _highestStage = prefs.getInt(_kHighestStage) ?? 0;
     _weeklyBossId = prefs.getString(_kWeeklyBossId) ?? kWeeklyRaidBoss.id;
@@ -298,6 +312,7 @@ class RpgProvider extends ChangeNotifier {
     await prefs.setInt(_kExp, _exp);
     await prefs.setInt(_kLevel, _level);
     await prefs.setInt(_kStarShards, _starShards);
+    await prefs.setInt(_kDungeonKeys, _dungeonKeys);
     await prefs.setInt(_kRaidKeys, _raidKeys);
     await prefs.setInt(_kHighestStage, _highestStage);
     await prefs.setString(_kWeeklyBossId, _weeklyBossId);
@@ -389,9 +404,20 @@ class RpgProvider extends ChangeNotifier {
 
     final leveledUp = _grantExp(taskRewardExp);
     _starShards += taskRewardShards;
-    final prevKeys = _raidKeys;
-    _raidKeys = (_raidKeys + 1).clamp(0, maxRaidKeys);
-    final keysGained = _raidKeys - prevKeys;
+
+    var dungeonKeysGained = 0;
+    if (_random.nextDouble() < taskDungeonKeyDropChance &&
+        _dungeonKeys < maxDungeonKeys) {
+      _dungeonKeys += 1;
+      dungeonKeysGained = 1;
+    }
+
+    var raidKeysGained = 0;
+    if (_random.nextDouble() < taskRaidKeyDropChance &&
+        _raidKeys < maxRaidKeys) {
+      _raidKeys += 1;
+      raidKeysGained = 1;
+    }
 
     RpgGear? dropped;
     if (_random.nextDouble() < taskGearDropChance) {
@@ -406,7 +432,8 @@ class RpgProvider extends ChangeNotifier {
       claimed: true,
       expGained: taskRewardExp,
       shardsGained: taskRewardShards,
-      raidKeysGained: keysGained,
+      dungeonKeysGained: dungeonKeysGained,
+      raidKeysGained: raidKeysGained,
       leveledUp: leveledUp,
       droppedGear: dropped,
     );
@@ -591,8 +618,11 @@ class RpgProvider extends ChangeNotifier {
     return GearRarity.legendary;
   }
 
-  RpgGear _generateGearWithRarity(GearRarity rarity) {
-    final template = kGearTemplates[_random.nextInt(kGearTemplates.length)];
+  RpgGear _generateGearWithRarity(GearRarity rarity, {GearSlot? slot}) {
+    final pool = slot == null
+        ? kGearTemplates
+        : kGearTemplates.where((t) => t.slot == slot).toList();
+    final template = pool[_random.nextInt(pool.length)];
     final mult = rarity.statMultiplier;
     return RpgGear(
       id: _uuid.v4(),
@@ -609,18 +639,33 @@ class RpgProvider extends ChangeNotifier {
     );
   }
 
+  Future<bool> craftRaidKeyFromDungeonKeys() async {
+    if (!canCraftRaidKey) return false;
+    _dungeonKeys -= dungeonKeysPerRaidKey;
+    _raidKeys += 1;
+    await _savePrefs();
+    notifyListeners();
+    return true;
+  }
+
   Future<ShopPurchaseResult> buyShopItem(ShopItemType type) async {
     final def = kShopItems.firstWhere((item) => item.type == type);
     if (_starShards < def.costShards) {
       return ShopPurchaseResult(
         success: false,
-        message: 'need ${def.costShards} star shards ✨',
+        message: 'need ${def.costShards} star shards',
+      );
+    }
+    if (type == ShopItemType.dungeonKey && _dungeonKeys >= maxDungeonKeys) {
+      return const ShopPurchaseResult(
+        success: false,
+        message: 'dungeon keys are already full ($maxDungeonKeys/$maxDungeonKeys)',
       );
     }
     if (type == ShopItemType.raidKey && _raidKeys >= maxRaidKeys) {
       return const ShopPurchaseResult(
         success: false,
-        message: 'raid keys are already full ($maxRaidKeys/$maxRaidKeys) 🗝️',
+        message: 'raid keys are already full ($maxRaidKeys/$maxRaidKeys)',
       );
     }
 
@@ -638,13 +683,48 @@ class RpgProvider extends ChangeNotifier {
           message: 'opened [${gear.rarity.label}] ${gear.name}!',
           droppedGear: gear,
         );
+      case ShopItemType.weaponCrate:
+        final gear = _generateGearWithRarity(
+          _rollShopRarity(ShopItemType.mysteryGearBox),
+          slot: GearSlot.weapon,
+        );
+        await _insertGearItem(gear);
+        await _savePrefs();
+        notifyListeners();
+        return ShopPurchaseResult(
+          success: true,
+          message: 'opened [${gear.rarity.label}] ${gear.name}!',
+          droppedGear: gear,
+        );
+      case ShopItemType.armorCrate:
+        final gear = _generateGearWithRarity(
+          _rollShopRarity(ShopItemType.mysteryGearBox),
+          slot: GearSlot.armor,
+        );
+        await _insertGearItem(gear);
+        await _savePrefs();
+        notifyListeners();
+        return ShopPurchaseResult(
+          success: true,
+          message: 'opened [${gear.rarity.label}] ${gear.name}!',
+          droppedGear: gear,
+        );
+      case ShopItemType.dungeonKey:
+        _dungeonKeys = (_dungeonKeys + 1).clamp(0, maxDungeonKeys);
+        await _savePrefs();
+        notifyListeners();
+        return const ShopPurchaseResult(
+          success: true,
+          message: 'acquired +1 dungeon key',
+          dungeonKeysGained: 1,
+        );
       case ShopItemType.raidKey:
         _raidKeys = (_raidKeys + 1).clamp(0, maxRaidKeys);
         await _savePrefs();
         notifyListeners();
         return const ShopPurchaseResult(
           success: true,
-          message: 'acquired +1 raid key 🗝️',
+          message: 'acquired +1 raid key',
           raidKeysGained: 1,
         );
       case ShopItemType.fertilizerTicket:
@@ -652,7 +732,7 @@ class RpgProvider extends ChangeNotifier {
         notifyListeners();
         return const ShopPurchaseResult(
           success: true,
-          message: 'acquired +1 garden fertilizer ticket 🎟️',
+          message: 'acquired +1 garden fertilizer ticket',
           fertilizerTicketsGained: 1,
         );
       case ShopItemType.expPotion:
@@ -663,8 +743,8 @@ class RpgProvider extends ChangeNotifier {
         return ShopPurchaseResult(
           success: true,
           message: leveledUp
-              ? '+$expAmount exp · level up! ✨'
-              : '+$expAmount exp gained ⚡',
+              ? '+$expAmount exp · level up!'
+              : '+$expAmount exp gained',
           expGained: expAmount,
           leveledUp: leveledUp,
         );
@@ -672,9 +752,12 @@ class RpgProvider extends ChangeNotifier {
   }
 
   Future<BossBattleResult?> fightBoss(BossDefinition boss) async {
-    if (boss.isWeeklyRaid && _raidKeys <= 0) return null;
     if (boss.isWeeklyRaid) {
+      if (_raidKeys <= 0) return null;
       _raidKeys -= 1;
+    } else {
+      if (_dungeonKeys <= 0) return null;
+      _dungeonKeys -= 1;
     }
 
     final heroMaxHp = totalHp;

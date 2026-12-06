@@ -544,7 +544,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
                 }),
                 saving: _saving,
                 canSubmit: true,
-                submitLabel: _isEditingExisting ? 'save' : 'post review 🌸',
+                submitLabel: _isEditingExisting ? 'save' : 'post review',
                 onSubmit: _save,
                 onCancelEdit: _isEditingExisting
                     ? () => setState(() => _isComposerOpen = false)

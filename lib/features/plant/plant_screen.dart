@@ -50,7 +50,7 @@ class PlantScreen extends StatelessWidget {
     DaeriToast.show(
       context,
       message: result.earnedFertilizer
-          ? 'plant watered! +1 fertilizer ticket earned 🎟️'
+          ? 'plant watered! +1 fertilizer ticket earned'
           : 'plant watered! streak ${plant.streak}d 💧',
     );
   }
@@ -260,7 +260,7 @@ class PlantScreen extends StatelessWidget {
                   plant.isWilted
                       ? 'water today to help your plant perk back up 💧'
                       : plant.canHarvest
-                      ? 'ready to harvest and add to your herbarium 🌸'
+                      ? 'ready to harvest and add to your herbarium'
                       : 'watered ${plant.waterPoints} time${plant.waterPoints == 1 ? '' : 's'} for this bloom',
                   style: AppTextStyles.bodyMedium.copyWith(
                     color: AppColors.textSecondary,
@@ -284,7 +284,7 @@ class PlantScreen extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   plant.canHarvest
-                      ? 'ready to harvest (${plant.waterPoints}/${PlantProvider.harvestThreshold} waters) 🌸'
+                      ? 'ready to harvest (${plant.waterPoints}/${PlantProvider.harvestThreshold} waters)'
                       : '${plant.waterPoints} / ${plant.nextMilestonePoints} waters to next stage · ${PlantProvider.harvestThreshold - plant.waterPoints} to harvest',
                   style: AppTextStyles.caption,
                   textAlign: TextAlign.center,
@@ -298,7 +298,7 @@ class PlantScreen extends StatelessWidget {
                     child: ElevatedButton.icon(
                       onPressed: () => _handleHarvest(context, plant),
                       icon: const Icon(CupertinoIcons.sparkles, size: 18),
-                      label: const Text('harvest flower 🌸'),
+                      label: const Text('harvest flower'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.roseDark,
                         foregroundColor: Colors.white,
@@ -385,7 +385,7 @@ class PlantScreen extends StatelessWidget {
                         ),
                       _MiniActionPill(
                         icon: CupertinoIcons.arrow_2_circlepath,
-                        label: 'reroll seed (1 🎟️)',
+                        label: 'reroll seed (1 ticket)',
                         bgColor: Colors.white.withAlpha(190),
                         fgColor: AppColors.textPrimary,
                         onTap: () => _handleReroll(context, plant),
@@ -444,7 +444,7 @@ class PlantScreen extends StatelessWidget {
                 ),
                 Container(width: 1, height: 22, color: AppColors.divider),
                 _CompactStat(
-                  label: 'next 🎟️ in',
+                  label: 'next ticket in',
                   value: '${plant.watersUntilNextFertilizer}💧',
                 ),
               ],
@@ -752,8 +752,8 @@ class _GachaRevealDialogState extends State<_GachaRevealDialog> {
                 ),
                 child: Text(
                   widget.initialFirstHarvest
-                      ? 'harvested ${widget.initialHarvested!.name} · unlocked! 🌸'
-                      : 'harvested ${widget.initialHarvested!.name}! 🌸',
+                      ? 'harvested ${widget.initialHarvested!.name} · unlocked!'
+                      : 'harvested ${widget.initialHarvested!.name}!',
                   style: AppTextStyles.labelSmall.copyWith(
                     color: AppColors.roseDark,
                     fontWeight: FontWeight.w800,
@@ -773,7 +773,7 @@ class _GachaRevealDialogState extends State<_GachaRevealDialog> {
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Text(
-                  'seed rerolled! ✨',
+                  'seed rerolled!',
                   style: AppTextStyles.labelSmall.copyWith(
                     color: AppColors.lavenderDark,
                     fontWeight: FontWeight.w800,
@@ -849,7 +849,7 @@ class _GachaRevealDialogState extends State<_GachaRevealDialog> {
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Text(
-                            'new discovery! ✨',
+                            'new discovery!',
                             style: AppTextStyles.labelSmall.copyWith(
                               color: const Color(0xFF8C6214),
                               fontWeight: FontWeight.w800,
@@ -890,7 +890,7 @@ class _GachaRevealDialogState extends State<_GachaRevealDialog> {
                   onPressed: () => _rerollInModal(plant),
                   icon: const Icon(CupertinoIcons.arrow_2_circlepath, size: 15),
                   label: Text(
-                    'reroll seed (1 🎟️ · ${plant.fertilizerTickets} left)',
+                    'reroll seed (1 ticket · ${plant.fertilizerTickets} left)',
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.textPrimary,

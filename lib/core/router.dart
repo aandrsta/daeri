@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/badges/badges_screen.dart';
+import '../features/expenses/expense_screen.dart';
 import '../features/media/add_media_review_screen.dart';
 import '../features/media/media_screen.dart';
 import '../features/media/media_detail_screen.dart';
@@ -13,6 +14,7 @@ import '../features/home/daet_detail_screen.dart';
 import '../features/plant/plant_screen.dart';
 import '../features/profile/edit_profile_screen.dart';
 import '../features/profile/profile_screen.dart';
+import '../features/profile/uploaded_media_screen.dart';
 import '../features/quest/quest_screen.dart';
 import '../features/settings/settings_screen.dart';
 
@@ -94,6 +96,16 @@ final GoRouter appRouter = GoRouter(
       path: '/profile/edit',
       pageBuilder: (_, state) =>
           _slideFadePage(state, const EditProfileScreen()),
+    ),
+    GoRoute(
+      path: '/profile/media',
+      pageBuilder: (_, state) =>
+          _slideFadePage(state, const UploadedMediaScreen()),
+    ),
+    GoRoute(
+      path: '/expenses',
+      pageBuilder: (_, state) =>
+          _slideFadePage(state, const ExpenseScreen()),
     ),
     GoRoute(
       path: '/plant',

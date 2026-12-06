@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 export 'badge_models.dart';
+export 'expense_models.dart';
 export 'plant_models.dart';
 export 'rpg_models.dart';
 
@@ -21,6 +22,15 @@ class EntryReply {
   final String entryId;
   final String body;
   final List<String> imagePaths;
+  final List<String> videoPaths;
+  final String? voiceNotePath;
+  final int? voiceNoteDurationMs;
+  final String? songTitle;
+  final String? songArtist;
+  final String? songArtworkUrl;
+  final String? songPreviewUrl;
+  final int songStartMs;
+  final int? songEndMs;
   final DateTime createdAt;
 
   const EntryReply({
@@ -28,6 +38,15 @@ class EntryReply {
     required this.entryId,
     required this.body,
     this.imagePaths = const [],
+    this.videoPaths = const [],
+    this.voiceNotePath,
+    this.voiceNoteDurationMs,
+    this.songTitle,
+    this.songArtist,
+    this.songArtworkUrl,
+    this.songPreviewUrl,
+    this.songStartMs = 0,
+    this.songEndMs,
     required this.createdAt,
   });
 
@@ -36,6 +55,15 @@ class EntryReply {
     entryId: map['entry_id'] as String,
     body: map['body'] as String,
     imagePaths: _parseImagePaths(map['image_path'] as String?),
+    videoPaths: _parseImagePaths(map['video_paths'] as String?),
+    voiceNotePath: map['voice_note_path'] as String?,
+    voiceNoteDurationMs: map['voice_note_duration_ms'] as int?,
+    songTitle: map['song_title'] as String?,
+    songArtist: map['song_artist'] as String?,
+    songArtworkUrl: map['song_artwork_url'] as String?,
+    songPreviewUrl: map['song_preview_url'] as String?,
+    songStartMs: (map['song_start_ms'] as int?) ?? 0,
+    songEndMs: map['song_end_ms'] as int?,
     createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
   );
 
@@ -44,6 +72,15 @@ class EntryReply {
     'entry_id': entryId,
     'body': body,
     'image_path': imagePaths.isEmpty ? null : jsonEncode(imagePaths),
+    'video_paths': videoPaths.isEmpty ? null : jsonEncode(videoPaths),
+    'voice_note_path': voiceNotePath,
+    'voice_note_duration_ms': voiceNoteDurationMs,
+    'song_title': songTitle,
+    'song_artist': songArtist,
+    'song_artwork_url': songArtworkUrl,
+    'song_preview_url': songPreviewUrl,
+    'song_start_ms': songStartMs,
+    'song_end_ms': songEndMs,
     'created_at': createdAt.millisecondsSinceEpoch,
   };
 }
@@ -53,6 +90,7 @@ class EntryModel {
   final String body;
   final String? moodId;
   final List<String> imagePaths;
+  final List<String> videoPaths;
   final List<String> tags;
   final String? quotedEntryId;
   final bool isLiked;
@@ -67,6 +105,7 @@ class EntryModel {
   final String? songArtworkUrl;
   final String? songPreviewUrl;
   final int songStartMs;
+  final int? songEndMs;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -75,6 +114,7 @@ class EntryModel {
     required this.body,
     this.moodId,
     this.imagePaths = const [],
+    this.videoPaths = const [],
     this.tags = const [],
     this.quotedEntryId,
     this.isLiked = false,
@@ -89,6 +129,7 @@ class EntryModel {
     this.songArtworkUrl,
     this.songPreviewUrl,
     this.songStartMs = 0,
+    this.songEndMs,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -98,6 +139,7 @@ class EntryModel {
     body: map['body'] as String,
     moodId: map['mood_id'] as String?,
     imagePaths: _parseImagePaths(map['image_path'] as String?),
+    videoPaths: _parseImagePaths(map['video_paths'] as String?),
     tags: map['tags'] != null
         ? List<String>.from(jsonDecode(map['tags'] as String))
         : [],
@@ -116,6 +158,7 @@ class EntryModel {
     songArtworkUrl: map['song_artwork_url'] as String?,
     songPreviewUrl: map['song_preview_url'] as String?,
     songStartMs: (map['song_start_ms'] as int?) ?? 0,
+    songEndMs: map['song_end_ms'] as int?,
     createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
     updatedAt: DateTime.fromMillisecondsSinceEpoch(map['updated_at'] as int),
   );
@@ -125,6 +168,7 @@ class EntryModel {
     'body': body,
     'mood_id': moodId,
     'image_path': imagePaths.isEmpty ? null : jsonEncode(imagePaths),
+    'video_paths': videoPaths.isEmpty ? null : jsonEncode(videoPaths),
     'tags': jsonEncode(tags),
     'quoted_entry_id': quotedEntryId,
     'is_liked': isLiked ? 1 : 0,
@@ -139,6 +183,7 @@ class EntryModel {
     'song_artwork_url': songArtworkUrl,
     'song_preview_url': songPreviewUrl,
     'song_start_ms': songStartMs,
+    'song_end_ms': songEndMs,
     'created_at': createdAt.millisecondsSinceEpoch,
     'updated_at': updatedAt.millisecondsSinceEpoch,
   };
@@ -147,6 +192,7 @@ class EntryModel {
     String? body,
     String? moodId,
     List<String>? imagePaths,
+    List<String>? videoPaths,
     List<String>? tags,
     String? quotedEntryId,
     bool? isLiked,
@@ -162,11 +208,13 @@ class EntryModel {
     String? songArtworkUrl,
     String? songPreviewUrl,
     int? songStartMs,
+    int? songEndMs,
   }) => EntryModel(
     id: id,
     body: body ?? this.body,
     moodId: moodId ?? this.moodId,
     imagePaths: imagePaths ?? this.imagePaths,
+    videoPaths: videoPaths ?? this.videoPaths,
     tags: tags ?? this.tags,
     quotedEntryId: quotedEntryId ?? this.quotedEntryId,
     isLiked: isLiked ?? this.isLiked,
@@ -181,6 +229,7 @@ class EntryModel {
     songArtworkUrl: songArtworkUrl ?? this.songArtworkUrl,
     songPreviewUrl: songPreviewUrl ?? this.songPreviewUrl,
     songStartMs: songStartMs ?? this.songStartMs,
+    songEndMs: songEndMs ?? this.songEndMs,
     createdAt: createdAt,
     updatedAt: DateTime.now(),
   );
@@ -231,6 +280,34 @@ class MoodLog {
   };
 }
 
+class HealthTag {
+  final String id;
+  final String name;
+  final int color;
+  final DateTime createdAt;
+
+  const HealthTag({
+    required this.id,
+    required this.name,
+    required this.color,
+    required this.createdAt,
+  });
+
+  factory HealthTag.fromMap(Map<String, dynamic> map) => HealthTag(
+    id: map['id'] as String,
+    name: map['name'] as String,
+    color: map['color'] as int,
+    createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
+  );
+
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'name': name,
+    'color': color,
+    'created_at': createdAt.millisecondsSinceEpoch,
+  };
+}
+
 class HabitModel {
   final String id;
   final String name;
@@ -238,6 +315,7 @@ class HabitModel {
   final int color;
   final String frequency;
   final String category;
+  final List<String> tags;
   final bool isActive;
   final DateTime createdAt;
 
@@ -248,6 +326,7 @@ class HabitModel {
     required this.color,
     this.frequency = 'daily',
     this.category = 'general',
+    this.tags = const [],
     this.isActive = true,
     required this.createdAt,
   });
@@ -259,6 +338,7 @@ class HabitModel {
     color: map['color'] as int,
     frequency: map['frequency'] as String,
     category: map['category'] as String,
+    tags: _parseImagePaths(map['tags'] as String?),
     isActive: (map['is_active'] as int) == 1,
     createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
   );
@@ -270,9 +350,30 @@ class HabitModel {
     'color': color,
     'frequency': frequency,
     'category': category,
+    'tags': jsonEncode(tags),
     'is_active': isActive ? 1 : 0,
     'created_at': createdAt.millisecondsSinceEpoch,
   };
+
+  HabitModel copyWith({
+    String? name,
+    String? icon,
+    int? color,
+    String? frequency,
+    String? category,
+    List<String>? tags,
+    bool? isActive,
+  }) => HabitModel(
+    id: id,
+    name: name ?? this.name,
+    icon: icon ?? this.icon,
+    color: color ?? this.color,
+    frequency: frequency ?? this.frequency,
+    category: category ?? this.category,
+    tags: tags ?? this.tags,
+    isActive: isActive ?? this.isActive,
+    createdAt: createdAt,
+  );
 }
 
 class MediaEntry {
@@ -368,6 +469,7 @@ class TodoModel {
   final bool isDone;
   final int priority; // 0 = normal, 1 = important
   final String? dueDate; // YYYY-MM-DD
+  final List<String> tags;
   final DateTime createdAt;
   final DateTime? completedAt;
 
@@ -378,6 +480,7 @@ class TodoModel {
     this.isDone = false,
     this.priority = 0,
     this.dueDate,
+    this.tags = const [],
     required this.createdAt,
     this.completedAt,
   });
@@ -389,6 +492,7 @@ class TodoModel {
     isDone: (map['is_done'] as int? ?? 0) == 1,
     priority: map['priority'] as int? ?? 0,
     dueDate: map['due_date'] as String?,
+    tags: _parseImagePaths(map['tags'] as String?),
     createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
     completedAt: map['completed_at'] != null
         ? DateTime.fromMillisecondsSinceEpoch(map['completed_at'] as int)
@@ -402,6 +506,7 @@ class TodoModel {
     'is_done': isDone ? 1 : 0,
     'priority': priority,
     'due_date': dueDate,
+    'tags': jsonEncode(tags),
     'created_at': createdAt.millisecondsSinceEpoch,
     'completed_at': completedAt?.millisecondsSinceEpoch,
   };
@@ -409,19 +514,22 @@ class TodoModel {
   TodoModel copyWith({
     String? title,
     String? notes,
+    bool clearNotes = false,
     bool? isDone,
     int? priority,
     String? dueDate,
     bool clearDueDate = false,
+    List<String>? tags,
     DateTime? completedAt,
     bool clearCompletedAt = false,
   }) => TodoModel(
     id: id,
     title: title ?? this.title,
-    notes: notes ?? this.notes,
+    notes: clearNotes ? null : (notes ?? this.notes),
     isDone: isDone ?? this.isDone,
     priority: priority ?? this.priority,
     dueDate: clearDueDate ? null : (dueDate ?? this.dueDate),
+    tags: tags ?? this.tags,
     createdAt: createdAt,
     completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
   );

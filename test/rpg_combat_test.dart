@@ -280,10 +280,10 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
 
-      expect(find.text('🗝️ raid key discovered!'), findsOneWidget);
+      expect(find.text('rare raid key discovered!'), findsOneWidget);
       expect(find.text('raid keys: 3/10'), findsOneWidget);
-      expect(find.text('keep key ✨'), findsOneWidget);
-      expect(find.text('go to quest ⚔️'), findsOneWidget);
+      expect(find.text('keep key'), findsOneWidget);
+      expect(find.text('go to quest'), findsOneWidget);
     });
 
     testWidgets('QuestScreen opens Shop & GearDetailSheet', (tester) async {
@@ -331,8 +331,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('shop 🛒'), findsOneWidget);
-      await tester.tap(find.text('shop 🛒'));
+      expect(find.text('shop'), findsOneWidget);
+      await tester.tap(find.text('shop'));
       await tester.pumpAndSettle();
       expect(find.text('star shard shop'), findsOneWidget);
       expect(find.text('mystery gear box'), findsOneWidget);
@@ -351,9 +351,81 @@ void main() {
       await tester.tap(find.text('matcha wand +1'));
       await tester.pumpAndSettle();
 
-      expect(find.text('equip ✓'), findsOneWidget);
+      expect(find.text('equip'), findsWidgets);
       expect(find.textContaining('upgrade ('), findsOneWidget);
       expect(find.textContaining('salvage (+'), findsOneWidget);
+    });
+
+    test('Dungeon Key vs Raid Key hierarchy & 5:1 crafting', () async {
+      SharedPreferences.setMockInitialValues({
+        'rpg_dungeon_keys': 6,
+        'rpg_raid_keys': 0,
+        'rpg_level': 5,
+      });
+      final rpg = RpgProvider(
+        random: math.Random(7),
+        loadGear: () async => const [],
+        insertGear: (_) async {},
+        updateGear: (_) async {},
+        deleteGear: (_) async {},
+        hasClaim: (_) async => false,
+        insertClaim: (_) async {},
+      );
+      await rpg.load();
+
+      expect(kGearTemplates.length, greaterThanOrEqualTo(28));
+      expect(rpg.dungeonKeys, 6);
+      expect(rpg.raidKeys, 0);
+      expect(rpg.canCraftRaidKey, isTrue);
+
+      // Craft 5 dungeon keys -> 1 raid key
+      expect(await rpg.craftRaidKeyFromDungeonKeys(), isTrue);
+      expect(rpg.dungeonKeys, 1);
+      expect(rpg.raidKeys, 1);
+
+      // Dungeon stage consumes 1 dungeon key
+      final stageRes = await rpg.fightBoss(kDungeonBosses.first);
+      expect(stageRes, isNotNull);
+      expect(rpg.dungeonKeys, 0);
+
+      // Cannot enter dungeon stage with 0 dungeon keys
+      expect(await rpg.fightBoss(kDungeonBosses.first), isNull);
+    });
+
+    test('ExpenseProvider tracks expenses, monthly totals, budget & export', () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = <ExpenseModel>[];
+      final exp = ExpenseProvider(
+        loadExpenses: () async => store,
+        insertExpense: (e) async => store.add(e),
+        updateExpense: (e) async {
+          final i = store.indexWhere((x) => x.id == e.id);
+          if (i >= 0) store[i] = e;
+        },
+        deleteExpense: (id) async => store.removeWhere((x) => x.id == id),
+      );
+      await exp.load();
+      await exp.setMonthlyBudget(500000);
+      expect(exp.monthlyBudget, 500000);
+
+      final added = await exp.addExpense(
+        amount: 35000,
+        title: 'iced matcha latte',
+        categoryId: 'coffee',
+        paymentMethod: 'qris',
+        spentAt: DateTime(2026, 12, 6, 10, 0),
+      );
+      expect(exp.totalForMonth(2026, 12), 35000);
+
+      await exp.updateExpense(added.copyWith(amount: 42000));
+      expect(exp.totalForMonth(2026, 12), 42000);
+
+      final summary = exp.exportMonthSummaryMarkdown(2026, 12);
+      expect(summary, contains('rp 42.000'));
+      expect(summary, contains('iced matcha latte'));
+
+      await exp.deleteExpense(added.id);
+      expect(exp.totalForMonth(2026, 12), 0);
     });
   });
 }

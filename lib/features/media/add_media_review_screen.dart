@@ -479,7 +479,7 @@ class _AddMediaReviewScreenState extends State<AddMediaReviewScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        _searchError ?? 'no results — you can still type the title & save manually 🌸',
+                        _searchError ?? 'no results — you can still type the title & save manually',
                         style: AppTextStyles.caption,
                       ),
                     ),
@@ -662,7 +662,7 @@ class _AddMediaReviewScreenState extends State<AddMediaReviewScreen> {
               }),
               saving: _saving,
               canSubmit: canSave,
-              submitLabel: 'post review 🌸',
+              submitLabel: 'post review',
               onSubmit: _save,
             ),
           ],

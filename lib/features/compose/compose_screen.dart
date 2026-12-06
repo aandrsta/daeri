@@ -47,6 +47,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
   late final String _hintPrompt;
   String? _selectedMoodId;
   final List<String> _imagePaths = [];
+  final List<String> _videoPaths = [];
   bool _isPreview = false;
   Timer? _draftTimer;
   bool _draftCleared = false;
@@ -276,6 +277,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
     final body = _controller.text.trim();
     if (body.isEmpty &&
         _imagePaths.isEmpty &&
+        _videoPaths.isEmpty &&
         _voiceNotePath == null &&
         _song == null) {
       return;
@@ -285,6 +287,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
       body,
       moodId: _selectedMoodId,
       imagePaths: List<String>.from(_imagePaths),
+      videoPaths: List<String>.from(_videoPaths),
       tags: _extractTags(body),
       quotedEntryId: widget.quotedEntryId,
       voiceNotePath: _voiceNotePath,
@@ -294,6 +297,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
       songArtworkUrl: _song?.artworkUrl,
       songPreviewUrl: _song?.previewUrl,
       songStartMs: _song?.startMs ?? 0,
+      songEndMs: _song?.endMs,
     );
 
     await _clearDraft();
@@ -301,7 +305,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
     if (mounted) {
       await syncAndEvaluateBadges(context, showToast: false);
       if (!mounted) return;
-      DaeriToast.show(context, message: 'daet posted 🌸');
+      DaeriToast.show(context, message: 'daet posted');
       context.pop();
     }
   }
@@ -595,6 +599,15 @@ class _ComposeScreenState extends State<ComposeScreen> {
                     ),
                   ],
 
+                  if (_videoPaths.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    VideoAttachmentPlayer(
+                      videoPath: _videoPaths.first,
+                      height: 190,
+                      onRemove: () => setState(() => _videoPaths.clear()),
+                    ),
+                  ],
+
                   if (_song != null) ...[
                     const SizedBox(height: 12),
                     SongAttachmentCard(
@@ -603,6 +616,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                       artworkUrl: _song!.artworkUrl,
                       previewUrl: _song!.previewUrl,
                       startMs: _song!.startMs,
+                      endMs: _song!.endMs,
                       onEditStart:
                           _song!.previewUrl != null &&
                               _song!.previewUrl!.isNotEmpty
@@ -662,6 +676,52 @@ class _ComposeScreenState extends State<ComposeScreen> {
                                       size: 16,
                                       color: _imagePaths.length < _maxPhotos
                                           ? AppColors.roseDark
+                                          : AppColors.textHint,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              // ── Pill Video Button ──────────────────
+                              Tooltip(
+                                message: 'add video',
+                                child: GestureDetector(
+                                  onTap: _videoPaths.isEmpty
+                                      ? () async {
+                                          final picked = await ImagePicker()
+                                              .pickVideo(
+                                            source: ImageSource.gallery,
+                                            maxDuration:
+                                                const Duration(minutes: 2),
+                                          );
+                                          if (picked != null && mounted) {
+                                            setState(() =>
+                                                _videoPaths.add(picked.path));
+                                          }
+                                        }
+                                      : null,
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 180),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _videoPaths.isEmpty
+                                          ? AppColors.lavender.withAlpha(60)
+                                          : AppColors.scaffoldBg,
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: _videoPaths.isEmpty
+                                            ? AppColors.lavender
+                                            : AppColors.divider,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      CupertinoIcons.videocam_fill,
+                                      size: 16,
+                                      color: _videoPaths.isEmpty
+                                          ? AppColors.lavenderDark
                                           : AppColors.textHint,
                                     ),
                                   ),

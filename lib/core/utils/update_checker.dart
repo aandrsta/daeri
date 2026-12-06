@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import '../widgets/daeri_toast.dart';
 
 class UpdateChecker {
   static const _repoOwner = 'aandrsta';
@@ -63,7 +64,7 @@ class UpdateChecker {
 
       if (response.statusCode != 200) {
         if (context.mounted) {
-          _showSnack(context, 'Gagal menghubungi server', isError: true);
+          _showSnack(context, 'failed to reach server', isError: true);
         }
         return;
       }
@@ -84,13 +85,13 @@ class UpdateChecker {
           data['body'] as String? ?? '',
         );
       } else {
-        _showSnack(context, 'Daeri sudah versi terbaru (v${info.version}) 🌸');
+        _showSnack(context, 'daeri is already up to date (v${info.version})');
       }
     } catch (_) {
       if (context.mounted) {
         _showSnack(
           context,
-          'Belum ada release atau tidak dapat memeriksa pembaruan',
+          'no release found or unable to check updates',
           isError: true,
         );
       }
@@ -129,13 +130,10 @@ class UpdateChecker {
     String message, {
     bool isError = false,
   }) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isError ? AppColors.roseDark : AppColors.sageDark,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
+    DaeriToast.show(
+      context,
+      message: message,
+      type: isError ? DaeriToastType.error : DaeriToastType.success,
     );
   }
 
@@ -236,12 +234,11 @@ class _UpdateSheetState extends State<_UpdateSheet> {
       _isDownloading = false;
       _statusText = '';
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(msg),
-        backgroundColor: AppColors.roseDark,
-        behavior: SnackBarBehavior.floating,
-      ),
+    if (!mounted) return;
+    DaeriToast.show(
+      context,
+      message: msg,
+      type: DaeriToastType.error,
     );
   }
 

@@ -19,7 +19,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 10,
+      version: 11,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -125,6 +125,63 @@ class DatabaseHelper {
         )
       ''');
     }
+    if (oldVersion < 11) {
+      await db.execute('ALTER TABLE entries ADD COLUMN video_paths TEXT');
+      await db.execute('ALTER TABLE entries ADD COLUMN song_end_ms INTEGER');
+      await db.execute('ALTER TABLE entry_replies ADD COLUMN video_paths TEXT');
+      await db.execute('ALTER TABLE entry_replies ADD COLUMN voice_note_path TEXT');
+      await db.execute(
+        'ALTER TABLE entry_replies ADD COLUMN voice_note_duration_ms INTEGER',
+      );
+      await db.execute('ALTER TABLE entry_replies ADD COLUMN song_title TEXT');
+      await db.execute('ALTER TABLE entry_replies ADD COLUMN song_artist TEXT');
+      await db.execute(
+        'ALTER TABLE entry_replies ADD COLUMN song_artwork_url TEXT',
+      );
+      await db.execute(
+        'ALTER TABLE entry_replies ADD COLUMN song_preview_url TEXT',
+      );
+      await db.execute(
+        'ALTER TABLE entry_replies ADD COLUMN song_start_ms INTEGER NOT NULL DEFAULT 0',
+      );
+      await db.execute(
+        'ALTER TABLE entry_replies ADD COLUMN song_end_ms INTEGER',
+      );
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS health_tags (
+          id         TEXT PRIMARY KEY,
+          name       TEXT NOT NULL UNIQUE,
+          color      INTEGER NOT NULL,
+          created_at INTEGER NOT NULL
+        )
+      ''');
+      await db.execute(
+        "ALTER TABLE todos ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'",
+      );
+      await db.execute(
+        "ALTER TABLE habits ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'",
+      );
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS expenses (
+          id             TEXT PRIMARY KEY,
+          amount         INTEGER NOT NULL,
+          title          TEXT NOT NULL,
+          category_id    TEXT NOT NULL,
+          payment_method TEXT NOT NULL DEFAULT 'qris',
+          note           TEXT,
+          spent_at       INTEGER NOT NULL,
+          created_at     INTEGER NOT NULL
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS expense_categories (
+          id        TEXT PRIMARY KEY,
+          name      TEXT NOT NULL UNIQUE,
+          icon_name TEXT NOT NULL,
+          color     INTEGER NOT NULL
+        )
+      ''');
+    }
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -149,6 +206,8 @@ class DatabaseHelper {
         song_artwork_url TEXT,
         song_preview_url TEXT,
         song_start_ms   INTEGER NOT NULL DEFAULT 0,
+        song_end_ms     INTEGER,
+        video_paths     TEXT,
         created_at    INTEGER NOT NULL,
         updated_at    INTEGER NOT NULL
       )
@@ -161,6 +220,15 @@ class DatabaseHelper {
         entry_id    TEXT NOT NULL,
         body        TEXT NOT NULL,
         image_path  TEXT,
+        video_paths TEXT,
+        voice_note_path TEXT,
+        voice_note_duration_ms INTEGER,
+        song_title      TEXT,
+        song_artist     TEXT,
+        song_artwork_url TEXT,
+        song_preview_url TEXT,
+        song_start_ms   INTEGER NOT NULL DEFAULT 0,
+        song_end_ms     INTEGER,
         created_at  INTEGER NOT NULL,
         FOREIGN KEY (entry_id) REFERENCES entries(id) ON DELETE CASCADE
       )
@@ -202,6 +270,7 @@ class DatabaseHelper {
         color       INTEGER NOT NULL,
         frequency   TEXT NOT NULL DEFAULT 'daily',
         category    TEXT NOT NULL DEFAULT 'general',
+        tags        TEXT NOT NULL DEFAULT '[]',
         is_active   INTEGER NOT NULL DEFAULT 1,
         created_at  INTEGER NOT NULL
       )
@@ -253,8 +322,42 @@ class DatabaseHelper {
         is_done      INTEGER NOT NULL DEFAULT 0,
         priority     INTEGER NOT NULL DEFAULT 0,
         due_date     TEXT,
+        tags         TEXT NOT NULL DEFAULT '[]',
         created_at   INTEGER NOT NULL,
         completed_at INTEGER
+      )
+    ''');
+
+    // ── Health Tags (Shared To-Do & Habits) ──────────────────────
+    await db.execute('''
+      CREATE TABLE health_tags (
+        id         TEXT PRIMARY KEY,
+        name       TEXT NOT NULL UNIQUE,
+        color      INTEGER NOT NULL,
+        created_at INTEGER NOT NULL
+      )
+    ''');
+
+    // ── Expenses ─────────────────────────────────────────────────
+    await db.execute('''
+      CREATE TABLE expenses (
+        id             TEXT PRIMARY KEY,
+        amount         INTEGER NOT NULL,
+        title          TEXT NOT NULL,
+        category_id    TEXT NOT NULL,
+        payment_method TEXT NOT NULL DEFAULT 'qris',
+        note           TEXT,
+        spent_at       INTEGER NOT NULL,
+        created_at     INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE expense_categories (
+        id        TEXT PRIMARY KEY,
+        name      TEXT NOT NULL UNIQUE,
+        icon_name TEXT NOT NULL,
+        color     INTEGER NOT NULL
       )
     ''');
 
@@ -314,7 +417,7 @@ class DatabaseHelper {
 
     // ── Seed default settings ────────────────────────────────────
     await db.insert('settings', {'key': 'theme_mode', 'value': 'system'});
-    await db.insert('settings', {'key': 'display_name', 'value': 'Daeri'});
+    await db.insert('settings', {'key': 'display_name', 'value': 'dinn'});
     await db.insert('settings', {'key': 'avatar_emoji', 'value': '🌸'});
     await db.insert('settings', {'key': 'onboarding_done', 'value': 'false'});
   }

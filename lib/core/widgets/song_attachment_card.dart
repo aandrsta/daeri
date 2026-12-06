@@ -16,6 +16,7 @@ class SongAttachmentCard extends StatefulWidget {
     this.artworkUrl,
     this.previewUrl,
     this.startMs = 0,
+    this.endMs,
     this.onEditStart,
     this.onRemove,
   });
@@ -25,6 +26,7 @@ class SongAttachmentCard extends StatefulWidget {
   final String? artworkUrl;
   final String? previewUrl;
   final int startMs;
+  final int? endMs;
   final VoidCallback? onEditStart;
   final VoidCallback? onRemove;
 
@@ -35,6 +37,7 @@ class SongAttachmentCard extends StatefulWidget {
 class _SongAttachmentCardState extends State<SongAttachmentCard> {
   AudioPlayer? _player;
   StreamSubscription<PlayerState>? _sub;
+  StreamSubscription<Duration>? _posSub;
   bool _isPlaying = false;
   bool _isLoading = false;
   bool _loaded = false;
@@ -43,7 +46,8 @@ class _SongAttachmentCardState extends State<SongAttachmentCard> {
   void didUpdateWidget(covariant SongAttachmentCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.previewUrl != widget.previewUrl ||
-        oldWidget.startMs != widget.startMs) {
+        oldWidget.startMs != widget.startMs ||
+        oldWidget.endMs != widget.endMs) {
       _player?.stop();
       _loaded = false;
       _isPlaying = false;
@@ -54,6 +58,7 @@ class _SongAttachmentCardState extends State<SongAttachmentCard> {
   @override
   void dispose() {
     _sub?.cancel();
+    _posSub?.cancel();
     _player?.dispose();
     super.dispose();
   }
@@ -79,6 +84,20 @@ class _SongAttachmentCardState extends State<SongAttachmentCard> {
               s.processingState == ProcessingState.loading ||
               s.processingState == ProcessingState.buffering;
         });
+      }
+    });
+
+    _posSub ??= _player!.positionStream.listen((pos) {
+      final end = widget.endMs;
+      if (end != null && end > widget.startMs && pos.inMilliseconds >= end) {
+        _player!.seek(Duration(milliseconds: widget.startMs));
+        _player!.pause();
+        if (mounted) {
+          setState(() {
+            _isPlaying = false;
+            _isLoading = false;
+          });
+        }
       }
     });
 
@@ -118,9 +137,12 @@ class _SongAttachmentCardState extends State<SongAttachmentCard> {
         widget.artworkUrl != null && widget.artworkUrl!.isNotEmpty;
     final hasPreview =
         widget.previewUrl != null && widget.previewUrl!.isNotEmpty;
-    final subtitleText = widget.startMs > 0
-        ? '${widget.artist.toLowerCase()} · from ${_formatStart(widget.startMs)}'
-        : widget.artist.toLowerCase();
+    final hasRange = widget.endMs != null && widget.endMs! > widget.startMs;
+    final subtitleText = hasRange
+        ? '${widget.artist.toLowerCase()} · ${_formatStart(widget.startMs)} - ${_formatStart(widget.endMs!)}'
+        : (widget.startMs > 0
+            ? '${widget.artist.toLowerCase()} · from ${_formatStart(widget.startMs)}'
+            : widget.artist.toLowerCase());
 
     return Container(
       padding: const EdgeInsets.all(10),

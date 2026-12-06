@@ -2,10 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/theme.dart';
 import '../habits/habits_screen.dart';
+import '../mood/mood_screen.dart';
 import 'cycle_tab.dart';
 import 'todo_tab.dart';
 
-enum _HealthSection { todo, habits, cycle }
+enum _HealthSection { todo, habits, mood, cycle }
 
 class HealthScreen extends StatefulWidget {
   const HealthScreen({super.key});
@@ -58,6 +59,12 @@ class _HealthScreenState extends State<HealthScreen> {
                         setState(() => _section = _HealthSection.habits),
                   ),
                   _HealthPill(
+                    label: 'mood',
+                    selected: _section == _HealthSection.mood,
+                    onTap: () =>
+                        setState(() => _section = _HealthSection.mood),
+                  ),
+                  _HealthPill(
                     label: 'cycle',
                     selected: _section == _HealthSection.cycle,
                     onTap: () =>
@@ -74,6 +81,10 @@ class _HealthScreenState extends State<HealthScreen> {
                 _HealthSection.todo => const TodoTab(key: ValueKey('todo')),
                 _HealthSection.habits => const HabitsScreen(
                   key: ValueKey('habits'),
+                  embedded: true,
+                ),
+                _HealthSection.mood => const MoodScreen(
+                  key: ValueKey('mood'),
                   embedded: true,
                 ),
                 _HealthSection.cycle => const CycleTab(key: ValueKey('cycle')),

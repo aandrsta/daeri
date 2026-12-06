@@ -19,6 +19,9 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
   String _spriteForItem(ShopItemType type) => switch (type) {
         ShopItemType.mysteryGearBox => 'mystery_box',
         ShopItemType.royalStarChest => 'royal_chest',
+        ShopItemType.weaponCrate => 'weapon_crate',
+        ShopItemType.armorCrate => 'armor_crate',
+        ShopItemType.dungeonKey => 'dungeon_key',
         ShopItemType.raidKey => 'raid_key',
         ShopItemType.fertilizerTicket => 'fertilizer',
         ShopItemType.expPotion => 'exp_potion',
@@ -60,7 +63,7 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '✨ new gear unlocked!',
+                  'new gear unlocked',
                   style: PixelText.style(
                     fontSize: 12,
                     color: AppColors.roseDark,
@@ -92,7 +95,7 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                 SizedBox(
                   width: double.infinity,
                   child: PixelButton(
-                    label: 'awesome! ✨',
+                    label: 'awesome',
                     backgroundColor: AppColors.sageDark,
                     onTap: () => Navigator.of(context).pop(),
                   ),
@@ -114,7 +117,7 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.scaffoldBg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
         border: Border(
           top: BorderSide(color: Color(0xFF5D4C5C), width: 2.5),
           left: BorderSide(color: Color(0xFF5D4C5C), width: 2.5),
@@ -154,9 +157,9 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                   ),
                   shadowOffset: 2,
                   child: Text(
-                    '✨ ${rpg.starShards}',
+                    '${rpg.starShards} shards',
                     style: PixelText.style(
-                      fontSize: 12,
+                      fontSize: 11.5,
                       color: AppColors.textPrimary,
                     ),
                   ),
@@ -166,19 +169,14 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
             const SizedBox(height: 8),
             GestureDetector(
               onTap: () => setState(() => _showInfo = !_showInfo),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _showInfo
-                        ? '▾ what are star shards?'
-                        : '▸ what are star shards?',
-                    style: PixelText.style(
-                      fontSize: 10.5,
-                      color: AppColors.lavenderDark,
-                    ),
-                  ),
-                ],
+              child: Text(
+                _showInfo
+                    ? 'hide: what are star shards?'
+                    : 'info: what are star shards?',
+                style: PixelText.style(
+                  fontSize: 10.5,
+                  color: AppColors.lavenderDark,
+                ),
               ),
             ),
             if (_showInfo) ...[
@@ -189,7 +187,7 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                 shadowOffset: 2,
                 padding: const EdgeInsets.all(10),
                 child: Text(
-                  'star shards (✨) are daeri quest currency! earn them by finishing to-dos & habits (+10 ✨), unlocking achievements, beating bosses, and salvaging extra gear. spend them to upgrade gear or buy chests, keys, & garden boosts.',
+                  'star shards are daeri quest currency. earn them by finishing to-dos & habits (+10), unlocking achievements, beating bosses, and salvaging extra gear. spend them to upgrade gear or buy chests, keys, & garden boosts.',
                   style: AppTextStyles.caption.copyWith(
                     color: AppColors.textPrimary,
                     height: 1.4,
@@ -197,10 +195,59 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                 ),
               ),
             ],
+            const SizedBox(height: 10),
+
+            // Key Exchange Card: 5 Dungeon Keys -> 1 Raid Key
+            PixelBox(
+              color: AppColors.lavender.withAlpha(55),
+              borderColor: AppColors.lavenderDark,
+              shadowOffset: 2,
+              padding: const EdgeInsets.all(10),
+              child: Row(
+                children: [
+                  const PixelSprite(spriteId: 'raid_key', size: 26),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'craft raid key',
+                          style: PixelText.style(fontSize: 11.5),
+                        ),
+                        Text(
+                          'exchange 5 dungeon keys (${rpg.dungeonKeys} owned) -> 1 raid key',
+                          style: AppTextStyles.caption.copyWith(fontSize: 10.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  PixelButton(
+                    label: 'craft',
+                    backgroundColor: AppColors.lavenderDark,
+                    enabled: rpg.canCraftRaidKey,
+                    onTap: rpg.canCraftRaidKey
+                        ? () async {
+                            final ok =
+                                await rpg.craftRaidKeyFromDungeonKeys();
+                            if (ok && context.mounted) {
+                              DaeriToast.show(
+                                context,
+                                message: 'crafted +1 raid key',
+                              );
+                            }
+                          }
+                        : null,
+                  ),
+                ],
+              ),
+            ),
+
             const SizedBox(height: 12),
             ConstrainedBox(
               constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.56,
+                maxHeight: MediaQuery.of(context).size.height * 0.48,
               ),
               child: ListView.separated(
                 shrinkWrap: true,
@@ -209,8 +256,10 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                 itemBuilder: (context, index) {
                   final item = kShopItems[index];
                   final canAfford = rpg.starShards >= item.costShards;
-                  final keysFull = item.type == ShopItemType.raidKey &&
-                      rpg.raidKeys >= RpgProvider.maxRaidKeys;
+                  final keysFull = (item.type == ShopItemType.raidKey &&
+                          rpg.raidKeys >= RpgProvider.maxRaidKeys) ||
+                      (item.type == ShopItemType.dungeonKey &&
+                          rpg.dungeonKeys >= RpgProvider.maxDungeonKeys);
                   final enabled = canAfford && !keysFull;
 
                   return PixelBox(
@@ -250,7 +299,9 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                         ),
                         const SizedBox(width: 10),
                         PixelButton(
-                          label: keysFull ? 'maxed' : '${item.costShards} ✨',
+                          label: keysFull
+                              ? 'maxed'
+                              : '${item.costShards} shards',
                           backgroundColor: enabled
                               ? AppColors.roseDark
                               : AppColors.divider,

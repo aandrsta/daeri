@@ -368,7 +368,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('daeri quest ⚔️'), findsOneWidget);
+      expect(find.text('daeri quest'), findsOneWidget);
       expect(find.textContaining('lv. 2'), findsOneWidget);
       expect(find.text('equipped gear'), findsOneWidget);
 

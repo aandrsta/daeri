@@ -6,7 +6,8 @@ import '../../core/providers/providers.dart';
 import '../../core/models/models.dart';
 
 class MoodScreen extends StatefulWidget {
-  const MoodScreen({super.key});
+  const MoodScreen({super.key, this.embedded = false});
+  final bool embedded;
 
   @override
   State<MoodScreen> createState() => _MoodScreenState();
@@ -46,13 +47,11 @@ class _MoodScreenState extends State<MoodScreen> {
   Widget build(BuildContext context) {
     final mood = context.watch<MoodProvider>();
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('mood 🌙')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    final content = SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
             if (mood.hasCheckedInToday)
               _AlreadyCheckedIn(log: mood.todayLog!)
             else ...[
@@ -83,7 +82,7 @@ class _MoodScreenState extends State<MoodScreen> {
               const DaeriSectionHeader(title: 'energy levels'),
               const SizedBox(height: 12),
               _MoodSlider(
-                label: '⚡ energy',
+                label: 'energy',
                 value: _energy,
                 onChanged: (v) => setState(() => _energy = v),
               ),
@@ -145,7 +144,11 @@ class _MoodScreenState extends State<MoodScreen> {
               ),
           ],
         ),
-      ),
+      );
+    if (widget.embedded) return content;
+    return Scaffold(
+      appBar: AppBar(title: const Text('mood')),
+      body: content,
     );
   }
 
@@ -172,7 +175,7 @@ class _AlreadyCheckedIn extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('today\'s mood ✨', style: AppTextStyles.titleMedium),
+          const Text('today\'s mood', style: AppTextStyles.titleMedium),
           const SizedBox(height: 12),
           Text(log.emotion, style: AppTextStyles.displayMedium),
           const SizedBox(height: 8),
