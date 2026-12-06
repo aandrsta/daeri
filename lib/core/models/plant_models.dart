@@ -153,3 +153,136 @@ class HarvestedPlant {
         'harvested_at': harvestedAt.millisecondsSinceEpoch,
       };
 }
+
+class PotSkin {
+  const PotSkin({
+    required this.id,
+    required this.name,
+    required this.colorValue,
+    required this.rimColorValue,
+    required this.requiredHarvests,
+  });
+
+  final String id;
+  final String name;
+  final int colorValue;
+  final int rimColorValue;
+  final int requiredHarvests;
+}
+
+const List<PotSkin> kPotSkins = [
+  PotSkin(
+    id: 'terracotta',
+    name: 'terracotta',
+    colorValue: 0xFFE5A48B,
+    rimColorValue: 0xFFC97B63,
+    requiredHarvests: 0,
+  ),
+  PotSkin(
+    id: 'blush_ceramic',
+    name: 'blush ceramic',
+    colorValue: 0xFFF2C4CE,
+    rimColorValue: 0xFFD98FA0,
+    requiredHarvests: 0,
+  ),
+  PotSkin(
+    id: 'lavender_glaze',
+    name: 'lavender glaze',
+    colorValue: 0xFFC9B8E8,
+    rimColorValue: 0xFF9B85CC,
+    requiredHarvests: 1,
+  ),
+  PotSkin(
+    id: 'matcha_porcelain',
+    name: 'matcha porcelain',
+    colorValue: 0xFFB5C9B7,
+    rimColorValue: 0xFF7FAF83,
+    requiredHarvests: 2,
+  ),
+  PotSkin(
+    id: 'honey_wood',
+    name: 'honey wood',
+    colorValue: 0xFFFFE5A0,
+    rimColorValue: 0xFFD69A1F,
+    requiredHarvests: 3,
+  ),
+  PotSkin(
+    id: 'starry_night',
+    name: 'starry night',
+    colorValue: 0xFF3D2648,
+    rimColorValue: 0xFFF6B73C,
+    requiredHarvests: 5,
+  ),
+];
+
+PotSkin findPotSkin(String? id) {
+  if (id != null) {
+    for (final p in kPotSkins) {
+      if (p.id == id) return p;
+    }
+  }
+  return kPotSkins.first;
+}
+
+class ShelfStyle {
+  const ShelfStyle({
+    required this.id,
+    required this.name,
+    required this.bgColorValue,
+    required this.plankColorValue,
+    required this.requiredHarvests,
+  });
+
+  final String id;
+  final String name;
+  final int bgColorValue;
+  final int plankColorValue;
+  final int requiredHarvests;
+}
+
+const List<ShelfStyle> kShelfStyles = [
+  ShelfStyle(
+    id: 'cream_wood',
+    name: 'cream wood',
+    bgColorValue: 0xFFFAF3E0,
+    plankColorValue: 0xFFDCC3A1,
+    requiredHarvests: 0,
+  ),
+  ShelfStyle(
+    id: 'pastel_rose',
+    name: 'pastel rose',
+    bgColorValue: 0xFFFDF0F4,
+    plankColorValue: 0xFFF2C4CE,
+    requiredHarvests: 0,
+  ),
+  ShelfStyle(
+    id: 'sage_garden',
+    name: 'sage garden',
+    bgColorValue: 0xFFEEF5EE,
+    plankColorValue: 0xFFB5C9B7,
+    requiredHarvests: 1,
+  ),
+  ShelfStyle(
+    id: 'sky_window',
+    name: 'sky window',
+    bgColorValue: 0xFFEEF6FC,
+    plankColorValue: 0xFFC2DCF0,
+    requiredHarvests: 2,
+  ),
+  ShelfStyle(
+    id: 'midnight_study',
+    name: 'midnight study',
+    bgColorValue: 0xFF2A1A2E,
+    plankColorValue: 0xFF5D4C5C,
+    requiredHarvests: 4,
+  ),
+];
+
+ShelfStyle findShelfStyle(String? id) {
+  if (id != null) {
+    for (final s in kShelfStyles) {
+      if (s.id == id) return s;
+    }
+  }
+  return kShelfStyles.first;
+}

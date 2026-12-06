@@ -96,6 +96,7 @@ class EntryModel {
   final bool isLiked;
   final bool isRetweeted;
   final bool isSaved;
+  final bool isPinned;
   final int retweetCount;
   final DateTime? echoedAt;
   final String? voiceNotePath;
@@ -120,6 +121,7 @@ class EntryModel {
     this.isLiked = false,
     this.isRetweeted = false,
     this.isSaved = false,
+    this.isPinned = false,
     this.retweetCount = 0,
     this.echoedAt,
     this.voiceNotePath,
@@ -147,6 +149,7 @@ class EntryModel {
     isLiked: (map['is_liked'] as int? ?? 0) == 1,
     isRetweeted: (map['is_retweeted'] as int? ?? 0) == 1,
     isSaved: (map['is_saved'] as int? ?? 0) == 1,
+    isPinned: (map['is_pinned'] as int? ?? 0) == 1,
     retweetCount: map['retweet_count'] as int? ?? 0,
     echoedAt: map['echoed_at'] != null
         ? DateTime.fromMillisecondsSinceEpoch(map['echoed_at'] as int)
@@ -174,6 +177,7 @@ class EntryModel {
     'is_liked': isLiked ? 1 : 0,
     'is_retweeted': isRetweeted ? 1 : 0,
     'is_saved': isSaved ? 1 : 0,
+    'is_pinned': isPinned ? 1 : 0,
     'retweet_count': retweetCount,
     'echoed_at': echoedAt?.millisecondsSinceEpoch,
     'voice_note_path': voiceNotePath,
@@ -198,6 +202,7 @@ class EntryModel {
     bool? isLiked,
     bool? isRetweeted,
     bool? isSaved,
+    bool? isPinned,
     int? retweetCount,
     DateTime? echoedAt,
     bool clearEchoedAt = false,
@@ -220,6 +225,7 @@ class EntryModel {
     isLiked: isLiked ?? this.isLiked,
     isRetweeted: isRetweeted ?? this.isRetweeted,
     isSaved: isSaved ?? this.isSaved,
+    isPinned: isPinned ?? this.isPinned,
     retweetCount: retweetCount ?? this.retweetCount,
     echoedAt: clearEchoedAt ? null : (echoedAt ?? this.echoedAt),
     voiceNotePath: voiceNotePath ?? this.voiceNotePath,
@@ -242,6 +248,7 @@ class MoodLog {
   final int energy;
   final int anxiety;
   final int motivation;
+  final List<String> activities;
   final String? note;
   final DateTime createdAt;
 
@@ -252,6 +259,7 @@ class MoodLog {
     this.energy = 50,
     this.anxiety = 50,
     this.motivation = 50,
+    this.activities = const [],
     this.note,
     required this.createdAt,
   });
@@ -263,6 +271,7 @@ class MoodLog {
     energy: map['energy'] as int,
     anxiety: map['anxiety'] as int,
     motivation: map['motivation'] as int,
+    activities: _parseImagePaths(map['activities'] as String?),
     note: map['note'] as String?,
     createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
   );
@@ -275,6 +284,7 @@ class MoodLog {
     'energy': energy,
     'anxiety': anxiety,
     'motivation': motivation,
+    'activities': jsonEncode(activities),
     'note': note,
     'created_at': createdAt.millisecondsSinceEpoch,
   };
@@ -308,6 +318,20 @@ class HealthTag {
   };
 }
 
+List<int> _parseScheduledDays(String? raw) {
+  if (raw == null || raw.isEmpty) return const [1, 2, 3, 4, 5, 6, 7];
+  try {
+    final decoded = jsonDecode(raw) as List<dynamic>;
+    final days = decoded
+        .map((e) => e is int ? e : int.tryParse('$e') ?? 0)
+        .where((d) => d >= 1 && d <= 7)
+        .toList();
+    return days.isEmpty ? const [1, 2, 3, 4, 5, 6, 7] : days;
+  } catch (_) {
+    return const [1, 2, 3, 4, 5, 6, 7];
+  }
+}
+
 class HabitModel {
   final String id;
   final String name;
@@ -316,6 +340,9 @@ class HabitModel {
   final String frequency;
   final String category;
   final List<String> tags;
+  final int targetCount;
+  final String? unit;
+  final List<int> scheduledDays; // 1=Mon .. 7=Sun
   final bool isActive;
   final DateTime createdAt;
 
@@ -327,9 +354,14 @@ class HabitModel {
     this.frequency = 'daily',
     this.category = 'general',
     this.tags = const [],
+    this.targetCount = 1,
+    this.unit,
+    this.scheduledDays = const [1, 2, 3, 4, 5, 6, 7],
     this.isActive = true,
     required this.createdAt,
   });
+
+  bool isScheduledOn(DateTime date) => scheduledDays.contains(date.weekday);
 
   factory HabitModel.fromMap(Map<String, dynamic> map) => HabitModel(
     id: map['id'] as String,
@@ -339,6 +371,9 @@ class HabitModel {
     frequency: map['frequency'] as String,
     category: map['category'] as String,
     tags: _parseImagePaths(map['tags'] as String?),
+    targetCount: (map['target_count'] as int? ?? 1).clamp(1, 999),
+    unit: map['unit'] as String?,
+    scheduledDays: _parseScheduledDays(map['scheduled_days'] as String?),
     isActive: (map['is_active'] as int) == 1,
     createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
   );
@@ -351,6 +386,9 @@ class HabitModel {
     'frequency': frequency,
     'category': category,
     'tags': jsonEncode(tags),
+    'target_count': targetCount,
+    'unit': unit,
+    'scheduled_days': jsonEncode(scheduledDays),
     'is_active': isActive ? 1 : 0,
     'created_at': createdAt.millisecondsSinceEpoch,
   };
@@ -362,6 +400,10 @@ class HabitModel {
     String? frequency,
     String? category,
     List<String>? tags,
+    int? targetCount,
+    String? unit,
+    bool clearUnit = false,
+    List<int>? scheduledDays,
     bool? isActive,
   }) => HabitModel(
     id: id,
@@ -371,6 +413,9 @@ class HabitModel {
     frequency: frequency ?? this.frequency,
     category: category ?? this.category,
     tags: tags ?? this.tags,
+    targetCount: targetCount ?? this.targetCount,
+    unit: clearUnit ? null : (unit ?? this.unit),
+    scheduledDays: scheduledDays ?? this.scheduledDays,
     isActive: isActive ?? this.isActive,
     createdAt: createdAt,
   );
@@ -462,6 +507,49 @@ class MediaEntry {
   };
 }
 
+class TodoSubtask {
+  final String id;
+  final String title;
+  final bool isDone;
+
+  const TodoSubtask({
+    required this.id,
+    required this.title,
+    this.isDone = false,
+  });
+
+  factory TodoSubtask.fromMap(Map<String, dynamic> map) => TodoSubtask(
+    id: map['id'] as String? ?? '',
+    title: map['title'] as String? ?? '',
+    isDone: (map['is_done'] == true) || (map['is_done'] == 1),
+  );
+
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'title': title,
+    'is_done': isDone,
+  };
+
+  TodoSubtask copyWith({String? title, bool? isDone}) => TodoSubtask(
+    id: id,
+    title: title ?? this.title,
+    isDone: isDone ?? this.isDone,
+  );
+}
+
+List<TodoSubtask> _parseSubtasks(String? raw) {
+  if (raw == null || raw.isEmpty) return const [];
+  try {
+    final decoded = jsonDecode(raw) as List<dynamic>;
+    return decoded
+        .whereType<Map<String, dynamic>>()
+        .map(TodoSubtask.fromMap)
+        .toList();
+  } catch (_) {
+    return const [];
+  }
+}
+
 class TodoModel {
   final String id;
   final String title;
@@ -470,6 +558,8 @@ class TodoModel {
   final int priority; // 0 = normal, 1 = important
   final String? dueDate; // YYYY-MM-DD
   final List<String> tags;
+  final List<TodoSubtask> subtasks;
+  final String? recurrence; // null | 'daily' | 'weekly' | 'monthly'
   final DateTime createdAt;
   final DateTime? completedAt;
 
@@ -481,6 +571,8 @@ class TodoModel {
     this.priority = 0,
     this.dueDate,
     this.tags = const [],
+    this.subtasks = const [],
+    this.recurrence,
     required this.createdAt,
     this.completedAt,
   });
@@ -493,6 +585,8 @@ class TodoModel {
     priority: map['priority'] as int? ?? 0,
     dueDate: map['due_date'] as String?,
     tags: _parseImagePaths(map['tags'] as String?),
+    subtasks: _parseSubtasks(map['subtasks'] as String?),
+    recurrence: map['recurrence'] as String?,
     createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
     completedAt: map['completed_at'] != null
         ? DateTime.fromMillisecondsSinceEpoch(map['completed_at'] as int)
@@ -507,6 +601,8 @@ class TodoModel {
     'priority': priority,
     'due_date': dueDate,
     'tags': jsonEncode(tags),
+    'subtasks': jsonEncode(subtasks.map((s) => s.toMap()).toList()),
+    'recurrence': recurrence,
     'created_at': createdAt.millisecondsSinceEpoch,
     'completed_at': completedAt?.millisecondsSinceEpoch,
   };
@@ -520,6 +616,9 @@ class TodoModel {
     String? dueDate,
     bool clearDueDate = false,
     List<String>? tags,
+    List<TodoSubtask>? subtasks,
+    String? recurrence,
+    bool clearRecurrence = false,
     DateTime? completedAt,
     bool clearCompletedAt = false,
   }) => TodoModel(
@@ -530,6 +629,8 @@ class TodoModel {
     priority: priority ?? this.priority,
     dueDate: clearDueDate ? null : (dueDate ?? this.dueDate),
     tags: tags ?? this.tags,
+    subtasks: subtasks ?? this.subtasks,
+    recurrence: clearRecurrence ? null : (recurrence ?? this.recurrence),
     createdAt: createdAt,
     completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
   );

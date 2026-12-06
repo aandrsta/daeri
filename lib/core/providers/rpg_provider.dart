@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -148,6 +149,8 @@ class RpgProvider extends ChangeNotifier {
   static const _kWeeklyBossId = 'rpg_weekly_boss_id';
   static const _kWeeklyBossHp = 'rpg_weekly_boss_hp';
   static const _kWeeklyBossDefeats = 'rpg_weekly_boss_defeats';
+  static const _kBountyDate = 'rpg_bounty_date';
+  static const _kBountyState = 'rpg_bounty_state';
 
   final math.Random _random;
   final DatabaseHelper _db;
@@ -173,6 +176,9 @@ class RpgProvider extends ChangeNotifier {
   int _unlockedBadgeBonusCount = 0;
 
   List<RpgGear> _gear = [];
+  String _bountyDate = '';
+  Map<String, int> _bountyProgress = {};
+  Set<String> _bountyClaimed = {};
 
   int get exp => _exp;
   int get level => _level;
@@ -223,8 +229,41 @@ class RpgProvider extends ChangeNotifier {
   int get baseDef => 5 + (_level - 1) * 2;
   int get baseCrit => 6 + ((_level - 1) ~/ 2);
 
+  /// Active Gear Set Bonuses from equipped gear sharing a `setId`.
+  List<ActiveGearSetBonus> get activeSetBonuses {
+    final counts = <String, int>{};
+    for (final g in _gear) {
+      if (g.isEquipped && g.setId != null) {
+        counts[g.setId!] = (counts[g.setId!] ?? 0) + 1;
+      }
+    }
+    final active = <ActiveGearSetBonus>[];
+    for (final entry in counts.entries) {
+      if (entry.value < 2) continue;
+      final def = findGearSet(entry.key);
+      if (def == null) continue;
+      final isThree = entry.value >= 3;
+      active.add(
+        ActiveGearSetBonus(
+          setDef: def,
+          equippedCount: entry.value,
+          atkBonus: isThree ? def.threePieceAtk : def.twoPieceAtk,
+          hpBonus: isThree ? def.threePieceHp : def.twoPieceHp,
+          defBonus: isThree ? def.threePieceDef : def.twoPieceDef,
+          critBonus: isThree ? def.threePieceCrit : def.twoPieceCrit,
+        ),
+      );
+    }
+    return active;
+  }
+
+  int get setAtkBonus => activeSetBonuses.fold(0, (s, b) => s + b.atkBonus);
+  int get setHpBonus => activeSetBonuses.fold(0, (s, b) => s + b.hpBonus);
+  int get setDefBonus => activeSetBonuses.fold(0, (s, b) => s + b.defBonus);
+  int get setCritBonus => activeSetBonuses.fold(0, (s, b) => s + b.critBonus);
+
   int get totalAtk {
-    var sum = baseAtk + passiveAtkBonus;
+    var sum = baseAtk + passiveAtkBonus + setAtkBonus;
     for (final g in _gear) {
       if (g.isEquipped) sum += g.atk;
     }
@@ -232,7 +271,7 @@ class RpgProvider extends ChangeNotifier {
   }
 
   int get totalHp {
-    var sum = baseHp + passiveHpBonus;
+    var sum = baseHp + passiveHpBonus + setHpBonus;
     for (final g in _gear) {
       if (g.isEquipped) sum += g.hp;
     }
@@ -240,7 +279,7 @@ class RpgProvider extends ChangeNotifier {
   }
 
   int get totalDef {
-    var sum = baseDef + passiveDefBonus;
+    var sum = baseDef + passiveDefBonus + setDefBonus;
     for (final g in _gear) {
       if (g.isEquipped) sum += g.def;
     }
@@ -248,7 +287,7 @@ class RpgProvider extends ChangeNotifier {
   }
 
   int get totalCrit {
-    var sum = baseCrit;
+    var sum = baseCrit + setCritBonus;
     for (final g in _gear) {
       if (g.isEquipped) sum += g.crit;
     }
@@ -304,7 +343,201 @@ class RpgProvider extends ChangeNotifier {
             .map(RpgGear.fromMap)
             .toList();
 
+    _loadDailyBountiesFromPrefs(prefs);
     notifyListeners();
+  }
+
+  String get _todayDateKey {
+    final now = DateTime.now();
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  }
+
+  static const _bountyPool = [
+    (
+      id: 'bounty_journal',
+      title: 'write 1 daet entry',
+      type: BountyType.journalEntry,
+      target: 1,
+      exp: 25,
+      shards: 20,
+    ),
+    (
+      id: 'bounty_todos',
+      title: 'complete 2 to-dos',
+      type: BountyType.completeTodo,
+      target: 2,
+      exp: 30,
+      shards: 25,
+    ),
+    (
+      id: 'bounty_habit',
+      title: 'check off 2 habits',
+      type: BountyType.completeHabit,
+      target: 2,
+      exp: 30,
+      shards: 25,
+    ),
+    (
+      id: 'bounty_mood',
+      title: 'log your mood today',
+      type: BountyType.logMood,
+      target: 1,
+      exp: 20,
+      shards: 15,
+    ),
+    (
+      id: 'bounty_plant',
+      title: 'care for your plant',
+      type: BountyType.waterPlant,
+      target: 1,
+      exp: 20,
+      shards: 15,
+    ),
+    (
+      id: 'bounty_battle',
+      title: 'win 1 dungeon battle',
+      type: BountyType.winBattle,
+      target: 1,
+      exp: 35,
+      shards: 30,
+    ),
+    (
+      id: 'bounty_focus',
+      title: 'finish 1 focus timer',
+      type: BountyType.focusSession,
+      target: 1,
+      exp: 35,
+      shards: 25,
+    ),
+  ];
+
+  void _loadDailyBountiesFromPrefs(SharedPreferences prefs) {
+    final today = _todayDateKey;
+    final savedDate = prefs.getString(_kBountyDate);
+    if (savedDate == today) {
+      _bountyDate = today;
+      final raw = prefs.getString(_kBountyState);
+      if (raw != null && raw.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(raw) as Map<String, dynamic>;
+          final prog = decoded['progress'] as Map<String, dynamic>? ?? {};
+          final claimed = decoded['claimed'] as List<dynamic>? ?? [];
+          _bountyProgress = prog.map((k, v) => MapEntry(k, (v as num).toInt()));
+          _bountyClaimed = claimed.map((e) => e.toString()).toSet();
+          return;
+        } catch (_) {}
+      }
+    }
+    _bountyDate = today;
+    _bountyProgress = {};
+    _bountyClaimed = {};
+  }
+
+  Future<void> _saveBountyPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kBountyDate, _todayDateKey);
+    await prefs.setString(
+      _kBountyState,
+      jsonEncode({
+        'progress': _bountyProgress,
+        'claimed': _bountyClaimed.toList(),
+      }),
+    );
+  }
+
+  /// 3 deterministic daily bounties selected for today.
+  List<DailyBounty> get dailyBounties {
+    final today = _todayDateKey;
+    if (_bountyDate != today) {
+      _bountyDate = today;
+      _bountyProgress = {};
+      _bountyClaimed = {};
+    }
+    final seed = today.codeUnits.fold<int>(0, (s, c) => s * 31 + c);
+    final rng = math.Random(seed);
+    final pool = List.of(_bountyPool)..shuffle(rng);
+    return pool.take(3).map((b) {
+      final p = (_bountyProgress[b.id] ?? 0).clamp(0, b.target);
+      return DailyBounty(
+        id: b.id,
+        title: b.title,
+        type: b.type,
+        target: b.target,
+        progress: p,
+        rewardExp: b.exp,
+        rewardShards: b.shards,
+        claimed: _bountyClaimed.contains(b.id),
+      );
+    }).toList();
+  }
+
+  Future<void> incrementBountyProgress(BountyType type, {int amount = 1}) async {
+    if (amount <= 0) return;
+    var changed = false;
+    for (final b in dailyBounties) {
+      if (b.type == type && b.progress < b.target) {
+        _bountyProgress[b.id] = (b.progress + amount).clamp(0, b.target);
+        changed = true;
+      }
+    }
+    if (changed) {
+      await _saveBountyPrefs();
+      notifyListeners();
+    }
+  }
+
+  Future<RpgRewardResult> claimBounty(String bountyId) async {
+    final match = dailyBounties.where((b) => b.id == bountyId);
+    if (match.isEmpty) return const RpgRewardResult(claimed: false);
+    final bounty = match.first;
+    if (!bounty.canClaim) return const RpgRewardResult(claimed: false);
+
+    _bountyClaimed.add(bountyId);
+    final leveledUp = _grantExp(bounty.rewardExp);
+    _starShards += bounty.rewardShards;
+    await _savePrefs();
+    await _saveBountyPrefs();
+    notifyListeners();
+    return RpgRewardResult(
+      claimed: true,
+      expGained: bounty.rewardExp,
+      shardsGained: bounty.rewardShards,
+      leveledUp: leveledUp,
+    );
+  }
+
+  /// Grants bonus EXP & Star Shards for completing a Pomodoro focus session.
+  Future<RpgRewardResult> claimFocusBonus({int minutes = 25}) async {
+    final expGain = (minutes * 1.0).round().clamp(10, 60);
+    final shardGain = (minutes * 0.6).round().clamp(5, 40);
+    final leveledUp = _grantExp(expGain);
+    _starShards += shardGain;
+    await incrementBountyProgress(BountyType.focusSession);
+    await _savePrefs();
+    notifyListeners();
+    return RpgRewardResult(
+      claimed: true,
+      expGained: expGain,
+      shardsGained: shardGain,
+      leveledUp: leveledUp,
+    );
+  }
+
+  /// Small care bonus for plant sunbath / mist mini-actions.
+  Future<RpgRewardResult> claimPlantCareBonus() async {
+    const expGain = 8;
+    const shardGain = 6;
+    final leveledUp = _grantExp(expGain);
+    _starShards += shardGain;
+    await incrementBountyProgress(BountyType.waterPlant);
+    await _savePrefs();
+    notifyListeners();
+    return RpgRewardResult(
+      claimed: true,
+      expGained: expGain,
+      shardsGained: shardGain,
+      leveledUp: leveledUp,
+    );
   }
 
   Future<void> _savePrefs() async {
@@ -854,6 +1087,9 @@ class RpgProvider extends ChangeNotifier {
 
     leveledUp = _grantExp(expGained);
     _starShards += shardsGained;
+    if (victory) {
+      await incrementBountyProgress(BountyType.winBattle);
+    }
 
     await _savePrefs();
     notifyListeners();

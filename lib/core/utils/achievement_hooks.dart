@@ -103,6 +103,13 @@ Future<void> syncAndEvaluateBadges(
   }
 }
 
+Future<void> trackBounty(BuildContext context, BountyType type) async {
+  final rpg = _maybeRead<RpgProvider>(context);
+  if (rpg != null) {
+    await rpg.incrementBountyProgress(type);
+  }
+}
+
 Future<void> handleTaskCompletionRewards(
   BuildContext context,
   String claimKey,
@@ -111,6 +118,11 @@ Future<void> handleTaskCompletionRewards(
   RpgRewardResult? reward;
   if (rpg != null) {
     reward = await rpg.claimTaskReward(claimKey);
+    if (claimKey.startsWith('todo_')) {
+      await rpg.incrementBountyProgress(BountyType.completeTodo);
+    } else if (claimKey.startsWith('habit_')) {
+      await rpg.incrementBountyProgress(BountyType.completeHabit);
+    }
   }
 
   if (!context.mounted) return;

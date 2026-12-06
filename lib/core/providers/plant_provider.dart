@@ -78,6 +78,10 @@ class PlantProvider extends ChangeNotifier {
   static const _kGachaPity = 'plant_gacha_pity';
   static const _kGachaEpicPity = 'plant_gacha_epic_pity';
   static const _kFertilizerTickets = 'plant_fertilizer_tickets';
+  static const _kPotSkinId = 'plant_pot_skin_id';
+  static const _kShelfStyleId = 'plant_shelf_style_id';
+  static const _kLastSunbathDate = 'plant_last_sunbath_date';
+  static const _kLastMistDate = 'plant_last_mist_date';
 
   final math.Random _random;
   final DatabaseHelper _db;
@@ -96,6 +100,10 @@ class PlantProvider extends ChangeNotifier {
   int _gachaPity = 0; // consecutive common pulls without rare+
   int _gachaEpicPity = 0; // consecutive pulls without epic/secret
   int _fertilizerTickets = 0;
+  String _selectedPotSkinId = kPotSkins.first.id;
+  String _selectedShelfStyleId = kShelfStyles.first.id;
+  String? _lastSunbathDate;
+  String? _lastMistDate;
   List<HarvestedPlant> _harvests = [];
 
   int get waterPoints => _waterPoints;
@@ -110,6 +118,12 @@ class PlantProvider extends ChangeNotifier {
   int get gachaPity => _gachaPity;
   int get gachaEpicPity => _gachaEpicPity;
   int get fertilizerTickets => _fertilizerTickets;
+  String get selectedPotSkinId => _selectedPotSkinId;
+  String get selectedShelfStyleId => _selectedShelfStyleId;
+  PotSkin get selectedPotSkin => findPotSkin(_selectedPotSkinId);
+  ShelfStyle get selectedShelfStyle => findShelfStyle(_selectedShelfStyleId);
+  bool get sunbathedToday => _lastSunbathDate == _todayKey;
+  bool get mistedToday => _lastMistDate == _todayKey;
   List<HarvestedPlant> get harvests => List.unmodifiable(_harvests);
 
   bool get canHarvest => _waterPoints >= harvestThreshold;
@@ -226,6 +240,11 @@ class PlantProvider extends ChangeNotifier {
     _gachaPity = prefs.getInt(_kGachaPity) ?? 0;
     _gachaEpicPity = prefs.getInt(_kGachaEpicPity) ?? 0;
     _fertilizerTickets = prefs.getInt(_kFertilizerTickets) ?? 0;
+    _selectedPotSkinId = prefs.getString(_kPotSkinId) ?? kPotSkins.first.id;
+    _selectedShelfStyleId =
+        prefs.getString(_kShelfStyleId) ?? kShelfStyles.first.id;
+    _lastSunbathDate = prefs.getString(_kLastSunbathDate);
+    _lastMistDate = prefs.getString(_kLastMistDate);
 
     // Persist initialized species/all-time waters on first v2 load
     if (!prefs.containsKey(_kCurrentSpeciesId)) {
@@ -402,6 +421,54 @@ class PlantProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_kFertilizerTickets, _fertilizerTickets);
     notifyListeners();
+  }
+
+  Future<bool> selectPotSkin(String skinId) async {
+    final skin = findPotSkin(skinId);
+    if (_totalHarvests < skin.requiredHarvests) return false;
+    _selectedPotSkinId = skin.id;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kPotSkinId, _selectedPotSkinId);
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> selectShelfStyle(String styleId) async {
+    final style = findShelfStyle(styleId);
+    if (_totalHarvests < style.requiredHarvests) return false;
+    _selectedShelfStyleId = style.id;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kShelfStyleId, _selectedShelfStyleId);
+    notifyListeners();
+    return true;
+  }
+
+  /// Daily care mini-action: Sunbath (once per day, +1 water point if not ready to harvest).
+  Future<bool> sunbathePlant() async {
+    if (sunbathedToday) return false;
+    _lastSunbathDate = _todayKey;
+    if (!canHarvest) {
+      _waterPoints += 1;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kLastSunbathDate, _lastSunbathDate!);
+    await prefs.setInt(_kWaterPoints, _waterPoints);
+    notifyListeners();
+    return true;
+  }
+
+  /// Daily care mini-action: Mist leaves (once per day, +1 water point if not ready to harvest).
+  Future<bool> mistPlant() async {
+    if (mistedToday) return false;
+    _lastMistDate = _todayKey;
+    if (!canHarvest) {
+      _waterPoints += 1;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kLastMistDate, _lastMistDate!);
+    await prefs.setInt(_kWaterPoints, _waterPoints);
+    notifyListeners();
+    return true;
   }
 
   /// Weighted gacha roll with dual pity:

@@ -18,12 +18,14 @@ class CycleTab extends StatefulWidget {
 class _CycleTabState extends State<CycleTab> {
   static const _flowOptions = ['light', 'medium', 'heavy', 'spotting'];
   static const _symptomOptions = [
-    '🤕 cramps',
-    '😴 tired',
-    '🎭 mood swing',
-    '🤢 nausea',
-    '💧 bloating',
-    '🍫 craving',
+    'cramps',
+    'tired',
+    'mood swing',
+    'headache',
+    'bloating',
+    'craving',
+    'tender',
+    'acne',
   ];
 
   late DateTime _focusedMonth;
@@ -206,6 +208,131 @@ class _CycleTabState extends State<CycleTab> {
     );
   }
 
+  Future<void> _openQuickSymptomSheet() async {
+    final now = DateTime.now();
+    DateTime targetDate = DateTime(now.year, now.month, now.day);
+    final selectedSymptoms = <String>{};
+    final notesCtrl = TextEditingController();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).cardTheme.color ?? AppColors.cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(20, 14, 20, bottomInset + 24),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: AppColors.divider,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'daily symptom quick-log',
+                          style: AppTextStyles.titleMedium.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: () async {
+                          final p = await showDatePicker(
+                            context: ctx,
+                            initialDate: targetDate,
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime.now(),
+                          );
+                          if (p != null) setSheetState(() => targetDate = p);
+                        },
+                        icon: const Icon(CupertinoIcons.calendar, size: 14),
+                        label: Text(
+                          DateFormat('MMM d').format(targetDate).toLowerCase(),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: _symptomOptions
+                        .map(
+                          (s) => FilterChip(
+                            label: Text(s),
+                            selected: selectedSymptoms.contains(s),
+                            selectedColor: AppColors.lavender.withAlpha(140),
+                            onSelected: (v) => setSheetState(() {
+                              if (v) {
+                                selectedSymptoms.add(s);
+                              } else {
+                                selectedSymptoms.remove(s);
+                              }
+                            }),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: notesCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      hintText: 'optional symptom note...',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: selectedSymptoms.isEmpty &&
+                            notesCtrl.text.trim().isEmpty
+                        ? null
+                        : () async {
+                            await context.read<CycleProvider>().logDailySymptoms(
+                                  date: DateFormat('yyyy-MM-dd')
+                                      .format(targetDate),
+                                  symptoms: selectedSymptoms.toList(),
+                                  notes: notesCtrl.text.trim(),
+                                );
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            if (mounted) {
+                              DaeriToast.show(
+                                context,
+                                message: 'daily symptoms saved',
+                              );
+                            }
+                          },
+                    style: ElevatedButton.styleFrom(
+                      shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: const Text('save symptoms'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Color _phaseColor(CyclePhase phase) => switch (phase) {
     CyclePhase.menstruation => AppColors.error.withAlpha(190),
     CyclePhase.follicular => AppColors.sky,
@@ -215,10 +342,10 @@ class _CycleTabState extends State<CycleTab> {
   };
 
   String _phaseTitle(CyclePhase phase) => switch (phase) {
-    CyclePhase.menstruation => 'menstruation phase 🩸',
-    CyclePhase.follicular => 'follicular phase 🌱',
+    CyclePhase.menstruation => 'menstruation phase',
+    CyclePhase.follicular => 'follicular phase',
     CyclePhase.ovulation => 'ovulation window',
-    CyclePhase.luteal => 'luteal / pms phase 🌙',
+    CyclePhase.luteal => 'luteal / pms phase',
     CyclePhase.unknown => 'no cycle logged yet',
   };
 
@@ -321,6 +448,98 @@ class _CycleTabState extends State<CycleTab> {
                     _CycleStat(label: 'logs', value: '${cycle.logs.length}'),
                   ],
                 ),
+                const SizedBox(height: 12),
+
+                // Daily Symptom Quick-Log CTA
+                DaeriCard(
+                  onTap: _openQuickSymptomSheet,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: AppColors.lavender.withAlpha(100),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          CupertinoIcons.heart_circle,
+                          size: 18,
+                          color: AppColors.lavenderDark,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'daily symptom quick-log',
+                              style: AppTextStyles.labelLarge,
+                            ),
+                            Text(
+                              'track cramps, mood, or pms anytime outside period',
+                              style: AppTextStyles.caption,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        CupertinoIcons.plus_circle_fill,
+                        size: 20,
+                        color: AppColors.lavenderDark,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Phase Tips Card
+                Builder(
+                  builder: (_) {
+                    final tip = CycleProvider.tipForPhase(todayPhase);
+                    return DaeriCard(
+                      color: AppColors.cream,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'phase tips · ${tip.title}',
+                            style: AppTextStyles.labelLarge.copyWith(
+                              color: AppColors.roseDark,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            tip.body,
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: tip.selfCare
+                                .map(
+                                  (s) => DaeriChip(
+                                    label: s,
+                                    color: AppColors.dustyRose.withAlpha(80),
+                                    textColor: AppColors.roseDark,
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
                 const SizedBox(height: 14),
 
                 // Monthly Calendar Card
@@ -401,6 +620,7 @@ class _CycleTabState extends State<CycleTab> {
                             dayNum,
                           );
                           final phase = cycle.phaseForDate(d);
+                          final isFertile = cycle.isFertileDate(d);
                           final bg = _phaseColor(phase);
                           final isToday = d == today;
                           return Container(
@@ -412,6 +632,11 @@ class _CycleTabState extends State<CycleTab> {
                               border: isToday
                                   ? Border.all(
                                       color: AppColors.textPrimary,
+                                      width: 2,
+                                    )
+                                  : isFertile
+                                  ? Border.all(
+                                      color: AppColors.sageDark,
                                       width: 2,
                                     )
                                   : null,
@@ -455,11 +680,93 @@ class _CycleTabState extends State<CycleTab> {
                             color: _phaseColor(CyclePhase.follicular),
                             label: 'follicular',
                           ),
+                          const _PhaseLegend(
+                            color: AppColors.sageDark,
+                            label: 'fertile',
+                          ),
                         ],
                       ),
                     ],
                   ),
                 ),
+
+                // Cycle Length History Comparison
+                if (cycle.cycleHistory.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  DaeriCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              'cycle length history',
+                              style: AppTextStyles.titleMedium,
+                            ),
+                            const Spacer(),
+                            Text(
+                              'avg ${cycle.averageCycleLength}d',
+                              style: AppTextStyles.caption.copyWith(
+                                color: AppColors.roseDark,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        ...cycle.cycleHistory.take(6).map((rec) {
+                          final len =
+                              rec.cycleLengthDays ?? cycle.averageCycleLength;
+                          final ratio = (len / 45.0).clamp(0.2, 1.0);
+                          final dt = DateTime.tryParse(rec.startDate);
+                          final label = dt != null
+                              ? DateFormat('MMM d').format(dt).toLowerCase()
+                              : rec.startDate;
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Text(
+                                      label,
+                                      style: AppTextStyles.caption.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Text(
+                                      rec.cycleLengthDays != null
+                                          ? '${rec.cycleLengthDays}d cycle · ${rec.periodDurationDays}d period'
+                                          : 'current · ${rec.periodDurationDays}d period',
+                                      style: AppTextStyles.caption,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: LinearProgressIndicator(
+                                    value: ratio,
+                                    minHeight: 8,
+                                    backgroundColor:
+                                        AppColors.dustyRose.withAlpha(55),
+                                    valueColor: AlwaysStoppedAnimation(
+                                      rec.cycleLengthDays != null
+                                          ? AppColors.roseDark
+                                          : AppColors.lavenderDark,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                ],
 
                 if (cycle.logs.isNotEmpty) ...[
                   const SizedBox(height: 18),

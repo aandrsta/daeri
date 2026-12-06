@@ -370,15 +370,23 @@ void main() {
 
       expect(find.text('daeri quest'), findsOneWidget);
       expect(find.textContaining('lv. 2'), findsOneWidget);
-      expect(find.text('equipped gear'), findsOneWidget);
+      expect(find.text('battle'), findsOneWidget);
+      expect(find.text('gear'), findsOneWidget);
+
+      await tester.tap(find.text('gear'));
+      await tester.pumpAndSettle();
+      expect(find.text('equipped'), findsOneWidget);
+
+      await tester.tap(find.text('battle'));
+      await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
-        find.text('weekly raid boss'),
+        find.text('weekly raid'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      expect(find.text('weekly raid boss'), findsOneWidget);
+      expect(find.text('weekly raid'), findsOneWidget);
 
       await tester.scrollUntilVisible(
         find.text('dungeon stages'),

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +14,8 @@ import '../../core/widgets/widgets.dart';
 
 enum _FeedFilter { all, saved }
 
+enum _MediaTypeFilter { all, photos, videos, songs, voice, pinned }
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.scrollTopTrigger});
 
@@ -24,7 +27,12 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   _FeedFilter _filter = _FeedFilter.all;
+  _MediaTypeFilter _mediaFilter = _MediaTypeFilter.all;
+  String? _moodFilter;
+  String? _hashtagFilter;
+  DateTime? _jumpDate;
   bool _isSearching = false;
+  bool _showFilters = false;
   final _searchCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
   String _searchQuery = '';
@@ -90,10 +98,30 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Future<void> _pickCalendarJump() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _jumpDate ?? now,
+      firstDate: DateTime(2020),
+      lastDate: now,
+    );
+    if (picked != null && mounted) {
+      setState(() => _jumpDate = picked);
+    }
+  }
+
+  bool get _hasActiveSubFilter =>
+      _mediaFilter != _MediaTypeFilter.all ||
+      _moodFilter != null ||
+      _hashtagFilter != null ||
+      _jumpDate != null;
+
   @override
   Widget build(BuildContext context) {
     final journal = context.watch<JournalProvider>();
     final settings = context.watch<SettingsProvider>();
+    final memories = journal.onThisDayEntries;
 
     final filtered = journal.entries.where((e) {
       final matchesTab = switch (_filter) {
@@ -101,6 +129,35 @@ class _HomeScreenState extends State<HomeScreen> {
         _FeedFilter.saved => e.isSaved,
       };
       if (!matchesTab) return false;
+
+      final matchesMedia = switch (_mediaFilter) {
+        _MediaTypeFilter.all => true,
+        _MediaTypeFilter.photos => e.imagePaths.isNotEmpty,
+        _MediaTypeFilter.videos => e.videoPaths.isNotEmpty,
+        _MediaTypeFilter.songs =>
+          e.songTitle != null && e.songTitle!.isNotEmpty,
+        _MediaTypeFilter.voice =>
+          e.voiceNotePath != null && e.voiceNotePath!.isNotEmpty,
+        _MediaTypeFilter.pinned => e.isPinned,
+      };
+      if (!matchesMedia) return false;
+
+      if (_moodFilter != null && e.moodId != _moodFilter) return false;
+
+      if (_hashtagFilter != null &&
+          !_matchesQuery(e, journal, _hashtagFilter!)) {
+        return false;
+      }
+
+      if (_jumpDate != null) {
+        final d = e.createdAt;
+        if (d.year != _jumpDate!.year ||
+            d.month != _jumpDate!.month ||
+            d.day != _jumpDate!.day) {
+          return false;
+        }
+      }
+
       return _matchesQuery(e, journal, _searchQuery);
     }).toList();
 
@@ -117,11 +174,33 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         actions: [
           IconButton(
+            onPressed: _pickCalendarJump,
+            tooltip: 'jump to date',
+            icon: Icon(
+              CupertinoIcons.calendar,
+              color: _jumpDate != null
+                  ? AppColors.roseDark
+                  : Theme.of(context).iconTheme.color,
+              size: 21,
+            ),
+          ),
+          IconButton(
+            onPressed: () => setState(() => _showFilters = !_showFilters),
+            tooltip: 'filter feed',
+            icon: Icon(
+              CupertinoIcons.slider_horizontal_3,
+              color: (_showFilters || _hasActiveSubFilter)
+                  ? AppColors.roseDark
+                  : Theme.of(context).iconTheme.color,
+              size: 21,
+            ),
+          ),
+          IconButton(
             onPressed: _toggleSearch,
             tooltip: _isSearching ? 'close search' : 'search daets',
             icon: Icon(
               _isSearching ? CupertinoIcons.xmark : CupertinoIcons.search,
-              color: AppColors.textPrimary,
+              color: Theme.of(context).iconTheme.color,
               size: 21,
             ),
           ),
@@ -166,7 +245,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           // Filter Tabs: All / Saved
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: DaeriSegmentBar<_FeedFilter>(
               options: const [
                 DaeriSegmentOption(value: _FeedFilter.all, label: 'all'),
@@ -176,6 +255,90 @@ class _HomeScreenState extends State<HomeScreen> {
               onChanged: (v) => setState(() => _filter = v),
             ),
           ),
+
+          // Collapsible Media & Mood Filter Bar
+          if (_showFilters || _hasActiveSubFilter)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        if (_hashtagFilter != null) ...[
+                          DaeriFilterChip(
+                            label: '$_hashtagFilter ×',
+                            selected: true,
+                            onTap: () => setState(() => _hashtagFilter = null),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        if (_jumpDate != null) ...[
+                          DaeriFilterChip(
+                            label: DateFormat('d MMM yyyy')
+                                .format(_jumpDate!)
+                                .toLowerCase(),
+                            selected: true,
+                            onTap: () => setState(() => _jumpDate = null),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        for (final f in _MediaTypeFilter.values) ...[
+                          DaeriFilterChip(
+                            label: f.name,
+                            selected: _mediaFilter == f,
+                            onTap: () => setState(() => _mediaFilter = f),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (_showFilters) ...[
+                    const SizedBox(height: 6),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          DaeriFilterChip(
+                            label: 'any mood',
+                            selected: _moodFilter == null,
+                            onTap: () => setState(() => _moodFilter = null),
+                          ),
+                          const SizedBox(width: 6),
+                          for (final m in kMoodOptions) ...[
+                            DaeriFilterChip(
+                              label: m.label,
+                              selected: _moodFilter == m.id,
+                              onTap: () => setState(
+                                () => _moodFilter =
+                                    _moodFilter == m.id ? null : m.id,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+
+          // "On This Day" Memories Banner
+          if (memories.isNotEmpty &&
+              _filter == _FeedFilter.all &&
+              !_hasActiveSubFilter &&
+              _searchQuery.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: _OnThisDayBanner(
+                memories: memories,
+                onTapEntry: (entry) => context.push('/tweet/${entry.id}'),
+              ),
+            ),
 
           // Timeline
           Expanded(
@@ -198,7 +361,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ? 'try another keyword, #tag, or mood'
                             : (_filter == _FeedFilter.all
                                   ? 'tap the + button below to write your first daet.'
-                                  : 'tap Save on any daet to collect it here.'),
+                                  : 'tap save on any daet to collect it here.'),
                       ),
                     ),
                   )
@@ -257,6 +420,18 @@ class _HomeScreenState extends State<HomeScreen> {
                               onQuoteEcho: () =>
                                   context.push('/compose?quoteId=${entry.id}'),
                               onSave: () => journal.toggleSave(entry.id),
+                              onPin: () async {
+                                final wasPinned = entry.isPinned;
+                                await journal.togglePin(entry.id);
+                                if (context.mounted) {
+                                  DaeriToast.show(
+                                    context,
+                                    message: wasPinned
+                                        ? 'daet unpinned'
+                                        : 'daet pinned to top',
+                                  );
+                                }
+                              },
                               onDelete: () async {
                                 final confirmed = await showDaeriConfirmDialog(
                                   context,
@@ -275,10 +450,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                 }
                               },
                               onHashtagTap: (tag) {
+                                FocusScope.of(context).unfocus();
                                 setState(() {
-                                  _isSearching = true;
-                                  _searchCtrl.text = tag;
-                                  _searchQuery = tag;
+                                  _hashtagFilter =
+                                      _hashtagFilter == tag ? null : tag;
                                 });
                               },
                             ),
@@ -293,6 +468,74 @@ class _HomeScreenState extends State<HomeScreen> {
       floatingActionButton: DaeriFloatingAddButton(
         tooltip: 'new journal tweet',
         onPressed: () => context.push('/compose'),
+      ),
+    );
+  }
+}
+
+class _OnThisDayBanner extends StatelessWidget {
+  const _OnThisDayBanner({
+    required this.memories,
+    required this.onTapEntry,
+  });
+
+  final List<EntryModel> memories;
+  final ValueChanged<EntryModel> onTapEntry;
+
+  @override
+  Widget build(BuildContext context) {
+    final latest = memories.first;
+    final yearsAgo = DateTime.now().year - latest.createdAt.year;
+    final yearLabel = yearsAgo == 1 ? '1 year ago' : '$yearsAgo years ago';
+    final extra = memories.length > 1 ? ' · +${memories.length - 1} more' : '';
+
+    return DaeriCard(
+      onTap: () => onTapEntry(latest),
+      color: AppColors.cream,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: AppColors.dustyRose.withAlpha(110),
+              shape: BoxShape.circle,
+            ),
+            child: const Center(
+              child: Text('🕰️', style: TextStyle(fontSize: 16)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'on this day · $yearLabel$extra',
+                  style: AppTextStyles.labelSmall.copyWith(
+                    color: AppColors.roseDark,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  latest.body.replaceAll('\n', ' '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Icon(
+            CupertinoIcons.chevron_right,
+            size: 16,
+            color: AppColors.roseDark,
+          ),
+        ],
       ),
     );
   }

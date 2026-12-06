@@ -10,6 +10,7 @@ import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/widgets/widgets.dart';
 import 'media_review_widgets.dart';
+import 'media_wrapped_sheet.dart';
 
 enum _MediaSort { newest, watchedAt, highestRated, title }
 
@@ -62,6 +63,15 @@ class _AnimeScreenState extends State<AnimeScreen>
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: 'media wrapped',
+            icon: const Icon(
+              CupertinoIcons.chart_bar_alt_fill,
+              size: 20,
+              color: AppColors.roseDark,
+            ),
+            onPressed: () => MediaWrappedSheet.show(context, allItems),
+          ),
           if (allItems.isNotEmpty || _isSearching)
             IconButton(
               tooltip: _isSearching ? 'close search' : 'filter your diary',

@@ -341,7 +341,9 @@ void main() {
       Navigator.of(tester.element(find.text('star shard shop'))).pop();
       await tester.pumpAndSettle();
 
-      // Scroll to gear bag and tap gear card to open GearDetailSheet
+      // Switch to gear sub-tab and tap gear card to open GearDetailSheet
+      await tester.tap(find.text('gear'));
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('matcha wand +1'),
         300,
@@ -353,7 +355,7 @@ void main() {
 
       expect(find.text('equip'), findsWidgets);
       expect(find.textContaining('upgrade ('), findsOneWidget);
-      expect(find.textContaining('salvage (+'), findsOneWidget);
+      expect(find.text('salvage (+12 shards)'), findsOneWidget);
     });
 
     test('Dungeon Key vs Raid Key hierarchy & 5:1 crafting', () async {

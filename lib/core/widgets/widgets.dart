@@ -38,7 +38,7 @@ class DaeriCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final radius = borderRadius ?? BorderRadius.circular(20);
     return Material(
-      color: color ?? AppColors.cardBg,
+      color: color ?? Theme.of(context).cardTheme.color ?? AppColors.cardBg,
       borderRadius: radius,
       child: InkWell(
         onTap: onTap,

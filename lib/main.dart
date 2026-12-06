@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'core/theme/theme.dart';
 import 'core/router.dart';
 import 'core/providers/providers.dart';
+import 'features/settings/app_lock_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,7 +30,7 @@ class DaeriApp extends StatefulWidget {
   State<DaeriApp> createState() => _DaeriAppState();
 }
 
-class _DaeriAppState extends State<DaeriApp> {
+class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
   final _settings = SettingsProvider();
   final _journal = JournalProvider();
   final _mood = MoodProvider();
@@ -43,10 +44,26 @@ class _DaeriAppState extends State<DaeriApp> {
   final _expenses = ExpenseProvider();
   final _healthTags = HealthTagProvider();
 
+  bool _isLocked = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initData();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused && _settings.appLockEnabled) {
+      setState(() => _isLocked = true);
+    }
   }
 
   Future<void> _initData() async {
@@ -64,6 +81,9 @@ class _DaeriAppState extends State<DaeriApp> {
       _expenses.load(),
       _healthTags.load(),
     ]);
+    if (_settings.appLockEnabled && mounted) {
+      setState(() => _isLocked = true);
+    }
     _rpg.updatePassiveBonuses(
       unlockedSpeciesCount: _plant.unlockedSpeciesCount,
       unlockedBadgesCount: _badges.unlockedCount,
@@ -87,12 +107,25 @@ class _DaeriAppState extends State<DaeriApp> {
         ChangeNotifierProvider.value(value: _expenses),
         ChangeNotifierProvider.value(value: _healthTags),
       ],
-      child: MaterialApp.router(
-        title: 'daeri',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light,
-        themeMode: ThemeMode.light,
-        routerConfig: appRouter,
+      child: Consumer<SettingsProvider>(
+        builder: (context, settings, _) {
+          return MaterialApp.router(
+            title: 'daeri',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.lightFor(settings.accentTheme),
+            darkTheme: AppTheme.darkFor(settings.accentTheme),
+            themeMode: settings.themeMode,
+            routerConfig: appRouter,
+            builder: (context, child) {
+              if (_isLocked && settings.appLockEnabled) {
+                return AppLockScreen(
+                  onUnlocked: () => setState(() => _isLocked = false),
+                );
+              }
+              return child ?? const SizedBox.shrink();
+            },
+          );
+        },
       ),
     );
   }

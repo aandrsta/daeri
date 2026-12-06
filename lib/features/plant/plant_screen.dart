@@ -45,13 +45,51 @@ class PlantScreen extends StatelessWidget {
   Future<void> _handleWater(BuildContext context, PlantProvider plant) async {
     final result = await plant.waterPlantWithResult();
     if (!result.watered || !context.mounted) return;
+    await trackBounty(context, BountyType.waterPlant);
+    if (!context.mounted) return;
     await syncAndEvaluateBadges(context, showToast: false);
     if (!context.mounted) return;
     DaeriToast.show(
       context,
       message: result.earnedFertilizer
           ? 'plant watered! +1 fertilizer ticket earned'
-          : 'plant watered! streak ${plant.streak}d 💧',
+          : 'plant watered! streak ${plant.streak}d',
+    );
+  }
+
+  Future<void> _handleSunbath(BuildContext context, PlantProvider plant) async {
+    final ok = await plant.sunbathePlant();
+    if (!ok || !context.mounted) return;
+    final res = await context.read<RpgProvider>().claimPlantCareBonus();
+    if (!context.mounted) return;
+    DaeriToast.show(
+      context,
+      message:
+          'sunbath done! +1 growth · +${res.expGained} exp · +${res.shardsGained} shards',
+    );
+  }
+
+  Future<void> _handleMist(BuildContext context, PlantProvider plant) async {
+    final ok = await plant.mistPlant();
+    if (!ok || !context.mounted) return;
+    final res = await context.read<RpgProvider>().claimPlantCareBonus();
+    if (!context.mounted) return;
+    DaeriToast.show(
+      context,
+      message:
+          'leaves misted! +1 growth · +${res.expGained} exp · +${res.shardsGained} shards',
+    );
+  }
+
+  void _openCustomizeSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).cardTheme.color ?? AppColors.cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) => const _PlantCustomizeSheet(),
     );
   }
 
@@ -123,6 +161,8 @@ class PlantScreen extends StatelessWidget {
     final daeriStreak = _daeriStreak(journal);
     final habitStreak = _bestHabitStreak(habits);
     final species = plant.currentSpecies;
+    final potSkin = plant.selectedPotSkin;
+    final shelfStyle = plant.selectedShelfStyle;
     final (rarityBg, rarityFg) = _rarityColors(species.rarity);
 
     return Scaffold(
@@ -131,7 +171,18 @@ class PlantScreen extends StatelessWidget {
           icon: const Icon(CupertinoIcons.back),
           onPressed: () => context.pop(),
         ),
-        title: const Text('my little plant 🪴'),
+        title: const Text('my little plant'),
+        actions: [
+          IconButton(
+            tooltip: 'customize pot & shelf',
+            icon: const Icon(
+              CupertinoIcons.paintbrush_fill,
+              size: 19,
+              color: AppColors.roseDark,
+            ),
+            onPressed: () => _openCustomizeSheet(context),
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 44),
@@ -232,15 +283,55 @@ class PlantScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 16),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 300),
-                  child: SvgPicture.asset(
-                    plant.currentSvgAsset,
-                    key: ValueKey(
-                      '${plant.stage.name}-${plant.isWilted}-${species.id}',
+                // Styled Shelf Backdrop & Pot Pedestal
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  decoration: BoxDecoration(
+                    color: Color(shelfStyle.bgColorValue).withAlpha(220),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      color: Color(shelfStyle.plankColorValue).withAlpha(180),
                     ),
-                    width: 136,
-                    height: 136,
+                  ),
+                  child: Column(
+                    children: [
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 300),
+                        child: SvgPicture.asset(
+                          plant.currentSvgAsset,
+                          key: ValueKey(
+                            '${plant.stage.name}-${plant.isWilted}-${species.id}',
+                          ),
+                          width: 132,
+                          height: 132,
+                        ),
+                      ),
+                      // Pot skin rim accent & shelf plank
+                      Container(
+                        width: 78,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: Color(potSkin.colorValue),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: Color(potSkin.rimColorValue),
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        width: double.infinity,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: Color(shelfStyle.plankColorValue),
+                          borderRadius: const BorderRadius.vertical(
+                            bottom: Radius.circular(20),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -351,8 +442,8 @@ class PlantScreen extends StatelessWidget {
                       ),
                       label: Text(
                         plant.wateredToday
-                            ? 'watered today :D'
-                            : 'water plant today 💧',
+                            ? 'watered today'
+                            : 'water plant today',
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.sageDark,
@@ -365,6 +456,60 @@ class PlantScreen extends StatelessWidget {
                     ),
                   ),
                 ],
+
+                // Daily Care Mini-Actions (Sunbath & Mist)
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: plant.sunbathedToday
+                            ? null
+                            : () => _handleSunbath(context, plant),
+                        icon: Icon(
+                          plant.sunbathedToday
+                              ? CupertinoIcons.checkmark_circle_fill
+                              : CupertinoIcons.sun_max_fill,
+                          size: 15,
+                        ),
+                        label: Text(
+                          plant.sunbathedToday ? 'sunbathed' : 'sunbath',
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: Colors.white.withAlpha(160),
+                          foregroundColor: AppColors.starGoldDeep,
+                          side: BorderSide(
+                            color: AppColors.starGold.withAlpha(160),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: const StadiumBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: plant.mistedToday
+                            ? null
+                            : () => _handleMist(context, plant),
+                        icon: Icon(
+                          plant.mistedToday
+                              ? CupertinoIcons.checkmark_circle_fill
+                              : CupertinoIcons.cloud_drizzle_fill,
+                          size: 15,
+                        ),
+                        label: Text(plant.mistedToday ? 'misted' : 'mist'),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: Colors.white.withAlpha(160),
+                          foregroundColor: AppColors.skyDark,
+                          side: BorderSide(color: AppColors.sky.withAlpha(190)),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: const StadiumBorder(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
 
                 // Fertilizer Ticket Actions
                 if (plant.fertilizerTickets > 0) ...[
@@ -1139,6 +1284,181 @@ class _StreakCard extends StatelessWidget {
             ),
             Text(label, style: AppTextStyles.caption),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PlantCustomizeSheet extends StatelessWidget {
+  const _PlantCustomizeSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final plant = context.watch<PlantProvider>();
+    final harvests = plant.totalHarvests;
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: AppColors.divider,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Text(
+                'customize pot & shelf',
+                style: AppTextStyles.titleMedium.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'harvest flowers to unlock more skins ($harvests harvested)',
+                style: AppTextStyles.caption,
+              ),
+              const SizedBox(height: 16),
+
+              Text('pot skin', style: AppTextStyles.labelLarge),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: kPotSkins.map((skin) {
+                  final unlocked = harvests >= skin.requiredHarvests;
+                  final selected = plant.selectedPotSkinId == skin.id;
+                  return GestureDetector(
+                    onTap: () async {
+                      if (!unlocked) {
+                        DaeriToast.show(
+                          context,
+                          message:
+                              'unlock at ${skin.requiredHarvests} harvest${skin.requiredHarvests == 1 ? '' : 's'}',
+                          type: DaeriToastType.info,
+                        );
+                        return;
+                      }
+                      await plant.selectPotSkin(skin.id);
+                    },
+                    child: Opacity(
+                      opacity: unlocked ? 1.0 : 0.45,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Color(skin.colorValue).withAlpha(110),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: selected
+                                ? AppColors.textPrimary
+                                : Color(skin.rimColorValue),
+                            width: selected ? 2 : 1.2,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 14,
+                              height: 14,
+                              decoration: BoxDecoration(
+                                color: Color(skin.colorValue),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Color(skin.rimColorValue),
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              unlocked
+                                  ? skin.name
+                                  : '${skin.name} (${skin.requiredHarvests}h)',
+                              style: AppTextStyles.labelSmall.copyWith(
+                                color: AppColors.textPrimary,
+                                fontWeight: selected
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 18),
+
+              Text('shelf style', style: AppTextStyles.labelLarge),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: kShelfStyles.map((style) {
+                  final unlocked = harvests >= style.requiredHarvests;
+                  final selected = plant.selectedShelfStyleId == style.id;
+                  return GestureDetector(
+                    onTap: () async {
+                      if (!unlocked) {
+                        DaeriToast.show(
+                          context,
+                          message:
+                              'unlock at ${style.requiredHarvests} harvest${style.requiredHarvests == 1 ? '' : 's'}',
+                          type: DaeriToastType.info,
+                        );
+                        return;
+                      }
+                      await plant.selectShelfStyle(style.id);
+                    },
+                    child: Opacity(
+                      opacity: unlocked ? 1.0 : 0.45,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Color(style.plankColorValue).withAlpha(110),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: selected
+                                ? AppColors.textPrimary
+                                : Color(style.plankColorValue),
+                            width: selected ? 2 : 1.2,
+                          ),
+                        ),
+                        child: Text(
+                          unlocked
+                              ? style.name
+                              : '${style.name} (${style.requiredHarvests}h)',
+                          style: AppTextStyles.labelSmall.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight:
+                                selected ? FontWeight.w800 : FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
         ),
       ),
     );

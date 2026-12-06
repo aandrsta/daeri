@@ -60,6 +60,7 @@ class GearTemplate {
     required this.baseHp,
     required this.baseDef,
     required this.baseCrit,
+    this.setId,
   });
 
   final String templateId;
@@ -70,6 +71,7 @@ class GearTemplate {
   final int baseHp;
   final int baseDef;
   final int baseCrit;
+  final String? setId;
 }
 
 const List<GearTemplate> kGearTemplates = [
@@ -83,6 +85,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 6,
     baseDef: 1,
     baseCrit: 3,
+    setId: 'matcha',
   ),
   GearTemplate(
     templateId: 'pastel_parasol',
@@ -93,6 +96,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 10,
     baseDef: 2,
     baseCrit: 2,
+    setId: 'cloud',
   ),
   GearTemplate(
     templateId: 'starlight_staff',
@@ -103,6 +107,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 4,
     baseDef: 1,
     baseCrit: 4,
+    setId: 'starlight',
   ),
   GearTemplate(
     templateId: 'sakura_katana',
@@ -113,6 +118,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 4,
     baseDef: 1,
     baseCrit: 5,
+    setId: 'sakura',
   ),
   GearTemplate(
     templateId: 'honeycomb_bow',
@@ -165,6 +171,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 28,
     baseDef: 8,
     baseCrit: 1,
+    setId: 'cloud',
   ),
   GearTemplate(
     templateId: 'ribbon_robe',
@@ -175,6 +182,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 35,
     baseDef: 6,
     baseCrit: 1,
+    setId: 'sakura',
   ),
   GearTemplate(
     templateId: 'starlight_hoodie',
@@ -185,6 +193,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 30,
     baseDef: 7,
     baseCrit: 2,
+    setId: 'starlight',
   ),
   GearTemplate(
     templateId: 'matcha_kimono',
@@ -195,6 +204,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 36,
     baseDef: 7,
     baseCrit: 1,
+    setId: 'matcha',
   ),
   GearTemplate(
     templateId: 'petal_mantle',
@@ -205,6 +215,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 29,
     baseDef: 8,
     baseCrit: 2,
+    setId: 'sakura',
   ),
   GearTemplate(
     templateId: 'velvet_cape',
@@ -227,6 +238,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 18,
     baseDef: 3,
     baseCrit: 2,
+    setId: 'matcha',
   ),
   GearTemplate(
     templateId: 'sakura_pendant',
@@ -237,6 +249,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 16,
     baseDef: 4,
     baseCrit: 3,
+    setId: 'sakura',
   ),
   GearTemplate(
     templateId: 'moon_crystal',
@@ -247,6 +260,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 14,
     baseDef: 3,
     baseCrit: 3,
+    setId: 'starlight',
   ),
   GearTemplate(
     templateId: 'lucky_clover',
@@ -257,6 +271,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 16,
     baseDef: 3,
     baseCrit: 5,
+    setId: 'matcha',
   ),
   GearTemplate(
     templateId: 'starlight_bell',
@@ -267,6 +282,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 19,
     baseDef: 4,
     baseCrit: 2,
+    setId: 'starlight',
   ),
   GearTemplate(
     templateId: 'aurora_brooch',
@@ -319,6 +335,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 24,
     baseDef: 5,
     baseCrit: 2,
+    setId: 'matcha',
   ),
   GearTemplate(
     templateId: 'cloud_puppy',
@@ -329,6 +346,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 22,
     baseDef: 4,
     baseCrit: 2,
+    setId: 'cloud',
   ),
   GearTemplate(
     templateId: 'teacup_fox',
@@ -339,6 +357,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 17,
     baseDef: 3,
     baseCrit: 4,
+    setId: 'sakura',
   ),
   GearTemplate(
     templateId: 'star_owl',
@@ -349,6 +368,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 18,
     baseDef: 5,
     baseCrit: 3,
+    setId: 'starlight',
   ),
   GearTemplate(
     templateId: 'strawberry_frog',
@@ -401,6 +421,8 @@ class RpgGear {
   final DateTime obtainedAt;
 
   String get emoji => findGearTemplate(templateId)?.emoji ?? slot.emoji;
+
+  String? get setId => findGearTemplate(templateId)?.setId;
 
   int get upgradeCostShards => 15 * level;
 
@@ -653,3 +675,167 @@ const List<ShopItemDefinition> kShopItems = [
     emoji: '🧪',
   ),
 ];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Gear Set Bonuses
+// ─────────────────────────────────────────────────────────────────────────────
+class GearSetDefinition {
+  const GearSetDefinition({
+    required this.id,
+    required this.name,
+    required this.twoPieceAtk,
+    required this.twoPieceHp,
+    required this.twoPieceDef,
+    required this.twoPieceCrit,
+    required this.threePieceAtk,
+    required this.threePieceHp,
+    required this.threePieceDef,
+    required this.threePieceCrit,
+  });
+
+  final String id;
+  final String name;
+  final int twoPieceAtk;
+  final int twoPieceHp;
+  final int twoPieceDef;
+  final int twoPieceCrit;
+  final int threePieceAtk;
+  final int threePieceHp;
+  final int threePieceDef;
+  final int threePieceCrit;
+}
+
+const List<GearSetDefinition> kGearSets = [
+  GearSetDefinition(
+    id: 'sakura',
+    name: 'sakura set',
+    twoPieceAtk: 8,
+    twoPieceHp: 0,
+    twoPieceDef: 0,
+    twoPieceCrit: 4,
+    threePieceAtk: 16,
+    threePieceHp: 20,
+    threePieceDef: 0,
+    threePieceCrit: 8,
+  ),
+  GearSetDefinition(
+    id: 'matcha',
+    name: 'matcha set',
+    twoPieceAtk: 0,
+    twoPieceHp: 45,
+    twoPieceDef: 6,
+    twoPieceCrit: 0,
+    threePieceAtk: 6,
+    threePieceHp: 95,
+    threePieceDef: 14,
+    threePieceCrit: 0,
+  ),
+  GearSetDefinition(
+    id: 'starlight',
+    name: 'starlight set',
+    twoPieceAtk: 10,
+    twoPieceHp: 0,
+    twoPieceDef: 4,
+    twoPieceCrit: 5,
+    threePieceAtk: 20,
+    threePieceHp: 25,
+    threePieceDef: 8,
+    threePieceCrit: 10,
+  ),
+  GearSetDefinition(
+    id: 'cloud',
+    name: 'cloud set',
+    twoPieceAtk: 4,
+    twoPieceHp: 35,
+    twoPieceDef: 8,
+    twoPieceCrit: 2,
+    threePieceAtk: 10,
+    threePieceHp: 80,
+    threePieceDef: 16,
+    threePieceCrit: 4,
+  ),
+];
+
+GearSetDefinition? findGearSet(String? setId) {
+  if (setId == null) return null;
+  for (final s in kGearSets) {
+    if (s.id == setId) return s;
+  }
+  return null;
+}
+
+class ActiveGearSetBonus {
+  const ActiveGearSetBonus({
+    required this.setDef,
+    required this.equippedCount,
+    required this.atkBonus,
+    required this.hpBonus,
+    required this.defBonus,
+    required this.critBonus,
+  });
+
+  final GearSetDefinition setDef;
+  final int equippedCount;
+  final int atkBonus;
+  final int hpBonus;
+  final int defBonus;
+  final int critBonus;
+
+  String get summary {
+    final parts = <String>[];
+    if (atkBonus > 0) parts.add('+$atkBonus atk');
+    if (hpBonus > 0) parts.add('+$hpBonus hp');
+    if (defBonus > 0) parts.add('+$defBonus def');
+    if (critBonus > 0) parts.add('+$critBonus% crit');
+    return parts.join(' · ');
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Daily Bounty Board
+// ─────────────────────────────────────────────────────────────────────────────
+enum BountyType {
+  journalEntry,
+  completeTodo,
+  completeHabit,
+  logMood,
+  waterPlant,
+  winBattle,
+  focusSession,
+}
+
+class DailyBounty {
+  const DailyBounty({
+    required this.id,
+    required this.title,
+    required this.type,
+    required this.target,
+    required this.progress,
+    required this.rewardExp,
+    required this.rewardShards,
+    required this.claimed,
+  });
+
+  final String id;
+  final String title;
+  final BountyType type;
+  final int target;
+  final int progress;
+  final int rewardExp;
+  final int rewardShards;
+  final bool claimed;
+
+  bool get isCompleted => progress >= target;
+  bool get canClaim => isCompleted && !claimed;
+
+  DailyBounty copyWith({int? progress, bool? claimed}) => DailyBounty(
+        id: id,
+        title: title,
+        type: type,
+        target: target,
+        progress: progress ?? this.progress,
+        rewardExp: rewardExp,
+        rewardShards: rewardShards,
+        claimed: claimed ?? this.claimed,
+      );
+}
