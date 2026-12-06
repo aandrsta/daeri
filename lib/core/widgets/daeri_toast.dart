@@ -228,3 +228,60 @@ Future<bool> showDaeriConfirmDialog(
   );
   return result ?? false;
 }
+
+/// Reusable pastel single-line input dialog. Returns the entered string (or
+/// `null` if cancelled).
+Future<String?> showDaeriInputDialog(
+  BuildContext context, {
+  required String title,
+  String initialValue = '',
+  String? hintText,
+  String? prefixText,
+  String confirmLabel = 'save',
+  String cancelLabel = 'cancel',
+  TextInputType keyboardType = TextInputType.text,
+}) async {
+  final ctrl = TextEditingController(text: initialValue);
+  final result = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: AppColors.cardBg,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: Text(
+        title.toLowerCase(),
+        style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.w800),
+      ),
+      content: TextField(
+        controller: ctrl,
+        keyboardType: keyboardType,
+        autofocus: true,
+        decoration: InputDecoration(
+          hintText: hintText?.toLowerCase(),
+          prefixText: prefixText,
+        ),
+      ),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: Text(
+            cancelLabel.toLowerCase(),
+            style: const TextStyle(color: AppColors.textSecondary),
+          ),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.of(ctx).pop(ctrl.text),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.roseDark,
+            foregroundColor: Colors.white,
+            shape: const StadiumBorder(),
+            elevation: 0,
+          ),
+          child: Text(confirmLabel.toLowerCase()),
+        ),
+      ],
+    ),
+  );
+  ctrl.dispose();
+  return result;
+}

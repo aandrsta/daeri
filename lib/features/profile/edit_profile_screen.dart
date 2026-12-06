@@ -81,16 +81,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late List<String> _musicInterests;
 
   // Pastel color options for the emoji badge background
-  static const _badgeColors = [
-    Color(0xFFF2C4CE), // dusty rose
-    Color(0xFFC9B8E8), // lavender
-    Color(0xFFB5C9B7), // sage
-    Color(0xFFC2DCF0), // sky
-    Color(0xFFFFE5A0), // warm yellow
-    Color(0xFFFFC2D4), // soft pink
-    Color(0xFFFFD6B8), // peach
-    Color(0xFFB8DDB8), // mint
-  ];
+  static final _badgeColors = AppColors.badgeSwatches;
 
   @override
   void initState() {
@@ -546,11 +537,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     runSpacing: 8,
                     children: allHobbies.map((item) {
                       final selected = _hobbies.contains(item);
-                      return _SelectablePill(
+                      return DaeriFilterChip(
                         label: item,
                         selected: selected,
-                        activeColor: AppColors.dustyRose,
+                        activeColor: AppColors.dustyRose.withAlpha(170),
                         activeTextColor: AppColors.textPrimary,
+                        unselectedColor: AppColors.scaffoldBg,
+                        showCheckmark: true,
                         onTap: () => _toggleItem(_hobbies, item),
                       );
                     }).toList(),
@@ -604,11 +597,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     runSpacing: 8,
                     children: allInterests.map((item) {
                       final selected = _interests.contains(item);
-                      return _SelectablePill(
+                      return DaeriFilterChip(
                         label: item,
                         selected: selected,
-                        activeColor: AppColors.lavender,
+                        activeColor: AppColors.lavender.withAlpha(170),
                         activeTextColor: AppColors.textPrimary,
+                        unselectedColor: AppColors.scaffoldBg,
+                        showCheckmark: true,
                         onTap: () => _toggleItem(_interests, item),
                       );
                     }).toList(),
@@ -706,61 +701,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                   ],
                 ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SelectablePill extends StatelessWidget {
-  const _SelectablePill({
-    required this.label,
-    required this.selected,
-    required this.activeColor,
-    required this.activeTextColor,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final Color activeColor;
-  final Color activeTextColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? activeColor.withAlpha(170) : AppColors.scaffoldBg,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected ? activeColor : AppColors.divider,
-            width: 1.3,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (selected) ...[
-              const Icon(
-                Icons.check_rounded,
-                size: 14,
-                color: AppColors.textPrimary,
-              ),
-              const SizedBox(width: 5),
-            ],
-            Text(
-              label,
-              style: AppTextStyles.labelSmall.copyWith(
-                color: selected ? activeTextColor : AppColors.textSecondary,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
               ),
             ),
           ],

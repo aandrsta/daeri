@@ -306,3 +306,210 @@ class DaeriFloatingAddButton extends StatelessWidget {
     );
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DaeriSegmentBar — Reusable pill segment tab bar (Home, Media, Health, etc.)
+// ─────────────────────────────────────────────────────────────────────────────
+class DaeriSegmentOption<T> {
+  const DaeriSegmentOption({required this.value, required this.label});
+
+  final T value;
+  final String label;
+}
+
+class DaeriSegmentBar<T> extends StatelessWidget {
+  const DaeriSegmentBar({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+    this.activeColor,
+    this.backgroundColor,
+    this.padding = const EdgeInsets.all(4),
+  });
+
+  final List<DaeriSegmentOption<T>> options;
+  final T selected;
+  final ValueChanged<T> onChanged;
+  final Color? activeColor;
+  final Color? backgroundColor;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final pillColor = activeColor ?? AppColors.dustyRose.withAlpha(110);
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: backgroundColor ?? AppColors.cardBg,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Row(
+        children: options.map((opt) {
+          final isSelected = opt.value == selected;
+          return Expanded(
+            child: GestureDetector(
+              onTap: () => onChanged(opt.value),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: isSelected ? pillColor : Colors.transparent,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  opt.label,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.labelSmall.copyWith(
+                    color: isSelected
+                        ? AppColors.textPrimary
+                        : AppColors.textSecondary,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DaeriFilterChip — Selectable pastel pill chip (Badges, Profile, Pickers)
+// ─────────────────────────────────────────────────────────────────────────────
+class DaeriFilterChip extends StatelessWidget {
+  const DaeriFilterChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.activeColor = AppColors.roseDark,
+    this.activeTextColor = Colors.white,
+    this.unselectedColor = AppColors.cardBg,
+    this.showCheckmark = false,
+    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final Color activeColor;
+  final Color activeTextColor;
+  final Color unselectedColor;
+  final bool showCheckmark;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: padding,
+        decoration: BoxDecoration(
+          color: selected ? activeColor : unselectedColor,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected ? activeColor : AppColors.divider,
+            width: 1.2,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (showCheckmark && selected) ...[
+              Icon(Icons.check_rounded, size: 14, color: activeTextColor),
+              const SizedBox(width: 5),
+            ],
+            Text(
+              label,
+              style: AppTextStyles.labelLarge.copyWith(
+                fontSize: 12.5,
+                color: selected ? activeTextColor : AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DaeriIconBadge — Pastel icon container (Settings, Profile, Expenses)
+// ─────────────────────────────────────────────────────────────────────────────
+class DaeriIconBadge extends StatelessWidget {
+  const DaeriIconBadge({
+    super.key,
+    required this.icon,
+    required this.backgroundColor,
+    required this.iconColor,
+    this.size = 36,
+    this.iconSize = 18,
+    this.borderRadius = 12,
+  });
+
+  final IconData icon;
+  final Color backgroundColor;
+  final Color iconColor;
+  final double size;
+  final double iconSize;
+  final double borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(borderRadius),
+      ),
+      child: Icon(icon, size: iconSize, color: iconColor),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DaeriSheetHandle & showDaeriBottomSheet — Standard modal sheet wrapper
+// ─────────────────────────────────────────────────────────────────────────────
+class DaeriSheetHandle extends StatelessWidget {
+  const DaeriSheetHandle({super.key, this.width = 36});
+
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        width: width,
+        height: 4,
+        decoration: BoxDecoration(
+          color: AppColors.divider,
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+    );
+  }
+}
+
+Future<T?> showDaeriBottomSheet<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  Color? backgroundColor = AppColors.cardBg,
+  double topRadius = 24,
+  bool isScrollControlled = true,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: isScrollControlled,
+    backgroundColor: backgroundColor,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(topRadius)),
+    ),
+    builder: builder,
+  );
+}

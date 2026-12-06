@@ -30,6 +30,46 @@ class AppColors {
   static const Color darkDivider   = Color(0xFF4D3357);
   static const Color darkText      = Color(0xFFF5EAF8);
   static const Color darkTextSub   = Color(0xFFBB99CC);
+  static const Color darkViewerBg  = Color(0xFF2B2430);
+
+  // ── Accents & Golds ────────────────────────────────────────────
+  static const Color starGold      = Color(0xFFF6B73C);
+  static const Color starGoldDark  = Color(0xFFC48B16);
+  static const Color starGoldDeep  = Color(0xFF8C6214);
+  static const Color starGoldBg    = Color(0xFFFFF4CC);
+  static const Color amber         = Color(0xFFE6A817);
+  static const Color amberDark     = Color(0xFFD69A1F);
+  static const Color goldMuted     = Color(0xFFC28E26);
+  static const Color peach         = Color(0xFFFFD6B8);
+  static const Color mint          = Color(0xFFB8DDB8);
+
+  // ── Pixel UI ───────────────────────────────────────────────────
+  static const Color pixelBorder       = Color(0xFF5D4C5C);
+  static const Color pixelButtonBorder = Color(0xFF4A3649);
+  static const Color pixelShadow       = Color(0xFFDCCCE0);
+  static const Color pixelBarBg        = Color(0xFFF3ECF5);
+
+  // ── Pastel Swatches (Habits, Profile Badges, Tags) ─────────────
+  static const List<Color> pastelSwatches = [
+    dustyRose,
+    lavender,
+    sage,
+    sky,
+    study,
+    health,
+    peach,
+    mint,
+    Color(0xFFF5D5E0), // blush pink
+    Color(0xFFD8E2DC), // pastel eucalyptus
+    Color(0xFFFDE2E4), // soft strawberry
+    Color(0xFFE2ECE9), // seafoam mist
+    Color(0xFFDFE7FD), // periwinkle
+    Color(0xFFFFE5D9), // apricot cream
+    Color(0xFFE8D5F5), // soft lilac
+    Color(0xFFD4F0F0), // pastel aqua
+  ];
+
+  static List<Color> get badgeSwatches => pastelSwatches.sublist(0, 8);
 
   // ── Feature accent colors ──────────────────────────────────────
   static const Color journal = dustyRose;

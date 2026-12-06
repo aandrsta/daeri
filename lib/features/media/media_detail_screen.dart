@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import '../../core/widgets/widgets.dart';
 import 'media_review_widgets.dart';
 
 export 'media_review_widgets.dart' show MediaStarRow;
@@ -260,27 +261,12 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
   }
 
   Future<void> _delete() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('delete review?'),
-        content: const Text('this will remove it from your diary.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text(
-              'delete',
-              style: TextStyle(color: Colors.redAccent),
-            ),
-          ),
-        ],
-      ),
+    final ok = await showDaeriConfirmDialog(
+      context,
+      title: 'delete review?',
+      message: 'this will remove it from your diary.',
     );
-    if (ok == true && mounted) {
+    if (ok && mounted) {
       await context.read<MediaProvider>().deleteMedia(_currentEntry!.id);
       if (mounted) context.pop();
     }
@@ -598,12 +584,12 @@ class _MetaPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: highlight
-            ? const Color(0xFFF6B73C).withAlpha(40)
+            ? AppColors.starGold.withAlpha(40)
             : AppColors.cardBg,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
           color: highlight
-              ? const Color(0xFFF6B73C).withAlpha(120)
+              ? AppColors.starGold.withAlpha(120)
               : AppColors.divider,
         ),
       ),
@@ -611,7 +597,7 @@ class _MetaPill extends StatelessWidget {
         label,
         style: AppTextStyles.caption.copyWith(
           fontWeight: FontWeight.w700,
-          color: highlight ? const Color(0xFFC48B16) : AppColors.textSecondary,
+          color: highlight ? AppColors.starGoldDark : AppColors.textSecondary,
         ),
       ),
     );

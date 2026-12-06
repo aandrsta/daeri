@@ -17,10 +17,11 @@ class UpdateChecker {
       'https://api.github.com/repos/$_repoOwner/$_repoName/releases/latest';
 
   static bool _hasCheckedThisSession = false;
+  static bool disableAutoCheckForTest = false;
 
   /// Silent check on startup — only opens modal if a newer GitHub Release exists.
   static Future<void> check(BuildContext context) async {
-    if (_hasCheckedThisSession) return;
+    if (_hasCheckedThisSession || disableAutoCheckForTest) return;
     _hasCheckedThisSession = true;
 
     try {

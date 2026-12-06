@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/theme.dart';
+import '../../core/widgets/widgets.dart';
 import '../habits/habits_screen.dart';
 import '../mood/mood_screen.dart';
 import 'cycle_tab.dart';
@@ -34,44 +35,21 @@ class _HealthScreenState extends State<HealthScreen> {
       ),
       body: Column(
         children: [
-          // 3-segment pill bar (same style as HomeScreen & MediaScreen)
+          // Segment pill bar
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: AppColors.cardBg,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: AppColors.divider),
-              ),
-              child: Row(
-                children: [
-                  _HealthPill(
-                    label: 'to-do',
-                    selected: _section == _HealthSection.todo,
-                    onTap: () =>
-                        setState(() => _section = _HealthSection.todo),
-                  ),
-                  _HealthPill(
-                    label: 'habits',
-                    selected: _section == _HealthSection.habits,
-                    onTap: () =>
-                        setState(() => _section = _HealthSection.habits),
-                  ),
-                  _HealthPill(
-                    label: 'mood',
-                    selected: _section == _HealthSection.mood,
-                    onTap: () =>
-                        setState(() => _section = _HealthSection.mood),
-                  ),
-                  _HealthPill(
-                    label: 'cycle',
-                    selected: _section == _HealthSection.cycle,
-                    onTap: () =>
-                        setState(() => _section = _HealthSection.cycle),
-                  ),
-                ],
-              ),
+            child: DaeriSegmentBar<_HealthSection>(
+              options: const [
+                DaeriSegmentOption(value: _HealthSection.todo, label: 'to-do'),
+                DaeriSegmentOption(
+                  value: _HealthSection.habits,
+                  label: 'habits',
+                ),
+                DaeriSegmentOption(value: _HealthSection.mood, label: 'mood'),
+                DaeriSegmentOption(value: _HealthSection.cycle, label: 'cycle'),
+              ],
+              selected: _section,
+              onChanged: (v) => setState(() => _section = v),
             ),
           ),
           Expanded(
@@ -92,45 +70,6 @@ class _HealthScreenState extends State<HealthScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _HealthPill extends StatelessWidget {
-  const _HealthPill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: selected
-                ? AppColors.dustyRose.withAlpha(110)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: AppTextStyles.labelSmall.copyWith(
-              color: selected ? AppColors.textPrimary : AppColors.textSecondary,
-              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-            ),
-          ),
-        ),
       ),
     );
   }

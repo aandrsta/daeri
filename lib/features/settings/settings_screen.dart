@@ -1,6 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
@@ -268,8 +267,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final settings = context.watch<SettingsProvider>();
-
     return Scaffold(
       appBar: AppBar(title: const Text('settings')),
       body: ListView(
@@ -476,35 +473,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
-
-  void _editName(BuildContext context, SettingsProvider settings) {
-    final ctrl = TextEditingController(text: settings.displayName);
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('your name'),
-        content: TextField(
-          controller: ctrl,
-          decoration: const InputDecoration(hintText: 'enter name…'),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              settings.updateDisplayName(ctrl.text.trim());
-              Navigator.pop(context);
-            },
-            child: const Text('save'),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _ReminderRow extends StatelessWidget {
@@ -575,14 +543,12 @@ class _SettingsActionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: iconBg,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: iconColor, size: 19),
+              DaeriIconBadge(
+                icon: icon,
+                backgroundColor: iconBg,
+                iconColor: iconColor,
+                iconSize: 19,
+                borderRadius: 18,
               ),
               const SizedBox(width: 12),
               Expanded(

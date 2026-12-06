@@ -640,7 +640,7 @@ class _TodoCard extends StatelessWidget {
                     isImportant ? CupertinoIcons.star_fill : CupertinoIcons.star,
                     size: 17,
                     color: isImportant
-                        ? const Color(0xFFE6A817)
+                        ? AppColors.amber
                         : AppColors.textHint,
                   ),
                 ),
@@ -686,9 +686,22 @@ class _TodoCard extends StatelessWidget {
                           color: AppColors.sky.withAlpha(80),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Text(
-                          '📅 ${DateFormat('MMM d').format(DateTime.parse(todo.dueDate!)).toLowerCase()}',
-                          style: AppTextStyles.caption.copyWith(fontSize: 11),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              CupertinoIcons.calendar,
+                              size: 11,
+                              color: AppColors.skyDark,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              DateFormat(
+                                'MMM d',
+                              ).format(DateTime.parse(todo.dueDate!)).toLowerCase(),
+                              style: AppTextStyles.caption.copyWith(fontSize: 11),
+                            ),
+                          ],
                         ),
                       ),
                     ],

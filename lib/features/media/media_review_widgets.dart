@@ -114,7 +114,7 @@ class MediaStarRow extends StatelessWidget {
               icon,
               size: size,
               color: rating > i + 0.1
-                  ? const Color(0xFFF6B73C)
+                  ? AppColors.starGold
                   : AppColors.textHint,
             ),
           ),
@@ -240,13 +240,13 @@ class MediaReviewDaetCard extends StatelessWidget {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF6B73C).withAlpha(38),
+                          color: AppColors.starGold.withAlpha(38),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
                           '★ ${entry.rating!.toStringAsFixed(1)}',
                           style: AppTextStyles.labelSmall.copyWith(
-                            color: const Color(0xFFC48B16),
+                            color: AppColors.starGoldDark,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -460,7 +460,7 @@ class MediaReviewComposerCard extends StatelessWidget {
                           Text(
                             rating.toStringAsFixed(1),
                             style: AppTextStyles.labelSmall.copyWith(
-                              color: const Color(0xFFC48B16),
+                              color: AppColors.starGoldDark,
                               fontWeight: FontWeight.w800,
                             ),
                           ),

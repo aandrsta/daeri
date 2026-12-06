@@ -683,7 +683,7 @@ class PlantScreen extends StatelessWidget {
   return switch (rarity) {
     FlowerRarity.common => (AppColors.sage, AppColors.sageDark),
     FlowerRarity.rare => (AppColors.sky, AppColors.skyDark),
-    FlowerRarity.epic => (AppColors.study, const Color(0xFFC28E26)),
+    FlowerRarity.epic => (AppColors.study, AppColors.goldMuted),
     FlowerRarity.secret => (AppColors.lavender, AppColors.lavenderDark),
   };
 }
@@ -851,7 +851,7 @@ class _GachaRevealDialogState extends State<_GachaRevealDialog> {
                           child: Text(
                             'new discovery!',
                             style: AppTextStyles.labelSmall.copyWith(
-                              color: const Color(0xFF8C6214),
+                              color: AppColors.starGoldDeep,
                               fontWeight: FontWeight.w800,
                             ),
                           ),

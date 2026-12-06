@@ -123,7 +123,7 @@ class _BadgesScreenState extends State<BadgesScreen> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _CategoryChip(
+                DaeriFilterChip(
                   label: 'all',
                   selected: _selectedCategory == null,
                   onTap: () => setState(() => _selectedCategory = null),
@@ -132,7 +132,7 @@ class _BadgesScreenState extends State<BadgesScreen> {
                 ...BadgeCategory.values.map(
                   (cat) => Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: _CategoryChip(
+                    child: DaeriFilterChip(
                       label: cat.label,
                       selected: _selectedCategory == cat,
                       onTap: () => setState(() => _selectedCategory = cat),
@@ -313,40 +313,3 @@ Color _categoryFg(BadgeCategory cat) => switch (cat) {
       BadgeCategory.health => AppColors.skyDark,
       BadgeCategory.quest => AppColors.lavenderDark,
     };
-
-class _CategoryChip extends StatelessWidget {
-  const _CategoryChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.roseDark : AppColors.cardBg,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected ? AppColors.roseDark : AppColors.divider,
-          ),
-        ),
-        child: Text(
-          label,
-          style: AppTextStyles.labelLarge.copyWith(
-            fontSize: 13,
-            color: selected ? Colors.white : AppColors.textSecondary,
-          ),
-        ),
-      ),
-    );
-  }
-}

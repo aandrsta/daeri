@@ -117,31 +117,16 @@ class _UploadedMediaScreenState extends State<UploadedMediaScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: Row(
               children: _UploadedMediaFilter.values.map((f) {
-                final selected = _filter == f;
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: GestureDetector(
-                    onTap: () => setState(() => _filter = f),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: selected ? AppColors.roseDark : AppColors.cardBg,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: selected ? AppColors.roseDark : AppColors.divider,
-                        ),
-                      ),
-                      child: Text(
-                        f.name,
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color:
-                              selected ? Colors.white : AppColors.textSecondary,
-                        ),
-                      ),
+                  child: DaeriFilterChip(
+                    label: f.name,
+                    selected: _filter == f,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 7,
                     ),
+                    onTap: () => setState(() => _filter = f),
                   ),
                 );
               }).toList(),
@@ -192,7 +177,7 @@ class _UploadedMediaScreenState extends State<UploadedMediaScreen> {
                           borderRadius: BorderRadius.circular(12),
                           child: item.isVideo
                               ? Container(
-                                  color: const Color(0xFF2B2430),
+                                  color: AppColors.darkViewerBg,
                                   child: const Stack(
                                     alignment: Alignment.center,
                                     children: [

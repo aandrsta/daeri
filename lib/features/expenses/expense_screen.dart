@@ -44,48 +44,27 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   }
 
   Future<void> _editBudget(BuildContext context, ExpenseProvider provider) async {
-    final ctrl = TextEditingController(
-      text: provider.monthlyBudget > 0 ? provider.monthlyBudget.toString() : '',
+    final entered = await showDaeriInputDialog(
+      context,
+      title: 'monthly budget',
+      initialValue:
+          provider.monthlyBudget > 0 ? provider.monthlyBudget.toString() : '',
+      prefixText: 'rp ',
+      hintText: 'leave empty to disable',
+      keyboardType: TextInputType.number,
     );
-    await showDialog<void>(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('monthly budget'),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.number,
-          autofocus: true,
-          decoration: const InputDecoration(
-            prefixText: 'rp ',
-            hintText: 'leave empty to disable',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final raw = ctrl.text.replaceAll(RegExp(r'[^0-9]'), '');
-              final val = int.tryParse(raw) ?? 0;
-              await provider.setMonthlyBudget(val);
-              if (context.mounted) {
-                Navigator.pop(context);
-                DaeriToast.show(
-                  context,
-                  message: val > 0
-                      ? 'budget set to ${formatRupiah(val)}'
-                      : 'monthly budget cleared',
-                );
-              }
-            },
-            child: const Text('save'),
-          ),
-        ],
-      ),
-    );
+    if (entered == null) return;
+    final raw = entered.replaceAll(RegExp(r'[^0-9]'), '');
+    final val = int.tryParse(raw) ?? 0;
+    await provider.setMonthlyBudget(val);
+    if (context.mounted) {
+      DaeriToast.show(
+        context,
+        message: val > 0
+            ? 'budget set to ${formatRupiah(val)}'
+            : 'monthly budget cleared',
+      );
+    }
   }
 
   String _dayHeader(DateTime dt) {
@@ -249,7 +228,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                         overBudget
                             ? AppColors.error
                             : (nearBudget
-                                ? const Color(0xFFD69A1F)
+                                ? AppColors.amberDark
                                 : AppColors.sageDark),
                       ),
                     ),

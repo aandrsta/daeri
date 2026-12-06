@@ -250,7 +250,7 @@ class _BossBattleSheetState extends State<BossBattleSheet>
                 // Retro Battle Log Box
                 PixelBox(
                   color: AppColors.scaffoldBg,
-                  borderColor: const Color(0xFF5D4C5C),
+                  borderColor: AppColors.pixelBorder,
                   shadowOffset: 2,
                   padding: const EdgeInsets.all(10),
                   child: ConstrainedBox(
@@ -474,12 +474,12 @@ class _AnimatedFighterCard extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: isCritHit
-                              ? const Color(0xFFFFF4CC)
+                              ? AppColors.starGoldBg
                               : AppColors.cardBg.withAlpha(235),
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
                             color: isCritHit
-                                ? const Color(0xFFD69A1F)
+                                ? AppColors.amberDark
                                 : AppColors.error,
                             width: 1.2,
                           ),

@@ -714,24 +714,7 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
 
   bool get _isEditing => widget.existing != null;
 
-  static const _colors = [
-    AppColors.dustyRose,
-    AppColors.lavender,
-    AppColors.sage,
-    AppColors.sky,
-    AppColors.study,
-    AppColors.health,
-    Color(0xFFFFD6B8), // peach
-    Color(0xFFB8DDB8), // mint
-    Color(0xFFF5D5E0), // blush pink
-    Color(0xFFD8E2DC), // pastel eucalyptus
-    Color(0xFFFDE2E4), // soft strawberry
-    Color(0xFFE2ECE9), // seafoam mist
-    Color(0xFFDFE7FD), // periwinkle
-    Color(0xFFFFE5D9), // apricot cream
-    Color(0xFFE8D5F5), // soft lilac
-    Color(0xFFD4F0F0), // pastel aqua
-  ];
+  static const _colors = AppColors.pastelSwatches;
 
   @override
   void initState() {

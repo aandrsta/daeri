@@ -117,30 +117,16 @@ class _AnimeScreenState extends State<AnimeScreen>
                 ),
               ),
             ),
-          // Filter bar: watchs / reads (same pill style as home_screen)
+          // Filter bar: watchs / reads
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: AppColors.cardBg,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: AppColors.divider),
-              ),
-              child: Row(
-                children: [
-                  _MediaFilterTab(
-                    label: 'watchs',
-                    selected: _tab.index == 0,
-                    onTap: () => _tab.animateTo(0),
-                  ),
-                  _MediaFilterTab(
-                    label: 'reads',
-                    selected: _tab.index == 1,
-                    onTap: () => _tab.animateTo(1),
-                  ),
-                ],
-              ),
+            child: DaeriSegmentBar<int>(
+              options: const [
+                DaeriSegmentOption(value: 0, label: 'watchs'),
+                DaeriSegmentOption(value: 1, label: 'reads'),
+              ],
+              selected: _tab.index,
+              onChanged: (i) => _tab.animateTo(i),
             ),
           ),
 
@@ -555,52 +541,10 @@ class _MediaGridCell extends StatelessWidget {
                 } else {
                   icon = Icons.star_outline_rounded;
                 }
-                return Icon(icon, size: 10, color: const Color(0xFFF6B73C));
+                return Icon(icon, size: 10, color: AppColors.starGold);
               }),
             ),
         ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Filter Tab — same style as home_screen's _FilterTab
-// ─────────────────────────────────────────────────────────────────────────────
-class _MediaFilterTab extends StatelessWidget {
-  const _MediaFilterTab({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: selected
-                ? AppColors.dustyRose.withAlpha(110)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: AppTextStyles.labelSmall.copyWith(
-              color: selected ? AppColors.textPrimary : AppColors.textSecondary,
-              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-            ),
-          ),
-        ),
       ),
     );
   }
