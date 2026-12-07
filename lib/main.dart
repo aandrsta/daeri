@@ -15,11 +15,6 @@ void main() async {
     DeviceOrientation.portraitDown,
   ]);
 
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.dark,
-  ));
-
   runApp(const DaeriApp());
 }
 
@@ -112,8 +107,8 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
           return MaterialApp.router(
             title: 'daeri',
             debugShowCheckedModeBanner: false,
-            theme: AppTheme.lightFor(settings.accentTheme),
-            darkTheme: AppTheme.darkFor(settings.accentTheme),
+            theme: AppTheme.light,
+            darkTheme: AppTheme.dark,
             themeMode: settings.themeMode,
             routerConfig: appRouter,
             builder: (context, child) {

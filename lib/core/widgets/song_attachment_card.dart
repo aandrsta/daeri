@@ -186,7 +186,7 @@ class _SongAttachmentCardState extends State<SongAttachmentCard> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.caption.copyWith(
-                    color: AppColors.textSecondary,
+                    color: context.daeriColors.textSecondary,
                   ),
                 ),
               ],
@@ -233,10 +233,10 @@ class _SongAttachmentCardState extends State<SongAttachmentCard> {
                 _player?.stop();
                 widget.onRemove!();
               },
-              icon: const Icon(
+              icon: Icon(
                 CupertinoIcons.xmark_circle_fill,
                 size: 18,
-                color: AppColors.textHint,
+                color: context.daeriColors.textHint,
               ),
               visualDensity: VisualDensity.compact,
             ),

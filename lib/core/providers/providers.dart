@@ -264,13 +264,17 @@ class JournalProvider extends ChangeNotifier {
 // Mood Provider
 // ─────────────────────────────────────────────────────────────────────────────
 class MoodProvider extends ChangeNotifier {
+  static const _kCustomActivitiesKey = 'mood_custom_activities';
+
   final _db = DatabaseHelper();
   List<MoodLog> _logs = [];
   MoodLog? _todayLog;
+  List<String> _customActivities = [];
 
   List<MoodLog> get logs => _logs;
   MoodLog? get todayLog => _todayLog;
   bool get hasCheckedInToday => _todayLog != null;
+  List<String> get customActivities => List.unmodifiable(_customActivities);
 
   List<MoodLog> get todayLogs {
     final today = _todayKey();
@@ -298,6 +302,19 @@ class MoodProvider extends ChangeNotifier {
       orderBy: 'date DESC, created_at DESC',
     );
     _logs = maps.map(MoodLog.fromMap).toList();
+    final settingRows = await db.query(
+      'settings',
+      where: 'key = ?',
+      whereArgs: [_kCustomActivitiesKey],
+      limit: 1,
+    );
+    if (settingRows.isNotEmpty) {
+      try {
+        _customActivities = List<String>.from(
+          jsonDecode(settingRows.first['value'] as String),
+        );
+      } catch (_) {}
+    }
     final today = _todayKey();
     try {
       _todayLog = _logs.firstWhere((l) => _keyOf(l.date) == today);
@@ -344,6 +361,31 @@ class MoodProvider extends ChangeNotifier {
     } catch (_) {
       _todayLog = null;
     }
+    notifyListeners();
+  }
+
+  Future<void> addCustomActivity(String raw) async {
+    final normalized = raw.trim().toLowerCase();
+    if (normalized.isEmpty || _customActivities.contains(normalized)) return;
+    _customActivities = [..._customActivities, normalized];
+    final db = await _db.database;
+    await db.insert(
+      'settings',
+      {'key': _kCustomActivitiesKey, 'value': jsonEncode(_customActivities)},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    notifyListeners();
+  }
+
+  Future<void> removeCustomActivity(String activity) async {
+    if (!_customActivities.contains(activity)) return;
+    _customActivities = _customActivities.where((a) => a != activity).toList();
+    final db = await _db.database;
+    await db.insert(
+      'settings',
+      {'key': _kCustomActivitiesKey, 'value': jsonEncode(_customActivities)},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
     notifyListeners();
   }
 
@@ -709,7 +751,6 @@ class SettingsProvider extends ChangeNotifier {
   List<String> _musicInterests = ['conan gray', 'niki', 'cozy lo-fi'];
   int _avatarEmojiColorValue = 0xFFF2C4CE; // default dustyRose
   String _themeModeStr = 'light'; // 'light' | 'dark' | 'system'
-  String _accentTheme = 'rose'; // 'rose' | 'lavender' | 'sage' | 'sky' | 'peach'
   bool _appLockEnabled = false;
   String _appLockPin = '';
   bool _biometricEnabled = false;
@@ -727,7 +768,6 @@ class SettingsProvider extends ChangeNotifier {
   List<String> get interests => _interests;
   List<String> get musicInterests => _musicInterests;
   String get themeModeKey => _themeModeStr;
-  String get accentTheme => _accentTheme;
   bool get appLockEnabled => _appLockEnabled && _appLockPin.length == 4;
   bool get biometricEnabled => _biometricEnabled;
 
@@ -769,7 +809,6 @@ class SettingsProvider extends ChangeNotifier {
     if (savedTheme == 'light' || savedTheme == 'dark' || savedTheme == 'system') {
       _themeModeStr = savedTheme!;
     }
-    _accentTheme = map['accent_theme'] ?? 'rose';
     _appLockEnabled = map['app_lock_enabled'] == 'true';
     _appLockPin = map['app_lock_pin'] ?? '';
     _biometricEnabled = map['biometric_enabled'] == 'true';
@@ -779,12 +818,6 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> setThemeMode(String mode) async {
     _themeModeStr = mode;
     await _setSetting('theme_mode', mode);
-    notifyListeners();
-  }
-
-  Future<void> setAccentTheme(String accent) async {
-    _accentTheme = accent;
-    await _setSetting('accent_theme', accent);
     notifyListeners();
   }
 

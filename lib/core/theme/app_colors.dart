@@ -24,13 +24,24 @@ class AppColors {
   static const Color cardBg        = Color(0xFFFFFFFF);
   static const Color scaffoldBg    = Color(0xFFFDF7F9);
 
-  // ── Dark mode ──────────────────────────────────────────────────
-  static const Color darkBg        = Color(0xFF2A1A2E);
-  static const Color darkCard      = Color(0xFF3D2648);
-  static const Color darkDivider   = Color(0xFF4D3357);
-  static const Color darkText      = Color(0xFFF5EAF8);
-  static const Color darkTextSub   = Color(0xFFBB99CC);
-  static const Color darkViewerBg  = Color(0xFF2B2430);
+  // ── Dark mode (WCAG AA contrast-checked) ───────────────────────
+  static const Color darkBg            = Color(0xFF1F1524);
+  static const Color darkCard          = Color(0xFF2E2036);
+  static const Color darkSurfaceAlt    = Color(0xFF3B2945);
+  static const Color darkDivider       = Color(0xFF4B3556);
+  static const Color darkText          = Color(0xFFF7EFFA);
+  static const Color darkTextSub       = Color(0xFFC9B3D6);
+  static const Color darkTextHint      = Color(0xFF9E87AE);
+  static const Color darkViewerBg      = Color(0xFF1A121F);
+  static const Color darkPixelBorder   = Color(0xFF8C739C);
+  static const Color darkPixelBtnBorder = Color(0xFFB49AC4);
+  static const Color darkPixelShadow   = Color(0xFF120B16);
+  static const Color darkPixelBarBg    = Color(0xFF231829);
+  static const Color darkRoseText      = Color(0xFFF4B6C4);
+  static const Color darkLavenderText  = Color(0xFFD5C4F2);
+  static const Color darkSageText      = Color(0xFFB6D8B9);
+  static const Color darkSkyText       = Color(0xFFAAD6F2);
+  static const Color darkGoldText      = Color(0xFFF6D365);
 
   // ── Accents & Golds ────────────────────────────────────────────
   static const Color starGold      = Color(0xFFF6B73C);
@@ -88,4 +99,95 @@ class AppColors {
   static const Color moodOverwhelm  = Color(0xFF9EB8D4);
   static const Color moodFocused    = Color(0xFF9ED4B8);
   static const Color moodSad        = Color(0xFFB8C8D4);
+}
+
+/// Brightness-aware semantic palette so light & dark mode both keep WCAG AA
+/// contrast without scattering `Theme.of(context).brightness` checks.
+class DaeriColorScheme {
+  const DaeriColorScheme({
+    required this.isDark,
+    required this.scaffoldBg,
+    required this.cardBg,
+    required this.surfaceAlt,
+    required this.divider,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textHint,
+    required this.pixelBorder,
+    required this.pixelButtonBorder,
+    required this.pixelShadow,
+    required this.pixelBarBg,
+    required this.roseText,
+    required this.lavenderText,
+    required this.sageText,
+    required this.skyText,
+    required this.goldText,
+  });
+
+  final bool isDark;
+  final Color scaffoldBg;
+  final Color cardBg;
+  final Color surfaceAlt;
+  final Color divider;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color textHint;
+  final Color pixelBorder;
+  final Color pixelButtonBorder;
+  final Color pixelShadow;
+  final Color pixelBarBg;
+  final Color roseText;
+  final Color lavenderText;
+  final Color sageText;
+  final Color skyText;
+  final Color goldText;
+
+  static const DaeriColorScheme light = DaeriColorScheme(
+    isDark: false,
+    scaffoldBg: AppColors.scaffoldBg,
+    cardBg: AppColors.cardBg,
+    surfaceAlt: AppColors.cream,
+    divider: AppColors.divider,
+    textPrimary: AppColors.textPrimary,
+    textSecondary: AppColors.textSecondary,
+    textHint: AppColors.textHint,
+    pixelBorder: AppColors.pixelBorder,
+    pixelButtonBorder: AppColors.pixelButtonBorder,
+    pixelShadow: AppColors.pixelShadow,
+    pixelBarBg: AppColors.pixelBarBg,
+    roseText: AppColors.roseDark,
+    lavenderText: AppColors.lavenderDark,
+    sageText: AppColors.sageDark,
+    skyText: AppColors.skyDark,
+    goldText: AppColors.starGoldDeep,
+  );
+
+  static const DaeriColorScheme dark = DaeriColorScheme(
+    isDark: true,
+    scaffoldBg: AppColors.darkBg,
+    cardBg: AppColors.darkCard,
+    surfaceAlt: AppColors.darkSurfaceAlt,
+    divider: AppColors.darkDivider,
+    textPrimary: AppColors.darkText,
+    textSecondary: AppColors.darkTextSub,
+    textHint: AppColors.darkTextHint,
+    pixelBorder: AppColors.darkPixelBorder,
+    pixelButtonBorder: AppColors.darkPixelBtnBorder,
+    pixelShadow: AppColors.darkPixelShadow,
+    pixelBarBg: AppColors.darkPixelBarBg,
+    roseText: AppColors.darkRoseText,
+    lavenderText: AppColors.darkLavenderText,
+    sageText: AppColors.darkSageText,
+    skyText: AppColors.darkSkyText,
+    goldText: AppColors.darkGoldText,
+  );
+
+  static DaeriColorScheme of(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark ? dark : light;
+  }
+}
+
+extension DaeriThemeContext on BuildContext {
+  DaeriColorScheme get daeriColors => DaeriColorScheme.of(this);
+  bool get isDark => Theme.of(this).brightness == Brightness.dark;
 }

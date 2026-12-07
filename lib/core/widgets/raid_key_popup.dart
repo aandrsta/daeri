@@ -53,13 +53,16 @@ class RaidKeyPopup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24),
       child: PixelBox(
-        color: AppColors.cardBg,
-        borderColor: const Color(0xFF5D4C5C),
-        shadowColor: AppColors.lavenderDark.withAlpha(140),
+        color: c.cardBg,
+        borderColor: c.pixelBorder,
+        shadowColor: c.isDark
+            ? c.pixelShadow
+            : AppColors.lavenderDark.withAlpha(140),
         padding: const EdgeInsets.all(18),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -67,10 +70,12 @@ class RaidKeyPopup extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: AppColors.study.withAlpha(180),
+                color: c.isDark
+                    ? AppColors.starGold.withAlpha(45)
+                    : AppColors.study.withAlpha(180),
                 borderRadius: BorderRadius.circular(3),
                 border: Border.all(
-                  color: const Color(0xFF5D4C5C),
+                  color: c.pixelBorder,
                   width: 1.5,
                 ),
               ),
@@ -78,16 +83,18 @@ class RaidKeyPopup extends StatelessWidget {
                 'rare raid key discovered!',
                 style: PixelText.style(
                   fontSize: 11.5,
-                  color: AppColors.textPrimary,
+                  color: c.textPrimary,
                   fontWeight: FontWeight.w800,
                 ),
               ),
             ),
             const SizedBox(height: 14),
             PixelBox(
-              color: AppColors.lavender.withAlpha(70),
+              color: AppColors.lavender.withAlpha(c.isDark ? 45 : 70),
               borderColor: AppColors.lavenderDark,
-              shadowColor: AppColors.lavender.withAlpha(120),
+              shadowColor: c.isDark
+                  ? c.pixelShadow
+                  : AppColors.lavender.withAlpha(120),
               padding: const EdgeInsets.all(14),
               child: const PixelSprite(spriteId: 'raid_key', size: 48),
             ),
@@ -96,7 +103,7 @@ class RaidKeyPopup extends StatelessWidget {
               story,
               textAlign: TextAlign.center,
               style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.textPrimary,
+                color: c.textPrimary,
                 height: 1.45,
                 fontWeight: FontWeight.w600,
               ),
@@ -105,15 +112,15 @@ class RaidKeyPopup extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
               decoration: BoxDecoration(
-                color: AppColors.scaffoldBg,
+                color: c.scaffoldBg,
                 borderRadius: BorderRadius.circular(3),
-                border: Border.all(color: AppColors.divider, width: 1.5),
+                border: Border.all(color: c.divider, width: 1.5),
               ),
               child: Text(
                 'raid keys: $currentKeys/$maxKeys',
                 style: PixelText.style(
                   fontSize: 11,
-                  color: AppColors.lavenderDark,
+                  color: c.lavenderText,
                 ),
               ),
             ),

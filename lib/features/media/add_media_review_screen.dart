@@ -329,13 +329,15 @@ class _AddMediaReviewScreenState extends State<AddMediaReviewScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         decoration: BoxDecoration(
                           color: active
-                              ? AppColors.dustyRose
-                              : AppColors.cardBg,
+                              ? AppColors.dustyRose.withAlpha(
+                                  context.isDark ? 95 : 255,
+                                )
+                              : context.daeriColors.cardBg,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: active
                                 ? AppColors.roseDark
-                                : AppColors.divider,
+                                : context.daeriColors.divider,
                           ),
                         ),
                         child: Center(
@@ -343,8 +345,8 @@ class _AddMediaReviewScreenState extends State<AddMediaReviewScreen> {
                             label,
                             style: AppTextStyles.labelLarge.copyWith(
                               color: active
-                                  ? AppColors.roseDark
-                                  : AppColors.textSecondary,
+                                  ? context.daeriColors.roseText
+                                  : context.daeriColors.textSecondary,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -416,9 +418,9 @@ class _AddMediaReviewScreenState extends State<AddMediaReviewScreen> {
               Container(
                 constraints: const BoxConstraints(maxHeight: 280),
                 decoration: BoxDecoration(
-                  color: AppColors.cardBg,
+                  color: context.daeriColors.cardBg,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.divider),
+                  border: Border.all(color: context.daeriColors.divider),
                 ),
                 child: ListView.separated(
                   shrinkWrap: true,
@@ -471,9 +473,9 @@ class _AddMediaReviewScreenState extends State<AddMediaReviewScreen> {
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.cardBg,
+                  color: context.daeriColors.cardBg,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.divider),
+                  border: Border.all(color: context.daeriColors.divider),
                 ),
                 child: Row(
                   children: [
@@ -499,9 +501,9 @@ class _AddMediaReviewScreenState extends State<AddMediaReviewScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.cardBg,
+                  color: context.daeriColors.cardBg,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.divider),
+                  border: Border.all(color: context.daeriColors.divider),
                 ),
                 child: Row(
                   children: [

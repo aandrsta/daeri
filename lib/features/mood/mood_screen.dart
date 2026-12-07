@@ -22,8 +22,8 @@ class MoodScreen extends StatefulWidget {
 class _MoodScreenState extends State<MoodScreen> {
   _MoodView _view = _MoodView.checkin;
   String? _selected;
-  int _energy = 50, _anxiety = 50, _motivation = 50;
   final Set<String> _selectedActivities = {};
+  final _customActivityCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
   late DateTime _gridMonth;
   late int _pixelYear;
@@ -65,6 +65,7 @@ class _MoodScreenState extends State<MoodScreen> {
 
   @override
   void dispose() {
+    _customActivityCtrl.dispose();
     _noteCtrl.dispose();
     super.dispose();
   }
@@ -87,13 +88,23 @@ class _MoodScreenState extends State<MoodScreen> {
     return '🌙';
   }
 
+  Future<void> _addCustomActivity(MoodProvider mood) async {
+    final val = _customActivityCtrl.text.trim().toLowerCase();
+    if (val.isEmpty) return;
+    if (!_activities.contains(val)) {
+      await mood.addCustomActivity(val);
+    }
+    if (!mounted) return;
+    setState(() {
+      _selectedActivities.add(val);
+      _customActivityCtrl.clear();
+    });
+  }
+
   Future<void> _save() async {
     if (_selected == null) return;
     await context.read<MoodProvider>().logMood(
           emotion: _selected!,
-          energy: _energy,
-          anxiety: _anxiety,
-          motivation: _motivation,
           activities: _selectedActivities.toList(),
           note: _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
         );
@@ -103,9 +114,6 @@ class _MoodScreenState extends State<MoodScreen> {
       _selected = null;
       _selectedActivities.clear();
       _noteCtrl.clear();
-      _energy = 50;
-      _anxiety = 50;
-      _motivation = 50;
     });
     if (mounted) {
       DaeriToast.show(context, message: 'mood check-in saved');
@@ -174,7 +182,7 @@ class _MoodScreenState extends State<MoodScreen> {
 
         const DaeriSectionHeader(
           title: 'how are you feeling right now?',
-          subtitle: 'pick an emotion, activities & energy',
+          subtitle: 'pick a mood, what you\'ve been doing & optional note',
         ),
         const SizedBox(height: 14),
         GridView.count(
@@ -198,48 +206,82 @@ class _MoodScreenState extends State<MoodScreen> {
         ),
         const SizedBox(height: 18),
 
-        // Activity tags
-        const DaeriSectionHeader(title: 'what have you been doing?'),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: _activities.map((act) {
-            final active = _selectedActivities.contains(act);
-            return DaeriFilterChip(
-              label: act,
-              selected: active,
-              onTap: () => setState(() {
-                if (active) {
-                  _selectedActivities.remove(act);
-                } else {
-                  _selectedActivities.add(act);
-                }
-              }),
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: 18),
-
-        // Sliders
-        const DaeriSectionHeader(title: 'energy levels'),
-        const SizedBox(height: 10),
-        _MoodSlider(
-          label: 'energy',
-          value: _energy,
-          onChanged: (v) => setState(() => _energy = v),
-        ),
-        const SizedBox(height: 8),
-        _MoodSlider(
-          label: 'anxiety',
-          value: _anxiety,
-          onChanged: (v) => setState(() => _anxiety = v),
-        ),
-        const SizedBox(height: 8),
-        _MoodSlider(
-          label: 'motivation',
-          value: _motivation,
-          onChanged: (v) => setState(() => _motivation = v),
+        // Activity tags (preset + custom pills like profile interests)
+        DaeriCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('what have you been doing?', style: AppTextStyles.titleMedium),
+              const SizedBox(height: 4),
+              Text(
+                'tap pills to select or add your own.',
+                style: AppTextStyles.caption,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: {
+                  ..._activities,
+                  ...mood.customActivities,
+                  ..._selectedActivities,
+                }.map((act) {
+                  final active = _selectedActivities.contains(act);
+                  final isCustom = !_activities.contains(act);
+                  return GestureDetector(
+                    onLongPress: isCustom
+                        ? () async {
+                            await mood.removeCustomActivity(act);
+                            if (mounted) {
+                              setState(() => _selectedActivities.remove(act));
+                            }
+                          }
+                        : null,
+                    child: DaeriFilterChip(
+                      label: act,
+                      selected: active,
+                      activeColor: AppColors.lavender.withAlpha(170),
+                      activeTextColor: context.daeriColors.textPrimary,
+                      unselectedColor: context.daeriColors.surfaceAlt,
+                      showCheckmark: true,
+                      onTap: () => setState(() {
+                        if (active) {
+                          _selectedActivities.remove(act);
+                        } else {
+                          _selectedActivities.add(act);
+                        }
+                      }),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _customActivityCtrl,
+                      onSubmitted: (_) => _addCustomActivity(mood),
+                      decoration: const InputDecoration(
+                        hintText: 'add custom activity...',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    onPressed: () => _addCustomActivity(mood),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                    ),
+                    child: const Text('add'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
 
@@ -361,16 +403,17 @@ class _MoodScreenState extends State<MoodScreen> {
                   final key =
                       '${_gridMonth.year}-${_gridMonth.month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}';
                   final log = byDate[key];
+                  final c = context.daeriColors;
                   return Container(
                     decoration: BoxDecoration(
                       color: log != null
                           ? colorForEmotion(log.emotion)
-                          : AppColors.scaffoldBg,
+                          : c.surfaceAlt,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: log != null
                             ? colorForEmotion(log.emotion)
-                            : AppColors.divider,
+                            : c.divider,
                       ),
                     ),
                     child: Center(
@@ -383,7 +426,7 @@ class _MoodScreenState extends State<MoodScreen> {
                               '$day',
                               style: AppTextStyles.caption.copyWith(
                                 fontSize: 11,
-                                color: AppColors.textHint,
+                                color: c.textHint,
                               ),
                             ),
                     ),
@@ -462,7 +505,7 @@ class _MoodScreenState extends State<MoodScreen> {
                                 d % 5 == 0 || d == 1 ? '$d' : '',
                                 style: AppTextStyles.caption.copyWith(
                                   fontSize: 9,
-                                  color: AppColors.textHint,
+                                  color: context.daeriColors.textHint,
                                 ),
                               ),
                             ),
@@ -486,7 +529,7 @@ class _MoodScreenState extends State<MoodScreen> {
                                     decoration: BoxDecoration(
                                       color: log != null
                                           ? colorForEmotion(log.emotion)
-                                          : AppColors.divider.withAlpha(110),
+                                          : context.daeriColors.divider.withAlpha(110),
                                       borderRadius: BorderRadius.circular(3),
                                     ),
                                   );
@@ -534,7 +577,32 @@ class _MoodScreenState extends State<MoodScreen> {
 
   Widget _buildInsightsView(MoodProvider mood) {
     final cycle = context.watch<CycleProvider>();
-    final recent = mood.logs.take(14).toList().reversed.toList();
+    final c = context.daeriColors;
+    final recent = mood.logs.take(30).toList();
+
+    // Emotion frequency breakdown across recent check-ins
+    final emotionCounts = <String, int>{};
+    for (final log in recent) {
+      final em = log.emotion.toLowerCase();
+      emotionCounts[em] = (emotionCounts[em] ?? 0) + 1;
+    }
+    final sortedEmotions = emotionCounts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+
+    // Activity -> dominant mood patterns
+    final actEmotions = <String, Map<String, int>>{};
+    final actTotals = <String, int>{};
+    for (final log in mood.logs) {
+      final em = log.emotion.toLowerCase();
+      for (final act in log.activities) {
+        final key = act.toLowerCase();
+        actTotals[key] = (actTotals[key] ?? 0) + 1;
+        final map = actEmotions.putIfAbsent(key, () => {});
+        map[em] = (map[em] ?? 0) + 1;
+      }
+    }
+    final topActivities = actTotals.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
 
     // Group mood logs by cycle phase
     final phaseGroups = <CyclePhase, List<MoodLog>>{};
@@ -552,39 +620,130 @@ class _MoodScreenState extends State<MoodScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('14-entry mood trend', style: AppTextStyles.titleMedium),
+              Text(
+                'mood breakdown',
+                style: AppTextStyles.titleMedium,
+              ),
               const SizedBox(height: 4),
-              Row(
-                children: const [
-                  _TrendLegend(color: AppColors.sageDark, label: 'energy'),
-                  SizedBox(width: 12),
-                  _TrendLegend(color: AppColors.roseDark, label: 'anxiety'),
-                  SizedBox(width: 12),
-                  _TrendLegend(
-                    color: AppColors.lavenderDark,
-                    label: 'motivation',
-                  ),
-                ],
+              Text(
+                recent.isEmpty
+                    ? 'frequency of your recent check-ins'
+                    : 'across your last ${recent.length} check-in${recent.length == 1 ? '' : 's'}',
+                style: AppTextStyles.caption,
               ),
               const SizedBox(height: 14),
-              if (recent.length < 2)
+              if (sortedEmotions.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Center(
                     child: Text(
-                      'log at least 2 moods to see your trend chart',
+                      'log a mood to see your breakdown',
                       style: AppTextStyles.caption,
                     ),
                   ),
                 )
               else
-                SizedBox(
-                  height: 140,
-                  width: double.infinity,
-                  child: CustomPaint(
-                    painter: _MoodTrendPainter(logs: recent),
+                ...sortedEmotions.map((entry) {
+                  final ratio = recent.isEmpty ? 0.0 : entry.value / recent.length;
+                  final pct = (ratio * 100).round();
+                  final emColor = colorForEmotion(entry.key);
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              emojiForEmotion(entry.key),
+                              style: const TextStyle(fontSize: 15),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(entry.key, style: AppTextStyles.labelLarge),
+                            const Spacer(),
+                            Text(
+                              '${entry.value}x · $pct%',
+                              style: AppTextStyles.caption,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: LinearProgressIndicator(
+                            value: ratio,
+                            minHeight: 7,
+                            backgroundColor: c.surfaceAlt,
+                            valueColor: AlwaysStoppedAnimation(emColor),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        DaeriCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('activity & mood patterns', style: AppTextStyles.titleMedium),
+              const SizedBox(height: 4),
+              Text(
+                'most common mood for things you\'ve been doing',
+                style: AppTextStyles.caption,
+              ),
+              const SizedBox(height: 12),
+              if (topActivities.isEmpty)
+                Text(
+                  'pick activities during check-in to see patterns here',
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: c.textSecondary,
                   ),
-                ),
+                )
+              else
+                ...topActivities.take(5).map((entry) {
+                  final counts = actEmotions[entry.key]!;
+                  final topEm = (counts.entries.toList()
+                        ..sort((a, b) => b.value.compareTo(a.value)))
+                      .first
+                      .key;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.surfaceAlt,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: c.divider),
+                      ),
+                      child: Row(
+                        children: [
+                          Text(
+                            emojiForEmotion(topEm),
+                            style: const TextStyle(fontSize: 20),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              entry.key,
+                              style: AppTextStyles.labelLarge,
+                            ),
+                          ),
+                          Text(
+                            'often $topEm (${entry.value}x)',
+                            style: AppTextStyles.caption,
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
             ],
           ),
         ),
@@ -596,7 +755,7 @@ class _MoodScreenState extends State<MoodScreen> {
               Text('cycle phase correlation', style: AppTextStyles.titleMedium),
               const SizedBox(height: 4),
               Text(
-                'average energy & anxiety across your cycle phases',
+                'most frequent mood & activity across your cycle phases',
                 style: AppTextStyles.caption,
               ),
               const SizedBox(height: 12),
@@ -604,7 +763,7 @@ class _MoodScreenState extends State<MoodScreen> {
                 Text(
                   'log both moods and cycle dates to unlock phase insights',
                   style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.textSecondary,
+                    color: c.textSecondary,
                   ),
                 )
               else
@@ -612,36 +771,34 @@ class _MoodScreenState extends State<MoodScreen> {
                     .where((p) => phaseGroups.containsKey(p))
                     .map((p) {
                       final items = phaseGroups[p]!;
-                      final avgEnergy = (items.fold<int>(
-                                0,
-                                (s, l) => s + l.energy,
-                              ) /
-                              items.length)
-                          .round();
-                      final avgAnx = (items.fold<int>(
-                                0,
-                                (s, l) => s + l.anxiety,
-                              ) /
-                              items.length)
-                          .round();
                       final counts = <String, int>{};
+                      final phaseActs = <String, int>{};
                       for (final l in items) {
                         final em = l.emotion.toLowerCase();
                         counts[em] = (counts[em] ?? 0) + 1;
+                        for (final a in l.activities) {
+                          final key = a.toLowerCase();
+                          phaseActs[key] = (phaseActs[key] ?? 0) + 1;
+                        }
                       }
                       final topEmotion = (counts.entries.toList()
                             ..sort((a, b) => b.value.compareTo(a.value)))
                           .first
                           .key;
+                      final topActList = phaseActs.entries.toList()
+                        ..sort((a, b) => b.value.compareTo(a.value));
+                      final actHint = topActList.isEmpty
+                          ? ''
+                          : ' · top: ${topActList.take(2).map((e) => e.key).join(', ')}';
 
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppColors.scaffoldBg,
+                            color: c.surfaceAlt,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: AppColors.divider),
+                            border: Border.all(color: c.divider),
                           ),
                           child: Row(
                             children: [
@@ -659,7 +816,7 @@ class _MoodScreenState extends State<MoodScreen> {
                                       style: AppTextStyles.labelLarge,
                                     ),
                                     Text(
-                                      'often $topEmotion · energy $avgEnergy · anxiety $avgAnx',
+                                      'often $topEmotion$actHint',
                                       style: AppTextStyles.caption,
                                     ),
                                   ],
@@ -671,115 +828,6 @@ class _MoodScreenState extends State<MoodScreen> {
                       );
                     }),
             ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _TrendLegend extends StatelessWidget {
-  const _TrendLegend({required this.color, required this.label});
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 4),
-          Text(label, style: AppTextStyles.caption.copyWith(fontSize: 11)),
-        ],
-      );
-}
-
-class _MoodTrendPainter extends CustomPainter {
-  const _MoodTrendPainter({required this.logs});
-  final List<MoodLog> logs;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final gridPaint = Paint()
-      ..color = AppColors.divider
-      ..strokeWidth = 1;
-    for (int i = 0; i <= 4; i++) {
-      final y = size.height * (i / 4);
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
-    }
-
-    void drawSeries(List<int> values, Color color) {
-      final path = Path();
-      final paint = Paint()
-        ..color = color
-        ..strokeWidth = 2.4
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round;
-
-      final stepX = values.length > 1 ? size.width / (values.length - 1) : 0.0;
-      for (int i = 0; i < values.length; i++) {
-        final x = i * stepX;
-        final y = size.height - (values[i].clamp(0, 100) / 100.0) * size.height;
-        if (i == 0) {
-          path.moveTo(x, y);
-        } else {
-          path.lineTo(x, y);
-        }
-      }
-      canvas.drawPath(path, paint);
-    }
-
-    drawSeries(logs.map((l) => l.energy).toList(), AppColors.sageDark);
-    drawSeries(logs.map((l) => l.anxiety).toList(), AppColors.roseDark);
-    drawSeries(logs.map((l) => l.motivation).toList(), AppColors.lavenderDark);
-  }
-
-  @override
-  bool shouldRepaint(_MoodTrendPainter old) => old.logs != logs;
-}
-
-class _MoodSlider extends StatelessWidget {
-  const _MoodSlider({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-  final String label;
-  final int value;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Text(label, style: AppTextStyles.labelLarge),
-            const Spacer(),
-            Text('$value', style: AppTextStyles.caption),
-          ],
-        ),
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 6,
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 20),
-            activeTrackColor: AppColors.lavenderDark,
-            inactiveTrackColor: AppColors.lavender.withAlpha(80),
-            thumbColor: AppColors.lavenderDark,
-            overlayColor: AppColors.lavender.withAlpha(60),
-          ),
-          child: Slider(
-            value: value.toDouble(),
-            min: 0,
-            max: 100,
-            onChanged: (v) => onChanged(v.round()),
           ),
         ),
       ],
@@ -827,11 +875,6 @@ class _MoodHistoryTile extends StatelessWidget {
                     Text(dateText, style: AppTextStyles.caption),
                   ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'energy ${log.energy} · anxiety ${log.anxiety} · focus ${log.motivation}',
-                  style: AppTextStyles.caption,
-                ),
                 if (log.activities.isNotEmpty) ...[
                   const SizedBox(height: 5),
                   Wrap(
@@ -841,8 +884,10 @@ class _MoodHistoryTile extends StatelessWidget {
                         .map(
                           (a) => DaeriChip(
                             label: a,
-                            color: AppColors.lavender.withAlpha(70),
-                            textColor: AppColors.lavenderDark,
+                            color: AppColors.lavender.withAlpha(
+                              context.isDark ? 60 : 70,
+                            ),
+                            textColor: context.daeriColors.lavenderText,
                           ),
                         )
                         .toList(),
@@ -853,7 +898,7 @@ class _MoodHistoryTile extends StatelessWidget {
                   Text(
                     log.note!.toLowerCase(),
                     style: AppTextStyles.caption.copyWith(
-                      color: AppColors.textSecondary,
+                      color: context.daeriColors.textSecondary,
                     ),
                   ),
                 ],
@@ -865,10 +910,10 @@ class _MoodHistoryTile extends StatelessWidget {
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints.tightFor(width: 28, height: 28),
               onPressed: onDelete,
-              icon: const Icon(
+              icon: Icon(
                 CupertinoIcons.trash,
                 size: 15,
-                color: AppColors.textHint,
+                color: context.daeriColors.textHint,
               ),
             ),
         ],

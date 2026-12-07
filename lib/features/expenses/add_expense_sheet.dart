@@ -16,7 +16,7 @@ class AddExpenseSheet extends StatefulWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.cardBg,
+      backgroundColor: context.daeriColors.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
@@ -171,7 +171,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 width: 38,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.divider,
+                  color: context.daeriColors.divider,
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -224,6 +224,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               children: categories.map((cat) {
                 final selected = cat.id == _categoryId;
                 final color = Color(cat.color);
+                final c = context.daeriColors;
                 return GestureDetector(
                   onTap: () => setState(() => _categoryId = cat.id),
                   child: Container(
@@ -232,22 +233,22 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(
-                      color: selected ? color.withAlpha(115) : AppColors.scaffoldBg,
+                      color: selected ? color.withAlpha(115) : c.surfaceAlt,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: selected ? color : AppColors.divider,
+                        color: selected ? color : c.divider,
                         width: selected ? 1.5 : 1,
                       ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(cat.iconData, size: 14, color: AppColors.textPrimary),
+                        Icon(cat.iconData, size: 14, color: c.textPrimary),
                         const SizedBox(width: 6),
                         Text(
                           cat.name,
                           style: AppTextStyles.labelSmall.copyWith(
-                            color: AppColors.textPrimary,
+                            color: c.textPrimary,
                             fontWeight:
                                 selected ? FontWeight.w800 : FontWeight.w600,
                           ),
@@ -266,6 +267,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               runSpacing: 8,
               children: kExpensePaymentMethods.map((m) {
                 final selected = m == _paymentMethod;
+                final c = context.daeriColors;
                 return GestureDetector(
                   onTap: () => setState(() => _paymentMethod = m),
                   child: Container(
@@ -274,16 +276,16 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: selected ? AppColors.lavenderDark : AppColors.scaffoldBg,
+                      color: selected ? AppColors.lavenderDark : c.surfaceAlt,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: selected ? AppColors.lavenderDark : AppColors.divider,
+                        color: selected ? AppColors.lavenderDark : c.divider,
                       ),
                     ),
                     child: Text(
                       m,
                       style: AppTextStyles.labelSmall.copyWith(
-                        color: selected ? Colors.white : AppColors.textSecondary,
+                        color: selected ? Colors.white : c.textSecondary,
                       ),
                     ),
                   ),
@@ -301,9 +303,9 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.scaffoldBg,
+                      color: context.daeriColors.surfaceAlt,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.divider),
+                      border: Border.all(color: context.daeriColors.divider),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -319,7 +321,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                               .format(_spentAt)
                               .toLowerCase(),
                           style: AppTextStyles.labelSmall.copyWith(
-                            color: AppColors.textPrimary,
+                            color: context.daeriColors.textPrimary,
                           ),
                         ),
                       ],

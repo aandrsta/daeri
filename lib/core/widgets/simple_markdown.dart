@@ -25,6 +25,7 @@ class SimpleMarkdownText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     final lines = content.split('\n');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -43,8 +44,9 @@ class SimpleMarkdownText extends StatelessWidget {
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                       height: 1.45,
-                      color: AppColors.textPrimary,
+                      color: c.textPrimary,
                     ),
+                    c,
                   ),
                 ),
               ),
@@ -54,7 +56,11 @@ class SimpleMarkdownText extends StatelessWidget {
     );
   }
 
-  List<InlineSpan> _parseInline(String line, TextStyle baseStyle) {
+  List<InlineSpan> _parseInline(
+    String line,
+    TextStyle baseStyle,
+    DaeriColorScheme c,
+  ) {
     final spans = <InlineSpan>[];
     int lastIndex = 0;
 
@@ -86,7 +92,7 @@ class SimpleMarkdownText extends StatelessWidget {
           text: token.substring(2, token.length - 2),
           style: baseStyle.copyWith(
             decoration: TextDecoration.lineThrough,
-            color: AppColors.textSecondary,
+            color: c.textSecondary,
           ),
         ));
       } else if (token.startsWith('*') && token.endsWith('*')) {
@@ -98,7 +104,7 @@ class SimpleMarkdownText extends StatelessWidget {
         spans.add(TextSpan(
           text: token,
           style: baseStyle.copyWith(
-            color: AppColors.roseDark,
+            color: c.roseText,
             fontWeight: FontWeight.w700,
           ),
           recognizer: onHashtagTap != null

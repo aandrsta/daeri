@@ -99,7 +99,7 @@ class _MediaWrappedSheetState extends State<MediaWrappedSheet> {
               height: 4,
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
-                color: AppColors.divider,
+                color: context.daeriColors.divider,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -304,7 +304,7 @@ class _WrappedStatCard extends StatelessWidget {
           Text(
             label,
             style: AppTextStyles.caption.copyWith(
-              color: AppColors.textSecondary,
+              color: context.daeriColors.textSecondary,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -313,14 +313,14 @@ class _WrappedStatCard extends StatelessWidget {
             value,
             style: AppTextStyles.titleLarge.copyWith(
               fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
+              color: context.daeriColors.textPrimary,
             ),
           ),
           Text(
             sub,
             style: AppTextStyles.caption.copyWith(
               fontSize: 11,
-              color: AppColors.textSecondary,
+              color: context.daeriColors.textSecondary,
             ),
           ),
         ],

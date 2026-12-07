@@ -200,7 +200,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                       fontSize: 26,
                       color: overBudget
                           ? AppColors.error
-                          : AppColors.textPrimary,
+                          : context.daeriColors.textPrimary,
                     ),
                   ),
                 ),
@@ -211,7 +211,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                     Text(
                       'today ${formatRupiah(provider.todayTotal)} · avg ${formatRupiah(dailyAvg)}/day',
                       style: AppTextStyles.caption.copyWith(
-                        color: AppColors.textSecondary,
+                        color: context.daeriColors.textSecondary,
                       ),
                     ),
                   ],
@@ -223,7 +223,9 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                     child: LinearProgressIndicator(
                       value: budgetRatio,
                       minHeight: 8,
-                      backgroundColor: Colors.white.withAlpha(180),
+                      backgroundColor: context.isDark
+                          ? Colors.white.withAlpha(35)
+                          : Colors.white.withAlpha(180),
                       valueColor: AlwaysStoppedAnimation<Color>(
                         overBudget
                             ? AppColors.error
@@ -244,7 +246,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                         style: AppTextStyles.caption.copyWith(
                           color: overBudget
                               ? AppColors.error
-                              : AppColors.textSecondary,
+                              : context.daeriColors.textSecondary,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -312,7 +314,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                                     style: AppTextStyles.labelSmall.copyWith(
                                       color: selected
                                           ? AppColors.roseDark
-                                          : AppColors.textPrimary,
+                                          : context.daeriColors.textPrimary,
                                       fontWeight: selected
                                           ? FontWeight.w800
                                           : FontWeight.w600,
@@ -322,7 +324,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                                 Text(
                                   '${formatRupiah(entry.value)} ($pct%)',
                                   style: AppTextStyles.caption.copyWith(
-                                    color: AppColors.textPrimary,
+                                    color: context.daeriColors.textPrimary,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
@@ -334,7 +336,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                               child: LinearProgressIndicator(
                                 value: ratio,
                                 minHeight: 6,
-                                backgroundColor: AppColors.scaffoldBg,
+                                backgroundColor: context.daeriColors.surfaceAlt,
                                 valueColor: AlwaysStoppedAnimation<Color>(
                                   Color(cat.color),
                                 ),
@@ -380,19 +382,20 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                         decoration: BoxDecoration(
                           color: active
                               ? AppColors.lavenderDark
-                              : AppColors.cardBg,
+                              : context.daeriColors.cardBg,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: active
                                 ? AppColors.lavenderDark
-                                : AppColors.divider,
+                                : context.daeriColors.divider,
                           ),
                         ),
                         child: Text(
                           s.name,
                           style: AppTextStyles.labelSmall.copyWith(
-                            color:
-                                active ? Colors.white : AppColors.textSecondary,
+                            color: active
+                                ? Colors.white
+                                : context.daeriColors.textSecondary,
                           ),
                         ),
                       ),
@@ -414,19 +417,22 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color:
-                              active ? AppColors.roseDark : AppColors.cardBg,
+                          color: active
+                              ? AppColors.roseDark
+                              : context.daeriColors.cardBg,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color:
-                                active ? AppColors.roseDark : AppColors.divider,
+                            color: active
+                                ? AppColors.roseDark
+                                : context.daeriColors.divider,
                           ),
                         ),
                         child: Text(
                           m,
                           style: AppTextStyles.labelSmall.copyWith(
-                            color:
-                                active ? Colors.white : AppColors.textSecondary,
+                            color: active
+                                ? Colors.white
+                                : context.daeriColors.textSecondary,
                           ),
                         ),
                       ),
@@ -467,14 +473,14 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                         Text(
                           _dayHeader(dayItems.first.spentAt),
                           style: AppTextStyles.labelSmall.copyWith(
-                            color: AppColors.textSecondary,
+                            color: context.daeriColors.textSecondary,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
                         Text(
                           formatRupiah(daySubtotal),
                           style: AppTextStyles.labelSmall.copyWith(
-                            color: AppColors.textSecondary,
+                            color: context.daeriColors.textSecondary,
                           ),
                         ),
                       ],
@@ -504,7 +510,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                               child: Icon(
                                 cat.iconData,
                                 size: 18,
-                                color: AppColors.textPrimary,
+                                color: context.daeriColors.textPrimary,
                               ),
                             ),
                             const SizedBox(width: 12),

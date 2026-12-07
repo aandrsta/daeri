@@ -360,7 +360,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
                         Text(
                           creator,
                           style: AppTextStyles.bodyMedium.copyWith(
-                            color: AppColors.textSecondary,
+                            color: context.daeriColors.textSecondary,
                           ),
                         ),
                       ],
@@ -439,7 +439,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
               Text(
                 'synopsis',
                 style: AppTextStyles.labelLarge.copyWith(
-                  color: AppColors.textSecondary,
+                  color: context.daeriColors.textSecondary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -448,14 +448,14 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppColors.cardBg,
+                  color: context.daeriColors.cardBg,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.divider),
+                  border: Border.all(color: context.daeriColors.divider),
                 ),
                 child: Text(
                   description,
                   style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.textPrimary,
+                    color: context.daeriColors.textPrimary,
                     height: 1.5,
                   ),
                 ),
@@ -580,24 +580,21 @@ class _MetaPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: highlight
-            ? AppColors.starGold.withAlpha(40)
-            : AppColors.cardBg,
+        color: highlight ? AppColors.starGold.withAlpha(40) : c.cardBg,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: highlight
-              ? AppColors.starGold.withAlpha(120)
-              : AppColors.divider,
+          color: highlight ? AppColors.starGold.withAlpha(120) : c.divider,
         ),
       ),
       child: Text(
         label,
         style: AppTextStyles.caption.copyWith(
           fontWeight: FontWeight.w700,
-          color: highlight ? AppColors.starGoldDark : AppColors.textSecondary,
+          color: highlight ? c.goldText : c.textSecondary,
         ),
       ),
     );

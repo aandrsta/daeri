@@ -280,7 +280,7 @@ class _PinIconKey extends StatelessWidget {
           width: 64,
           height: 64,
           child: Center(
-            child: Icon(icon, size: 22, color: AppColors.textSecondary),
+            child: Icon(icon, size: 22, color: context.daeriColors.textSecondary),
           ),
         ),
       ),

@@ -437,9 +437,9 @@ class _ComposeScreenState extends State<ComposeScreen> {
                       constraints: const BoxConstraints(minHeight: 140),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppColors.scaffoldBg,
+                        color: context.daeriColors.surfaceAlt,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.divider),
+                        border: Border.all(color: context.daeriColors.divider),
                       ),
                       child: _controller.text.trim().isEmpty
                           ? Text(
@@ -611,9 +611,11 @@ class _ComposeScreenState extends State<ComposeScreen> {
                           const Spacer(),
                           TextButton(
                             onPressed: () => _stopRecording(cancel: true),
-                            child: const Text(
+                            child: Text(
                               'cancel',
-                              style: TextStyle(color: AppColors.textSecondary),
+                              style: TextStyle(
+                                color: context.daeriColors.textSecondary,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 4),
@@ -710,12 +712,12 @@ class _ComposeScreenState extends State<ComposeScreen> {
                                     decoration: BoxDecoration(
                                       color: _imagePaths.length < _maxPhotos
                                           ? AppColors.dustyRose.withAlpha(60)
-                                          : AppColors.scaffoldBg,
+                                          : context.daeriColors.scaffoldBg,
                                       borderRadius: BorderRadius.circular(20),
                                       border: Border.all(
                                         color: _imagePaths.length < _maxPhotos
                                             ? AppColors.dustyRose
-                                            : AppColors.divider,
+                                            : context.daeriColors.divider,
                                       ),
                                     ),
                                     child: Icon(
@@ -723,7 +725,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                                       size: 16,
                                       color: _imagePaths.length < _maxPhotos
                                           ? AppColors.roseDark
-                                          : AppColors.textHint,
+                                          : context.daeriColors.textHint,
                                     ),
                                   ),
                                 ),
@@ -755,21 +757,21 @@ class _ComposeScreenState extends State<ComposeScreen> {
                                     ),
                                     decoration: BoxDecoration(
                                       color: _videoPaths.isEmpty
-                                          ? AppColors.lavender.withAlpha(60)
-                                          : AppColors.scaffoldBg,
+                                          ? AppColors.dustyRose.withAlpha(60)
+                                          : context.daeriColors.scaffoldBg,
                                       borderRadius: BorderRadius.circular(20),
                                       border: Border.all(
                                         color: _videoPaths.isEmpty
-                                            ? AppColors.lavender
-                                            : AppColors.divider,
+                                            ? AppColors.dustyRose
+                                            : context.daeriColors.divider,
                                       ),
                                     ),
                                     child: Icon(
                                       CupertinoIcons.videocam_fill,
                                       size: 16,
                                       color: _videoPaths.isEmpty
-                                          ? AppColors.lavenderDark
-                                          : AppColors.textHint,
+                                          ? AppColors.roseDark
+                                          : context.daeriColors.textHint,
                                     ),
                                   ),
                                 ),
@@ -791,12 +793,12 @@ class _ComposeScreenState extends State<ComposeScreen> {
                                     decoration: BoxDecoration(
                                       color: _imagePaths.length < _maxPhotos
                                           ? AppColors.dustyRose.withAlpha(60)
-                                          : AppColors.scaffoldBg,
+                                          : context.daeriColors.scaffoldBg,
                                       borderRadius: BorderRadius.circular(20),
                                       border: Border.all(
                                         color: _imagePaths.length < _maxPhotos
                                             ? AppColors.dustyRose
-                                            : AppColors.divider,
+                                            : context.daeriColors.divider,
                                       ),
                                     ),
                                     child: Row(
@@ -807,7 +809,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                                           size: 16,
                                           color: _imagePaths.length < _maxPhotos
                                               ? AppColors.roseDark
-                                              : AppColors.textHint,
+                                              : context.daeriColors.textHint,
                                         ),
                                         if (_imagePaths.isNotEmpty) ...[
                                           const SizedBox(width: 5),
@@ -819,7 +821,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                                                       _imagePaths.length <
                                                           _maxPhotos
                                                       ? AppColors.roseDark
-                                                      : AppColors.textHint,
+                                                      : context.daeriColors.textHint,
                                                   fontWeight: FontWeight.w700,
                                                 ),
                                           ),
@@ -917,9 +919,11 @@ class _ComposeScreenState extends State<ComposeScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 5),
                           decoration: BoxDecoration(
-                            color: AppColors.scaffoldBg,
+                            color: context.daeriColors.surfaceAlt,
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: AppColors.divider),
+                            border: Border.all(
+                              color: context.daeriColors.divider,
+                            ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -1020,7 +1024,11 @@ class _ToolbarButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
-          child: Icon(icon, size: 15, color: AppColors.textSecondary),
+          child: Icon(
+            icon,
+            size: 15,
+            color: context.daeriColors.textSecondary,
+          ),
         ),
       ),
     );

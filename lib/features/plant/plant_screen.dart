@@ -178,7 +178,6 @@ class PlantScreen extends StatelessWidget {
             icon: const Icon(
               CupertinoIcons.paintbrush_fill,
               size: 19,
-              color: AppColors.roseDark,
             ),
             onPressed: () => _openCustomizeSheet(context),
           ),
@@ -232,7 +231,9 @@ class PlantScreen extends StatelessWidget {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withAlpha(205),
+                          color: context.isDark
+                              ? context.daeriColors.cardBg.withAlpha(220)
+                              : Colors.white.withAlpha(205),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(color: rarityFg.withAlpha(90)),
                         ),
@@ -252,7 +253,7 @@ class PlantScreen extends StatelessWidget {
                               child: Text(
                                 '${species.name} · ${species.rarity.label}',
                                 style: AppTextStyles.labelSmall.copyWith(
-                                  color: AppColors.textPrimary,
+                                  color: context.daeriColors.textPrimary,
                                   fontWeight: FontWeight.w700,
                                 ),
                                 overflow: TextOverflow.ellipsis,
@@ -269,13 +270,15 @@ class PlantScreen extends StatelessWidget {
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withAlpha(205),
+                        color: context.isDark
+                            ? context.daeriColors.cardBg.withAlpha(220)
+                            : Colors.white.withAlpha(205),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
                         '🎟️ ${plant.fertilizerTickets}',
                         style: AppTextStyles.labelSmall.copyWith(
-                          color: AppColors.textPrimary,
+                          color: context.daeriColors.textPrimary,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -354,7 +357,7 @@ class PlantScreen extends StatelessWidget {
                       ? 'ready to harvest and add to your herbarium'
                       : 'watered ${plant.waterPoints} time${plant.waterPoints == 1 ? '' : 's'} for this bloom',
                   style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.textSecondary,
+                    color: context.daeriColors.textSecondary,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -364,7 +367,9 @@ class PlantScreen extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: plant.stageProgress,
                     minHeight: 10,
-                    backgroundColor: Colors.white.withAlpha(180),
+                    backgroundColor: context.isDark
+                        ? Colors.white.withAlpha(40)
+                        : Colors.white.withAlpha(180),
                     valueColor: AlwaysStoppedAnimation<Color>(
                       plant.canHarvest
                           ? AppColors.roseDark
@@ -417,11 +422,15 @@ class PlantScreen extends StatelessWidget {
                             : 'water plant today 💧',
                       ),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.textPrimary,
+                        foregroundColor: context.daeriColors.textPrimary,
                         side: BorderSide(
-                          color: Colors.white.withAlpha(200),
+                          color: context.isDark
+                              ? context.daeriColors.divider
+                              : Colors.white.withAlpha(200),
                         ),
-                        backgroundColor: Colors.white.withAlpha(140),
+                        backgroundColor: context.isDark
+                            ? context.daeriColors.cardBg.withAlpha(190)
+                            : Colors.white.withAlpha(140),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: const StadiumBorder(),
                       ),
@@ -448,8 +457,11 @@ class PlantScreen extends StatelessWidget {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.sageDark,
                         foregroundColor: Colors.white,
-                        disabledBackgroundColor: AppColors.sage.withAlpha(130),
-                        disabledForegroundColor: AppColors.textSecondary,
+                        disabledBackgroundColor: AppColors.sage.withAlpha(
+                          context.isDark ? 70 : 130,
+                        ),
+                        disabledForegroundColor:
+                            context.daeriColors.textSecondary,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: const StadiumBorder(),
                       ),
@@ -476,8 +488,10 @@ class PlantScreen extends StatelessWidget {
                           plant.sunbathedToday ? 'sunbathed' : 'sunbath',
                         ),
                         style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white.withAlpha(160),
-                          foregroundColor: AppColors.starGoldDeep,
+                          backgroundColor: context.isDark
+                              ? context.daeriColors.cardBg.withAlpha(200)
+                              : Colors.white.withAlpha(160),
+                          foregroundColor: context.daeriColors.goldText,
                           side: BorderSide(
                             color: AppColors.starGold.withAlpha(160),
                           ),
@@ -500,8 +514,10 @@ class PlantScreen extends StatelessWidget {
                         ),
                         label: Text(plant.mistedToday ? 'misted' : 'mist'),
                         style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white.withAlpha(160),
-                          foregroundColor: AppColors.skyDark,
+                          backgroundColor: context.isDark
+                              ? context.daeriColors.cardBg.withAlpha(200)
+                              : Colors.white.withAlpha(160),
+                          foregroundColor: context.daeriColors.skyText,
                           side: BorderSide(color: AppColors.sky.withAlpha(190)),
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           shape: const StadiumBorder(),
@@ -524,15 +540,19 @@ class PlantScreen extends StatelessWidget {
                           icon: CupertinoIcons.bolt_fill,
                           label:
                               'use fertilizer (+${PlantProvider.fertilizerBoostWaters} 💧)',
-                          bgColor: rarityBg.withAlpha(140),
-                          fgColor: AppColors.textPrimary,
+                          bgColor: context.isDark
+                              ? context.daeriColors.cardBg.withAlpha(210)
+                              : rarityBg.withAlpha(140),
+                          fgColor: context.daeriColors.textPrimary,
                           onTap: () => _handleBoost(context, plant),
                         ),
                       _MiniActionPill(
                         icon: CupertinoIcons.arrow_2_circlepath,
                         label: 'reroll seed (1 ticket)',
-                        bgColor: Colors.white.withAlpha(190),
-                        fgColor: AppColors.textPrimary,
+                        bgColor: context.isDark
+                            ? context.daeriColors.cardBg.withAlpha(210)
+                            : Colors.white.withAlpha(190),
+                        fgColor: context.daeriColors.textPrimary,
                         onTap: () => _handleReroll(context, plant),
                       ),
                     ],
@@ -571,9 +591,9 @@ class PlantScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: AppColors.cardBg,
+              color: context.daeriColors.cardBg,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.divider),
+              border: Border.all(color: context.daeriColors.divider),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -582,12 +602,20 @@ class PlantScreen extends StatelessWidget {
                   label: 'harvested',
                   value: '${plant.totalHarvests}',
                 ),
-                Container(width: 1, height: 22, color: AppColors.divider),
+                Container(
+                  width: 1,
+                  height: 22,
+                  color: context.daeriColors.divider,
+                ),
                 _CompactStat(
                   label: 'all-time waters',
                   value: '${plant.totalWatersAllTime}',
                 ),
-                Container(width: 1, height: 22, color: AppColors.divider),
+                Container(
+                  width: 1,
+                  height: 22,
+                  color: context.daeriColors.divider,
+                ),
                 _CompactStat(
                   label: 'next ticket in',
                   value: '${plant.watersUntilNextFertilizer}💧',
@@ -694,8 +722,8 @@ class PlantScreen extends StatelessWidget {
                                   ? FontWeight.w700
                                   : FontWeight.w500,
                               color: reached
-                                  ? AppColors.textPrimary
-                                  : AppColors.textHint,
+                                  ? context.daeriColors.textPrimary
+                                  : context.daeriColors.textHint,
                             ),
                           ),
                         ),
@@ -703,8 +731,8 @@ class PlantScreen extends StatelessWidget {
                           req,
                           style: AppTextStyles.caption.copyWith(
                             color: reached
-                                ? AppColors.sageDark
-                                : AppColors.textHint,
+                                ? context.daeriColors.sageText
+                                : context.daeriColors.textHint,
                           ),
                         ),
                       ],
@@ -729,97 +757,100 @@ class PlantScreen extends StatelessWidget {
 
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.cardBg,
+      backgroundColor: context.daeriColors.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 38,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.divider,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-            const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: unlocked ? rarityBg.withAlpha(70) : AppColors.scaffoldBg,
-                shape: BoxShape.circle,
-              ),
-              child: SvgPicture.asset(
-                species.svgAsset,
-                width: 96,
-                height: 96,
-                colorFilter: unlocked
-                    ? null
-                    : ColorFilter.mode(
-                        AppColors.textHint.withAlpha(120),
-                        BlendMode.srcIn,
-                      ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: rarityBg.withAlpha(110),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                species.rarity.label,
-                style: AppTextStyles.labelSmall.copyWith(
-                  color: rarityFg,
-                  fontWeight: FontWeight.w800,
+      builder: (ctx) {
+        final c = ctx.daeriColors;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: c.divider,
+                  borderRadius: BorderRadius.circular(4),
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              unlocked ? species.name : '???',
-              style: AppTextStyles.titleLarge.copyWith(
-                fontWeight: FontWeight.w800,
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: unlocked ? rarityBg.withAlpha(70) : c.surfaceAlt,
+                  shape: BoxShape.circle,
+                ),
+                child: SvgPicture.asset(
+                  species.svgAsset,
+                  width: 96,
+                  height: 96,
+                  colorFilter: unlocked
+                      ? null
+                      : ColorFilter.mode(
+                          c.textHint.withAlpha(120),
+                          BlendMode.srcIn,
+                        ),
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              unlocked
-                  ? species.description
-                  : 'harvest this species once to reveal it in your herbarium.',
-              style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.textSecondary,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 14),
-            if (unlocked) ...[
-              Text(
-                'harvested ${harvests.length} time${harvests.length == 1 ? '' : 's'}',
-                style: AppTextStyles.labelLarge.copyWith(
-                  color: AppColors.roseDark,
-                  fontWeight: FontWeight.w800,
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: rarityBg.withAlpha(110),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  species.rarity.label,
+                  style: AppTextStyles.labelSmall.copyWith(
+                    color: rarityFg,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
-              ...harvests.take(3).map(
-                    (h) => Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Text(
-                        '${DateFormat('MMM d, yyyy').format(h.harvestedAt).toLowerCase()} · ${h.watersUsed} waters · ${h.streakAtHarvest}d streak',
-                        style: AppTextStyles.caption,
+              Text(
+                unlocked ? species.name : '???',
+                style: AppTextStyles.titleLarge.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                unlocked
+                    ? species.description
+                    : 'harvest this species once to reveal it in your herbarium.',
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: c.textSecondary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 14),
+              if (unlocked) ...[
+                Text(
+                  'harvested ${harvests.length} time${harvests.length == 1 ? '' : 's'}',
+                  style: AppTextStyles.labelLarge.copyWith(
+                    color: c.roseText,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ...harvests.take(3).map(
+                      (h) => Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Text(
+                          '${DateFormat('MMM d, yyyy').format(h.harvestedAt).toLowerCase()} · ${h.watersUsed} waters · ${h.streakAtHarvest}d streak',
+                          style: AppTextStyles.caption,
+                        ),
                       ),
                     ),
-                  ),
+              ],
             ],
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -877,8 +908,9 @@ class _GachaRevealDialogState extends State<_GachaRevealDialog> {
     final plant = context.watch<PlantProvider>();
     final (rarityBg, rarityFg) = _rarityColors(_currentSeed.rarity);
 
+    final c = context.daeriColors;
     return Dialog(
-      backgroundColor: AppColors.cardBg,
+      backgroundColor: c.cardBg,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
@@ -930,7 +962,7 @@ class _GachaRevealDialogState extends State<_GachaRevealDialog> {
             Text(
               'your next seed',
               style: AppTextStyles.caption.copyWith(
-                color: AppColors.textSecondary,
+                color: c.textSecondary,
               ),
             ),
             const SizedBox(height: 10),
@@ -1015,7 +1047,7 @@ class _GachaRevealDialogState extends State<_GachaRevealDialog> {
                   Text(
                     _currentSeed.description,
                     style: AppTextStyles.caption.copyWith(
-                      color: AppColors.textSecondary,
+                      color: c.textSecondary,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -1038,8 +1070,8 @@ class _GachaRevealDialogState extends State<_GachaRevealDialog> {
                     'reroll seed (1 ticket · ${plant.fertilizerTickets} left)',
                   ),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.textPrimary,
-                    side: const BorderSide(color: AppColors.divider),
+                    foregroundColor: c.textPrimary,
+                    side: BorderSide(color: c.divider),
                     shape: const StadiumBorder(),
                     padding: const EdgeInsets.symmetric(vertical: 11),
                   ),
@@ -1080,6 +1112,7 @@ class _HerbariumTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     final unlocked = harvestCount > 0;
     final (rarityBg, rarityFg) = _rarityColors(species.rarity);
 
@@ -1088,12 +1121,10 @@ class _HerbariumTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
         decoration: BoxDecoration(
-          color: unlocked
-              ? AppColors.cardBg
-              : AppColors.scaffoldBg.withAlpha(210),
+          color: unlocked ? c.cardBg : c.surfaceAlt.withAlpha(210),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: unlocked ? rarityFg.withAlpha(110) : AppColors.divider,
+            color: unlocked ? rarityFg.withAlpha(110) : c.divider,
             width: unlocked ? 1.2 : 1.0,
           ),
         ),
@@ -1112,7 +1143,7 @@ class _HerbariumTile extends StatelessWidget {
                       colorFilter: unlocked
                           ? null
                           : ColorFilter.mode(
-                              AppColors.textHint.withAlpha(115),
+                              c.textHint.withAlpha(115),
                               BlendMode.srcIn,
                             ),
                     ),
@@ -1122,9 +1153,7 @@ class _HerbariumTile extends StatelessWidget {
                 Text(
                   unlocked ? species.name : '???',
                   style: AppTextStyles.labelSmall.copyWith(
-                    color: unlocked
-                        ? AppColors.textPrimary
-                        : AppColors.textHint,
+                    color: unlocked ? c.textPrimary : c.textHint,
                     fontWeight: FontWeight.w700,
                     fontSize: 11,
                   ),
@@ -1146,7 +1175,7 @@ class _HerbariumTile extends StatelessWidget {
                     species.rarity.label,
                     style: AppTextStyles.labelSmall.copyWith(
                       fontSize: 9.5,
-                      color: unlocked ? rarityFg : AppColors.textHint,
+                      color: unlocked ? rarityFg : c.textHint,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1207,7 +1236,11 @@ class _MiniActionPill extends StatelessWidget {
         decoration: BoxDecoration(
           color: bgColor,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white.withAlpha(180)),
+          border: Border.all(
+            color: context.isDark
+                ? context.daeriColors.divider
+                : Colors.white.withAlpha(180),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1264,13 +1297,14 @@ class _StreakCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: AppColors.cardBg,
+          color: c.cardBg,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.divider),
+          border: Border.all(color: c.divider),
         ),
         child: Column(
           children: [
@@ -1312,7 +1346,7 @@ class _PlantCustomizeSheet extends StatelessWidget {
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 16),
                   decoration: BoxDecoration(
-                    color: AppColors.divider,
+                    color: context.daeriColors.divider,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -1363,7 +1397,7 @@ class _PlantCustomizeSheet extends StatelessWidget {
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: selected
-                                ? AppColors.textPrimary
+                                ? context.daeriColors.textPrimary
                                 : Color(skin.rimColorValue),
                             width: selected ? 2 : 1.2,
                           ),
@@ -1389,7 +1423,7 @@ class _PlantCustomizeSheet extends StatelessWidget {
                                   ? skin.name
                                   : '${skin.name} (${skin.requiredHarvests}h)',
                               style: AppTextStyles.labelSmall.copyWith(
-                                color: AppColors.textPrimary,
+                                color: context.daeriColors.textPrimary,
                                 fontWeight: selected
                                     ? FontWeight.w800
                                     : FontWeight.w600,
@@ -1437,7 +1471,7 @@ class _PlantCustomizeSheet extends StatelessWidget {
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: selected
-                                ? AppColors.textPrimary
+                                ? context.daeriColors.textPrimary
                                 : Color(style.plankColorValue),
                             width: selected ? 2 : 1.2,
                           ),
@@ -1447,7 +1481,7 @@ class _PlantCustomizeSheet extends StatelessWidget {
                               ? style.name
                               : '${style.name} (${style.requiredHarvests}h)',
                           style: AppTextStyles.labelSmall.copyWith(
-                            color: AppColors.textPrimary,
+                            color: context.daeriColors.textPrimary,
                             fontWeight:
                                 selected ? FontWeight.w800 : FontWeight.w600,
                           ),

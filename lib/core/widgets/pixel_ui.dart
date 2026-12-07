@@ -3,13 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/theme.dart';
 
 /// Offline-safe retro pixel typography helper using monospace with crisp
-/// spacing and weights.
+/// spacing and weights. Omits hardcoded color by default so it inherits
+/// `DefaultTextStyle` (`onSurface`) in both light and dark modes.
 class PixelText {
   PixelText._();
 
   static TextStyle style({
     double fontSize = 12,
-    Color color = AppColors.textPrimary,
+    Color? color,
     FontWeight fontWeight = FontWeight.w700,
     double letterSpacing = 0.5,
     double? height,
@@ -31,9 +32,9 @@ class PixelBox extends StatelessWidget {
   const PixelBox({
     super.key,
     required this.child,
-    this.color = AppColors.cardBg,
-    this.borderColor = AppColors.pixelBorder,
-    this.shadowColor = AppColors.pixelShadow,
+    this.color,
+    this.borderColor,
+    this.shadowColor,
     this.padding = const EdgeInsets.all(12),
     this.borderWidth = 2,
     this.shadowOffset = 3,
@@ -41,9 +42,9 @@ class PixelBox extends StatelessWidget {
   });
 
   final Widget child;
-  final Color color;
-  final Color borderColor;
-  final Color shadowColor;
+  final Color? color;
+  final Color? borderColor;
+  final Color? shadowColor;
   final EdgeInsetsGeometry padding;
   final double borderWidth;
   final double shadowOffset;
@@ -51,15 +52,19 @@ class PixelBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     final box = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: color,
+        color: color ?? c.cardBg,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: borderColor, width: borderWidth),
+        border: Border.all(
+          color: borderColor ?? c.pixelBorder,
+          width: borderWidth,
+        ),
         boxShadow: [
           BoxShadow(
-            color: shadowColor,
+            color: shadowColor ?? c.pixelShadow,
             offset: Offset(shadowOffset, shadowOffset),
             blurRadius: 0,
             spreadRadius: 0,
@@ -82,7 +87,7 @@ class PixelButton extends StatelessWidget {
     required this.onTap,
     this.backgroundColor = AppColors.roseDark,
     this.foregroundColor = Colors.white,
-    this.borderColor = AppColors.pixelButtonBorder,
+    this.borderColor,
     this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     this.fontSize = 11.5,
     this.enabled = true,
@@ -92,16 +97,18 @@ class PixelButton extends StatelessWidget {
   final VoidCallback? onTap;
   final Color backgroundColor;
   final Color foregroundColor;
-  final Color borderColor;
+  final Color? borderColor;
   final EdgeInsetsGeometry padding;
   final double fontSize;
   final bool enabled;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     final active = enabled && onTap != null;
-    final bg = active ? backgroundColor : AppColors.divider;
-    final fg = active ? foregroundColor : AppColors.textHint;
+    final effectiveBorder = borderColor ?? c.pixelButtonBorder;
+    final bg = active ? backgroundColor : c.divider;
+    final fg = active ? foregroundColor : c.textHint;
 
     return GestureDetector(
       onTap: active ? onTap : null,
@@ -111,13 +118,13 @@ class PixelButton extends StatelessWidget {
           color: bg,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: active ? borderColor : AppColors.textHint.withAlpha(100),
+            color: active ? effectiveBorder : c.textHint.withAlpha(100),
             width: 2,
           ),
           boxShadow: active
               ? [
                   BoxShadow(
-                    color: borderColor.withAlpha(90),
+                    color: effectiveBorder.withAlpha(90),
                     offset: const Offset(2, 2),
                     blurRadius: 0,
                   ),
@@ -144,35 +151,32 @@ class PixelProgressBar extends StatelessWidget {
     super.key,
     required this.value,
     required this.fillColor,
-    this.backgroundColor = AppColors.pixelBarBg,
-    this.borderColor = AppColors.pixelBorder,
+    this.backgroundColor,
+    this.borderColor,
     this.height = 10,
   });
 
   final double value;
   final Color fillColor;
-  final Color backgroundColor;
-  final Color borderColor;
+  final Color? backgroundColor;
+  final Color? borderColor;
   final double height;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     final clamped = value.clamp(0.0, 1.0);
     return Container(
       height: height,
       decoration: BoxDecoration(
-        color: backgroundColor,
+        color: backgroundColor ?? c.pixelBarBg,
         borderRadius: BorderRadius.circular(2),
-        border: Border.all(color: borderColor, width: 1.5),
+        border: Border.all(color: borderColor ?? c.pixelBorder, width: 1.5),
       ),
       child: FractionallySizedBox(
         alignment: Alignment.centerLeft,
         widthFactor: clamped,
-        child: Container(
-          decoration: BoxDecoration(
-            color: fillColor,
-          ),
-        ),
+        child: Container(decoration: BoxDecoration(color: fillColor)),
       ),
     );
   }

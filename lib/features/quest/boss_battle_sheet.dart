@@ -116,14 +116,15 @@ class _BossBattleSheetState extends State<BossBattleSheet>
     final heroAttacking = !_finished && lastLog?.actorIsHero == true;
     final bossAttacking = !_finished && lastLog?.actorIsHero == false;
 
+    final c = context.daeriColors;
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.cardBg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
         border: Border(
-          top: BorderSide(color: Color(0xFF5D4C5C), width: 2.5),
-          left: BorderSide(color: Color(0xFF5D4C5C), width: 2.5),
-          right: BorderSide(color: Color(0xFF5D4C5C), width: 2.5),
+          top: BorderSide(color: c.pixelBorder, width: 2.5),
+          left: BorderSide(color: c.pixelBorder, width: 2.5),
+          right: BorderSide(color: c.pixelBorder, width: 2.5),
         ),
       ),
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
@@ -137,7 +138,7 @@ class _BossBattleSheetState extends State<BossBattleSheet>
                 Container(
                   width: 40,
                   height: 4,
-                  color: const Color(0xFF5D4C5C).withAlpha(110),
+                  color: c.pixelBorder.withAlpha(110),
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -249,8 +250,8 @@ class _BossBattleSheetState extends State<BossBattleSheet>
 
                 // Retro Battle Log Box
                 PixelBox(
-                  color: AppColors.scaffoldBg,
-                  borderColor: AppColors.pixelBorder,
+                  color: c.scaffoldBg,
+                  borderColor: c.pixelBorder,
                   shadowOffset: 2,
                   padding: const EdgeInsets.all(10),
                   child: ConstrainedBox(
@@ -264,7 +265,7 @@ class _BossBattleSheetState extends State<BossBattleSheet>
                               'entering battle...',
                               style: PixelText.style(
                                 fontSize: 11,
-                                color: AppColors.textSecondary,
+                                color: c.textSecondary,
                               ),
                             ),
                           )
@@ -281,10 +282,10 @@ class _BossBattleSheetState extends State<BossBattleSheet>
                                         ? FontWeight.w800
                                         : FontWeight.w600,
                                     color: l.isCrit
-                                        ? AppColors.roseDark
+                                        ? c.roseText
                                         : (l.actorIsHero
-                                            ? AppColors.textPrimary
-                                            : AppColors.textSecondary),
+                                            ? c.textPrimary
+                                            : c.textSecondary),
                                   ),
                                 ),
                               );
@@ -298,11 +299,11 @@ class _BossBattleSheetState extends State<BossBattleSheet>
                 if (_finished) ...[
                   PixelBox(
                     color: res.victory
-                        ? AppColors.sage.withAlpha(80)
-                        : AppColors.study.withAlpha(110),
+                        ? AppColors.sage.withAlpha(c.isDark ? 45 : 80)
+                        : AppColors.study.withAlpha(c.isDark ? 45 : 110),
                     borderColor: res.victory
                         ? AppColors.sageDark
-                        : const Color(0xFF5D4C5C),
+                        : c.pixelBorder,
                     shadowOffset: 2,
                     padding: const EdgeInsets.all(12),
                     child: SizedBox(
@@ -327,7 +328,7 @@ class _BossBattleSheetState extends State<BossBattleSheet>
                             '${res.fertilizerTicketsGained > 0 ? ' · +${res.fertilizerTicketsGained} fertilizer' : ''}',
                             style: PixelText.style(
                               fontSize: 10.5,
-                              color: AppColors.textPrimary,
+                              color: c.textPrimary,
                             ),
                             textAlign: TextAlign.center,
                           ),
@@ -338,7 +339,7 @@ class _BossBattleSheetState extends State<BossBattleSheet>
                                 'level up! hero stats increased',
                                 style: PixelText.style(
                                   fontSize: 10.5,
-                                  color: AppColors.sageDark,
+                                  color: c.sageText,
                                 ),
                               ),
                             ),
@@ -349,7 +350,7 @@ class _BossBattleSheetState extends State<BossBattleSheet>
                                 'loot: [${res.droppedGear!.rarity.label}] ${res.droppedGear!.name} (${res.droppedGear!.summaryBonus})',
                                 style: PixelText.style(
                                   fontSize: 10.5,
-                                  color: AppColors.roseDark,
+                                  color: c.roseText,
                                 ),
                                 textAlign: TextAlign.center,
                               ),
@@ -434,11 +435,12 @@ class _AnimatedFighterCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     return PixelBox(
-      color: isHit ? AppColors.error.withAlpha(24) : AppColors.scaffoldBg,
+      color: isHit ? AppColors.error.withAlpha(24) : c.scaffoldBg,
       borderColor: isAttacking
           ? AppColors.roseDark
-          : (isHit ? AppColors.error : const Color(0xFF5D4C5C)),
+          : (isHit ? AppColors.error : c.pixelBorder),
       shadowOffset: 2,
       padding: const EdgeInsets.all(10),
       child: Column(
@@ -475,7 +477,7 @@ class _AnimatedFighterCard extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: isCritHit
                               ? AppColors.starGoldBg
-                              : AppColors.cardBg.withAlpha(235),
+                              : c.cardBg.withAlpha(235),
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
                             color: isCritHit
@@ -523,7 +525,7 @@ class _AnimatedFighterCard extends StatelessWidget {
             '$hp / $maxHp',
             style: PixelText.style(
               fontSize: 9.5,
-              color: AppColors.textSecondary,
+              color: c.textSecondary,
             ),
           ),
         ],

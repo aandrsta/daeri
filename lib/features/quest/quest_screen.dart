@@ -166,9 +166,28 @@ class _QuestScreenState extends State<QuestScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'daeri quest',
-          style: PixelText.style(fontSize: 16, fontWeight: FontWeight.w800),
+        title: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: 'daeri',
+                style: AppTextStyles.displayMedium.copyWith(
+                  color: AppColors.roseDark,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const TextSpan(text: ' '),
+              TextSpan(
+                text: 'quest',
+                style: PixelText.style(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: context.daeriColors.lavenderText,
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
           Padding(
@@ -193,9 +212,11 @@ class _QuestScreenState extends State<QuestScreen> {
         children: [
           // ── Compact Visual-First Hero Header ─────────────────────────────
           PixelBox(
-            color: AppColors.lavender.withAlpha(85),
-            borderColor: AppColors.pixelBorder,
-            shadowColor: AppColors.lavenderDark.withAlpha(110),
+            color: AppColors.lavender.withAlpha(context.isDark ? 45 : 85),
+            borderColor: context.daeriColors.pixelBorder,
+            shadowColor: context.isDark
+                ? context.daeriColors.pixelShadow
+                : AppColors.lavenderDark.withAlpha(110),
             padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,7 +224,7 @@ class _QuestScreenState extends State<QuestScreen> {
                 Row(
                   children: [
                     PixelBox(
-                      color: AppColors.cardBg,
+                      color: context.daeriColors.cardBg,
                       borderColor: AppColors.lavenderDark,
                       shadowOffset: 2,
                       padding: const EdgeInsets.all(6),
@@ -225,7 +246,7 @@ class _QuestScreenState extends State<QuestScreen> {
                                 'lv. ${rpg.level}',
                                 style: PixelText.style(
                                   fontSize: 12,
-                                  color: AppColors.lavenderDark,
+                                  color: context.daeriColors.lavenderText,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
@@ -242,7 +263,7 @@ class _QuestScreenState extends State<QuestScreen> {
                                 'power',
                                 style: PixelText.style(
                                   fontSize: 10,
-                                  color: AppColors.textSecondary,
+                                  color: context.daeriColors.textSecondary,
                                 ),
                               ),
                             ],
@@ -312,13 +333,14 @@ class _QuestScreenState extends State<QuestScreen> {
             ),
             const SizedBox(height: 8),
             PixelBox(
-              color: AppColors.cardBg,
+              color: context.daeriColors.cardBg,
               shadowOffset: 2,
               padding: const EdgeInsets.all(12),
               child: Column(
                 children: rpg.dailyBounties.asMap().entries.map((entry) {
                   final i = entry.key;
                   final b = entry.value;
+                  final c = context.daeriColors;
                   return Padding(
                     padding: EdgeInsets.only(bottom: i < 2 ? 10 : 0),
                     child: Row(
@@ -335,8 +357,8 @@ class _QuestScreenState extends State<QuestScreen> {
                                       style: PixelText.style(
                                         fontSize: 11,
                                         color: b.claimed
-                                            ? AppColors.textHint
-                                            : AppColors.textPrimary,
+                                            ? c.textHint
+                                            : c.textPrimary,
                                       ),
                                     ),
                                   ),
@@ -345,8 +367,8 @@ class _QuestScreenState extends State<QuestScreen> {
                                     style: PixelText.style(
                                       fontSize: 10,
                                       color: b.isCompleted
-                                          ? AppColors.sageDark
-                                          : AppColors.textSecondary,
+                                          ? c.sageText
+                                          : c.textSecondary,
                                     ),
                                   ),
                                 ],
@@ -357,7 +379,7 @@ class _QuestScreenState extends State<QuestScreen> {
                                     ? 0
                                     : (b.progress / b.target).clamp(0.0, 1.0),
                                 fillColor: b.claimed
-                                    ? AppColors.textHint
+                                    ? c.textHint
                                     : b.isCompleted
                                     ? AppColors.sageDark
                                     : AppColors.lavenderDark,
@@ -380,10 +402,10 @@ class _QuestScreenState extends State<QuestScreen> {
                               : (b.canClaim ? 'claim' : 'active'),
                           backgroundColor: b.canClaim
                               ? AppColors.sageDark
-                              : AppColors.divider,
+                              : c.divider,
                           foregroundColor: b.canClaim
                               ? Colors.white
-                              : AppColors.textSecondary,
+                              : c.textSecondary,
                           fontSize: 10,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
@@ -496,16 +518,17 @@ class _QuestScreenState extends State<QuestScreen> {
               crossAxisSpacing: 8,
               childAspectRatio: 2.6,
               children: GearSlot.values.map((slot) {
+                final c = context.daeriColors;
                 final item = equipped[slot];
                 final rColor = item != null
                     ? _gearRarityColor(item.rarity)
-                    : AppColors.divider;
+                    : c.divider;
                 return PixelBox(
                   onTap: item != null
                       ? () => _openGearDetail(context, item)
                       : null,
-                  color: AppColors.cardBg,
-                  borderColor: item != null ? rColor : AppColors.textHint,
+                  color: c.cardBg,
+                  borderColor: item != null ? rColor : c.textHint,
                   shadowOffset: 2,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -525,9 +548,7 @@ class _QuestScreenState extends State<QuestScreen> {
                               : slot.label,
                           style: PixelText.style(
                             fontSize: 10.5,
-                            color: item != null
-                                ? AppColors.textPrimary
-                                : AppColors.textHint,
+                            color: item != null ? c.textPrimary : c.textHint,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -543,7 +564,7 @@ class _QuestScreenState extends State<QuestScreen> {
             const SizedBox(height: 10),
             if (rpg.activeSetBonuses.isNotEmpty)
               PixelBox(
-                color: AppColors.cream,
+                color: context.daeriColors.surfaceAlt,
                 borderColor: AppColors.starGoldDark,
                 shadowOffset: 2,
                 padding: const EdgeInsets.all(10),
@@ -560,7 +581,9 @@ class _QuestScreenState extends State<QuestScreen> {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.starGoldBg,
+                              color: context.isDark
+                                  ? AppColors.starGold.withAlpha(45)
+                                  : AppColors.starGoldBg,
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(color: AppColors.starGoldDark),
                             ),
@@ -568,7 +591,7 @@ class _QuestScreenState extends State<QuestScreen> {
                               '${bonus.setDef.name} (${bonus.equippedCount}pc)',
                               style: PixelText.style(
                                 fontSize: 9.5,
-                                color: AppColors.starGoldDeep,
+                                color: context.daeriColors.goldText,
                               ),
                             ),
                           ),
@@ -577,7 +600,7 @@ class _QuestScreenState extends State<QuestScreen> {
                             child: Text(
                               bonus.summary,
                               style: AppTextStyles.caption.copyWith(
-                                color: AppColors.textPrimary,
+                                color: context.daeriColors.textPrimary,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -664,7 +687,7 @@ class _QuestScreenState extends State<QuestScreen> {
 
             if (filteredGear.isEmpty)
               PixelBox(
-                color: AppColors.cardBg,
+                color: context.daeriColors.cardBg,
                 shadowOffset: 2,
                 child: Center(
                   child: Padding(
@@ -679,15 +702,16 @@ class _QuestScreenState extends State<QuestScreen> {
               )
             else
               ...filteredGear.map((item) {
+                final c = context.daeriColors;
                 final rColor = _gearRarityColor(item.rarity);
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: PixelBox(
                     onTap: () => _openGearDetail(context, item),
-                    color: AppColors.cardBg,
+                    color: c.cardBg,
                     borderColor: item.isEquipped
                         ? AppColors.sageDark
-                        : AppColors.pixelBorder,
+                        : c.pixelBorder,
                     shadowOffset: 2,
                     padding: const EdgeInsets.all(10),
                     child: Row(
@@ -777,10 +801,11 @@ class _CurrencyBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: Colors.white.withAlpha(220),
+        color: c.isDark ? c.cardBg.withAlpha(220) : Colors.white.withAlpha(220),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: AppColors.lavenderDark.withAlpha(140)),
       ),
@@ -818,7 +843,7 @@ class _MiniStat extends StatelessWidget {
           label,
           style: PixelText.style(
             fontSize: 8.5,
-            color: AppColors.textSecondary,
+            color: context.daeriColors.textSecondary,
           ),
         ),
       ],
@@ -845,17 +870,16 @@ class _BossCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     final ratio =
         boss.maxHp == 0 ? 0.0 : (currentHp / boss.maxHp).clamp(0.0, 1.0);
     final isReady = heroPower >= boss.recommendedPower;
 
     return PixelBox(
-      color: isLocked ? AppColors.scaffoldBg : AppColors.cardBg,
+      color: isLocked ? c.surfaceAlt : c.cardBg,
       borderColor: isLocked
-          ? AppColors.divider
-          : (boss.isWeeklyRaid
-              ? AppColors.lavenderDark
-              : AppColors.pixelBorder),
+          ? c.divider
+          : (boss.isWeeklyRaid ? AppColors.lavenderDark : c.pixelBorder),
       shadowOffset: isLocked ? 1 : 3,
       padding: const EdgeInsets.all(12),
       child: Column(
@@ -883,9 +907,7 @@ class _BossCard extends StatelessWidget {
                           : 'stage ${boss.stage}: ${boss.name}',
                       style: PixelText.style(
                         fontSize: 12,
-                        color: isLocked
-                            ? AppColors.textHint
-                            : AppColors.textPrimary,
+                        color: isLocked ? c.textHint : c.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 5),
@@ -896,16 +918,14 @@ class _BossCard extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: (isReady ? AppColors.sage : AppColors.study)
-                            .withAlpha(140),
+                            .withAlpha(c.isDark ? 65 : 140),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         'rec ${boss.recommendedPower}',
                         style: PixelText.style(
                           fontSize: 9.5,
-                          color: isReady
-                              ? AppColors.sageDark
-                              : AppColors.amberDark,
+                          color: isReady ? c.sageText : c.goldText,
                         ),
                       ),
                     ),
@@ -937,7 +957,7 @@ class _BossCard extends StatelessWidget {
                 'hp $currentHp / ${boss.maxHp}',
                 style: PixelText.style(
                   fontSize: 9.5,
-                  color: AppColors.textSecondary,
+                  color: c.textSecondary,
                 ),
               ),
             ),
@@ -961,15 +981,16 @@ class _SlotChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? AppColors.lavenderDark : AppColors.cardBg,
+          color: selected ? AppColors.lavenderDark : c.cardBg,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: selected ? AppColors.pixelButtonBorder : AppColors.divider,
+            color: selected ? c.pixelButtonBorder : c.divider,
             width: 1.5,
           ),
         ),
@@ -977,7 +998,7 @@ class _SlotChip extends StatelessWidget {
           label,
           style: PixelText.style(
             fontSize: 10.5,
-            color: selected ? Colors.white : AppColors.textSecondary,
+            color: selected ? Colors.white : c.textSecondary,
           ),
         ),
       ),

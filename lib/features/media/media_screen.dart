@@ -68,7 +68,6 @@ class _AnimeScreenState extends State<AnimeScreen>
             icon: const Icon(
               CupertinoIcons.chart_bar_alt_fill,
               size: 20,
-              color: AppColors.roseDark,
             ),
             onPressed: () => MediaWrappedSheet.show(context, allItems),
           ),
@@ -102,17 +101,17 @@ class _AnimeScreenState extends State<AnimeScreen>
                 style: AppTextStyles.bodyLarge,
                 decoration: InputDecoration(
                   hintText: 'filter your saved reviews...',
-                  prefixIcon: const Icon(
+                  prefixIcon: Icon(
                     CupertinoIcons.search,
                     size: 18,
-                    color: AppColors.textHint,
+                    color: context.daeriColors.textHint,
                   ),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(
+                          icon: Icon(
                             CupertinoIcons.xmark_circle_fill,
                             size: 18,
-                            color: AppColors.textHint,
+                            color: context.daeriColors.textHint,
                           ),
                           onPressed: () {
                             _searchCtrl.clear();
@@ -163,13 +162,15 @@ class _AnimeScreenState extends State<AnimeScreen>
                                 ),
                                 decoration: BoxDecoration(
                                   color: _statusFilter == s
-                                      ? AppColors.dustyRose
-                                      : AppColors.cardBg,
+                                      ? AppColors.dustyRose.withAlpha(
+                                          context.isDark ? 90 : 255,
+                                        )
+                                      : context.daeriColors.cardBg,
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
                                     color: _statusFilter == s
                                         ? AppColors.roseDark
-                                        : AppColors.divider,
+                                        : context.daeriColors.divider,
                                   ),
                                 ),
                                 child: Text(
@@ -178,8 +179,8 @@ class _AnimeScreenState extends State<AnimeScreen>
                                       : mediaStatusLabel(s, _tab.index == 0),
                                   style: AppTextStyles.labelSmall.copyWith(
                                     color: _statusFilter == s
-                                        ? AppColors.roseDark
-                                        : AppColors.textSecondary,
+                                        ? context.daeriColors.roseText
+                                        : context.daeriColors.textSecondary,
                                     fontWeight: _statusFilter == s
                                         ? FontWeight.w800
                                         : FontWeight.w600,
@@ -221,14 +222,14 @@ class _AnimeScreenState extends State<AnimeScreen>
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.cardBg,
+                      color: context.daeriColors.cardBg,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.divider),
+                      border: Border.all(color: context.daeriColors.divider),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       CupertinoIcons.arrow_up_arrow_down,
                       size: 14,
-                      color: AppColors.textSecondary,
+                      color: context.daeriColors.textSecondary,
                     ),
                   ),
                 ),
@@ -534,7 +535,7 @@ class _MediaGridCell extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppTextStyles.labelSmall.copyWith(
-              color: AppColors.textPrimary,
+              color: context.daeriColors.textPrimary,
               fontWeight: FontWeight.w700,
               fontSize: 11,
             ),

@@ -70,18 +70,19 @@ class DaeriChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
         decoration: BoxDecoration(
-          color: color ?? AppColors.dustyRose.withAlpha(80),
+          color: color ?? AppColors.dustyRose.withAlpha(c.isDark ? 60 : 80),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
           label,
           style: AppTextStyles.labelSmall.copyWith(
-            color: textColor ?? AppColors.roseDark,
+            color: textColor ?? c.roseText,
           ),
         ),
       ),
@@ -144,7 +145,9 @@ class MoodBubble extends StatelessWidget {
               label,
               style: AppTextStyles.caption.copyWith(
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400,
-                color: isSelected ? AppColors.textPrimary : AppColors.textHint,
+                color: isSelected
+                    ? context.daeriColors.textPrimary
+                    : context.daeriColors.textSecondary,
               ),
               textAlign: TextAlign.center,
             ),
@@ -181,7 +184,10 @@ class DaeriSectionHeader extends StatelessWidget {
               Text(title, style: AppTextStyles.titleMedium),
               if (subtitle != null) ...[
                 const SizedBox(height: 2),
-                Text(subtitle!, style: AppTextStyles.caption),
+                Text(
+                  subtitle!,
+                  style: AppTextStyles.captionOf(context),
+                ),
               ],
             ],
           ),
@@ -223,9 +229,11 @@ class DaeriEmptyState extends StatelessWidget {
                 style: AppTextStyles.titleMedium,
                 textAlign: TextAlign.center),
             const SizedBox(height: 8),
-            Text(subtitle,
-                style: AppTextStyles.bodyMedium,
-                textAlign: TextAlign.center),
+            Text(
+              subtitle,
+              style: AppTextStyles.mutedOf(context),
+              textAlign: TextAlign.center,
+            ),
             if (action != null) ...[const SizedBox(height: 20), action!],
           ],
         ),
@@ -337,13 +345,17 @@ class DaeriSegmentBar<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pillColor = activeColor ?? AppColors.dustyRose.withAlpha(110);
+    final c = context.daeriColors;
+    final pillColor = activeColor ??
+        (c.isDark
+            ? AppColors.roseDark.withAlpha(115)
+            : AppColors.dustyRose.withAlpha(110));
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: backgroundColor ?? AppColors.cardBg,
+        color: backgroundColor ?? c.cardBg,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.divider),
+        border: Border.all(color: c.divider),
       ),
       child: Row(
         children: options.map((opt) {
@@ -362,9 +374,7 @@ class DaeriSegmentBar<T> extends StatelessWidget {
                   opt.label,
                   textAlign: TextAlign.center,
                   style: AppTextStyles.labelSmall.copyWith(
-                    color: isSelected
-                        ? AppColors.textPrimary
-                        : AppColors.textSecondary,
+                    color: isSelected ? c.textPrimary : c.textSecondary,
                     fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                   ),
                 ),
@@ -388,7 +398,7 @@ class DaeriFilterChip extends StatelessWidget {
     required this.onTap,
     this.activeColor = AppColors.roseDark,
     this.activeTextColor = Colors.white,
-    this.unselectedColor = AppColors.cardBg,
+    this.unselectedColor,
     this.showCheckmark = false,
     this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
   });
@@ -398,22 +408,23 @@ class DaeriFilterChip extends StatelessWidget {
   final VoidCallback onTap;
   final Color activeColor;
   final Color activeTextColor;
-  final Color unselectedColor;
+  final Color? unselectedColor;
   final bool showCheckmark;
   final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         padding: padding,
         decoration: BoxDecoration(
-          color: selected ? activeColor : unselectedColor,
+          color: selected ? activeColor : (unselectedColor ?? c.cardBg),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? activeColor : AppColors.divider,
+            color: selected ? activeColor : c.divider,
             width: 1.2,
           ),
         ),
@@ -428,7 +439,7 @@ class DaeriFilterChip extends StatelessWidget {
               label,
               style: AppTextStyles.labelLarge.copyWith(
                 fontSize: 12.5,
-                color: selected ? activeTextColor : AppColors.textSecondary,
+                color: selected ? activeTextColor : c.textSecondary,
               ),
             ),
           ],
@@ -488,7 +499,7 @@ class DaeriSheetHandle extends StatelessWidget {
         width: width,
         height: 4,
         decoration: BoxDecoration(
-          color: AppColors.divider,
+          color: context.daeriColors.divider,
           borderRadius: BorderRadius.circular(2),
         ),
       ),
@@ -499,14 +510,14 @@ class DaeriSheetHandle extends StatelessWidget {
 Future<T?> showDaeriBottomSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
-  Color? backgroundColor = AppColors.cardBg,
+  Color? backgroundColor,
   double topRadius = 24,
   bool isScrollControlled = true,
 }) {
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
-    backgroundColor: backgroundColor,
+    backgroundColor: backgroundColor ?? context.daeriColors.cardBg,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(topRadius)),
     ),

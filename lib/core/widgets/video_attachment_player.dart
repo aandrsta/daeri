@@ -99,15 +99,16 @@ class _VideoAttachmentPlayerState extends State<VideoAttachmentPlayer> {
   @override
   Widget build(BuildContext context) {
     if (_error) {
+      final c = context.daeriColors;
       return Container(
         height: 84,
         decoration: BoxDecoration(
-          color: AppColors.scaffoldBg,
+          color: c.surfaceAlt,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.divider),
+          border: Border.all(color: c.divider),
         ),
         child: Center(
-          child: Text('video unavailable', style: AppTextStyles.caption),
+          child: Text('video unavailable', style: AppTextStyles.captionOf(context)),
         ),
       );
     }

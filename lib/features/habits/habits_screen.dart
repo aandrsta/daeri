@@ -124,7 +124,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                             fontWeight: FontWeight.w800,
                             color: allDone
                                 ? Colors.white
-                                : AppColors.textPrimary,
+                                : context.daeriColors.textPrimary,
                           ),
                         ),
                       ),
@@ -140,7 +140,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                           style: AppTextStyles.caption.copyWith(
                             color: allDone
                                 ? Colors.white.withAlpha(220)
-                                : AppColors.textSecondary,
+                                : context.daeriColors.textSecondary,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -151,7 +151,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                           style: AppTextStyles.titleMedium.copyWith(
                             color: allDone
                                 ? Colors.white
-                                : AppColors.textPrimary,
+                                : context.daeriColors.textPrimary,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -183,7 +183,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
               Text(
                 'suggested habits',
                 style: AppTextStyles.labelLarge.copyWith(
-                  color: AppColors.textSecondary,
+                  color: context.daeriColors.textSecondary,
                 ),
               ),
               const SizedBox(height: 10),
@@ -320,9 +320,11 @@ class _HabitsScreenState extends State<HabitsScreen> {
                                   vertical: 6,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.cardBg,
+                                  color: context.daeriColors.cardBg,
                                   borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(color: AppColors.divider),
+                                  border: Border.all(
+                                    color: context.daeriColors.divider,
+                                  ),
                                 ),
                                 child: Text(
                                   'sort: ${_sort == _HabitSort.defaultOrder ? 'default' : (_sort == _HabitSort.undoneFirst ? 'undone' : _sort.name)}',
@@ -416,7 +418,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
   ) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.cardBg,
+      backgroundColor: context.daeriColors.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -519,7 +521,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.cardBg,
+      backgroundColor: context.daeriColors.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -687,9 +689,9 @@ class _HabitTile extends StatelessWidget {
                       habit.name.toLowerCase(),
                       style: AppTextStyles.bodyLarge.copyWith(
                         decoration: done ? TextDecoration.lineThrough : null,
-                        decorationColor: AppColors.textSecondary,
+                        decorationColor: context.daeriColors.textSecondary,
                         color: done
-                            ? AppColors.textSecondary
+                            ? context.daeriColors.textSecondary
                             : Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
@@ -702,7 +704,7 @@ class _HabitTile extends StatelessWidget {
                           Text(
                             '$streak day streak',
                             style: AppTextStyles.caption.copyWith(
-                              color: AppColors.roseDark,
+                              color: context.daeriColors.roseText,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -711,8 +713,8 @@ class _HabitTile extends StatelessWidget {
                             '$progress/${habit.targetCount}$unitText',
                             style: AppTextStyles.caption.copyWith(
                               color: done
-                                  ? AppColors.sageDark
-                                  : AppColors.textSecondary,
+                                  ? context.daeriColors.sageText
+                                  : context.daeriColors.textSecondary,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -720,7 +722,7 @@ class _HabitTile extends StatelessWidget {
                           Text(
                             'rest day',
                             style: AppTextStyles.caption.copyWith(
-                              color: AppColors.skyDark,
+                              color: context.daeriColors.skyText,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -728,7 +730,7 @@ class _HabitTile extends StatelessWidget {
                           Text(
                             'off today',
                             style: AppTextStyles.caption.copyWith(
-                              color: AppColors.textHint,
+                              color: context.daeriColors.textHint,
                             ),
                           ),
                       ],
@@ -744,13 +746,13 @@ class _HabitTile extends StatelessWidget {
                     width: 26,
                     height: 26,
                     decoration: BoxDecoration(
-                      color: AppColors.divider.withAlpha(140),
+                      color: context.daeriColors.divider.withAlpha(140),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       CupertinoIcons.minus,
                       size: 14,
-                      color: AppColors.textSecondary,
+                      color: context.daeriColors.textSecondary,
                     ),
                   ),
                 ),
@@ -794,7 +796,7 @@ class _HabitTile extends StatelessWidget {
                           ? color
                           : frozen
                           ? AppColors.skyDark
-                          : AppColors.textHint,
+                          : context.daeriColors.textHint,
                       width: 2,
                     ),
                   ),
@@ -872,13 +874,14 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     return Container(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.cardBg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
@@ -891,7 +894,7 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.divider,
+                  color: c.divider,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -953,7 +956,7 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
                       color: _colors[i],
                       shape: BoxShape.circle,
                       border: _colorIdx == i
-                          ? Border.all(color: AppColors.textPrimary, width: 2.5)
+                          ? Border.all(color: c.textPrimary, width: 2.5)
                           : null,
                     ),
                   ),
@@ -1017,17 +1020,17 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: active ? AppColors.roseDark : AppColors.scaffoldBg,
+                      color: active ? AppColors.roseDark : c.surfaceAlt,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: active ? AppColors.roseDark : AppColors.divider,
+                        color: active ? AppColors.roseDark : c.divider,
                       ),
                     ),
                     child: Center(
                       child: Text(
                         _dayLabels[idx],
                         style: AppTextStyles.labelSmall.copyWith(
-                          color: active ? Colors.white : AppColors.textSecondary,
+                          color: active ? Colors.white : c.textSecondary,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -1205,190 +1208,191 @@ class _HabitCalendarSheetState extends State<_HabitCalendarSheet> {
       minChildSize: 0.45,
       maxChildSize: 0.88,
       expand: false,
-      builder: (_, ctrl) => Container(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-        decoration: const BoxDecoration(
-          color: AppColors.cardBg,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: ListView(
-          controller: ctrl,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 18),
-                decoration: BoxDecoration(
-                  color: AppColors.divider,
-                  borderRadius: BorderRadius.circular(2),
+      builder: (_, ctrl) {
+        final c = context.daeriColors;
+        return Container(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          decoration: BoxDecoration(
+            color: c.cardBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: ListView(
+            controller: ctrl,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 18),
+                  decoration: BoxDecoration(
+                    color: c.divider,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-            ),
-            Row(
-              children: [
-                Text(habit.icon, style: const TextStyle(fontSize: 32)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    habit.name.toLowerCase(),
-                    style: AppTextStyles.titleMedium,
+              Row(
+                children: [
+                  Text(habit.icon, style: const TextStyle(fontSize: 32)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      habit.name.toLowerCase(),
+                      style: AppTextStyles.titleMedium,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            // Stat row
-            Row(
-              children: [
-                _StatChip('🔥', 'streak', '$cur d'),
-                const SizedBox(width: 10),
-                _StatChip('⭐', 'best', '$lng d'),
-                const SizedBox(width: 10),
-                _StatChip('✅', 'total', '$total'),
-              ],
-            ),
-            const SizedBox(height: 20),
-            // Month & Year Header + Navigation
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                IconButton(
-                  onPressed: () => setState(() {
-                    _focusedMonth = DateTime(
-                      _focusedMonth.year,
-                      _focusedMonth.month - 1,
-                    );
-                  }),
-                  icon: const Icon(CupertinoIcons.chevron_left, size: 18),
-                  color: AppColors.textSecondary,
-                ),
-                Text(
-                  DateFormat('MMMM yyyy').format(_focusedMonth).toLowerCase(),
-                  style: AppTextStyles.titleMedium.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
+                ],
+              ),
+              const SizedBox(height: 16),
+              // Stat row
+              Row(
+                children: [
+                  _StatChip('🔥', 'streak', '$cur d'),
+                  const SizedBox(width: 10),
+                  _StatChip('⭐', 'best', '$lng d'),
+                  const SizedBox(width: 10),
+                  _StatChip('✅', 'total', '$total'),
+                ],
+              ),
+              const SizedBox(height: 20),
+              // Month & Year Header + Navigation
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    onPressed: () => setState(() {
+                      _focusedMonth = DateTime(
+                        _focusedMonth.year,
+                        _focusedMonth.month - 1,
+                      );
+                    }),
+                    icon: const Icon(CupertinoIcons.chevron_left, size: 18),
+                    color: c.textSecondary,
                   ),
+                  Text(
+                    DateFormat('MMMM yyyy').format(_focusedMonth).toLowerCase(),
+                    style: AppTextStyles.titleMedium.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: isCurrentMonth
+                        ? null
+                        : () => setState(() {
+                            _focusedMonth = DateTime(
+                              _focusedMonth.year,
+                              _focusedMonth.month + 1,
+                            );
+                          }),
+                    icon: const Icon(CupertinoIcons.chevron_right, size: 18),
+                    color: isCurrentMonth ? c.divider : c.textSecondary,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              // Day-of-week headers (lowercase Mon-Sun)
+              Row(
+                children: ['m', 't', 'w', 't', 'f', 's', 's']
+                    .map(
+                      (l) => Expanded(
+                        child: Text(
+                          l,
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.caption.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: c.textSecondary,
+                          ),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: 8),
+              // Calendar grid
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: totalCells,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 7,
+                  mainAxisSpacing: 6,
+                  crossAxisSpacing: 6,
                 ),
-                IconButton(
-                  onPressed: isCurrentMonth
-                      ? null
-                      : () => setState(() {
-                          _focusedMonth = DateTime(
-                            _focusedMonth.year,
-                            _focusedMonth.month + 1,
-                          );
-                        }),
-                  icon: const Icon(CupertinoIcons.chevron_right, size: 18),
-                  color: isCurrentMonth
-                      ? AppColors.divider
-                      : AppColors.textSecondary,
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            // Day-of-week headers (lowercase Mon-Sun)
-            Row(
-              children: ['m', 't', 'w', 't', 'f', 's', 's']
-                  .map(
-                    (l) => Expanded(
+                itemBuilder: (_, i) {
+                  if (i < leadingEmpty) {
+                    return const SizedBox.shrink();
+                  }
+                  final dayNum = i - leadingEmpty + 1;
+                  final d = DateTime(
+                    _focusedMonth.year,
+                    _focusedMonth.month,
+                    dayNum,
+                  );
+                  final key =
+                      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+                  final done = completedSet.contains(key);
+                  final isFrozen = frozenSet.contains(key);
+                  final isToday = d == today;
+                  final isFuture = d.isAfter(today);
+                  return Container(
+                    decoration: BoxDecoration(
+                      color: done
+                          ? color
+                          : isFrozen
+                          ? AppColors.sky
+                          : isFuture
+                          ? Colors.transparent
+                          : c.surfaceAlt,
+                      shape: BoxShape.circle,
+                      border: isToday
+                          ? Border.all(
+                              color: done ? c.textPrimary : color,
+                              width: 2,
+                            )
+                          : null,
+                    ),
+                    child: Center(
                       child: Text(
-                        l,
-                        textAlign: TextAlign.center,
+                        '$dayNum',
                         style: AppTextStyles.caption.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textSecondary,
+                          color: done
+                              ? Colors.white
+                              : isFuture
+                              ? c.divider
+                              : c.textSecondary,
+                          fontWeight: isToday || done
+                              ? FontWeight.w800
+                              : FontWeight.w500,
+                          fontSize: 11,
                         ),
                       ),
                     ),
-                  )
-                  .toList(),
-            ),
-            const SizedBox(height: 8),
-            // Calendar grid
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: totalCells,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 7,
-                mainAxisSpacing: 6,
-                crossAxisSpacing: 6,
+                  );
+                },
               ),
-              itemBuilder: (_, i) {
-                if (i < leadingEmpty) {
-                  return const SizedBox.shrink();
-                }
-                final dayNum = i - leadingEmpty + 1;
-                final d = DateTime(
-                  _focusedMonth.year,
-                  _focusedMonth.month,
-                  dayNum,
-                );
-                final key =
-                    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-                final done = completedSet.contains(key);
-                final isFrozen = frozenSet.contains(key);
-                final isToday = d == today;
-                final isFuture = d.isAfter(today);
-                return Container(
-                  decoration: BoxDecoration(
-                    color: done
-                        ? color
-                        : isFrozen
-                        ? AppColors.sky
-                        : isFuture
-                        ? Colors.transparent
-                        : AppColors.scaffoldBg,
-                    shape: BoxShape.circle,
-                    border: isToday
-                        ? Border.all(
-                            color: done ? AppColors.textPrimary : color,
-                            width: 2,
-                          )
-                        : null,
+              const SizedBox(height: 16),
+              // Legend
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _LegendDot(color: color, label: 'done'),
+                  const SizedBox(width: 14),
+                  const _LegendDot(color: AppColors.sky, label: 'rest'),
+                  const SizedBox(width: 14),
+                  _LegendDot(color: c.surfaceAlt, label: 'missed'),
+                  const SizedBox(width: 14),
+                  _LegendDot(
+                    color: Colors.transparent,
+                    borderColor: color,
+                    label: 'today',
                   ),
-                  child: Center(
-                    child: Text(
-                      '$dayNum',
-                      style: AppTextStyles.caption.copyWith(
-                        color: done
-                            ? Colors.white
-                            : isFuture
-                            ? AppColors.divider
-                            : AppColors.textSecondary,
-                        fontWeight: isToday || done
-                            ? FontWeight.w800
-                            : FontWeight.w500,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 16),
-            // Legend
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _LegendDot(color: color, label: 'done'),
-                const SizedBox(width: 14),
-                const _LegendDot(color: AppColors.sky, label: 'rest'),
-                const SizedBox(width: 14),
-                const _LegendDot(color: AppColors.scaffoldBg, label: 'missed'),
-                const SizedBox(width: 14),
-                _LegendDot(
-                  color: Colors.transparent,
-                  borderColor: color,
-                  label: 'today',
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -1406,6 +1410,7 @@ class _LegendDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1417,14 +1422,14 @@ class _LegendDot extends StatelessWidget {
             shape: BoxShape.circle,
             border: borderColor != null
                 ? Border.all(color: borderColor!, width: 2)
-                : Border.all(color: AppColors.divider),
+                : Border.all(color: c.divider),
           ),
         ),
         const SizedBox(width: 5),
         Text(
           label,
           style: AppTextStyles.caption.copyWith(
-            color: AppColors.textSecondary,
+            color: c.textSecondary,
             fontSize: 11,
           ),
         ),
@@ -1439,13 +1444,14 @@ class _StatChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: AppColors.scaffoldBg,
+          color: c.surfaceAlt,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.divider),
+          border: Border.all(color: c.divider),
         ),
         child: Column(
           children: [

@@ -157,7 +157,7 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
                       'voice note · ${_fmt(displayDuration)}',
                       style: AppTextStyles.caption.copyWith(
                         fontSize: 11,
-                        color: AppColors.textSecondary,
+                        color: context.daeriColors.textSecondary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -173,10 +173,10 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
                 _player.stop();
                 widget.onRemove!();
               },
-              child: const Icon(
+              child: Icon(
                 CupertinoIcons.xmark_circle_fill,
                 size: 18,
-                color: AppColors.textHint,
+                color: context.daeriColors.textHint,
               ),
             ),
           ],
