@@ -1,8 +1,10 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import 'pixel_ui.dart';
 
 enum DaeriToastType { success, error, info }
 
@@ -187,6 +189,7 @@ Future<bool> showDaeriConfirmDialog(
   String confirmLabel = 'delete',
   String cancelLabel = 'cancel',
   bool isDestructive = true,
+  bool usePixelFont = false,
 }) async {
   final result = await showDialog<bool>(
     context: context,
@@ -197,11 +200,20 @@ Future<bool> showDaeriConfirmDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: Text(
           title.toLowerCase(),
-          style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.w800),
+          style: usePixelFont
+              ? PixelText.style(fontSize: 13.5, fontWeight: FontWeight.w800)
+              : AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.w800),
         ),
         content: Text(
           message.toLowerCase(),
-          style: AppTextStyles.bodyMedium.copyWith(color: c.textSecondary),
+          style: usePixelFont
+              ? PixelText.style(
+                  fontSize: 11,
+                  color: c.textSecondary,
+                  fontWeight: FontWeight.w500,
+                  height: 1.45,
+                )
+              : AppTextStyles.bodyMedium.copyWith(color: c.textSecondary),
         ),
         actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
         actions: [
@@ -209,7 +221,9 @@ Future<bool> showDaeriConfirmDialog(
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text(
               cancelLabel.toLowerCase(),
-              style: TextStyle(color: c.textSecondary),
+              style: usePixelFont
+                  ? PixelText.style(fontSize: 11, color: c.textSecondary)
+                  : TextStyle(color: c.textSecondary),
             ),
           ),
           ElevatedButton(
@@ -222,7 +236,12 @@ Future<bool> showDaeriConfirmDialog(
               shape: const StadiumBorder(),
               elevation: 0,
             ),
-            child: Text(confirmLabel.toLowerCase()),
+            child: Text(
+              confirmLabel.toLowerCase(),
+              style: usePixelFont
+                  ? PixelText.style(fontSize: 11, color: Colors.white)
+                  : null,
+            ),
           ),
         ],
       );
@@ -242,6 +261,7 @@ Future<String?> showDaeriInputDialog(
   String confirmLabel = 'save',
   String cancelLabel = 'cancel',
   TextInputType keyboardType = TextInputType.text,
+  List<TextInputFormatter>? inputFormatters,
 }) async {
   final ctrl = TextEditingController(text: initialValue);
   final result = await showDialog<String>(
@@ -258,6 +278,7 @@ Future<String?> showDaeriInputDialog(
         content: TextField(
           controller: ctrl,
           keyboardType: keyboardType,
+          inputFormatters: inputFormatters,
           autofocus: true,
           decoration: InputDecoration(
             hintText: hintText?.toLowerCase(),

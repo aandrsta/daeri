@@ -86,8 +86,8 @@ class AppTheme {
       titleTextStyle: AppTextStyles.displayMedium.copyWith(
         color: AppColors.textPrimary,
       ),
-      iconTheme: const IconThemeData(color: AppColors.textPrimary),
-      actionsIconTheme: const IconThemeData(color: AppColors.textPrimary),
+      iconTheme: const IconThemeData(color: AppColors.roseDark),
+      actionsIconTheme: const IconThemeData(color: AppColors.roseDark),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: AppColors.cardBg,
@@ -234,8 +234,8 @@ class AppTheme {
       titleTextStyle: AppTextStyles.displayMedium.copyWith(
         color: AppColors.darkText,
       ),
-      iconTheme: const IconThemeData(color: AppColors.darkText),
-      actionsIconTheme: const IconThemeData(color: AppColors.darkText),
+      iconTheme: const IconThemeData(color: AppColors.darkRoseText),
+      actionsIconTheme: const IconThemeData(color: AppColors.darkRoseText),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: AppColors.darkCard,

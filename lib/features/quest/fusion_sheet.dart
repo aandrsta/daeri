@@ -85,6 +85,7 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
           'combine duplicate + ${main.mergeCostShards} shards for ${main.ratingLabel} -> ${preview.ratingLabel} (${preview.summaryBonus})?',
       confirmLabel: 'merge',
       isDestructive: false,
+      usePixelFont: true,
     );
     if (!ok || !context.mounted) return;
 
@@ -164,9 +165,10 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
                 const SizedBox(height: 6),
                 Text(
                   '${g.slot.label} · ${g.summaryBonus}',
-                  style: AppTextStyles.caption.copyWith(
+                  style: PixelText.style(
+                    fontSize: 10.5,
                     color: c.textSecondary,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -201,6 +203,7 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
           'consume ${material.name} (${material.rarity.label}) + ${RpgProvider.forgeFuseShardCost} shards -> +${preview.level} (${preview.summaryBonus})?',
       confirmLabel: 'forge',
       isDestructive: false,
+      usePixelFont: true,
     );
     if (!ok || !context.mounted) return;
 
@@ -211,6 +214,41 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
     if (!context.mounted) return;
     if (res.success && res.resultGear != null) {
       setState(() => _forgeMaterialId = null);
+      await recordCodexGear(context, res.resultGear!);
+      if (!context.mounted) return;
+      await syncAndEvaluateBadges(context, showToast: false);
+      if (!context.mounted) return;
+      DaeriToast.show(context, message: res.message);
+    } else {
+      DaeriToast.show(
+        context,
+        message: res.message,
+        type: DaeriToastType.info,
+      );
+    }
+  }
+
+  Future<void> _handleClassReforge(
+    BuildContext context,
+    RpgProvider rpg,
+    RpgGear item,
+  ) async {
+    final job = rpg.heroJob;
+    if (job == null) return;
+    final ok = await showDaeriConfirmDialog(
+      context,
+      title: 'reforge ${item.name}?',
+      message:
+          'convert [${item.rarity.label}] ${item.name} +${item.level} ${item.ratingLabel} into a ${job.label} ${item.slot.label} for ${RpgProvider.reforgeJobPrismCost} prism + ${RpgProvider.reforgeJobShardCost} shards?',
+      confirmLabel: 'reforge',
+      isDestructive: false,
+      usePixelFont: true,
+    );
+    if (!ok || !context.mounted) return;
+
+    final res = await rpg.reforgeGearForJob(item.id);
+    if (!context.mounted) return;
+    if (res.success && res.resultGear != null) {
       await recordCodexGear(context, res.resultGear!);
       if (!context.mounted) return;
       await syncAndEvaluateBadges(context, showToast: false);
@@ -297,7 +335,12 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
         const SizedBox(height: 4),
         Text(
           'combine identical gear to raise rating (★1..★5) for +15% stats per star',
-          style: AppTextStyles.caption,
+          style: PixelText.style(
+            fontSize: 9.5,
+            color: c.textSecondary,
+            fontWeight: FontWeight.w500,
+            height: 1.4,
+          ),
         ),
         const SizedBox(height: 8),
 
@@ -309,7 +352,11 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
             child: Center(
               child: Text(
                 'no mergeable duplicates in bag yet',
-                style: AppTextStyles.caption,
+                style: PixelText.style(
+                  fontSize: 10,
+                  color: c.textSecondary,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           )
@@ -350,7 +397,11 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
                           const SizedBox(height: 2),
                           Text(
                             '×${group.dupes.length + 1} copies · ${preview.summaryBonus}',
-                            style: AppTextStyles.caption.copyWith(fontSize: 10.5),
+                            style: PixelText.style(
+                              fontSize: 9.5,
+                              color: c.textSecondary,
+                              fontWeight: FontWeight.w500,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -392,7 +443,12 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
         const SizedBox(height: 4),
         Text(
           'evolve specific pairs into exclusive world book gear & companions',
-          style: AppTextStyles.caption,
+          style: PixelText.style(
+            fontSize: 9.5,
+            color: c.textSecondary,
+            fontWeight: FontWeight.w500,
+            height: 1.4,
+          ),
         ),
         const SizedBox(height: 8),
 
@@ -483,8 +539,10 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
                             const SizedBox(height: 2),
                             Text(
                               '${recipe.ingredientA.name} + ${recipe.ingredientB.name}',
-                              style: AppTextStyles.caption.copyWith(
-                                fontSize: 10,
+                              style: PixelText.style(
+                                fontSize: 9.5,
+                                color: c.textSecondary,
+                                fontWeight: FontWeight.w500,
                               ),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
@@ -498,16 +556,18 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        hasIngredients
-                            ? 'ready · ${recipe.prismCost} prism · ${recipe.shardCost} shards'
-                            : 'cost: ${recipe.prismCost} prism · ${recipe.shardCost} shards',
-                        style: AppTextStyles.caption.copyWith(
-                          fontSize: 10.5,
-                          color: hasIngredients ? c.sageText : c.textSecondary,
-                          fontWeight: hasIngredients
-                              ? FontWeight.w700
-                              : FontWeight.w500,
+                      Flexible(
+                        child: Text(
+                          hasIngredients
+                              ? 'ready · ${recipe.prismCost} prism · ${recipe.shardCost} shards'
+                              : 'cost: ${recipe.prismCost} prism · ${recipe.shardCost} shards',
+                          style: PixelText.style(
+                            fontSize: 9.5,
+                            color: hasIngredients ? c.sageText : c.textSecondary,
+                            fontWeight: hasIngredients
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
                         ),
                       ),
                       PixelButton(
@@ -542,7 +602,12 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
         const SizedBox(height: 4),
         Text(
           'infuse any same-slot material gear into base gear for +1/+2 lv & +8% dominant stat (${RpgProvider.forgeFuseShardCost} shards)',
-          style: AppTextStyles.caption,
+          style: PixelText.style(
+            fontSize: 9.5,
+            color: c.textSecondary,
+            fontWeight: FontWeight.w500,
+            height: 1.4,
+          ),
         ),
         const SizedBox(height: 8),
 
@@ -559,7 +624,14 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
               ),
               const SizedBox(height: 6),
               if (rpg.gear.isEmpty)
-                Text('no gear in bag', style: AppTextStyles.caption)
+                Text(
+                  'no gear in bag',
+                  style: PixelText.style(
+                    fontSize: 10,
+                    color: c.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                )
               else
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -571,6 +643,7 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
                         child: DaeriFilterChip(
                           label: '${g.name} +${g.level} ${g.ratingLabel}',
                           selected: isSel,
+                          labelStyle: PixelText.style(fontSize: 10),
                           onTap: () => setState(() {
                             _forgeBaseId = g.id;
                             _forgeMaterialId = null;
@@ -594,7 +667,11 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
                 if (materialCandidates.isEmpty)
                   Text(
                     'no other unequipped ${selectedBase.slot.label} available',
-                    style: AppTextStyles.caption,
+                    style: PixelText.style(
+                      fontSize: 10,
+                      color: c.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
                   )
                 else
                   SingleChildScrollView(
@@ -607,6 +684,7 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
                           child: DaeriFilterChip(
                             label: '${m.name} [${m.rarity.label}]',
                             selected: isSel,
+                            labelStyle: PixelText.style(fontSize: 10),
                             onTap: () => setState(() => _forgeMaterialId = m.id),
                           ),
                         );
@@ -640,7 +718,8 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
                       const SizedBox(height: 3),
                       Text(
                         forgePreview.summaryBonus,
-                        style: AppTextStyles.caption.copyWith(
+                        style: PixelText.style(
+                          fontSize: 10,
                           color: c.textPrimary,
                           fontWeight: FontWeight.w700,
                         ),
@@ -674,6 +753,114 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
             ],
           ),
         ),
+
+        // ── Section 4: Gear Class Reforge (Off-Class -> Active Job) ──────
+        if (rpg.heroJob != null) ...[
+          const SizedBox(height: 18),
+          Text(
+            'class reforge (${rpg.heroJob!.label})',
+            style: PixelText.style(fontSize: 13),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'convert off-class weapon or armor to fit ${rpg.heroJob!.label} while keeping rarity, level & stars (${RpgProvider.reforgeJobPrismCost} prism · ${RpgProvider.reforgeJobShardCost} shards)',
+            style: PixelText.style(
+              fontSize: 9.5,
+              color: c.textSecondary,
+              fontWeight: FontWeight.w500,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (rpg.reforgableOffClassGear.isEmpty)
+            PixelBox(
+              color: c.cardBg,
+              shadowOffset: 2,
+              padding: const EdgeInsets.all(14),
+              child: Center(
+                child: Text(
+                  'no off-class gear in bag right now',
+                  style: PixelText.style(
+                    fontSize: 10,
+                    color: c.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            )
+          else
+            ...rpg.reforgableOffClassGear.map((item) {
+              final rColor = _rarityColor(item.rarity);
+              final canAfford =
+                  rpg.starPrisms >= RpgProvider.reforgeJobPrismCost &&
+                  rpg.starShards >= RpgProvider.reforgeJobShardCost;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: PixelBox(
+                  color: c.cardBg,
+                  borderColor: rColor,
+                  shadowOffset: 2,
+                  padding: const EdgeInsets.all(10),
+                  child: Row(
+                    children: [
+                      PixelBox(
+                        color: rColor.withAlpha(40),
+                        borderColor: rColor,
+                        shadowOffset: 2,
+                        padding: const EdgeInsets.all(6),
+                        child: PixelSprite(
+                          spriteId: item.templateId,
+                          size: 26,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '[${item.rarity.label}] ${item.name} +${item.level} ${item.ratingLabel}',
+                              style: PixelText.style(fontSize: 10.5),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${item.allowedJobsLabel} -> ${rpg.heroJob!.label}',
+                              style: PixelText.style(
+                                fontSize: 9,
+                                color: c.textSecondary,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      PixelButton(
+                        label: 'reforge',
+                        backgroundColor:
+                            canAfford ? AppColors.roseDark : c.divider,
+                        foregroundColor:
+                            canAfford ? Colors.white : c.textSecondary,
+                        fontSize: 10,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        enabled: canAfford,
+                        onTap: canAfford
+                            ? () => _handleClassReforge(context, rpg, item)
+                            : null,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+        ],
       ],
     );
   }

@@ -61,12 +61,14 @@ class DaeriChip extends StatelessWidget {
     required this.label,
     this.color,
     this.textColor,
+    this.labelStyle,
     this.onTap,
   });
 
   final String label;
   final Color? color;
   final Color? textColor;
+  final TextStyle? labelStyle;
   final VoidCallback? onTap;
 
   @override
@@ -82,7 +84,7 @@ class DaeriChip extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: AppTextStyles.labelSmall.copyWith(
+          style: (labelStyle ?? AppTextStyles.labelSmall).copyWith(
             color: textColor ?? c.roseText,
           ),
         ),
@@ -334,6 +336,7 @@ class DaeriSegmentBar<T> extends StatelessWidget {
     required this.onChanged,
     this.activeColor,
     this.backgroundColor,
+    this.labelStyle,
     this.padding = const EdgeInsets.all(4),
   });
 
@@ -342,6 +345,7 @@ class DaeriSegmentBar<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
   final Color? activeColor;
   final Color? backgroundColor;
+  final TextStyle? labelStyle;
   final EdgeInsetsGeometry padding;
 
   @override
@@ -374,7 +378,7 @@ class DaeriSegmentBar<T> extends StatelessWidget {
                 child: Text(
                   opt.label,
                   textAlign: TextAlign.center,
-                  style: AppTextStyles.labelSmall.copyWith(
+                  style: (labelStyle ?? AppTextStyles.labelSmall).copyWith(
                     color: isSelected ? c.textPrimary : c.textSecondary,
                     fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                   ),
@@ -401,6 +405,7 @@ class DaeriFilterChip extends StatelessWidget {
     this.activeTextColor = Colors.white,
     this.unselectedColor,
     this.showCheckmark = false,
+    this.labelStyle,
     this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
   });
 
@@ -411,6 +416,7 @@ class DaeriFilterChip extends StatelessWidget {
   final Color activeTextColor;
   final Color? unselectedColor;
   final bool showCheckmark;
+  final TextStyle? labelStyle;
   final EdgeInsetsGeometry padding;
 
   @override
@@ -438,10 +444,11 @@ class DaeriFilterChip extends StatelessWidget {
             ],
             Text(
               label,
-              style: AppTextStyles.labelLarge.copyWith(
-                fontSize: 12.5,
-                color: selected ? activeTextColor : c.textSecondary,
-              ),
+              style: (labelStyle ??
+                      AppTextStyles.labelLarge.copyWith(fontSize: 12.5))
+                  .copyWith(
+                    color: selected ? activeTextColor : c.textSecondary,
+                  ),
             ),
           ],
         ),

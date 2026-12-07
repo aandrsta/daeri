@@ -108,6 +108,7 @@ class ShopPurchaseResult {
     this.morningMistGained = 0,
     this.sunbeamBottlesGained = 0,
     this.starPrismsGained = 0,
+    this.jobScrollsGained = 0,
   });
 
   final bool success;
@@ -121,6 +122,7 @@ class ShopPurchaseResult {
   final int morningMistGained;
   final int sunbeamBottlesGained;
   final int starPrismsGained;
+  final int jobScrollsGained;
 }
 
 class MergeResult {
@@ -153,6 +155,22 @@ class FusionResult {
   final int prismsSpent;
 }
 
+class JobRollResult {
+  const JobRollResult({
+    required this.success,
+    required this.message,
+    this.newJob,
+    this.starterWeapon,
+    this.unequippedCount = 0,
+  });
+
+  final bool success;
+  final String message;
+  final HeroJob? newJob;
+  final RpgGear? starterWeapon;
+  final int unequippedCount;
+}
+
 typedef LoadGearFn = Future<List<RpgGear>> Function();
 typedef InsertGearFn = Future<void> Function(RpgGear gear);
 typedef UpdateGearFn = Future<void> Function(RpgGear gear);
@@ -163,6 +181,7 @@ typedef InsertClaimFn = Future<void> Function(String claimKey);
 class RpgProvider extends ChangeNotifier {
   RpgProvider({
     math.Random? random,
+    DateTime Function()? clock,
     DatabaseHelper? dbHelper,
     LoadGearFn? loadGear,
     InsertGearFn? insertGear,
@@ -171,6 +190,7 @@ class RpgProvider extends ChangeNotifier {
     HasClaimFn? hasClaim,
     InsertClaimFn? insertClaim,
   })  : _random = random ?? math.Random(),
+        _now = clock ?? DateTime.now,
         _db = dbHelper ?? DatabaseHelper(),
         _loadGearOverride = loadGear,
         _insertGearOverride = insertGear,
@@ -189,11 +209,16 @@ class RpgProvider extends ChangeNotifier {
   static const double taskRaidKeyDropChance = 0.05;
   static const double taskMorningMistDropChance = 0.08;
   static const double taskSunbeamBottleDropChance = 0.04;
+  static const double dailyFirstClearGearDropChance = 0.30;
   static const double repeatBossGearDropChance = 0.18;
   static const double repeatBossBonusItemChance = 0.15;
   static const double bossStarPrismDropChance = 0.08;
   static const double bountyBonusItemChance = 0.15;
   static const int forgeFuseShardCost = 30;
+  static const int jobUnlockLevel = 5;
+  static const double jobSmartLootBias = 0.65;
+  static const int reforgeJobShardCost = 45;
+  static const int reforgeJobPrismCost = 1;
 
   static const _kExp = 'rpg_exp';
   static const _kLevel = 'rpg_level';
@@ -202,13 +227,19 @@ class RpgProvider extends ChangeNotifier {
   static const _kDungeonKeys = 'rpg_dungeon_keys';
   static const _kRaidKeys = 'rpg_raid_keys';
   static const _kHighestStage = 'rpg_highest_stage';
+  static const _kDailyDungeonStage = 'rpg_daily_dungeon_stage';
+  static const _kDailyDungeonDate = 'rpg_daily_dungeon_date';
   static const _kWeeklyBossId = 'rpg_weekly_boss_id';
   static const _kWeeklyBossHp = 'rpg_weekly_boss_hp';
   static const _kWeeklyBossDefeats = 'rpg_weekly_boss_defeats';
   static const _kBountyDate = 'rpg_bounty_date';
   static const _kBountyState = 'rpg_bounty_state';
+  static const _kHeroJob = 'rpg_hero_job';
+  static const _kJobScrolls = 'rpg_job_scrolls';
+  static const _kJobFreeRerollUsed = 'rpg_job_free_reroll_used';
 
   final math.Random _random;
+  final DateTime Function() _now;
   final DatabaseHelper _db;
   final LoadGearFn? _loadGearOverride;
   final InsertGearFn? _insertGearOverride;
@@ -225,9 +256,14 @@ class RpgProvider extends ChangeNotifier {
   int _dungeonKeys = 3;
   int _raidKeys = 1;
   int _highestStage = 0;
+  int _dailyDungeonStage = 0;
+  String _dailyDungeonDate = '';
   String _weeklyBossId = kWeeklyRaidBoss.id;
   int _weeklyBossHp = kWeeklyRaidBoss.maxHp;
   int _weeklyBossDefeats = 0;
+  HeroJob? _heroJob;
+  int _jobScrolls = 0;
+  bool _jobFreeRerollUsed = false;
 
   int _unlockedSpeciesBonusCount = 0;
   int _unlockedBadgeBonusCount = 0;
@@ -250,9 +286,33 @@ class RpgProvider extends ChangeNotifier {
   bool get canCraftRaidKey =>
       _dungeonKeys >= dungeonKeysPerRaidKey && _raidKeys < maxRaidKeys;
   int get highestStage => _highestStage;
+  int get dailyDungeonStage {
+    _syncDailyDungeonDate();
+    return _dailyDungeonStage;
+  }
+
+  void _syncDailyDungeonDate() {
+    final today = _todayDateKey;
+    if (_dailyDungeonDate != today) {
+      _dailyDungeonDate = today;
+      _dailyDungeonStage = 0;
+    }
+  }
   String get weeklyBossId => _weeklyBossId;
   int get weeklyBossHp => _weeklyBossHp;
   int get weeklyBossDefeats => _weeklyBossDefeats;
+  HeroJob? get heroJob => _heroJob;
+  int get jobScrolls => _jobScrolls;
+  bool get jobFreeRerollUsed => _jobFreeRerollUsed;
+  bool get isJobUnlocked => _level >= jobUnlockLevel;
+  bool get canAwakenJob => isJobUnlocked && _heroJob == null;
+  bool get canFreeRerollJob => _heroJob != null && !_jobFreeRerollUsed;
+  bool canEquipGear(RpgGear item) => item.isCompatibleWith(_heroJob);
+  List<RpgGear> get reforgableOffClassGear => _heroJob == null
+      ? const []
+      : _gear
+          .where((g) => !g.isEquipped && !g.isCompatibleWith(_heroJob))
+          .toList(growable: false);
   List<RpgGear> get gear => List.unmodifiable(_gear);
 
   int get passiveBonusCount =>
@@ -284,10 +344,29 @@ class RpgProvider extends ChangeNotifier {
   bool get hasLegendaryGear =>
       _gear.any((g) => g.rarity == GearRarity.legendary);
 
-  int get baseAtk => 14 + (_level - 1) * 4;
-  int get baseHp => 110 + (_level - 1) * 22;
-  int get baseDef => 5 + (_level - 1) * 2;
-  int get baseCrit => 6 + ((_level - 1) ~/ 2);
+  int get baseAtk {
+    final raw = 14 + (_level - 1) * 4;
+    return switch (_heroJob) {
+      HeroJob.petalBlade => (raw * 1.12).round(),
+      HeroJob.starlightMage => (raw * 1.15).round(),
+      _ => raw,
+    };
+  }
+
+  int get baseHp {
+    final raw = 110 + (_level - 1) * 22;
+    return _heroJob == HeroJob.honeyGuardian ? (raw * 1.20).round() : raw;
+  }
+
+  int get baseDef {
+    final raw = 5 + (_level - 1) * 2;
+    return _heroJob == HeroJob.honeyGuardian ? (raw * 1.18).round() : raw;
+  }
+
+  int get baseCrit {
+    final raw = 6 + ((_level - 1) ~/ 2);
+    return _heroJob == HeroJob.cloverRanger ? raw + 8 : raw;
+  }
 
   /// Active Gear Set Bonuses from equipped gear sharing a `setId`.
   List<ActiveGearSetBonus> get activeSetBonuses {
@@ -402,9 +481,15 @@ class RpgProvider extends ChangeNotifier {
     _dungeonKeys = prefs.getInt(_kDungeonKeys) ?? 3;
     _raidKeys = prefs.getInt(_kRaidKeys) ?? 1;
     _highestStage = prefs.getInt(_kHighestStage) ?? 0;
+    _dailyDungeonDate = prefs.getString(_kDailyDungeonDate) ?? '';
+    _dailyDungeonStage = prefs.getInt(_kDailyDungeonStage) ?? 0;
+    _syncDailyDungeonDate();
     _weeklyBossId = prefs.getString(_kWeeklyBossId) ?? kWeeklyRaidBoss.id;
     _weeklyBossHp = prefs.getInt(_kWeeklyBossHp) ?? kWeeklyRaidBoss.maxHp;
     _weeklyBossDefeats = prefs.getInt(_kWeeklyBossDefeats) ?? 0;
+    _heroJob = HeroJob.tryFromString(prefs.getString(_kHeroJob));
+    _jobScrolls = prefs.getInt(_kJobScrolls) ?? 0;
+    _jobFreeRerollUsed = prefs.getBool(_kJobFreeRerollUsed) ?? false;
 
     if (_weeklyBossHp <= 0 || _weeklyBossHp > kWeeklyRaidBoss.maxHp) {
       _weeklyBossHp = kWeeklyRaidBoss.maxHp;
@@ -424,7 +509,7 @@ class RpgProvider extends ChangeNotifier {
   }
 
   String get _todayDateKey {
-    final now = DateTime.now();
+    final now = _now();
     return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
   }
 
@@ -705,9 +790,18 @@ class RpgProvider extends ChangeNotifier {
     await prefs.setInt(_kDungeonKeys, _dungeonKeys);
     await prefs.setInt(_kRaidKeys, _raidKeys);
     await prefs.setInt(_kHighestStage, _highestStage);
+    await prefs.setInt(_kDailyDungeonStage, _dailyDungeonStage);
+    await prefs.setString(_kDailyDungeonDate, _dailyDungeonDate);
     await prefs.setString(_kWeeklyBossId, _weeklyBossId);
     await prefs.setInt(_kWeeklyBossHp, _weeklyBossHp);
     await prefs.setInt(_kWeeklyBossDefeats, _weeklyBossDefeats);
+    if (_heroJob != null) {
+      await prefs.setString(_kHeroJob, _heroJob!.name);
+    } else {
+      await prefs.remove(_kHeroJob);
+    }
+    await prefs.setInt(_kJobScrolls, _jobScrolls);
+    await prefs.setBool(_kJobFreeRerollUsed, _jobFreeRerollUsed);
   }
 
   bool _grantExp(int amount) {
@@ -793,7 +887,10 @@ class RpgProvider extends ChangeNotifier {
     await _recordClaim(claimKey);
 
     final leveledUp = _grantExp(taskRewardExp);
-    _starShards += taskRewardShards;
+    final shardGain = _heroJob == HeroJob.cloverRanger
+        ? math.max(taskRewardShards + 1, (taskRewardShards * 1.10).round())
+        : taskRewardShards;
+    _starShards += shardGain;
 
     var dungeonKeysGained = 0;
     if (_random.nextDouble() < taskDungeonKeyDropChance &&
@@ -820,7 +917,10 @@ class RpgProvider extends ChangeNotifier {
     }
 
     RpgGear? dropped;
-    if (_random.nextDouble() < taskGearDropChance) {
+    final gearDropChance = _heroJob == HeroJob.cloverRanger
+        ? taskGearDropChance * 1.10
+        : taskGearDropChance;
+    if (_random.nextDouble() < gearDropChance) {
       dropped = _generateRandomGear();
       await _insertGearItem(dropped);
     }
@@ -831,7 +931,7 @@ class RpgProvider extends ChangeNotifier {
     return RpgRewardResult(
       claimed: true,
       expGained: taskRewardExp,
-      shardsGained: taskRewardShards,
+      shardsGained: shardGain,
       dungeonKeysGained: dungeonKeysGained,
       raidKeysGained: raidKeysGained,
       morningMistGained: morningMistGained,
@@ -841,10 +941,22 @@ class RpgProvider extends ChangeNotifier {
     );
   }
 
+  GearTemplate _pickTemplateFromPool(List<GearTemplate> pool) {
+    if (_heroJob != null) {
+      final compatible =
+          pool.where((t) => t.isCompatibleWith(_heroJob)).toList();
+      if (compatible.isNotEmpty &&
+          compatible.length < pool.length &&
+          _random.nextDouble() < jobSmartLootBias) {
+        return compatible[_random.nextInt(compatible.length)];
+      }
+    }
+    return pool[_random.nextInt(pool.length)];
+  }
+
   RpgGear _generateRandomGear({GearRarity? minRarity}) {
     final rarity = _rollRarity(minRarity: minRarity);
-    final pool = kNormalGearTemplates;
-    final template = pool[_random.nextInt(pool.length)];
+    final template = _pickTemplateFromPool(kNormalGearTemplates);
     return _instantiateTemplate(template, rarity);
   }
 
@@ -899,15 +1011,19 @@ class RpgProvider extends ChangeNotifier {
     return rolled;
   }
 
-  Future<void> equipGear(String gearId) async {
+  Future<bool> equipGear(String gearId) async {
     final targetIdx = _gear.indexWhere((g) => g.id == gearId);
-    if (targetIdx < 0) return;
+    if (targetIdx < 0) return false;
     final target = _gear[targetIdx];
 
     if (target.isEquipped) {
       await _updateGearItem(target.copyWith(isEquipped: false));
       notifyListeners();
-      return;
+      return true;
+    }
+
+    if (!canEquipGear(target)) {
+      return false;
     }
 
     for (final existing in List<RpgGear>.from(_gear)) {
@@ -917,6 +1033,213 @@ class RpgProvider extends ChangeNotifier {
     }
     await _updateGearItem(target.copyWith(isEquipped: true));
     notifyListeners();
+    return true;
+  }
+
+  /// Rolls a hero job at Lv. 5+ (first awakening is free + grants 1 Rare
+  /// starter weapon; subsequent rerolls use either the 1× free reroll or a
+  /// `jobScroll`, guaranteed to roll a different job).
+  Future<JobRollResult> rollJob({
+    bool isFreeReroll = false,
+    bool useScroll = false,
+  }) async {
+    if (!isJobUnlocked) {
+      return const JobRollResult(
+        success: false,
+        message: 'reach lv. $jobUnlockLevel to unlock hero jobs',
+      );
+    }
+
+    final isFirstAwakening = _heroJob == null;
+    if (!isFirstAwakening) {
+      if (isFreeReroll) {
+        if (_jobFreeRerollUsed) {
+          return const JobRollResult(
+            success: false,
+            message: 'free reroll already used — use a job scroll',
+          );
+        }
+      } else if (useScroll) {
+        if (_jobScrolls <= 0) {
+          return const JobRollResult(
+            success: false,
+            message: 'need 1 job awakening scroll from shop',
+          );
+        }
+      } else {
+        return const JobRollResult(
+          success: false,
+          message: 'already awakened — use free reroll or job scroll',
+        );
+      }
+    }
+
+    final candidates = isFirstAwakening
+        ? HeroJob.values
+        : HeroJob.values.where((j) => j != _heroJob).toList();
+    final rolled = candidates[_random.nextInt(candidates.length)];
+
+    if (!isFirstAwakening) {
+      if (isFreeReroll) {
+        _jobFreeRerollUsed = true;
+      } else if (useScroll) {
+        _jobScrolls -= 1;
+      }
+    }
+    _heroJob = rolled;
+
+    // Safely unequip any equipped weapon/armor incompatible with the new job.
+    var unequippedCount = 0;
+    for (final existing in List<RpgGear>.from(_gear)) {
+      if (existing.isEquipped && !existing.isCompatibleWith(rolled)) {
+        await _updateGearItem(existing.copyWith(isEquipped: false));
+        unequippedCount += 1;
+      }
+    }
+
+    // Grant 1 Rare starter weapon on first awakening, or if player owns zero
+    // compatible weapons for the newly rolled job.
+    RpgGear? starterWeapon;
+    final hasCompatibleWeapon = _gear.any(
+      (g) => g.slot == GearSlot.weapon && g.isCompatibleWith(rolled),
+    );
+    if (isFirstAwakening || !hasCompatibleWeapon) {
+      final starterTpl = findGearTemplate(rolled.starterWeaponId);
+      if (starterTpl != null) {
+        final weaponEmpty = equippedBySlot[GearSlot.weapon] == null;
+        starterWeapon = _instantiateTemplate(
+          starterTpl,
+          GearRarity.rare,
+          isEquipped: weaponEmpty,
+        );
+        await _insertGearItem(starterWeapon);
+      }
+    } else if (equippedBySlot[GearSlot.weapon] == null) {
+      // Auto-equip best compatible weapon if slot became empty after unequip.
+      final compatibleWeapons = _gear
+          .where((g) => g.slot == GearSlot.weapon && g.isCompatibleWith(rolled))
+          .toList()
+        ..sort((a, b) => b.powerScore.compareTo(a.powerScore));
+      if (compatibleWeapons.isNotEmpty) {
+        await _updateGearItem(compatibleWeapons.first.copyWith(isEquipped: true));
+      }
+    }
+
+    await _savePrefs();
+    notifyListeners();
+
+    return JobRollResult(
+      success: true,
+      message: isFirstAwakening
+          ? 'awakened as ${rolled.label}!'
+          : 'job changed to ${rolled.label}!',
+      newJob: rolled,
+      starterWeapon: starterWeapon,
+      unequippedCount: unequippedCount,
+    );
+  }
+
+  /// Reforges an off-class weapon or armor into a same-slot piece compatible
+  /// with the active [heroJob], preserving rarity, level, and star rating.
+  Future<FusionResult> reforgeGearForJob(String gearId) async {
+    final job = _heroJob;
+    if (job == null) {
+      return const FusionResult(
+        success: false,
+        message: 'unlock a hero job at lv. $jobUnlockLevel first',
+      );
+    }
+    final item = _gear.where((g) => g.id == gearId).firstOrNull;
+    if (item == null) {
+      return const FusionResult(success: false, message: 'gear not found');
+    }
+    if (item.isEquipped) {
+      return const FusionResult(
+        success: false,
+        message: 'unequip gear before reforging',
+      );
+    }
+    if (item.isCompatibleWith(job)) {
+      return const FusionResult(
+        success: false,
+        message: 'this gear already matches your job',
+      );
+    }
+    if (_starPrisms < reforgeJobPrismCost) {
+      return const FusionResult(
+        success: false,
+        message: 'need $reforgeJobPrismCost star prism to reforge',
+      );
+    }
+    if (_starShards < reforgeJobShardCost) {
+      return const FusionResult(
+        success: false,
+        message: 'need $reforgeJobShardCost star shards to reforge',
+      );
+    }
+
+    final slotTemplates = kGearTemplates
+        .where(
+          (t) =>
+              t.slot == item.slot &&
+              t.isCompatibleWith(job) &&
+              t.templateId != item.templateId,
+        )
+        .toList();
+    final sameTier = slotTemplates
+        .where((t) => t.isFusionExclusive == item.isFusionExclusive)
+        .toList();
+    final pool = sameTier.isNotEmpty
+        ? sameTier
+        : slotTemplates.where((t) => !t.isFusionExclusive).toList();
+    if (pool.isEmpty) {
+      return const FusionResult(
+        success: false,
+        message: 'no compatible template found for this slot',
+      );
+    }
+
+    final newTemplate = pool[_random.nextInt(pool.length)];
+    var rebuilt = _instantiateTemplate(
+      newTemplate,
+      item.rarity,
+      level: item.level,
+      rating: 1,
+      isEquipped: false,
+    );
+    for (var r = 1; r < item.rating; r++) {
+      rebuilt = previewMergeDuplicate(rebuilt);
+    }
+    final reforged = RpgGear(
+      id: item.id,
+      templateId: newTemplate.templateId,
+      name: newTemplate.name,
+      slot: item.slot,
+      rarity: item.rarity,
+      level: item.level,
+      rating: item.rating,
+      atk: rebuilt.atk,
+      hp: rebuilt.hp,
+      def: rebuilt.def,
+      crit: rebuilt.crit,
+      isEquipped: false,
+      obtainedAt: item.obtainedAt,
+    );
+
+    _starPrisms -= reforgeJobPrismCost;
+    _starShards -= reforgeJobShardCost;
+    await _updateGearItem(reforged);
+    await incrementBountyProgress(BountyType.upgradeOrMergeGear);
+    await _savePrefs();
+    notifyListeners();
+
+    return FusionResult(
+      success: true,
+      message: 'reforged into [${reforged.rarity.label}] ${reforged.name}!',
+      resultGear: reforged,
+      shardsSpent: reforgeJobShardCost,
+      prismsSpent: reforgeJobPrismCost,
+    );
   }
 
   RpgGear previewNextUpgrade(RpgGear item) {
@@ -1146,8 +1469,9 @@ class RpgProvider extends ChangeNotifier {
     final resultRarity = GearRarity.values[resultRarityIdx];
 
     final shouldReEquip =
-        (itemA.isEquipped && itemA.slot == resultTemplate.slot) ||
-            (itemB.isEquipped && itemB.slot == resultTemplate.slot);
+        ((itemA.isEquipped && itemA.slot == resultTemplate.slot) ||
+            (itemB.isEquipped && itemB.slot == resultTemplate.slot)) &&
+            resultTemplate.isCompatibleWith(_heroJob);
 
     _starPrisms -= recipe.prismCost;
     _starShards -= recipe.shardCost;
@@ -1276,7 +1600,8 @@ class RpgProvider extends ChangeNotifier {
   Future<int> autoEquipBest() async {
     var changed = 0;
     for (final slot in GearSlot.values) {
-      final candidates = _gear.where((g) => g.slot == slot).toList();
+      final candidates =
+          _gear.where((g) => g.slot == slot && canEquipGear(g)).toList();
       if (candidates.isEmpty) continue;
       candidates.sort((a, b) => b.powerScore.compareTo(a.powerScore));
       final best = candidates.first;
@@ -1385,7 +1710,7 @@ class RpgProvider extends ChangeNotifier {
     final pool = slot == null
         ? normalPool
         : normalPool.where((t) => t.slot == slot).toList();
-    final template = pool[_random.nextInt(pool.length)];
+    final template = _pickTemplateFromPool(pool);
     return _instantiateTemplate(template, rarity);
   }
 
@@ -1416,6 +1741,12 @@ class RpgProvider extends ChangeNotifier {
       return const ShopPurchaseResult(
         success: false,
         message: 'raid keys are already full ($maxRaidKeys/$maxRaidKeys)',
+      );
+    }
+    if (type == ShopItemType.jobScroll && !isJobUnlocked) {
+      return const ShopPurchaseResult(
+        success: false,
+        message: 'reach lv. $jobUnlockLevel to unlock job scrolls',
       );
     }
 
@@ -1549,6 +1880,15 @@ class RpgProvider extends ChangeNotifier {
           expGained: expAmount,
           leveledUp: leveledUp,
         );
+      case ShopItemType.jobScroll:
+        _jobScrolls += 1;
+        await _savePrefs();
+        notifyListeners();
+        return const ShopPurchaseResult(
+          success: true,
+          message: 'acquired +1 job awakening scroll',
+          jobScrollsGained: 1,
+        );
     }
   }
 
@@ -1570,11 +1910,66 @@ class RpgProvider extends ChangeNotifier {
     const maxTurns = 24;
     for (int turn = 1; turn <= maxTurns && heroHp > 0 && bossHp > 0; turn++) {
       // Hero turn
-      final isCrit = _random.nextInt(100) < totalCrit;
-      final baseHit = math.max(8, totalAtk - (boss.def ~/ 2));
+      final job = _heroJob;
+      final isSkillTurn = job != null && turn % 3 == 0;
+      final critMultiplier = job == HeroJob.petalBlade ? 1.75 : 1.65;
       final variance = 0.9 + (_random.nextInt(21) / 100.0); // 0.90..1.10
-      var heroDmg = (baseHit * variance).round();
-      if (isCrit) heroDmg = (heroDmg * 1.65).round();
+
+      bool isCrit;
+      int heroDmg;
+      String heroMsg;
+      var honeyShieldActive = false;
+
+      if (isSkillTurn) {
+        switch (job) {
+          case HeroJob.petalBlade:
+            isCrit = _random.nextInt(100) < (totalCrit + 25).clamp(0, 100);
+            final baseHit = math.max(8, totalAtk - (boss.def ~/ 2));
+            heroDmg = (baseHit * variance * 1.45).round();
+            if (isCrit) heroDmg = (heroDmg * critMultiplier).round();
+            heroMsg = isCrit
+                ? 'skill crit! petal flurry hits ${boss.name} for $heroDmg dmg!'
+                : 'skill: petal flurry slices ${boss.name} for $heroDmg dmg!';
+          case HeroJob.starlightMage:
+            isCrit = _random.nextInt(100) < totalCrit;
+            final baseHit = math.max(10, totalAtk); // ignores boss DEF
+            heroDmg = (baseHit * variance * 1.55).round();
+            if (isCrit) heroDmg = (heroDmg * critMultiplier).round();
+            heroMsg = isCrit
+                ? 'skill crit! starlight burst blasts ${boss.name} for $heroDmg dmg!'
+                : 'skill: starlight burst blasts ${boss.name} for $heroDmg dmg!';
+          case HeroJob.honeyGuardian:
+            isCrit = _random.nextInt(100) < totalCrit;
+            final baseHit = math.max(8, totalAtk - (boss.def ~/ 2));
+            heroDmg = (baseHit * variance).round();
+            if (isCrit) heroDmg = (heroDmg * critMultiplier).round();
+            final heal = math.max(8, (heroMaxHp * 0.10).round());
+            heroHp = math.min(heroMaxHp, heroHp + heal);
+            honeyShieldActive = true;
+            heroMsg = 'skill: honey shield (+$heal hp) hits for $heroDmg dmg!';
+          case HeroJob.cloverRanger:
+            isCrit = true;
+            final baseHit = math.max(8, totalAtk - (boss.def ~/ 2));
+            heroDmg = (baseHit * variance * 1.40 * critMultiplier).round();
+            heroMsg = 'skill crit! lucky volley strikes ${boss.name} for $heroDmg dmg!';
+        }
+      } else {
+        isCrit = _random.nextInt(100) < totalCrit;
+        final baseHit = math.max(8, totalAtk - (boss.def ~/ 2));
+        heroDmg = (baseHit * variance).round();
+        if (isCrit) heroDmg = (heroDmg * critMultiplier).round();
+        var doubleSpark = false;
+        if (job == HeroJob.starlightMage && _random.nextDouble() < 0.15) {
+          heroDmg = (heroDmg * 1.35).round();
+          doubleSpark = true;
+        }
+        heroMsg = doubleSpark
+            ? 'double spark! you hit ${boss.name} for $heroDmg dmg!'
+            : (isCrit
+                ? 'crit! you hit ${boss.name} for $heroDmg dmg!'
+                : 'you strike ${boss.name} for $heroDmg dmg.');
+      }
+
       bossHp = math.max(0, bossHp - heroDmg);
 
       logs.add(
@@ -1585,9 +1980,7 @@ class RpgProvider extends ChangeNotifier {
           isCrit: isCrit,
           heroHpAfter: heroHp,
           bossHpAfter: bossHp,
-          message: isCrit
-              ? 'crit! you hit ${boss.name} for $heroDmg dmg!'
-              : 'you strike ${boss.name} for $heroDmg dmg.',
+          message: heroMsg,
         ),
       );
 
@@ -1596,8 +1989,19 @@ class RpgProvider extends ChangeNotifier {
       // Boss turn
       final bossBaseHit = math.max(5, boss.atk - (totalDef ~/ 2));
       final bossVar = 0.9 + (_random.nextInt(21) / 100.0);
-      final bossDmg = (bossBaseHit * bossVar).round();
+      var bossDmg = (bossBaseHit * bossVar).round();
+      if (honeyShieldActive) {
+        bossDmg = math.max(2, (bossDmg * 0.60).round());
+      }
       heroHp = math.max(0, heroHp - bossDmg);
+
+      // Honey Guardian passive 4% HP regen while still standing
+      var regenNote = '';
+      if (job == HeroJob.honeyGuardian && heroHp > 0 && heroHp < heroMaxHp) {
+        final regen = math.max(4, (heroMaxHp * 0.04).round());
+        heroHp = math.min(heroMaxHp, heroHp + regen);
+        regenNote = ' (+$regen regen)';
+      }
 
       logs.add(
         BattleTurnLog(
@@ -1607,7 +2011,7 @@ class RpgProvider extends ChangeNotifier {
           isCrit: false,
           heroHpAfter: heroHp,
           bossHpAfter: bossHp,
-          message: '${boss.name} counters for $bossDmg dmg.',
+          message: '${boss.name} counters for $bossDmg dmg.$regenNote',
         ),
       );
     }
@@ -1644,10 +2048,15 @@ class RpgProvider extends ChangeNotifier {
         shardsGained = 8;
       }
     } else if (victory) {
+      _syncDailyDungeonDate();
       expGained = boss.rewardExp;
       shardsGained = boss.rewardShards;
-      final isFirstClear = boss.stage > _highestStage;
-      if (isFirstClear) {
+      final isAllTimeFirstClear = boss.stage > _highestStage;
+      final isDailyFirstClear = boss.stage > _dailyDungeonStage;
+      if (isDailyFirstClear) {
+        _dailyDungeonStage = boss.stage;
+      }
+      if (isAllTimeFirstClear) {
         _highestStage = boss.stage;
         fertilizerGained = 1;
         dropped = _generateRandomGear(minRarity: GearRarity.uncommon);
@@ -1657,7 +2066,13 @@ class RpgProvider extends ChangeNotifier {
           _starPrisms += 1;
         }
       } else {
-        if (_random.nextDouble() < repeatBossGearDropChance) {
+        final baseGearChance = isDailyFirstClear
+            ? dailyFirstClearGearDropChance
+            : repeatBossGearDropChance;
+        final gearChance = _heroJob == HeroJob.cloverRanger
+            ? baseGearChance * 1.10
+            : baseGearChance;
+        if (_random.nextDouble() < gearChance) {
           dropped = _generateRandomGear();
           await _insertGearItem(dropped);
         }
@@ -1679,6 +2094,9 @@ class RpgProvider extends ChangeNotifier {
       shardsGained = 4;
     }
 
+    if (_heroJob == HeroJob.cloverRanger && shardsGained > 0) {
+      shardsGained = math.max(shardsGained + 1, (shardsGained * 1.10).round());
+    }
     leveledUp = _grantExp(expGained);
     _starShards += shardsGained;
     if (victory && !boss.isWeeklyRaid) {

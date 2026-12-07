@@ -56,7 +56,10 @@ class _CodexScreenState extends State<CodexScreen> {
           icon: const Icon(CupertinoIcons.back),
           onPressed: () => context.pop(),
         ),
-        title: const Text('world book'),
+        title: Text(
+          'world book',
+          style: PixelText.style(fontSize: 16, fontWeight: FontWeight.w800),
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 44),
@@ -86,6 +89,7 @@ class _CodexScreenState extends State<CodexScreen> {
                       label: '${plant.totalHarvests} harvests',
                       color: AppColors.dustyRose.withAlpha(c.isDark ? 55 : 90),
                       textColor: c.roseText,
+                      labelStyle: PixelText.style(fontSize: 10),
                     ),
                   ],
                 ),
@@ -98,9 +102,10 @@ class _CodexScreenState extends State<CodexScreen> {
                 const SizedBox(height: 8),
                 Text(
                   'passive rpg bonus: +${rpg.passiveAtkBonus} atk · +${rpg.passiveHpBonus} hp · +${rpg.passiveDefBonus} def',
-                  style: AppTextStyles.caption.copyWith(
+                  style: PixelText.style(
+                    fontSize: 9.5,
                     color: c.textSecondary,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
@@ -122,6 +127,7 @@ class _CodexScreenState extends State<CodexScreen> {
             ],
             selected: _tab,
             activeColor: AppColors.lavender.withAlpha(135),
+            labelStyle: PixelText.style(fontSize: 10),
             onChanged: (v) => setState(() => _tab = v),
           ),
 
@@ -215,19 +221,24 @@ class _CodexScreenState extends State<CodexScreen> {
                 label: species.rarity.label,
                 color: rarityBg.withAlpha(c.isDark ? 65 : 140),
                 textColor: rarityFg,
+                labelStyle: PixelText.style(fontSize: 10),
               ),
               const SizedBox(height: 8),
               Text(
                 unlocked ? species.name : '???',
-                style: AppTextStyles.displayMedium.copyWith(
+                style: PixelText.style(
+                  fontSize: 15,
                   fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 6),
               Text(
                 unlocked ? species.description : obtainHintForPlant(species),
-                style: AppTextStyles.bodyMedium.copyWith(
+                style: PixelText.style(
+                  fontSize: 10.5,
                   color: c.textSecondary,
+                  fontWeight: FontWeight.w500,
+                  height: 1.45,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -235,7 +246,8 @@ class _CodexScreenState extends State<CodexScreen> {
               if (unlocked) ...[
                 Text(
                   'harvested ${harvests.isNotEmpty ? harvests.length : (discovery?.timesObtained ?? 1)} time${(harvests.isNotEmpty ? harvests.length : (discovery?.timesObtained ?? 1)) == 1 ? '' : 's'}',
-                  style: AppTextStyles.labelLarge.copyWith(
+                  style: PixelText.style(
+                    fontSize: 11,
                     color: c.sageText,
                     fontWeight: FontWeight.w800,
                   ),
@@ -247,7 +259,11 @@ class _CodexScreenState extends State<CodexScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 2),
                       child: Text(
                         '${DateFormat('MMM d, yyyy').format(h.harvestedAt).toLowerCase()} · ${h.watersUsed} waters · ${h.streakAtHarvest}d streak',
-                        style: AppTextStyles.caption,
+                        style: PixelText.style(
+                          fontSize: 9.5,
+                          color: c.textSecondary,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ),
@@ -255,7 +271,11 @@ class _CodexScreenState extends State<CodexScreen> {
               ] else
                 Text(
                   'harvest blooming flowers to unlock this species in your world book',
-                  style: AppTextStyles.caption,
+                  style: PixelText.style(
+                    fontSize: 10,
+                    color: c.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
                   textAlign: TextAlign.center,
                 ),
             ],
@@ -321,18 +341,28 @@ class _CodexScreenState extends State<CodexScreen> {
                     label: template.slot.label,
                     color: c.surfaceAlt,
                     textColor: c.textSecondary,
+                    labelStyle: PixelText.style(fontSize: 10),
                   ),
+                  if (template.allowedJobs.isNotEmpty)
+                    DaeriChip(
+                      label: template.allowedJobsLabel,
+                      color: AppColors.dustyRose.withAlpha(c.isDark ? 45 : 75),
+                      textColor: c.roseText,
+                      labelStyle: PixelText.style(fontSize: 10),
+                    ),
                   if (template.setId != null)
                     DaeriChip(
                       label: '${template.setId} set',
                       color: AppColors.starGold.withAlpha(c.isDark ? 45 : 90),
                       textColor: c.goldText,
+                      labelStyle: PixelText.style(fontSize: 10),
                     ),
                   if (template.isFusionExclusive)
                     DaeriChip(
                       label: 'fusion exclusive',
                       color: AppColors.lavender.withAlpha(c.isDark ? 55 : 100),
                       textColor: c.lavenderText,
+                      labelStyle: PixelText.style(fontSize: 10),
                     ),
                   if (unlocked && bestRarity != null)
                     DaeriChip(
@@ -340,6 +370,7 @@ class _CodexScreenState extends State<CodexScreen> {
                           'best: ${bestRarity.label} · ★${discovery.bestRating}',
                       color: rColor.withAlpha(45),
                       textColor: rColor,
+                      labelStyle: PixelText.style(fontSize: 10),
                     ),
                 ],
               ),
@@ -348,8 +379,11 @@ class _CodexScreenState extends State<CodexScreen> {
                 if (template.lore.isNotEmpty) ...[
                   Text(
                     template.lore,
-                    style: AppTextStyles.bodyMedium.copyWith(
+                    style: PixelText.style(
+                      fontSize: 10.5,
                       color: c.textSecondary,
+                      fontWeight: FontWeight.w500,
+                      height: 1.45,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -357,7 +391,8 @@ class _CodexScreenState extends State<CodexScreen> {
                 ],
                 Text(
                   'base stats: +${template.baseAtk} atk · +${template.baseHp} hp · +${template.baseDef} def · +${template.baseCrit}% crit',
-                  style: AppTextStyles.caption.copyWith(
+                  style: PixelText.style(
+                    fontSize: 10,
                     color: c.textPrimary,
                     fontWeight: FontWeight.w700,
                   ),
@@ -366,13 +401,20 @@ class _CodexScreenState extends State<CodexScreen> {
                 const SizedBox(height: 6),
                 Text(
                   'obtained ${discovery.timesObtained} time${discovery.timesObtained == 1 ? '' : 's'}',
-                  style: AppTextStyles.caption,
+                  style: PixelText.style(
+                    fontSize: 9.5,
+                    color: c.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ] else ...[
                 Text(
                   obtainHintForGear(template),
-                  style: AppTextStyles.bodyMedium.copyWith(
+                  style: PixelText.style(
+                    fontSize: 10.5,
                     color: c.textSecondary,
+                    fontWeight: FontWeight.w500,
+                    height: 1.45,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -380,7 +422,11 @@ class _CodexScreenState extends State<CodexScreen> {
                   const SizedBox(height: 8),
                   Text(
                     'cost: ${recipe.prismCost} star prism + ${recipe.shardCost} shards in forge',
-                    style: AppTextStyles.caption,
+                    style: PixelText.style(
+                      fontSize: 9.5,
+                      color: c.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ],
               ],
@@ -414,11 +460,15 @@ class _PlantsCodexSection extends StatelessWidget {
           children: [
             Text(
               'herbarium · ${codex.discoveredPlantsCount}/${kFlowerCatalog.length} species',
-              style: AppTextStyles.titleMedium,
+              style: PixelText.style(fontSize: 12),
             ),
             Text(
               'tap for lore',
-              style: AppTextStyles.caption,
+              style: PixelText.style(
+                fontSize: 9.5,
+                color: c.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ],
         ),
@@ -488,8 +538,8 @@ class _PlantsCodexSection extends StatelessWidget {
                               ),
                               child: Text(
                                 '×$displayCount',
-                                style: AppTextStyles.caption.copyWith(
-                                  fontSize: 9.5,
+                                style: PixelText.style(
+                                  fontSize: 9,
                                   color: rarityFg,
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -501,10 +551,9 @@ class _PlantsCodexSection extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text(
                       unlocked ? species.name : '???',
-                      style: AppTextStyles.labelSmall.copyWith(
-                        fontSize: 10.5,
+                      style: PixelText.style(
+                        fontSize: 9.5,
                         color: unlocked ? c.textPrimary : c.textHint,
-                        fontWeight: FontWeight.w700,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -513,10 +562,9 @@ class _PlantsCodexSection extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       species.rarity.label,
-                      style: AppTextStyles.caption.copyWith(
-                        fontSize: 9.5,
+                      style: PixelText.style(
+                        fontSize: 8.5,
                         color: unlocked ? rarityFg : c.textHint,
-                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
@@ -558,9 +606,16 @@ class _GearCodexSection extends StatelessWidget {
           children: [
             Text(
               'gear · ${codex.discoveredGearCount}/${all.length}',
-              style: AppTextStyles.titleMedium,
+              style: PixelText.style(fontSize: 12),
             ),
-            Text('includes fusion gear', style: AppTextStyles.caption),
+            Text(
+              'includes fusion gear',
+              style: PixelText.style(
+                fontSize: 9.5,
+                color: context.daeriColors.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -571,6 +626,7 @@ class _GearCodexSection extends StatelessWidget {
               DaeriFilterChip(
                 label: 'all',
                 selected: slotFilter == null,
+                labelStyle: PixelText.style(fontSize: 10.5),
                 onTap: () => onFilterChanged(null),
               ),
               const SizedBox(width: 6),
@@ -582,6 +638,7 @@ class _GearCodexSection extends StatelessWidget {
                 DaeriFilterChip(
                   label: slot.label,
                   selected: slotFilter == slot,
+                  labelStyle: PixelText.style(fontSize: 10.5),
                   onTap: () => onFilterChanged(slot),
                 ),
                 const SizedBox(width: 6),
@@ -621,9 +678,16 @@ class _CompanionsCodexSection extends StatelessWidget {
           children: [
             Text(
               'companions · ${codex.discoveredCompanionsCount}/${all.length}',
-              style: AppTextStyles.titleMedium,
+              style: PixelText.style(fontSize: 12),
             ),
-            Text('normal + fusion', style: AppTextStyles.caption),
+            Text(
+              'normal + fusion',
+              style: PixelText.style(
+                fontSize: 9.5,
+                color: context.daeriColors.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 10),
@@ -705,10 +769,9 @@ class _GearTemplateGrid extends StatelessWidget {
                 unlocked
                     ? '${bestRarity?.label ?? ''} ★${discovery.bestRating}'
                     : (t.isFusionExclusive ? 'fusion' : t.slot.label),
-                style: AppTextStyles.caption.copyWith(
-                  fontSize: 9.5,
+                style: PixelText.style(
+                  fontSize: 8.5,
                   color: unlocked ? borderColor : c.textHint,
-                  fontWeight: FontWeight.w700,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -734,7 +797,7 @@ class _ItemsCodexSection extends StatelessWidget {
       children: [
         Text(
           'items & materials · ${codex.discoveredItemsCount}/${kCodexItems.length}',
-          style: AppTextStyles.titleMedium,
+          style: PixelText.style(fontSize: 12),
         ),
         const SizedBox(height: 10),
         ...kCodexItems.map((item) {
@@ -791,9 +854,11 @@ class _ItemsCodexSection extends StatelessWidget {
                         const SizedBox(height: 3),
                         Text(
                           unlocked ? item.description : item.obtainHint,
-                          style: AppTextStyles.caption.copyWith(
-                            fontSize: 10.5,
+                          style: PixelText.style(
+                            fontSize: 9.5,
                             color: c.textSecondary,
+                            fontWeight: FontWeight.w500,
+                            height: 1.35,
                           ),
                         ),
                       ],

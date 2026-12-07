@@ -48,18 +48,21 @@ void main() {
       expect(PixelText.style().color, isNull);
     });
 
-    testWidgets('AppBar icon theme is uniform in both light and dark modes', (
+    testWidgets('AppBar icon theme is uniform Daeri pink in both light and dark modes', (
       tester,
     ) async {
-      expect(AppTheme.light.appBarTheme.iconTheme?.color, AppColors.textPrimary);
+      expect(AppTheme.light.appBarTheme.iconTheme?.color, AppColors.roseDark);
       expect(
         AppTheme.light.appBarTheme.actionsIconTheme?.color,
-        AppColors.textPrimary,
+        AppColors.roseDark,
       );
-      expect(AppTheme.dark.appBarTheme.iconTheme?.color, AppColors.darkText);
+      expect(
+        AppTheme.dark.appBarTheme.iconTheme?.color,
+        AppColors.darkRoseText,
+      );
       expect(
         AppTheme.dark.appBarTheme.actionsIconTheme?.color,
-        AppColors.darkText,
+        AppColors.darkRoseText,
       );
     });
 

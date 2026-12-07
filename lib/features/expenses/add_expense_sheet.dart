@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/achievement_hooks.dart';
+import '../../core/utils/number_formatter.dart';
 import '../../core/widgets/widgets.dart';
 
 class AddExpenseSheet extends StatefulWidget {
@@ -33,8 +34,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   late final TextEditingController _amountCtrl;
   late final TextEditingController _titleCtrl;
   late final TextEditingController _noteCtrl;
+  final TextEditingController _customCatCtrl = TextEditingController();
   late String _categoryId;
-  late String _paymentMethod;
   late DateTime _spentAt;
 
   bool get _isEditing => widget.existing != null;
@@ -44,12 +45,11 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
     super.initState();
     final e = widget.existing;
     _amountCtrl = TextEditingController(
-      text: e != null ? e.amount.toString() : '',
+      text: e != null ? formatThousands(e.amount) : '',
     );
     _titleCtrl = TextEditingController(text: e?.title ?? '');
     _noteCtrl = TextEditingController(text: e?.note ?? '');
     _categoryId = e?.categoryId ?? kDefaultExpenseCategories.first.id;
-    _paymentMethod = e?.paymentMethod ?? kExpensePaymentMethods.first;
     _spentAt = e?.spentAt ?? DateTime.now();
   }
 
@@ -58,7 +58,52 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
     _amountCtrl.dispose();
     _titleCtrl.dispose();
     _noteCtrl.dispose();
+    _customCatCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _addCustomCategory() async {
+    final raw = _customCatCtrl.text.trim();
+    if (raw.isEmpty) return;
+    final provider = context.read<ExpenseProvider>();
+    final existedBefore = provider.categories.any(
+      (c) => c.name.toLowerCase() == raw.toLowerCase(),
+    );
+    final cat = await provider.addCategory(raw);
+    if (cat == null || !mounted) return;
+    setState(() {
+      _categoryId = cat.id;
+      _customCatCtrl.clear();
+    });
+    DaeriToast.show(
+      context,
+      message: existedBefore
+          ? 'selected "${cat.name}"'
+          : 'category "${cat.name}" saved',
+    );
+  }
+
+  Future<void> _deleteCustomCategory(ExpenseCategory cat) async {
+    final ok = await showDaeriConfirmDialog(
+      context,
+      title: 'delete "${cat.name}"?',
+      message: 'expenses in this category will move to "other".',
+      confirmLabel: 'delete',
+    );
+    if (!ok || !mounted) return;
+    final deleted = await context.read<ExpenseProvider>().deleteCategory(
+      cat.id,
+    );
+    if (deleted && mounted) {
+      if (_categoryId == cat.id) {
+        setState(() => _categoryId = kDefaultExpenseCategories.first.id);
+      }
+      DaeriToast.show(
+        context,
+        message: 'category removed',
+        type: DaeriToastType.info,
+      );
+    }
   }
 
   Future<void> _pickDate() async {
@@ -109,7 +154,6 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
           amount: amount,
           title: title.toLowerCase(),
           categoryId: _categoryId,
-          paymentMethod: _paymentMethod,
           note: _noteCtrl.text.trim(),
           clearNote: _noteCtrl.text.trim().isEmpty,
           spentAt: _spentAt,
@@ -124,7 +168,6 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
         amount: amount,
         title: title,
         categoryId: _categoryId,
-        paymentMethod: _paymentMethod,
         note: _noteCtrl.text.trim(),
         spentAt: _spentAt,
       );
@@ -203,10 +246,11 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
             TextField(
               controller: _amountCtrl,
               keyboardType: TextInputType.number,
+              inputFormatters: const [ThousandsSeparatorInputFormatter()],
               autofocus: !_isEditing,
               decoration: const InputDecoration(
                 prefixText: 'rp ',
-                hintText: '25000',
+                hintText: '25.000',
                 labelText: 'amount',
               ),
             ),
@@ -228,6 +272,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 final selected = cat.id == _categoryId;
                 final color = Color(cat.color);
                 final c = context.daeriColors;
+                final isCustom = !kDefaultExpenseCategoryIds.contains(cat.id);
                 return GestureDetector(
                   onTap: () => setState(() => _categoryId = cat.id),
                   child: Container(
@@ -256,44 +301,48 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                                 selected ? FontWeight.w800 : FontWeight.w600,
                           ),
                         ),
+                        if (isCustom) ...[
+                          const SizedBox(width: 5),
+                          GestureDetector(
+                            onTap: () => _deleteCustomCategory(cat),
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 14,
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
                 );
               }).toList(),
             ),
-            const SizedBox(height: 14),
-            Text('payment method', style: AppTextStyles.labelLarge),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: kExpensePaymentMethods.map((m) {
-                final selected = m == _paymentMethod;
-                final c = context.daeriColors;
-                return GestureDetector(
-                  onTap: () => setState(() => _paymentMethod = m),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: selected ? AppColors.lavenderDark : c.surfaceAlt,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: selected ? AppColors.lavenderDark : c.divider,
-                      ),
-                    ),
-                    child: Text(
-                      m,
-                      style: AppTextStyles.labelSmall.copyWith(
-                        color: selected ? Colors.white : c.textSecondary,
-                      ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _customCatCtrl,
+                    onSubmitted: (_) => _addCustomCategory(),
+                    decoration: const InputDecoration(
+                      hintText: 'add custom category...',
+                      isDense: true,
                     ),
                   ),
-                );
-              }).toList(),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: _addCustomCategory,
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                  ),
+                  child: const Text('add'),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             Row(

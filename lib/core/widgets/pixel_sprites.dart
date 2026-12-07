@@ -731,6 +731,18 @@ const Map<String, List<String>> _spriteMap = {
     '..........',
     '..........',
   ],
+  'job_scroll': [
+    '..oooooo..',
+    '.occcccco.',
+    '.ocvllvco.',
+    '.occyycco.',
+    '.ocvllvco.',
+    '.occcccco.',
+    '..oooooo..',
+    '...r..r...',
+    '..rr..rr..',
+    '..........',
+  ],
   // Lunar Set (12x12)
   'crescent_scythe': [
     '....llllll..',
@@ -962,16 +974,18 @@ const Map<String, List<String>> _spriteMap = {
 };
 
 /// Composite 16x16 pixel hero that dynamically reflects equipped armor, weapon,
-/// charm aura, and companion pet.
+/// charm aura, companion pet, and active [HeroJob] crest/accessory.
 class DynamicHeroPixelSprite extends StatelessWidget {
   const DynamicHeroPixelSprite({
     super.key,
     required this.equippedBySlot,
+    this.heroJob,
     this.size = 52,
     this.flashColor,
   });
 
   final Map<GearSlot, RpgGear?> equippedBySlot;
+  final HeroJob? heroJob;
   final double size;
   final Color? flashColor;
 
@@ -986,6 +1000,7 @@ class DynamicHeroPixelSprite extends StatelessWidget {
           armorId: equippedBySlot[GearSlot.armor]?.templateId,
           charmId: equippedBySlot[GearSlot.charm]?.templateId,
           companionId: equippedBySlot[GearSlot.companion]?.templateId,
+          heroJob: heroJob,
           flashColor: flashColor,
         ),
       ),
@@ -999,6 +1014,7 @@ class _DynamicHeroPainter extends CustomPainter {
     this.armorId,
     this.charmId,
     this.companionId,
+    this.heroJob,
     this.flashColor,
   });
 
@@ -1006,6 +1022,7 @@ class _DynamicHeroPainter extends CustomPainter {
   final String? armorId;
   final String? charmId;
   final String? companionId;
+  final HeroJob? heroJob;
   final Color? flashColor;
 
   ({Color main, Color accent, Color trim}) _armorColors() => switch (armorId) {
@@ -1291,6 +1308,56 @@ class _DynamicHeroPainter extends CustomPainter {
       px(1, 14, pet.body);
       px(2, 14, pet.body);
     }
+
+    // 5. Job-specific pixel headpiece / crest accent (y: 0..2)
+    switch (heroJob) {
+      case HeroJob.petalBlade:
+        // Sakura ribbon headband & trailing petal bow
+        px(5, 2, const Color(0xFFD96B8D));
+        px(6, 2, const Color(0xFFF3B5C8));
+        px(7, 2, const Color(0xFFFFFFFF));
+        px(8, 2, const Color(0xFFF3B5C8));
+        px(9, 2, const Color(0xFFD96B8D));
+        px(10, 1, const Color(0xFFD96B8D));
+        px(11, 2, const Color(0xFFF3B5C8));
+      case HeroJob.starlightMage:
+        // Mini lavender wizard hat with gold star band
+        px(7, 0, const Color(0xFF8C6BB1));
+        px(8, 0, const Color(0xFF8C6BB1));
+        px(6, 1, const Color(0xFF8C6BB1));
+        px(7, 1, const Color(0xFFCBB2E8));
+        px(8, 1, const Color(0xFFF6D365));
+        px(9, 1, const Color(0xFF8C6BB1));
+        px(5, 2, const Color(0xFF5D4C7A));
+        px(6, 2, const Color(0xFFF6D365));
+        px(7, 2, const Color(0xFFF6D365));
+        px(8, 2, const Color(0xFFF6D365));
+        px(9, 2, const Color(0xFFF6D365));
+        px(10, 2, const Color(0xFF5D4C7A));
+      case HeroJob.honeyGuardian:
+        // Golden honeycomb crown & small buckler glint on left arm
+        px(6, 1, const Color(0xFFF6D365));
+        px(7, 0, const Color(0xFFE09F3E));
+        px(8, 0, const Color(0xFFF6D365));
+        px(9, 1, const Color(0xFFE09F3E));
+        px(6, 2, const Color(0xFFE09F3E));
+        px(7, 2, const Color(0xFFFFFFFF));
+        px(8, 2, const Color(0xFFF6D365));
+        px(9, 2, const Color(0xFFE09F3E));
+        px(3, 9, const Color(0xFFF6D365));
+        px(3, 10, const Color(0xFFE09F3E));
+      case HeroJob.cloverRanger:
+        // Cozy sage clover beret + leaf plume
+        px(6, 1, const Color(0xFF4F9D69));
+        px(7, 1, const Color(0xFFA8D5BA));
+        px(8, 1, const Color(0xFFA8D5BA));
+        px(9, 1, const Color(0xFF4F9D69));
+        px(10, 0, const Color(0xFFA8D5BA));
+        px(11, 0, const Color(0xFF4F9D69));
+        px(10, 1, const Color(0xFF4F9D69));
+      case null:
+        break;
+    }
   }
 
   @override
@@ -1299,5 +1366,6 @@ class _DynamicHeroPainter extends CustomPainter {
       oldDelegate.armorId != armorId ||
       oldDelegate.charmId != charmId ||
       oldDelegate.companionId != companionId ||
+      oldDelegate.heroJob != heroJob ||
       oldDelegate.flashColor != flashColor;
 }

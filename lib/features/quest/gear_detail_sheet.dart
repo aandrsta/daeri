@@ -31,6 +31,7 @@ class GearDetailSheet extends StatelessWidget {
     }
 
     final currentEquipped = rpg.equippedBySlot[item.slot];
+    final isCompatible = rpg.canEquipGear(item);
     final isMax = item.level >= RpgGear.maxLevel;
     final nextPreview = isMax ? null : rpg.previewNextUpgrade(item);
     final canAffordUpgrade = rpg.starShards >= item.upgradeCostShards;
@@ -166,13 +167,41 @@ class GearDetailSheet extends StatelessWidget {
                                 color: c.textSecondary,
                               ),
                             ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: (isCompatible
+                                        ? AppColors.lavender
+                                        : AppColors.error)
+                                    .withAlpha(c.isDark ? 45 : 65),
+                                borderRadius: BorderRadius.circular(2),
+                                border: Border.all(
+                                  color: isCompatible
+                                      ? AppColors.lavenderDark
+                                      : AppColors.error,
+                                  width: 1.1,
+                                ),
+                              ),
+                              child: Text(
+                                item.allowedJobsLabel,
+                                style: PixelText.style(
+                                  fontSize: 9,
+                                  color: isCompatible
+                                      ? c.lavenderText
+                                      : AppColors.error,
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 6),
                         Text(
                           item.summaryBonus,
-                          style: AppTextStyles.labelLarge.copyWith(
-                            fontSize: 12.5,
+                          style: PixelText.style(
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -180,10 +209,11 @@ class GearDetailSheet extends StatelessWidget {
                           const SizedBox(height: 5),
                           Text(
                             '${setDef.name}: 2pc (+${setDef.twoPieceAtk} atk / +${setDef.twoPieceHp} hp / +${setDef.twoPieceDef} def / +${setDef.twoPieceCrit}% crit)',
-                            style: AppTextStyles.caption.copyWith(
-                              fontSize: 10.5,
+                            style: PixelText.style(
+                              fontSize: 9.5,
                               color: c.goldText,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
+                              height: 1.35,
                             ),
                           ),
                         ],
@@ -234,12 +264,15 @@ class GearDetailSheet extends StatelessWidget {
                         style: PixelText.style(fontSize: 10.5),
                       ),
                       if (nextPreview != null)
-                        Text(
-                          'next: ${nextPreview.summaryBonus}',
-                          style: AppTextStyles.caption.copyWith(
-                            fontSize: 10.5,
-                            color: c.lavenderText,
-                            fontWeight: FontWeight.w700,
+                        Flexible(
+                          child: Text(
+                            'next: ${nextPreview.summaryBonus}',
+                            style: PixelText.style(
+                              fontSize: 9.5,
+                              color: c.lavenderText,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            textAlign: TextAlign.right,
                           ),
                         ),
                     ],
@@ -261,14 +294,28 @@ class GearDetailSheet extends StatelessWidget {
               children: [
                 Expanded(
                   child: PixelButton(
-                    label: item.isEquipped ? 'unequip' : 'equip',
+                    label: item.isEquipped
+                        ? 'unequip'
+                        : (isCompatible ? 'equip' : 'job locked'),
                     backgroundColor: item.isEquipped
                         ? AppColors.textSecondary
-                        : AppColors.sageDark,
+                        : (isCompatible ? AppColors.sageDark : c.divider),
+                    foregroundColor: item.isEquipped || isCompatible
+                        ? Colors.white
+                        : c.textSecondary,
                     padding: const EdgeInsets.symmetric(vertical: 11),
                     onTap: () async {
-                      await rpg.equipGear(item.id);
-                      if (context.mounted) {
+                      if (!item.isEquipped && !isCompatible) {
+                        DaeriToast.show(
+                          context,
+                          message:
+                              'for ${item.allowedJobsLabel} — reforge in forge tab',
+                          type: DaeriToastType.info,
+                        );
+                        return;
+                      }
+                      final ok = await rpg.equipGear(item.id);
+                      if (ok && context.mounted) {
                         await syncAndEvaluateBadges(context);
                       }
                     },
@@ -324,9 +371,10 @@ class GearDetailSheet extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       'after merge: ${mergePreview.summaryBonus}',
-                      style: AppTextStyles.caption.copyWith(
+                      style: PixelText.style(
+                        fontSize: 10,
                         color: c.textPrimary,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -353,6 +401,7 @@ class GearDetailSheet extends StatelessWidget {
                                       'consume 1 duplicate ${item.name} + ${item.mergeCostShards} shards to upgrade to ${mergePreview.ratingLabel}?',
                                   confirmLabel: 'merge',
                                   isDestructive: false,
+                                  usePixelFont: true,
                                 );
                                 if (!ok || !context.mounted) return;
                                 final res = await rpg.mergeDuplicateGear(
@@ -410,6 +459,7 @@ class GearDetailSheet extends StatelessWidget {
                           'dismantle for +${item.dismantleRewardShards} star shards?',
                       confirmLabel: 'salvage',
                       isDestructive: false,
+                      usePixelFont: true,
                     );
                     if (!ok || !context.mounted) return;
                     final shards = await rpg.dismantleGear(item.id);

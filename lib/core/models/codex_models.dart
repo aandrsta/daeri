@@ -186,6 +186,13 @@ const List<CodexItemDefinition> kCodexItems = [
     description: 'immediately grants +60 exp to your hero.',
     obtainHint: 'star shard shop (30 shards)',
   ),
+  CodexItemDefinition(
+    id: 'job_scroll',
+    name: 'job awakening scroll',
+    spriteId: 'job_scroll',
+    description: 'rerolls your lv. 5+ hero into a different cozy rpg job.',
+    obtainHint: 'star shard shop (120 shards)',
+  ),
 ];
 
 String obtainHintForPlant(FlowerSpecies species) =>
