@@ -176,23 +176,33 @@ class _HomeScreenState extends State<HomeScreen> {
           IconButton(
             onPressed: _pickCalendarJump,
             tooltip: 'jump to date',
-            icon: Icon(
-              CupertinoIcons.calendar,
-              color: _jumpDate != null
-                  ? AppColors.roseDark
-                  : Theme.of(context).iconTheme.color,
-              size: 21,
+            icon: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: _jumpDate != null
+                  ? BoxDecoration(
+                      color: AppColors.dustyRose.withAlpha(
+                        context.isDark ? 65 : 95,
+                      ),
+                      shape: BoxShape.circle,
+                    )
+                  : null,
+              child: const Icon(CupertinoIcons.calendar, size: 21),
             ),
           ),
           IconButton(
             onPressed: () => setState(() => _showFilters = !_showFilters),
             tooltip: 'filter feed',
-            icon: Icon(
-              CupertinoIcons.slider_horizontal_3,
-              color: (_showFilters || _hasActiveSubFilter)
-                  ? AppColors.roseDark
-                  : Theme.of(context).iconTheme.color,
-              size: 21,
+            icon: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: (_showFilters || _hasActiveSubFilter)
+                  ? BoxDecoration(
+                      color: AppColors.dustyRose.withAlpha(
+                        context.isDark ? 65 : 95,
+                      ),
+                      shape: BoxShape.circle,
+                    )
+                  : null,
+              child: const Icon(CupertinoIcons.slider_horizontal_3, size: 21),
             ),
           ),
           IconButton(
@@ -200,7 +210,6 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: _isSearching ? 'close search' : 'search daets',
             icon: Icon(
               _isSearching ? CupertinoIcons.xmark : CupertinoIcons.search,
-              color: Theme.of(context).iconTheme.color,
               size: 21,
             ),
           ),

@@ -1,6 +1,6 @@
-# Daeri — Completed Implementation History (Part 1–4 & Part 6)
+# Daeri — Completed Implementation History (Part 1–11)
 
-> Arsip detail implementasi Part 1–4 & Part 6 yang sudah **SELESAI**. Untuk plan aktif, rules, dan backlog, lihat [daeri-plan.md](daeri-plan.md).
+> Arsip detail implementasi Part 1–11 yang sudah **SELESAI**. Untuk plan aktif, rules, dan backlog, lihat [daeri-plan.md](daeri-plan.md).
 
 ---
 
@@ -138,3 +138,92 @@ flowchart TD
    - Redesign menyeluruh `ProfileScreen` (layout bento/grid cute, bersih, tanpa teks semak).
    - Redesign menyeluruh `SettingsScreen` (grouped pastel cards seragam untuk profile, reminders, data & storage, app).
    - Declutter `QuestScreen` (Hero header visual-first ringkas, pecah sub-tab `battle | gear`, minimalkan teks pada boss card & gear card).
+
+---
+
+## Part 5 — UI Redesign & Declutter: Profile, Settings & Daeri Quest [SELESAI]
+
+### 1. Redesign Menyeluruh `ProfileScreen` *(Prinsip: UX >> UI)*
+**Files:** `lib/features/profile/profile_screen.dart`
+
+- Menghapus duplikat card shortcut `daeri quest` (karena sudah ada tab khusus di bottom navigation bar).
+- 2×2 Cute Pastel Grid (`my little plant` · `achievements` · `uploaded media` · `expenses`) dengan 1-tap access, ikon pastel + label singkat lowercase, sehingga `about me` & `interests` langsung terlihat rapi tanpa scroll jauh.
+
+### 2. Redesign Menyeluruh `SettingsScreen`
+**Files:** `lib/features/settings/settings_screen.dart`
+
+- Grouped pastel rounded cards seragam untuk seluruh seksi: **profile**, **reminders** (`plant watering`, `habit check-in`, `cycle prediction`), **data & storage** (`export backup`, `restore backup`, `clean unused media`, `export cycle summary`), dan **app** (`check for updates`).
+
+### 3. Declutter & Redesign `QuestScreen` (`daeri quest`)
+**Files:** `lib/features/quest/quest_screen.dart`, `lib/features/quest/quest_shop_sheet.dart`, `lib/features/quest/gear_detail_sheet.dart`
+
+- Hero Header visual-first ringkas (`DynamicHeroPixelSprite`, `lv. X`, `power`, EXP bar, 3 mini-badge currency, 4 mini-stat `atk/hp/def/crit`).
+- Sub-tab `battle | gear` (kemudian diperluas menjadi `battle | gear | forge` di Part 10) serta boss card & gear card yang minim teks.
+
+---
+
+## Part 8 — Fitur Standar per Modul [SELESAI]
+
+| Modul | Fitur Standar yang Diimplementasikan |
+|---|---|
+| **Journal / Daets** | Pin Daet, "On This Day" Memories, Filter Feed by Media/Mood + Calendar Jump |
+| **To-Do List** | Subtasks (Checklist Bertingkat), Recurring To-Do (harian/mingguan/bulanan), Focus Timer / Pomodoro terhubung ke bonus EXP RPG |
+| **Habits** | Streak Freeze / Rest Day, Target Counter (mis. `5/8`), Jadwal Hari Tertentu |
+| **Cycle Tracker** | Daily Symptom Quick-Log, Riwayat & Perbandingan Panjang Siklus, Tips Fase & Fertile Window Highlight |
+| **Mood Tracker** | Year in Pixels / Monthly Mood Grid, Multi Check-in per Hari + Activity Tags, Grafik Tren & Korelasi Siklus |
+| **Media Diary** | Yearly Media Wrapped / Stats |
+| **Plant & Garden** | Kustomisasi Pot & Rak (Pot Skins), Daily Care Mini-Action (`sunbath` / `mist`) |
+| **Profile & Settings** | App Lock (PIN / Biometric `local_auth`), Cozy Dark Mode (`light | dark | system`) |
+| **Daeri Quest (RPG)** | Daily Bounty Board (3 misi acak harian), Gear Set Bonus (2pc/3pc) |
+
+---
+
+## Part 9 — Bug Fixes, Dark Mode Accessibility Overhaul & UI Polish [SELESAI]
+
+1. **Dark Mode & Aksesibilitas UI (`lib/core/theme/app_colors.dart`, `app_theme.dart`, `app_text_styles.dart`, `pixel_ui.dart`, `widgets.dart`, seluruh screen):**
+   - Menambahkan `DaeriColorScheme` / `context.daeriColors` dengan kontras WCAG AA (`darkBg #1F1524`, `darkCard #2E2036`, `darkSurfaceAlt #3B2945`, `darkDivider #4B3556`, `darkText #F7EFFA`, `darkTextSub #C9B3D6`, `darkTextHint #9E87AE`).
+   - Menghapus hardcode warna light mode pada `AppTextStyles`, `PixelText`, `PixelBox`, `PixelButton`, `PixelProgressBar`, `showDaeriBottomSheet`, dan seluruh screen, serta mengatur `systemOverlayStyle` status bar secara dinamis.
+2. **Hapus Accent Color (`app_theme.dart`, `providers.dart`, `settings_screen.dart`, `main.dart`):**
+   - Menyederhanakan tema menjadi `AppTheme.light` dan `AppTheme.dark` dengan palet default Daeri.
+3. **Fix Gap Health/Mood (`health_screen.dart`):**
+   - Custom `layoutBuilder` dengan `Alignment.topCenter` pada `AnimatedSwitcher` agar sub-tab Mood selalu menempel rapi tepat di bawah segment bar utama.
+4. **Seragamkan Icon AppBar & Samakan Icon `edit review` (`media_review_widgets.dart`):**
+   - Mengatur `iconTheme` / `actionsIconTheme` secara terpusat di `AppTheme` dan menyamakan icon `edit review` ke `Icons.edit_rounded`.
+5. **Form Replies `+` Expandable & Warna Pill Video (`daet_detail_screen.dart`, `compose_screen.dart`):**
+   - Input reply dibuat 1 baris bersih dengan tombol `+` yang men-toggle tray media & markdown; warna pill video diseragamkan ke `dustyRose` / `roseDark`.
+6. **AppBar `daeri quest` (`quest_screen.dart`):**
+   - Kombinasi `'daeri'` (Nunito) + `'quest'` (monospace `DepartureMono`).
+
+---
+
+## Part 10 — Garden Rebalance, Hard Mode Economy, World Book (Codex) & Gear Merge/Fusion [SELESAI]
+
+1. **Garden Rebalance (`plant_models.dart`, `plant_provider.dart`, `plant_screen.dart`):**
+   - Menaikkan `harvestThreshold` menjadi `30` waters (`seedling 0–4`, `sprout 5–11`, `growing 12–19`, `blooming 20–29`, `thriving 30`).
+   - Mengubah `morning mist` (`+1 growth & revive wilted`) dan `sunbeam bottle` (`+2 growth & +10 hero exp`) menjadi consumable items; `fertilizer ticket` gratis tiap `15` waterings.
+   - Menambahkan 6 spesies bunga SVG baru (`buttercup_bloom`, `blue_hydrangea`, `wisteria_vine`, `camellia_ruby`, `crystal_lotus`, `starlight_lily` → total 15 spesies) & memindahkan grid Herbarium ke World Book.
+2. **Hard Mode Economy, Konten RPG Baru & 15 Daily Bounties (`rpg_models.dart`, `rpg_provider.dart`, `pixel_sprites.dart`):**
+   - Hard mode permanente: task reward `12 exp / 7 shards`, gear drop `10%`, dungeon key `35%`, raid key `5%`, garden item `12%`, kurva EXP `120 * lv + 20 * (lv - 1)²`, plant gacha pity `4` / `8`.
+   - Menambahkan `lunar set` & `honey set` (+8 gear normal), 8 fusion-exclusive gear & companions, `star_prism`, `charm_crate`, `companion_crate`, Boss Stage 5 `eclipse_seraph`, serta 15 Daily Bounties (1 easy, 1 medium, 1 hard/hari).
+3. **World Book / Codex (`codex_screen.dart`, `codex_models.dart`, `codex_provider.dart`, DB `version: 13`):**
+   - Tabel `codex_discoveries` + auto-backfill dari `harvested_plants` & `rpg_gear` saat migrasi v12 → v13.
+   - 4 tab (`plants | gear | companions | items`) lengkap dengan siluet `???`, obtain hint, best rarity & rating, serta shortcut dari `QuestScreen` & `PlantScreen`.
+4. **Duplicate Rating Merge (`★1`–`★5`) & Fusion Lab (`fusion_sheet.dart`, `gear_detail_sheet.dart`):**
+   - Kolom `rpg_gear.rating` (`★1`..`★5`, `+15%` stat per star + `+1% crit` di star genap) dan perlindungan duplikat saat `salvageExtras`.
+   - 8 Named Fusion Recipes (`A + B + 1 star prism + 40 shards → C`) untuk gear & companion eksklusif World Book, plus General Forge Fuse (`Base A + Material B + 30 shards → +1/+2 lv & +8% dominant stat`).
+
+---
+
+## Part 11 — UI Accessibility, Quest Departure Mono Polish, Daily Dungeon Reset & Expense Tracker Overhaul [SELESAI]
+
+1. **Aksesibilitas Font Filter Pill di Media (`media_screen.dart`):**
+   - Font filter pill aktif diubah menjadi `AppColors.textPrimary` di Light Mode dan `Colors.white` di Dark Mode untuk kontras maksimal.
+2. **Warna Icon AppBar Pink Daeri (`app_theme.dart`, `home_screen.dart`):**
+   - `appBarTheme.iconTheme` & `actionsIconTheme` diseragamkan ke `AppColors.roseDark` (light) dan `AppColors.darkRoseText` (dark); filter aktif di `HomeScreen` ditandai lingkaran pastel halus.
+3. **Full `DepartureMono` di Daeri Quest & Tombol Harga Shop Seragam (`quest_screen.dart`, `quest_shop_sheet.dart`, `gear_detail_sheet.dart`, `fusion_sheet.dart`, `codex_screen.dart`, `raid_key_popup.dart`, `widgets.dart`, `daeri_toast.dart`):**
+   - Seluruh teks Daeri Quest & World Book menggunakan `DepartureMono` (`PixelText.style`), dan seluruh tombol harga Star Shard Shop + `craft` disamakan lebarnya (`SizedBox(width: 112)`).
+4. **Daily Reset Dungeon Stages (`rpg_provider.dart`, `quest_screen.dart`):**
+   - Memisahkan `dailyDungeonStage` (reset otomatis ke `0` setiap ganti hari) dari `highestStage` (all-time untuk achievement), dengan indikator `resets daily · X/5` dan `30%` daily first-clear gear drop chance.
+5. **Expense Tracker Overhaul (`number_formatter.dart`, `expense_models.dart`, `expense_provider.dart`, `add_expense_sheet.dart`, `expense_screen.dart`):**
+   - Auto-dot pemisah ribuan (`ThousandsSeparatorInputFormatter`) pada input `amount` dan `monthly budget`.
+   - Menghapus `payment method` dari UI, filter, dan markdown export; menambahkan inline custom category (`add custom category...`) yang tersimpan permanen di SQLite `expense_categories` (dengan hapus aman untuk kategori custom + filter kategori di `ExpenseScreen`).

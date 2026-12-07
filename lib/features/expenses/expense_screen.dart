@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/number_formatter.dart';
 import '../../core/widgets/widgets.dart';
 import 'add_expense_sheet.dart';
 
@@ -23,7 +24,6 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
   late int _year;
   late int _month;
   String? _categoryFilter;
-  String? _paymentFilter;
   String _searchQuery = '';
   _ExpenseSort _sort = _ExpenseSort.newest;
 
@@ -47,11 +47,13 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     final entered = await showDaeriInputDialog(
       context,
       title: 'monthly budget',
-      initialValue:
-          provider.monthlyBudget > 0 ? provider.monthlyBudget.toString() : '',
+      initialValue: provider.monthlyBudget > 0
+          ? formatThousands(provider.monthlyBudget)
+          : '',
       prefixText: 'rp ',
       hintText: 'leave empty to disable',
       keyboardType: TextInputType.number,
+      inputFormatters: const [ThousandsSeparatorInputFormatter()],
     );
     if (entered == null) return;
     final raw = entered.replaceAll(RegExp(r'[^0-9]'), '');
@@ -85,9 +87,6 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 
     final filtered = monthExpenses.where((e) {
       if (_categoryFilter != null && e.categoryId != _categoryFilter) {
-        return false;
-      }
-      if (_paymentFilter != null && e.paymentMethod != _paymentFilter) {
         return false;
       }
       if (_searchQuery.isNotEmpty) {
@@ -403,13 +402,13 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                   );
                 }),
                 const SizedBox(width: 6),
-                ...kExpensePaymentMethods.map((m) {
-                  final active = _paymentFilter == m;
+                ...provider.categories.map((cat) {
+                  final active = _categoryFilter == cat.id;
                   return Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: GestureDetector(
                       onTap: () => setState(
-                        () => _paymentFilter = active ? null : m,
+                        () => _categoryFilter = active ? null : cat.id,
                       ),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -428,7 +427,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                           ),
                         ),
                         child: Text(
-                          m,
+                          cat.name,
                           style: AppTextStyles.labelSmall.copyWith(
                             color: active
                                 ? Colors.white
@@ -526,8 +525,11 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${cat.name} · ${item.paymentMethod}'
-                                    '${item.note != null && item.note!.isNotEmpty ? ' · ${item.note}' : ''}',
+                                    cat.name +
+                                        (item.note != null &&
+                                                item.note!.isNotEmpty
+                                            ? ' · ${item.note}'
+                                            : ''),
                                     style: AppTextStyles.caption,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,

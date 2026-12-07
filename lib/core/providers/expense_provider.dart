@@ -6,24 +6,22 @@ import 'package:uuid/uuid.dart';
 
 import '../database/database_helper.dart';
 import '../models/expense_models.dart';
+import '../theme/app_colors.dart';
+import '../utils/number_formatter.dart';
 
 export '../models/expense_models.dart';
 
 String formatRupiah(int amount) {
-  final str = amount.abs().toString();
-  final buf = StringBuffer();
-  for (var i = 0; i < str.length; i++) {
-    final revIdx = str.length - i;
-    buf.write(str[i]);
-    if (revIdx > 1 && revIdx % 3 == 1) buf.write('.');
-  }
-  return '${amount < 0 ? '-' : ''}rp ${buf.toString()}';
+  return '${amount < 0 ? '-' : ''}rp ${formatThousands(amount.abs())}';
 }
 
 typedef LoadExpensesFn = Future<List<ExpenseModel>> Function();
 typedef InsertExpenseFn = Future<void> Function(ExpenseModel item);
 typedef UpdateExpenseFn = Future<void> Function(ExpenseModel item);
 typedef DeleteExpenseFn = Future<void> Function(String id);
+typedef LoadCategoriesFn = Future<List<ExpenseCategory>> Function();
+typedef InsertCategoryFn = Future<void> Function(ExpenseCategory cat);
+typedef DeleteCategoryFn = Future<void> Function(String id);
 
 class ExpenseProvider extends ChangeNotifier {
   ExpenseProvider({
@@ -32,11 +30,17 @@ class ExpenseProvider extends ChangeNotifier {
     InsertExpenseFn? insertExpense,
     UpdateExpenseFn? updateExpense,
     DeleteExpenseFn? deleteExpense,
+    LoadCategoriesFn? loadCategories,
+    InsertCategoryFn? insertCategory,
+    DeleteCategoryFn? deleteCategory,
   })  : _db = dbHelper ?? DatabaseHelper(),
         _loadOverride = loadExpenses,
         _insertOverride = insertExpense,
         _updateOverride = updateExpense,
-        _deleteOverride = deleteExpense;
+        _deleteOverride = deleteExpense,
+        _loadCategoriesOverride = loadCategories,
+        _insertCategoryOverride = insertCategory,
+        _deleteCategoryOverride = deleteCategory;
 
   static const _kMonthlyBudget = 'expense_monthly_budget';
 
@@ -45,6 +49,9 @@ class ExpenseProvider extends ChangeNotifier {
   final InsertExpenseFn? _insertOverride;
   final UpdateExpenseFn? _updateOverride;
   final DeleteExpenseFn? _deleteOverride;
+  final LoadCategoriesFn? _loadCategoriesOverride;
+  final InsertCategoryFn? _insertCategoryOverride;
+  final DeleteCategoryFn? _deleteCategoryOverride;
   final _uuid = const Uuid();
 
   List<ExpenseModel> _expenses = [];
@@ -54,6 +61,8 @@ class ExpenseProvider extends ChangeNotifier {
   List<ExpenseModel> get expenses => List.unmodifiable(_expenses);
   List<ExpenseCategory> get categories => List.unmodifiable(_categories);
   int get monthlyBudget => _monthlyBudget;
+
+  bool isDefaultCategory(String id) => kDefaultExpenseCategoryIds.contains(id);
 
   ExpenseCategory categoryById(String id) {
     return _categories.firstWhere(
@@ -66,9 +75,12 @@ class ExpenseProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _monthlyBudget = prefs.getInt(_kMonthlyBudget) ?? 0;
 
-    if (_loadOverride != null) {
-      _expenses = List<ExpenseModel>.from(await _loadOverride());
-    } else {
+    if (_loadCategoriesOverride != null) {
+      final loaded = await _loadCategoriesOverride();
+      _categories = loaded.isEmpty
+          ? List.of(kDefaultExpenseCategories)
+          : List.of(loaded);
+    } else if (_loadOverride == null) {
       final db = await _db.database;
       final catRows = await db.query('expense_categories');
       if (catRows.isEmpty) {
@@ -83,10 +95,86 @@ class ExpenseProvider extends ChangeNotifier {
       } else {
         _categories = catRows.map(ExpenseCategory.fromMap).toList();
       }
+    }
+
+    if (_loadOverride != null) {
+      _expenses = List<ExpenseModel>.from(await _loadOverride());
+    } else {
+      final db = await _db.database;
       final rows = await db.query('expenses', orderBy: 'spent_at DESC');
       _expenses = rows.map(ExpenseModel.fromMap).toList();
     }
     notifyListeners();
+  }
+
+  /// Creates and persists a custom category in SQLite (`expense_categories`)
+  /// so it can be reused across sessions. Returns the existing category if a
+  /// matching name already exists.
+  Future<ExpenseCategory?> addCategory(String rawName) async {
+    final clean = rawName.trim().toLowerCase();
+    if (clean.isEmpty) return null;
+
+    final existing = _categories
+        .where((c) => c.name.toLowerCase() == clean)
+        .firstOrNull;
+    if (existing != null) return existing;
+
+    final color = AppColors
+        .pastelSwatches[_categories.length % AppColors.pastelSwatches.length]
+        .toARGB32();
+    final created = ExpenseCategory(
+      id: 'custom_${_uuid.v4().substring(0, 8)}',
+      name: clean,
+      iconName: 'other',
+      color: color,
+    );
+
+    if (_insertCategoryOverride != null) {
+      await _insertCategoryOverride(created);
+    } else if (_loadOverride == null) {
+      final db = await _db.database;
+      await db.insert(
+        'expense_categories',
+        created.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+
+    _categories.add(created);
+    notifyListeners();
+    return created;
+  }
+
+  /// Removes a user-created custom category from DB and reassigns any
+  /// expenses using it to `'other'`.
+  Future<bool> deleteCategory(String id) async {
+    if (isDefaultCategory(id)) return false;
+    final exists = _categories.any((c) => c.id == id);
+    if (!exists) return false;
+
+    if (_deleteCategoryOverride != null) {
+      await _deleteCategoryOverride(id);
+    } else if (_loadOverride == null) {
+      final db = await _db.database;
+      await db.update(
+        'expenses',
+        {'category_id': 'other'},
+        where: 'category_id = ?',
+        whereArgs: [id],
+      );
+      await db.delete(
+        'expense_categories',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    }
+
+    _categories.removeWhere((c) => c.id == id);
+    _expenses = _expenses
+        .map((e) => e.categoryId == id ? e.copyWith(categoryId: 'other') : e)
+        .toList();
+    notifyListeners();
+    return true;
   }
 
   Future<void> setMonthlyBudget(int amount) async {
@@ -100,7 +188,7 @@ class ExpenseProvider extends ChangeNotifier {
     required int amount,
     required String title,
     required String categoryId,
-    String paymentMethod = 'qris',
+    String paymentMethod = '',
     String? note,
     DateTime? spentAt,
   }) async {
@@ -220,7 +308,7 @@ class ExpenseProvider extends ChangeNotifier {
           DateFormat('MMM d, HH:mm').format(item.spentAt).toLowerCase();
       final cat = categoryById(item.categoryId);
       buf.writeln(
-        '- [$dateStr] ${item.title} · ${formatRupiah(item.amount)} (${cat.name} · ${item.paymentMethod})',
+        '- [$dateStr] ${item.title} · ${formatRupiah(item.amount)} (${cat.name})',
       );
     }
     return buf.toString();

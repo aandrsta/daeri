@@ -102,10 +102,11 @@ class RaidKeyPopup extends StatelessWidget {
             Text(
               story,
               textAlign: TextAlign.center,
-              style: AppTextStyles.bodyMedium.copyWith(
+              style: PixelText.style(
+                fontSize: 11,
                 color: c.textPrimary,
-                height: 1.45,
-                fontWeight: FontWeight.w600,
+                height: 1.5,
+                fontWeight: FontWeight.w500,
               ),
             ),
             const SizedBox(height: 12),

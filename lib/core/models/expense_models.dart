@@ -93,13 +93,16 @@ const List<ExpenseCategory> kDefaultExpenseCategories = [
   ),
 ];
 
-const List<String> kExpensePaymentMethods = [
-  'qris',
-  'cash',
-  'transfer',
-  'ewallet',
-  'card',
-];
+const Set<String> kDefaultExpenseCategoryIds = {
+  'food',
+  'coffee',
+  'transport',
+  'shopping',
+  'bills',
+  'health',
+  'entertainment',
+  'other',
+};
 
 class ExpenseModel {
   const ExpenseModel({
@@ -107,7 +110,7 @@ class ExpenseModel {
     required this.amount,
     required this.title,
     required this.categoryId,
-    this.paymentMethod = 'qris',
+    this.paymentMethod = '',
     this.note,
     required this.spentAt,
     required this.createdAt,
@@ -127,7 +130,7 @@ class ExpenseModel {
         amount: map['amount'] as int,
         title: map['title'] as String,
         categoryId: map['category_id'] as String,
-        paymentMethod: map['payment_method'] as String? ?? 'qris',
+        paymentMethod: map['payment_method'] as String? ?? '',
         note: map['note'] as String?,
         spentAt: DateTime.fromMillisecondsSinceEpoch(map['spent_at'] as int),
         createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),

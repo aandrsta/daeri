@@ -1,3 +1,60 @@
+enum HeroJob {
+  petalBlade,
+  starlightMage,
+  honeyGuardian,
+  cloverRanger;
+
+  String get label => switch (this) {
+        HeroJob.petalBlade => 'petal blade',
+        HeroJob.starlightMage => 'starlight mage',
+        HeroJob.honeyGuardian => 'honey guardian',
+        HeroJob.cloverRanger => 'clover ranger',
+      };
+
+  String get role => switch (this) {
+        HeroJob.petalBlade => 'swordsman',
+        HeroJob.starlightMage => 'caster',
+        HeroJob.honeyGuardian => 'paladin',
+        HeroJob.cloverRanger => 'ranger',
+      };
+
+  String get passiveSummary => switch (this) {
+        HeroJob.petalBlade => '+12% base atk · +10% crit dmg',
+        HeroJob.starlightMage => '+15% base atk · 15% double spark',
+        HeroJob.honeyGuardian => '+20% base hp · +18% def · 4% regen/turn',
+        HeroJob.cloverRanger => '+8% crit chance · +10% shards & drop luck',
+      };
+
+  String get skillName => switch (this) {
+        HeroJob.petalBlade => 'petal flurry',
+        HeroJob.starlightMage => 'starlight burst',
+        HeroJob.honeyGuardian => 'honey shield',
+        HeroJob.cloverRanger => 'lucky volley',
+      };
+
+  String get skillDescription => switch (this) {
+        HeroJob.petalBlade => 'turn 3: 1.45x slash with +25% crit chance',
+        HeroJob.starlightMage => 'turn 3: 1.55x arcane blast ignoring boss def',
+        HeroJob.honeyGuardian => 'turn 3: heal 10% hp & cut boss dmg by 40%',
+        HeroJob.cloverRanger => 'turn 3: 1.40x guaranteed critical volley',
+      };
+
+  String get starterWeaponId => switch (this) {
+        HeroJob.petalBlade => 'sakura_katana',
+        HeroJob.starlightMage => 'starlight_staff',
+        HeroJob.honeyGuardian => 'honey_dipper_mace',
+        HeroJob.cloverRanger => 'honeycomb_bow',
+      };
+
+  static HeroJob? tryFromString(String? value) {
+    if (value == null || value.isEmpty) return null;
+    for (final job in HeroJob.values) {
+      if (job.name == value) return job;
+    }
+    return null;
+  }
+}
+
 enum GearSlot {
   weapon,
   armor,
@@ -61,6 +118,7 @@ class GearTemplate {
     required this.baseDef,
     required this.baseCrit,
     this.setId,
+    this.allowedJobs = const [],
     this.isFusionExclusive = false,
     this.lore = '',
   });
@@ -74,8 +132,18 @@ class GearTemplate {
   final int baseDef;
   final int baseCrit;
   final String? setId;
+
+  /// Empty list means universal (equippable by all jobs, e.g. charms & companions).
+  final List<HeroJob> allowedJobs;
   final bool isFusionExclusive;
   final String lore;
+
+  bool isCompatibleWith(HeroJob? job) =>
+      job == null || allowedJobs.isEmpty || allowedJobs.contains(job);
+
+  String get allowedJobsLabel => allowedJobs.isEmpty
+      ? 'all jobs'
+      : allowedJobs.map((j) => j.label).join(' / ');
 }
 
 const List<GearTemplate> kGearTemplates = [
@@ -90,6 +158,7 @@ const List<GearTemplate> kGearTemplates = [
     baseDef: 1,
     baseCrit: 3,
     setId: 'matcha',
+    allowedJobs: [HeroJob.starlightMage],
   ),
   GearTemplate(
     templateId: 'pastel_parasol',
@@ -101,6 +170,7 @@ const List<GearTemplate> kGearTemplates = [
     baseDef: 2,
     baseCrit: 2,
     setId: 'cloud',
+    allowedJobs: [HeroJob.honeyGuardian, HeroJob.cloverRanger],
   ),
   GearTemplate(
     templateId: 'starlight_staff',
@@ -112,6 +182,7 @@ const List<GearTemplate> kGearTemplates = [
     baseDef: 1,
     baseCrit: 4,
     setId: 'starlight',
+    allowedJobs: [HeroJob.starlightMage],
   ),
   GearTemplate(
     templateId: 'sakura_katana',
@@ -123,6 +194,7 @@ const List<GearTemplate> kGearTemplates = [
     baseDef: 1,
     baseCrit: 5,
     setId: 'sakura',
+    allowedJobs: [HeroJob.petalBlade],
   ),
   GearTemplate(
     templateId: 'honeycomb_bow',
@@ -133,6 +205,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 6,
     baseDef: 1,
     baseCrit: 5,
+    allowedJobs: [HeroJob.cloverRanger],
   ),
   GearTemplate(
     templateId: 'lavender_lantern',
@@ -143,6 +216,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 12,
     baseDef: 3,
     baseCrit: 2,
+    allowedJobs: [HeroJob.starlightMage, HeroJob.honeyGuardian],
   ),
   GearTemplate(
     templateId: 'crystal_dagger',
@@ -153,6 +227,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 5,
     baseDef: 1,
     baseCrit: 6,
+    allowedJobs: [HeroJob.petalBlade, HeroJob.cloverRanger],
   ),
   GearTemplate(
     templateId: 'crescent_scythe',
@@ -164,6 +239,7 @@ const List<GearTemplate> kGearTemplates = [
     baseDef: 1,
     baseCrit: 6,
     setId: 'lunar',
+    allowedJobs: [HeroJob.petalBlade, HeroJob.starlightMage],
     lore: 'curved silver blade forged under a quiet eclipse.',
   ),
   GearTemplate(
@@ -176,6 +252,7 @@ const List<GearTemplate> kGearTemplates = [
     baseDef: 4,
     baseCrit: 2,
     setId: 'honey',
+    allowedJobs: [HeroJob.honeyGuardian],
     lore: 'sturdy golden dipper sweetening every heavy strike.',
   ),
   // Fusion-Exclusive Weapons
@@ -189,6 +266,7 @@ const List<GearTemplate> kGearTemplates = [
     baseDef: 3,
     baseCrit: 7,
     setId: 'starlight',
+    allowedJobs: [HeroJob.starlightMage],
     isFusionExclusive: true,
     lore: 'fused from matcha wand & starlight staff; brews starlit magic.',
   ),
@@ -202,6 +280,7 @@ const List<GearTemplate> kGearTemplates = [
     baseDef: 2,
     baseCrit: 9,
     setId: 'sakura',
+    allowedJobs: [HeroJob.petalBlade, HeroJob.cloverRanger],
     isFusionExclusive: true,
     lore: 'fused from sakura katana & crystal dagger; cuts with prism petals.',
   ),
@@ -216,6 +295,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 32,
     baseDef: 7,
     baseCrit: 0,
+    allowedJobs: [HeroJob.honeyGuardian, HeroJob.starlightMage],
   ),
   GearTemplate(
     templateId: 'cloud_cloak',
@@ -227,6 +307,7 @@ const List<GearTemplate> kGearTemplates = [
     baseDef: 8,
     baseCrit: 1,
     setId: 'cloud',
+    allowedJobs: [HeroJob.honeyGuardian, HeroJob.cloverRanger],
   ),
   GearTemplate(
     templateId: 'ribbon_robe',
@@ -238,6 +319,7 @@ const List<GearTemplate> kGearTemplates = [
     baseDef: 6,
     baseCrit: 1,
     setId: 'sakura',
+    allowedJobs: [HeroJob.petalBlade, HeroJob.starlightMage],
   ),
   GearTemplate(
     templateId: 'starlight_hoodie',
@@ -249,6 +331,7 @@ const List<GearTemplate> kGearTemplates = [
     baseDef: 7,
     baseCrit: 2,
     setId: 'starlight',
+    allowedJobs: [HeroJob.starlightMage, HeroJob.cloverRanger],
   ),
   GearTemplate(
     templateId: 'matcha_kimono',
@@ -260,6 +343,7 @@ const List<GearTemplate> kGearTemplates = [
     baseDef: 7,
     baseCrit: 1,
     setId: 'matcha',
+    allowedJobs: [HeroJob.starlightMage, HeroJob.petalBlade],
   ),
   GearTemplate(
     templateId: 'petal_mantle',
@@ -271,6 +355,7 @@ const List<GearTemplate> kGearTemplates = [
     baseDef: 8,
     baseCrit: 2,
     setId: 'sakura',
+    allowedJobs: [HeroJob.petalBlade, HeroJob.cloverRanger],
   ),
   GearTemplate(
     templateId: 'velvet_cape',
@@ -281,6 +366,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 31,
     baseDef: 6,
     baseCrit: 2,
+    allowedJobs: [HeroJob.cloverRanger, HeroJob.petalBlade],
   ),
   GearTemplate(
     templateId: 'midnight_mantle',
@@ -292,6 +378,7 @@ const List<GearTemplate> kGearTemplates = [
     baseDef: 7,
     baseCrit: 3,
     setId: 'lunar',
+    allowedJobs: [HeroJob.petalBlade, HeroJob.starlightMage],
     lore: 'velvety night cloak woven with pale lunar thread.',
   ),
   GearTemplate(
@@ -304,6 +391,7 @@ const List<GearTemplate> kGearTemplates = [
     baseDef: 9,
     baseCrit: 0,
     setId: 'honey',
+    allowedJobs: [HeroJob.honeyGuardian],
     lore: 'warm quilted vest fortified with golden honeycomb.',
   ),
   // Fusion-Exclusive Armor
@@ -317,6 +405,11 @@ const List<GearTemplate> kGearTemplates = [
     baseDef: 11,
     baseCrit: 4,
     setId: 'starlight',
+    allowedJobs: [
+      HeroJob.starlightMage,
+      HeroJob.honeyGuardian,
+      HeroJob.cloverRanger,
+    ],
     isFusionExclusive: true,
     lore: 'fused from cloud cloak & starlight hoodie; shields like soft starlight.',
   ),
@@ -723,6 +816,16 @@ class RpgGear {
 
   String? get setId => findGearTemplate(templateId)?.setId;
 
+  List<HeroJob> get allowedJobs =>
+      findGearTemplate(templateId)?.allowedJobs ?? const [];
+
+  bool isCompatibleWith(HeroJob? job) =>
+      job == null || allowedJobs.isEmpty || allowedJobs.contains(job);
+
+  String get allowedJobsLabel => allowedJobs.isEmpty
+      ? 'all jobs'
+      : allowedJobs.map((j) => j.label).join(' / ');
+
   bool get isFusionExclusive =>
       findGearTemplate(templateId)?.isFusionExclusive ?? false;
 
@@ -927,6 +1030,7 @@ enum ShopItemType {
   dungeonKey,
   raidKey,
   expPotion,
+  jobScroll,
 }
 
 class ShopItemDefinition {
@@ -1036,6 +1140,13 @@ const List<ShopItemDefinition> kShopItems = [
     description: 'grants +60 exp immediately to your hero',
     costShards: 30,
     emoji: '🧪',
+  ),
+  ShopItemDefinition(
+    type: ShopItemType.jobScroll,
+    name: 'job awakening scroll',
+    description: 'reroll your hero job (lv. 5+ required, guaranteed different)',
+    costShards: 120,
+    emoji: '📜',
   ),
 ];
 

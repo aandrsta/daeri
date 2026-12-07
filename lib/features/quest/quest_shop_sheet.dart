@@ -30,6 +30,7 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
         ShopItemType.raidKey => 'raid_key',
         ShopItemType.fertilizerTicket => 'fertilizer',
         ShopItemType.expPotion => 'exp_potion',
+        ShopItemType.jobScroll => 'job_scroll',
       };
 
   Future<void> _buy(BuildContext context, ShopItemDefinition item) async {
@@ -104,9 +105,10 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                   const SizedBox(height: 6),
                   Text(
                     '${g.slot.label} · ${g.summaryBonus}',
-                    style: AppTextStyles.caption.copyWith(
+                    style: PixelText.style(
+                      fontSize: 10.5,
                       color: c.textSecondary,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -211,9 +213,11 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                 padding: const EdgeInsets.all(10),
                 child: Text(
                   'star shards are daeri quest currency. earn them by finishing to-dos & habits (+7), daily bounties, unlocking achievements, beating bosses, and salvaging extra gear. spend them on chests, star prisms, keys, & garden items.',
-                  style: AppTextStyles.caption.copyWith(
+                  style: PixelText.style(
+                    fontSize: 10,
                     color: c.textPrimary,
-                    height: 1.4,
+                    fontWeight: FontWeight.w500,
+                    height: 1.5,
                   ),
                 ),
               ),
@@ -240,28 +244,40 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                         ),
                         Text(
                           'exchange 5 dungeon keys (${rpg.dungeonKeys} owned) -> 1 raid key',
-                          style: AppTextStyles.caption.copyWith(fontSize: 10.5),
+                          style: PixelText.style(
+                            fontSize: 9.5,
+                            color: c.textSecondary,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(width: 8),
-                  PixelButton(
-                    label: 'craft',
-                    backgroundColor: AppColors.lavenderDark,
-                    enabled: rpg.canCraftRaidKey,
-                    onTap: rpg.canCraftRaidKey
-                        ? () async {
-                            final ok =
-                                await rpg.craftRaidKeyFromDungeonKeys();
-                            if (ok && context.mounted) {
-                              DaeriToast.show(
-                                context,
-                                message: 'crafted +1 raid key',
-                              );
+                  SizedBox(
+                    width: 112,
+                    child: PixelButton(
+                      label: 'craft',
+                      backgroundColor: AppColors.lavenderDark,
+                      fontSize: 10.5,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 8,
+                      ),
+                      enabled: rpg.canCraftRaidKey,
+                      onTap: rpg.canCraftRaidKey
+                          ? () async {
+                              final ok =
+                                  await rpg.craftRaidKeyFromDungeonKeys();
+                              if (ok && context.mounted) {
+                                DaeriToast.show(
+                                  context,
+                                  message: 'crafted +1 raid key',
+                                );
+                              }
                             }
-                          }
-                        : null,
+                          : null,
+                    ),
                   ),
                 ],
               ),
@@ -283,7 +299,9 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                           rpg.raidKeys >= RpgProvider.maxRaidKeys) ||
                       (item.type == ShopItemType.dungeonKey &&
                           rpg.dungeonKeys >= RpgProvider.maxDungeonKeys);
-                  final enabled = canAfford && !keysFull;
+                  final jobLocked =
+                      item.type == ShopItemType.jobScroll && !rpg.isJobUnlocked;
+                  final enabled = canAfford && !keysFull && !jobLocked;
 
                   return PixelBox(
                     color: c.cardBg,
@@ -312,24 +330,36 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                               const SizedBox(height: 3),
                               Text(
                                 item.description,
-                                style: AppTextStyles.caption.copyWith(
-                                  fontSize: 11,
+                                style: PixelText.style(
+                                  fontSize: 9.5,
                                   color: c.textSecondary,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.35,
                                 ),
                               ),
                             ],
                           ),
                         ),
                         const SizedBox(width: 10),
-                        PixelButton(
-                          label: keysFull
-                              ? 'maxed'
-                              : '${item.costShards} shards',
-                          backgroundColor: enabled
-                              ? AppColors.roseDark
-                              : c.divider,
-                          enabled: enabled,
-                          onTap: enabled ? () => _buy(context, item) : null,
+                        SizedBox(
+                          width: 112,
+                          child: PixelButton(
+                            label: keysFull
+                                ? 'maxed'
+                                : (jobLocked
+                                      ? 'lv. ${RpgProvider.jobUnlockLevel}+'
+                                      : '${item.costShards} shards'),
+                            backgroundColor: enabled
+                                ? AppColors.roseDark
+                                : c.divider,
+                            fontSize: 10.5,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 8,
+                            ),
+                            enabled: enabled,
+                            onTap: enabled ? () => _buy(context, item) : null,
+                          ),
                         ),
                       ],
                     ),

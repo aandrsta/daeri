@@ -160,9 +160,9 @@ class _AnimeScreenState extends State<AnimeScreen>
                                 ),
                                 decoration: BoxDecoration(
                                   color: _statusFilter == s
-                                      ? AppColors.dustyRose.withAlpha(
-                                          context.isDark ? 90 : 255,
-                                        )
+                                      ? (context.isDark
+                                            ? AppColors.roseDark.withAlpha(155)
+                                            : AppColors.dustyRose)
                                       : context.daeriColors.cardBg,
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
@@ -177,7 +177,9 @@ class _AnimeScreenState extends State<AnimeScreen>
                                       : mediaStatusLabel(s, _tab.index == 0),
                                   style: AppTextStyles.labelSmall.copyWith(
                                     color: _statusFilter == s
-                                        ? context.daeriColors.roseText
+                                        ? (context.isDark
+                                              ? Colors.white
+                                              : AppColors.textPrimary)
                                         : context.daeriColors.textSecondary,
                                     fontWeight: _statusFilter == s
                                         ? FontWeight.w800

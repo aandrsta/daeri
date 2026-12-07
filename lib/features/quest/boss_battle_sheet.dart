@@ -12,10 +12,12 @@ class BossBattleSheet extends StatefulWidget {
     super.key,
     required this.result,
     this.equippedBySlot = const {},
+    this.heroJob,
   });
 
   final BossBattleResult result;
   final Map<GearSlot, RpgGear?> equippedBySlot;
+  final HeroJob? heroJob;
 
   @override
   State<BossBattleSheet> createState() => _BossBattleSheetState();
@@ -191,6 +193,7 @@ class _BossBattleSheetState extends State<BossBattleSheet>
                             offsetY: idleBounce + victoryJump,
                             sprite: DynamicHeroPixelSprite(
                               equippedBySlot: widget.equippedBySlot,
+                              heroJob: widget.heroJob,
                               size: 46,
                               flashColor:
                                   bossAttacking && isFlashing
