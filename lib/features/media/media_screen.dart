@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -423,24 +421,14 @@ class _MediaGridCell extends StatelessWidget {
 
   Widget _buildCover() {
     final url = entry.coverUrl ?? '';
-    if (url.startsWith('http')) {
-      return Image.network(
-        url,
-        width: double.infinity,
-        height: double.infinity,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _placeholder(),
-      );
-    }
-    if (url.isNotEmpty && File(url).existsSync()) {
-      return Image.file(
-        File(url),
-        width: double.infinity,
-        height: double.infinity,
-        fit: BoxFit.cover,
-      );
-    }
-    return _placeholder();
+    if (url.isEmpty) return _placeholder();
+    return DaeriCachedImage(
+      source: url,
+      width: double.infinity,
+      height: double.infinity,
+      fit: BoxFit.cover,
+      placeholder: _placeholder(),
+    );
   }
 
   Widget _placeholder() => Container(

@@ -557,6 +557,7 @@ class _TodoTabState extends State<TodoTab> {
                         await handleTaskCompletionRewards(
                           context,
                           'todo_${todo.id}',
+                          isHighPriorityTodo: todo.priority >= 1,
                         );
                       }
                     },

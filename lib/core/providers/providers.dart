@@ -6,8 +6,10 @@ import 'package:sqflite/sqflite.dart';
 
 import '../database/database_helper.dart';
 import '../models/models.dart';
+import '../utils/daeri_cache.dart';
 
 export 'badge_provider.dart';
+export 'codex_provider.dart';
 export 'cycle_provider.dart';
 export 'expense_provider.dart';
 export 'plant_provider.dart';
@@ -1126,12 +1128,27 @@ class MediaProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Fetch popular/trending Anime or Manga from AniList (with Jikan fallback)
+  List<Map<String, dynamic>>? _decodeCachedList(dynamic raw) {
+    if (raw is! List) return null;
+    final list = raw.whereType<Map<String, dynamic>>().toList();
+    return list.isEmpty ? null : list;
+  }
+
+  /// Fetch popular/trending Anime or Manga from AniList (with Jikan & offline cache fallback)
   Future<List<Map<String, dynamic>>> fetchPopularAniList(
     String mediaType,
   ) async {
     _lastSearchError = null;
     final gqlType = mediaType.toUpperCase() == 'MANGA' ? 'MANGA' : 'ANIME';
+    final cacheKey = 'media_popular:$gqlType';
+    final cached = _decodeCachedList(
+      await DaeriCacheService.instance.getJson(
+        cacheKey,
+        ttl: const Duration(hours: 12),
+      ),
+    );
+    if (cached != null) return cached;
+
     const gql = '''
       query (\$type: MediaType) {
         Page(page: 1, perPage: 10) {
@@ -1159,15 +1176,30 @@ class MediaProvider extends ChangeNotifier {
         options: Options(headers: {'Content-Type': 'application/json'}),
       );
       final parsed = _parseAniListResponse(resp.data, gqlType);
-      if (parsed.isNotEmpty) return parsed;
+      if (parsed.isNotEmpty) {
+        await DaeriCacheService.instance.putJson(cacheKey, parsed);
+        return parsed;
+      }
     } catch (_) {
       // Fallback to Jikan below
     }
-    return _fetchJikan(mediaType: gqlType);
+    final jikan = await _fetchJikan(mediaType: gqlType);
+    if (jikan.isNotEmpty) {
+      await DaeriCacheService.instance.putJson(cacheKey, jikan);
+      return jikan;
+    }
+    final stale = _decodeCachedList(
+      await DaeriCacheService.instance.getJson(cacheKey, allowStale: true),
+    );
+    if (stale != null) {
+      _lastSearchError = null;
+      return stale;
+    }
+    return [];
   }
 
   /// Search AniList public GraphQL API for Anime or Manga metadata
-  /// Falls back to Jikan (MyAnimeList) API if AniList fails or returns empty.
+  /// Falls back to Jikan (MyAnimeList) API & offline cache if network fails.
   Future<List<Map<String, dynamic>>> searchAniList(
     String query,
     String mediaType,
@@ -1176,6 +1208,15 @@ class MediaProvider extends ChangeNotifier {
     if (q.isEmpty) return [];
     _lastSearchError = null;
     final gqlType = mediaType.toUpperCase() == 'MANGA' ? 'MANGA' : 'ANIME';
+    final cacheKey = 'media_search:$gqlType:${q.toLowerCase()}';
+    final cached = _decodeCachedList(
+      await DaeriCacheService.instance.getJson(
+        cacheKey,
+        ttl: const Duration(hours: 24),
+      ),
+    );
+    if (cached != null) return cached;
+
     const gql = '''
       query (\$search: String, \$type: MediaType) {
         Page(page: 1, perPage: 10) {
@@ -1203,11 +1244,26 @@ class MediaProvider extends ChangeNotifier {
         options: Options(headers: {'Content-Type': 'application/json'}),
       );
       final parsed = _parseAniListResponse(resp.data, gqlType);
-      if (parsed.isNotEmpty) return parsed;
+      if (parsed.isNotEmpty) {
+        await DaeriCacheService.instance.putJson(cacheKey, parsed);
+        return parsed;
+      }
     } catch (_) {
       // Fallback to Jikan below
     }
-    return _fetchJikan(query: q, mediaType: gqlType);
+    final jikan = await _fetchJikan(query: q, mediaType: gqlType);
+    if (jikan.isNotEmpty) {
+      await DaeriCacheService.instance.putJson(cacheKey, jikan);
+      return jikan;
+    }
+    final stale = _decodeCachedList(
+      await DaeriCacheService.instance.getJson(cacheKey, allowStale: true),
+    );
+    if (stale != null) {
+      _lastSearchError = null;
+      return stale;
+    }
+    return [];
   }
 
   List<Map<String, dynamic>> _parseAniListResponse(
@@ -1315,6 +1371,15 @@ class MediaProvider extends ChangeNotifier {
     final q = query.trim();
     if (q.isEmpty) return [];
     _lastSearchError = null;
+    final cacheKey = 'media_movie:${q.toLowerCase()}';
+    final cached = _decodeCachedList(
+      await DaeriCacheService.instance.getJson(
+        cacheKey,
+        ttl: const Duration(hours: 24),
+      ),
+    );
+    if (cached != null) return cached;
+
     try {
       final resp = await _dio.get(
         'https://itunes.apple.com/search',
@@ -1327,7 +1392,7 @@ class MediaProvider extends ChangeNotifier {
       );
       final data = resp.data is String ? jsonDecode(resp.data) : resp.data;
       final list = data?['results'] as List<dynamic>? ?? [];
-      return list.map<Map<String, dynamic>>((item) {
+      final parsed = list.map<Map<String, dynamic>>((item) {
         final rawArt = (item['artworkUrl100'] ?? '').toString();
         final coverUrl = rawArt.replaceAll('100x100bb', '600x600bb');
         final millis = item['trackTimeMillis'] as int?;
@@ -1352,7 +1417,15 @@ class MediaProvider extends ChangeNotifier {
           'creator': director,
         };
       }).toList();
+      if (parsed.isNotEmpty) {
+        await DaeriCacheService.instance.putJson(cacheKey, parsed);
+      }
+      return parsed;
     } catch (_) {
+      final stale = _decodeCachedList(
+        await DaeriCacheService.instance.getJson(cacheKey, allowStale: true),
+      );
+      if (stale != null) return stale;
       _lastSearchError = 'could not load data — check your internet connection';
       return [];
     }
@@ -1363,6 +1436,15 @@ class MediaProvider extends ChangeNotifier {
     final q = query.trim();
     if (q.isEmpty) return [];
     _lastSearchError = null;
+    final cacheKey = 'media_book:${q.toLowerCase()}';
+    final cached = _decodeCachedList(
+      await DaeriCacheService.instance.getJson(
+        cacheKey,
+        ttl: const Duration(hours: 24),
+      ),
+    );
+    if (cached != null) return cached;
+
     try {
       final resp = await _dio.get(
         'https://openlibrary.org/search.json',
@@ -1370,7 +1452,7 @@ class MediaProvider extends ChangeNotifier {
       );
       final data = resp.data is String ? jsonDecode(resp.data) : resp.data;
       final list = data?['docs'] as List<dynamic>? ?? [];
-      return list.map<Map<String, dynamic>>((item) {
+      final parsed = list.map<Map<String, dynamic>>((item) {
         final coverId = item['cover_i'];
         final coverUrl = coverId != null
             ? 'https://covers.openlibrary.org/b/id/$coverId-M.jpg'
@@ -1395,7 +1477,15 @@ class MediaProvider extends ChangeNotifier {
           'creator': authors,
         };
       }).toList();
+      if (parsed.isNotEmpty) {
+        await DaeriCacheService.instance.putJson(cacheKey, parsed);
+      }
+      return parsed;
     } catch (_) {
+      final stale = _decodeCachedList(
+        await DaeriCacheService.instance.getJson(cacheKey, allowStale: true),
+      );
+      if (stale != null) return stale;
       _lastSearchError = 'could not load data — check your internet connection';
       return [];
     }
@@ -1407,9 +1497,17 @@ class MediaProvider extends ChangeNotifier {
     required String title,
     required String type,
   }) async {
-    final cacheKey = '$type:${id ?? title.toLowerCase()}';
+    final cacheKey = 'media_detail:$type:${id ?? title.toLowerCase()}';
     if (_detailsCache.containsKey(cacheKey)) {
       return _detailsCache[cacheKey];
+    }
+    final diskCached = await DaeriCacheService.instance.getJson(
+      cacheKey,
+      ttl: const Duration(days: 7),
+    );
+    if (diskCached is Map<String, dynamic>) {
+      _detailsCache[cacheKey] = diskCached;
+      return diskCached;
     }
 
     Map<String, dynamic>? result;
@@ -1468,8 +1566,18 @@ class MediaProvider extends ChangeNotifier {
 
     if (result != null) {
       _detailsCache[cacheKey] = result;
+      await DaeriCacheService.instance.putJson(cacheKey, result);
+      return result;
     }
-    return result;
+    final stale = await DaeriCacheService.instance.getJson(
+      cacheKey,
+      allowStale: true,
+    );
+    if (stale is Map<String, dynamic>) {
+      _detailsCache[cacheKey] = stale;
+      return stale;
+    }
+    return null;
   }
 }
 

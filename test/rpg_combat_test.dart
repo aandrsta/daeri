@@ -169,7 +169,7 @@ void main() {
 
     test('Star Shard Shop, autoEquipBest, and salvageExtras work', () async {
       SharedPreferences.setMockInitialValues({
-        'rpg_star_shards': 300,
+        'rpg_star_shards': 500,
         'rpg_raid_keys': 1,
       });
       final store = <RpgGear>[
@@ -226,16 +226,16 @@ void main() {
       expect(preview.totalShards, 12);
       final salvaged = await rpg.salvageExtras();
       expect(salvaged.count, 1);
-      expect(rpg.starShards, 312);
+      expect(rpg.starShards, 512);
 
-      // Buy Mystery Gear Box (40 shards)
+      // Buy Mystery Gear Box (55 shards)
       final boxRes = await rpg.buyShopItem(ShopItemType.mysteryGearBox);
       expect(boxRes.success, isTrue);
       expect(boxRes.droppedGear, isNotNull);
       expect(boxRes.droppedGear!.rarity.index, greaterThanOrEqualTo(GearRarity.uncommon.index));
-      expect(rpg.starShards, 272);
+      expect(rpg.starShards, 457);
 
-      // Buy Royal Star Chest (120 shards)
+      // Buy Royal Star Chest (160 shards)
       final chestRes = await rpg.buyShopItem(ShopItemType.royalStarChest);
       expect(chestRes.success, isTrue);
       expect(chestRes.droppedGear, isNotNull);
@@ -247,7 +247,7 @@ void main() {
       expect(keyRes.raidKeysGained, 1);
       expect(rpg.raidKeys, 2);
 
-      // Buy Garden Fertilizer (35 shards)
+      // Buy Garden Fertilizer (55 shards)
       final fertRes = await rpg.buyShopItem(ShopItemType.fertilizerTicket);
       expect(fertRes.success, isTrue);
       expect(fertRes.fertilizerTicketsGained, 1);

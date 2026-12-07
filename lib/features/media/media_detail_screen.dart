@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/achievement_hooks.dart';
 import '../../core/widgets/widgets.dart';
 import 'media_review_widgets.dart';
 
@@ -223,6 +222,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
       );
       await prov.updateMedia(updated);
       if (mounted) {
+        await trackBounty(context, BountyType.logMediaReview);
+        if (!mounted) return;
         setState(() {
           _currentEntry = updated;
           _selectedTags = tags;
@@ -251,6 +252,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
       finishedAt: _finishedAt,
     );
 
+    if (!mounted) return;
+    await trackBounty(context, BountyType.logMediaReview);
     if (!mounted) return;
     // Pop back through add screen to /media if requested
     for (var i = 0; i < widget.popCountOnSave; i++) {
@@ -543,24 +546,14 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
   }
 
   Widget _buildCover() {
-    if (_coverUrl.startsWith('http')) {
-      return Image.network(
-        _coverUrl,
-        width: 112,
-        height: 162,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _fallbackCover(),
-      );
-    }
-    if (_coverUrl.isNotEmpty && File(_coverUrl).existsSync()) {
-      return Image.file(
-        File(_coverUrl),
-        width: 112,
-        height: 162,
-        fit: BoxFit.cover,
-      );
-    }
-    return _fallbackCover();
+    if (_coverUrl.isEmpty) return _fallbackCover();
+    return DaeriCachedImage(
+      source: _coverUrl,
+      width: 112,
+      height: 162,
+      fit: BoxFit.cover,
+      placeholder: _fallbackCover(),
+    );
   }
 
   Widget _fallbackCover() => Container(

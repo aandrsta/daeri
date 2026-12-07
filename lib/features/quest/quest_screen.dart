@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -6,10 +7,11 @@ import '../../core/theme/theme.dart';
 import '../../core/utils/achievement_hooks.dart';
 import '../../core/widgets/widgets.dart';
 import 'boss_battle_sheet.dart';
+import 'fusion_sheet.dart';
 import 'gear_detail_sheet.dart';
 import 'quest_shop_sheet.dart';
 
-enum _QuestTab { battle, gear }
+enum _QuestTab { battle, gear, forge }
 
 class QuestScreen extends StatefulWidget {
   const QuestScreen({super.key});
@@ -79,10 +81,46 @@ class _QuestScreenState extends State<QuestScreen> {
     final result = await rpg.fightBoss(boss);
     if (result == null || !context.mounted) return;
 
+    final plant = context.read<PlantProvider>();
     if (result.fertilizerTicketsGained > 0) {
-      await context.read<PlantProvider>().grantFertilizerTickets(
-            result.fertilizerTicketsGained,
-          );
+      await plant.grantFertilizerTickets(result.fertilizerTicketsGained);
+      if (context.mounted) {
+        await recordCodexItem(
+          context,
+          'fertilizer',
+          amount: result.fertilizerTicketsGained,
+        );
+      }
+    }
+    if (result.morningMistGained > 0) {
+      await plant.grantMorningMist(result.morningMistGained);
+      if (context.mounted) {
+        await recordCodexItem(
+          context,
+          'morning_mist',
+          amount: result.morningMistGained,
+        );
+      }
+    }
+    if (result.sunbeamBottlesGained > 0) {
+      await plant.grantSunbeamBottle(result.sunbeamBottlesGained);
+      if (context.mounted) {
+        await recordCodexItem(
+          context,
+          'sunbeam_bottle',
+          amount: result.sunbeamBottlesGained,
+        );
+      }
+    }
+    if (result.starPrismsGained > 0 && context.mounted) {
+      await recordCodexItem(
+        context,
+        'star_prism',
+        amount: result.starPrismsGained,
+      );
+    }
+    if (result.droppedGear != null && context.mounted) {
+      await recordCodexGear(context, result.droppedGear!);
     }
 
     if (!context.mounted) return;
@@ -129,17 +167,22 @@ class _QuestScreenState extends State<QuestScreen> {
     if (preview.count == 0) {
       DaeriToast.show(
         context,
-        message: 'no unequipped common/uncommon gear to salvage',
+        message: preview.protectedDupes > 0
+            ? 'all ${preview.protectedDupes} extra item(s) are mergeable duplicates — check forge tab'
+            : 'no unequipped common/uncommon gear to salvage',
         type: DaeriToastType.info,
       );
       return;
     }
 
+    final protectedNote = preview.protectedDupes > 0
+        ? ' (${preview.protectedDupes} mergeable duplicate${preview.protectedDupes == 1 ? '' : 's'} kept safe)'
+        : '';
     final ok = await showDaeriConfirmDialog(
       context,
       title: 'salvage ${preview.count} extra gear?',
       message:
-          'dismantle all unequipped common & uncommon gear for +${preview.totalShards} shards?',
+          'dismantle unequipped common & uncommon gear for +${preview.totalShards} shards?$protectedNote',
       confirmLabel: 'salvage all',
       isDestructive: false,
     );
@@ -190,6 +233,19 @@ class _QuestScreenState extends State<QuestScreen> {
           ),
         ),
         actions: [
+          Center(
+            child: PixelButton(
+              label: 'codex',
+              backgroundColor: AppColors.sageDark,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 6,
+              ),
+              fontSize: 11,
+              onTap: () => context.push('/codex?tab=gear'),
+            ),
+          ),
+          const SizedBox(width: 8),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: Center(
@@ -312,11 +368,12 @@ class _QuestScreenState extends State<QuestScreen> {
 
           const SizedBox(height: 14),
 
-          // ── Sub-Tab Pills (battle | gear) ────────────────────────────────
+          // ── Sub-Tab Pills (battle | gear | forge) ────────────────────────
           DaeriSegmentBar<_QuestTab>(
             options: const [
               DaeriSegmentOption(value: _QuestTab.battle, label: 'battle'),
               DaeriSegmentOption(value: _QuestTab.gear, label: 'gear'),
+              DaeriSegmentOption(value: _QuestTab.forge, label: 'forge'),
             ],
             selected: _activeTab,
             activeColor: AppColors.lavender.withAlpha(135),
@@ -416,13 +473,55 @@ class _QuestScreenState extends State<QuestScreen> {
                               ? () async {
                                   final res = await rpg.claimBounty(b.id);
                                   if (res.claimed && context.mounted) {
-                                    final lvl = res.leveledUp
-                                        ? ' · level up!'
-                                        : '';
+                                    final plant = context.read<PlantProvider>();
+                                    if (res.morningMistGained > 0) {
+                                      await plant.grantMorningMist(
+                                        res.morningMistGained,
+                                      );
+                                      if (context.mounted) {
+                                        await recordCodexItem(
+                                          context,
+                                          'morning_mist',
+                                          amount: res.morningMistGained,
+                                        );
+                                      }
+                                    }
+                                    if (res.sunbeamBottlesGained > 0) {
+                                      await plant.grantSunbeamBottle(
+                                        res.sunbeamBottlesGained,
+                                      );
+                                      if (context.mounted) {
+                                        await recordCodexItem(
+                                          context,
+                                          'sunbeam_bottle',
+                                          amount: res.sunbeamBottlesGained,
+                                        );
+                                      }
+                                    }
+                                    if (res.starPrismsGained > 0 &&
+                                        context.mounted) {
+                                      await recordCodexItem(
+                                        context,
+                                        'star_prism',
+                                        amount: res.starPrismsGained,
+                                      );
+                                    }
+                                    if (!context.mounted) return;
+                                    final bonusParts = <String>[
+                                      '+${res.expGained} exp',
+                                      '+${res.shardsGained} shards',
+                                      if (res.morningMistGained > 0)
+                                        '+1 morning mist',
+                                      if (res.sunbeamBottlesGained > 0)
+                                        '+1 sunbeam bottle',
+                                      if (res.starPrismsGained > 0)
+                                        '+1 star prism',
+                                      if (res.leveledUp) 'level up!',
+                                    ];
                                     DaeriToast.show(
                                       context,
                                       message:
-                                          'bounty claimed! +${res.expGained} exp · +${res.shardsGained} shards$lvl',
+                                          'bounty claimed! ${bonusParts.join(' · ')}',
                                     );
                                   }
                                 }
@@ -503,7 +602,7 @@ class _QuestScreenState extends State<QuestScreen> {
                 ),
               );
             }),
-          ] else ...[
+          ] else if (_activeTab == _QuestTab.gear) ...[
             // ── Equipped Gear (4 Slots) ────────────────────────────────────
             Text(
               'equipped',
@@ -613,7 +712,7 @@ class _QuestScreenState extends State<QuestScreen> {
               )
             else
               Text(
-                'tip: equip 2+ pieces from the same set (sakura, matcha, starlight, cloud) for set bonus stats',
+                'tip: equip 2+ pieces from the same set (sakura, matcha, starlight, cloud, lunar, honey) for set bonus stats',
                 style: AppTextStyles.caption.copyWith(fontSize: 11),
               ),
 
@@ -746,6 +845,16 @@ class _QuestScreenState extends State<QuestScreen> {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
+                              if (item.rating > 1) ...[
+                                const SizedBox(width: 5),
+                                Text(
+                                  item.ratingLabel,
+                                  style: PixelText.style(
+                                    fontSize: 9.5,
+                                    color: c.goldText,
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -778,6 +887,9 @@ class _QuestScreenState extends State<QuestScreen> {
                   ),
                 );
               }),
+          ] else ...[
+            // ── Forge & Fusion Lab ─────────────────────────────────────────
+            const ForgeLabPanel(),
           ],
         ],
       ),

@@ -304,6 +304,13 @@ class _ComposeScreenState extends State<ComposeScreen> {
 
     if (mounted) {
       await trackBounty(context, BountyType.journalEntry);
+      final hasMediaAttachment = _imagePaths.isNotEmpty ||
+          _videoPaths.isNotEmpty ||
+          _voiceNotePath != null ||
+          _song != null;
+      if (hasMediaAttachment && mounted) {
+        await trackBounty(context, BountyType.mediaDaet);
+      }
       if (!mounted) return;
       await syncAndEvaluateBadges(context, showToast: false);
       if (!mounted) return;

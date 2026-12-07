@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../../core/theme/theme.dart';
+import '../../core/utils/daeri_cache.dart';
+import '../../core/widgets/daeri_cached_image.dart';
 
 class SongSelection {
   final String title;
@@ -383,12 +385,53 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
       _isLoading = true;
       _error = null;
     });
+
+    final cacheKey = 'song_search:${query.trim().toLowerCase()}';
+    final cached = await DaeriCacheService.instance.getJson(
+      cacheKey,
+      ttl: const Duration(hours: 24),
+    );
+    if (cached is List && cached.isNotEmpty) {
+      if (!mounted || seq != _searchSeq) return;
+      final songs = cached
+          .whereType<Map<String, dynamic>>()
+          .map(
+            (m) => SongSelection(
+              title: (m['title'] as String?) ?? 'unknown',
+              artist: (m['artist'] as String?) ?? 'unknown',
+              artworkUrl: m['artworkUrl'] as String?,
+              previewUrl: m['previewUrl'] as String?,
+            ),
+          )
+          .toList();
+      setState(() {
+        _results = songs;
+        _isLoading = false;
+      });
+      return;
+    }
+
     try {
       List<SongSelection> songs;
       try {
         songs = await _fetchItunes(query);
       } catch (_) {
         songs = await _fetchDeezer(query);
+      }
+      if (songs.isNotEmpty) {
+        await DaeriCacheService.instance.putJson(
+          cacheKey,
+          songs
+              .map(
+                (s) => {
+                  'title': s.title,
+                  'artist': s.artist,
+                  'artworkUrl': s.artworkUrl,
+                  'previewUrl': s.previewUrl,
+                },
+              )
+              .toList(),
+        );
       }
       if (!mounted || seq != _searchSeq) return;
       setState(() {
@@ -497,12 +540,12 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: song.artworkUrl != null
-                    ? Image.network(
-                        song.artworkUrl!,
+                    ? DaeriCachedImage(
+                        source: song.artworkUrl!,
                         width: 48,
                         height: 48,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => _ArtworkFallback(),
+                        placeholder: _ArtworkFallback(),
                       )
                     : _ArtworkFallback(),
               ),
@@ -945,13 +988,12 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                             leading: ClipRRect(
                               borderRadius: BorderRadius.circular(10),
                               child: song.artworkUrl != null
-                                  ? Image.network(
-                                      song.artworkUrl!,
+                                  ? DaeriCachedImage(
+                                      source: song.artworkUrl!,
                                       width: 44,
                                       height: 44,
                                       fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) =>
-                                          _ArtworkFallback(),
+                                      placeholder: _ArtworkFallback(),
                                     )
                                   : _ArtworkFallback(),
                             ),

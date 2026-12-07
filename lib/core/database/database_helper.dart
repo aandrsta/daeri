@@ -19,7 +19,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 12,
+      version: 13,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -226,6 +226,127 @@ class DatabaseHelper {
       ''');
       await db.execute('DROP TABLE mood_logs');
       await db.execute('ALTER TABLE mood_logs_v12 RENAME TO mood_logs');
+    }
+    if (oldVersion < 13) {
+      await runV13Migration(db);
+    }
+  }
+
+  static const Map<String, int> _rarityOrder = {
+    'common': 0,
+    'uncommon': 1,
+    'rare': 2,
+    'epic': 3,
+    'secret': 4,
+    'legendary': 5,
+  };
+
+  /// Migrates a v12 database to v13: adds `rpg_gear.rating`, creates
+  /// `codex_discoveries`, and backfills existing plants & gear.
+  static Future<void> runV13Migration(Database db) async {
+    final gearCols = await db.rawQuery('PRAGMA table_info(rpg_gear)');
+    final hasRating = gearCols.any((c) => c['name'] == 'rating');
+    if (!hasRating) {
+      await db.execute(
+        'ALTER TABLE rpg_gear ADD COLUMN rating INTEGER NOT NULL DEFAULT 1',
+      );
+    }
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS codex_discoveries (
+        entry_type        TEXT NOT NULL,
+        entry_id          TEXT NOT NULL,
+        first_unlocked_at INTEGER NOT NULL,
+        times_obtained    INTEGER NOT NULL DEFAULT 1,
+        best_rarity       TEXT,
+        best_rating       INTEGER NOT NULL DEFAULT 1,
+        PRIMARY KEY (entry_type, entry_id)
+      )
+    ''');
+
+    // Backfill harvested plants
+    final plantRows = await db.query('harvested_plants');
+    final plantAgg = <String, Map<String, dynamic>>{};
+    for (final row in plantRows) {
+      final speciesId = row['species_id'] as String?;
+      if (speciesId == null || speciesId.isEmpty) continue;
+      final ts = row['harvested_at'] as int? ?? 0;
+      final rarity = row['rarity'] as String? ?? 'common';
+      final existing = plantAgg[speciesId];
+      if (existing == null) {
+        plantAgg[speciesId] = {
+          'entry_type': 'plant',
+          'entry_id': speciesId,
+          'first_unlocked_at': ts,
+          'times_obtained': 1,
+          'best_rarity': rarity,
+          'best_rating': 1,
+        };
+      } else {
+        final prevTs = existing['first_unlocked_at'] as int;
+        if (ts > 0 && (prevTs == 0 || ts < prevTs)) {
+          existing['first_unlocked_at'] = ts;
+        }
+        existing['times_obtained'] = (existing['times_obtained'] as int) + 1;
+        final prevRank = _rarityOrder[existing['best_rarity']] ?? 0;
+        final curRank = _rarityOrder[rarity] ?? 0;
+        if (curRank > prevRank) {
+          existing['best_rarity'] = rarity;
+        }
+      }
+    }
+    for (final entry in plantAgg.values) {
+      await db.insert(
+        'codex_discoveries',
+        entry,
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+
+    // Backfill RPG gear & companions
+    final gearRows = await db.query('rpg_gear');
+    final gearAgg = <String, Map<String, dynamic>>{};
+    for (final row in gearRows) {
+      final templateId = row['template_id'] as String?;
+      if (templateId == null || templateId.isEmpty) continue;
+      final slot = row['slot'] as String? ?? 'weapon';
+      final entryType = slot == 'companion' ? 'companion' : 'gear';
+      final key = '$entryType::$templateId';
+      final ts = row['obtained_at'] as int? ?? 0;
+      final rarity = row['rarity'] as String? ?? 'common';
+      final rating = row['rating'] as int? ?? 1;
+      final existing = gearAgg[key];
+      if (existing == null) {
+        gearAgg[key] = {
+          'entry_type': entryType,
+          'entry_id': templateId,
+          'first_unlocked_at': ts,
+          'times_obtained': 1,
+          'best_rarity': rarity,
+          'best_rating': rating,
+        };
+      } else {
+        final prevTs = existing['first_unlocked_at'] as int;
+        if (ts > 0 && (prevTs == 0 || ts < prevTs)) {
+          existing['first_unlocked_at'] = ts;
+        }
+        existing['times_obtained'] = (existing['times_obtained'] as int) + 1;
+        final prevRank = _rarityOrder[existing['best_rarity']] ?? 0;
+        final curRank = _rarityOrder[rarity] ?? 0;
+        if (curRank > prevRank) {
+          existing['best_rarity'] = rarity;
+        }
+        if (rating > (existing['best_rating'] as int)) {
+          existing['best_rating'] = rating;
+        }
+      }
+    }
+    for (final entry in gearAgg.values) {
+      await db.insert(
+        'codex_discoveries',
+        entry,
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
     }
   }
 
@@ -445,6 +566,7 @@ class DatabaseHelper {
         slot        TEXT NOT NULL,
         rarity      TEXT NOT NULL,
         level       INTEGER NOT NULL DEFAULT 1,
+        rating      INTEGER NOT NULL DEFAULT 1,
         atk         INTEGER NOT NULL DEFAULT 0,
         hp          INTEGER NOT NULL DEFAULT 0,
         def         INTEGER NOT NULL DEFAULT 0,
@@ -458,6 +580,19 @@ class DatabaseHelper {
       CREATE TABLE rpg_reward_claims (
         claim_key  TEXT PRIMARY KEY,
         claimed_at INTEGER NOT NULL
+      )
+    ''');
+
+    // ── World Book / Codex Discoveries ───────────────────────────
+    await db.execute('''
+      CREATE TABLE codex_discoveries (
+        entry_type        TEXT NOT NULL,
+        entry_id          TEXT NOT NULL,
+        first_unlocked_at INTEGER NOT NULL,
+        times_obtained    INTEGER NOT NULL DEFAULT 1,
+        best_rarity       TEXT,
+        best_rating       INTEGER NOT NULL DEFAULT 1,
+        PRIMARY KEY (entry_type, entry_id)
       )
     ''');
 

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/achievement_hooks.dart';
 import '../../core/widgets/widgets.dart';
 
 class AddExpenseSheet extends StatefulWidget {
@@ -128,6 +129,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
         spentAt: _spentAt,
       );
       if (mounted) {
+        await trackBounty(context, BountyType.logExpense);
+        if (!mounted) return;
         Navigator.pop(context);
         DaeriToast.show(context, message: 'expense logged');
       }

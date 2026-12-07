@@ -34,6 +34,12 @@ class GearDetailSheet extends StatelessWidget {
     final isMax = item.level >= RpgGear.maxLevel;
     final nextPreview = isMax ? null : rpg.previewNextUpgrade(item);
     final canAffordUpgrade = rpg.starShards >= item.upgradeCostShards;
+    final mergeDupes = rpg.mergeableDuplicatesFor(item.id);
+    final mergeSacrifice = mergeDupes.isNotEmpty ? mergeDupes.first : null;
+    final mergePreview = mergeSacrifice != null
+        ? rpg.previewMergeDuplicate(item, sacrifice: mergeSacrifice)
+        : null;
+    final canAffordMerge = rpg.starShards >= item.mergeCostShards;
 
     final diffs = <String>[];
     if (!item.isEquipped) {
@@ -104,7 +110,10 @@ class GearDetailSheet extends StatelessWidget {
                           style: PixelText.style(fontSize: 13.5),
                         ),
                         const SizedBox(height: 4),
-                        Row(
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -127,7 +136,29 @@ class GearDetailSheet extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.starGold.withAlpha(
+                                  c.isDark ? 45 : 90,
+                                ),
+                                borderRadius: BorderRadius.circular(2),
+                                border: Border.all(
+                                  color: AppColors.starGoldDark,
+                                  width: 1.2,
+                                ),
+                              ),
+                              child: Text(
+                                item.ratingLabel,
+                                style: PixelText.style(
+                                  fontSize: 9.5,
+                                  color: c.goldText,
+                                ),
+                              ),
+                            ),
                             Text(
                               '${item.slot.label} · pwr ${item.powerScore}',
                               style: PixelText.style(
@@ -271,6 +302,94 @@ class GearDetailSheet extends StatelessWidget {
                 ),
               ],
             ),
+
+            // Duplicate Merge Action (when duplicate copy exists in bag)
+            if (mergeSacrifice != null && mergePreview != null) ...[
+              const SizedBox(height: 12),
+              PixelBox(
+                color: c.surfaceAlt,
+                borderColor: AppColors.starGoldDark,
+                shadowOffset: 2,
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'duplicate found (${mergeDupes.length} available) · ${item.ratingLabel} -> ${mergePreview.ratingLabel}',
+                      style: PixelText.style(
+                        fontSize: 10.5,
+                        color: c.goldText,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'after merge: ${mergePreview.summaryBonus}',
+                      style: AppTextStyles.caption.copyWith(
+                        color: c.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: PixelButton(
+                        label:
+                            'merge dupe (${item.ratingLabel} -> ${mergePreview.ratingLabel} · ${item.mergeCostShards} shards)',
+                        backgroundColor: canAffordMerge
+                            ? AppColors.roseDark
+                            : c.divider,
+                        foregroundColor: canAffordMerge
+                            ? Colors.white
+                            : c.textSecondary,
+                        fontSize: 10.5,
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        enabled: canAffordMerge,
+                        onTap: canAffordMerge
+                            ? () async {
+                                final ok = await showDaeriConfirmDialog(
+                                  context,
+                                  title: 'merge duplicate?',
+                                  message:
+                                      'consume 1 duplicate ${item.name} + ${item.mergeCostShards} shards to upgrade to ${mergePreview.ratingLabel}?',
+                                  confirmLabel: 'merge',
+                                  isDestructive: false,
+                                );
+                                if (!ok || !context.mounted) return;
+                                final res = await rpg.mergeDuplicateGear(
+                                  mainGearId: item.id,
+                                  sacrificeGearId: mergeSacrifice.id,
+                                );
+                                if (!context.mounted) return;
+                                if (res.success && res.mergedGear != null) {
+                                  await recordCodexGear(
+                                    context,
+                                    res.mergedGear!,
+                                  );
+                                  if (!context.mounted) return;
+                                  await syncAndEvaluateBadges(
+                                    context,
+                                    showToast: false,
+                                  );
+                                  if (!context.mounted) return;
+                                  DaeriToast.show(
+                                    context,
+                                    message: res.message,
+                                  );
+                                } else {
+                                  DaeriToast.show(
+                                    context,
+                                    message: res.message,
+                                    type: DaeriToastType.info,
+                                  );
+                                }
+                              }
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
 
             // Separated Salvage action at bottom (hidden if equipped)
             if (!item.isEquipped) ...[

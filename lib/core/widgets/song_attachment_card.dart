@@ -6,6 +6,7 @@ import 'package:just_audio/just_audio.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import 'daeri_cached_image.dart';
 
 /// Compact pastel song card used in compose preview, feed cards, and daet detail.
 class SongAttachmentCard extends StatefulWidget {
@@ -156,12 +157,12 @@ class _SongAttachmentCardState extends State<SongAttachmentCard> {
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: hasArtwork
-                ? Image.network(
-                    widget.artworkUrl!,
+                ? DaeriCachedImage(
+                    source: widget.artworkUrl!,
                     width: 44,
                     height: 44,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => _ArtworkPlaceholder(),
+                    placeholder: _ArtworkPlaceholder(),
                   )
                 : _ArtworkPlaceholder(),
           ),

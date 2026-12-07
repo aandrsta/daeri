@@ -10,8 +10,8 @@
 > - **Part 5** (UI Redesign & Declutter: Profile 2×2 Pastel Grid, Settings Grouped Pastel Cards, QuestScreen Sub-Tab `battle | gear`): **SELESAI**
 > - **Part 8** (Seluruh Fitur Standar per Modul: Journal Pin/On This Day/Filters, To-Do Subtasks/Recurring/Pomodoro, Habits Freeze/Counter/Schedule, Cycle Quick-Log/History/Tips/Fertile, Mood Pixels/Multi Check-in/Insights, Media Wrapped, Plant Pot Skins & Sunbath/Mist, App Lock PIN/Biometric & Cozy Dark Mode/Accents, RPG Daily Bounty Board & Gear Set Bonus): **SELESAI**
 > - **Part 9** (Bug Fixes, Dark Mode Accessibility Overhaul, Hapus Accent Color, Fix Gap Health/Mood, Seragamkan Icon AppBar & Edit Review, Reply `+` Drawer, Video Pill Color, AppBar `daeri` + `quest`): **SELESAI**
-> - **Part 10** (Garden Rebalance + Mist/Sunbath Items, Hard Mode Economy & Drop Rate, New Items/Plants/Bounties, World Book / Codex + Pindah Herbarium, Gear/Companion Rating Merge & Fusion System): **PLANNED**
-> - Detail implementasi Part 1–4 & Part 6 diarsipkan di [daeri-history.md](daeri-history.md). Database saat ini berada di `version: 12` (akan naik ke `version: 13` di Part 10).
+> - **Part 10** (Garden Rebalance + Mist/Sunbath Items, Hard Mode Economy & Drop Rate, New Items/Plants/Bounties, World Book / Codex + Pindah Herbarium, Gear/Companion Rating Merge & Fusion System): **SELESAI**
+> - Detail implementasi Part 1–4 & Part 6 diarsipkan di [daeri-history.md](daeri-history.md). Database saat ini berada di `version: 13`.
 
 > [!IMPORTANT]
 > **UI Copy & Typography Rules (Wajib untuk Seluruh Fitur Baru & Refactor):**
@@ -174,7 +174,7 @@
 
 ---
 
-## Part 10 — Garden Rebalance, Hard Mode Economy, World Book (Codex) & Gear Merge/Fusion [PLANNED]
+## Part 10 — Garden Rebalance, Hard Mode Economy, World Book (Codex) & Gear Merge/Fusion [SELESAI]
 
 > [!NOTE]
 > **Filosofi Balancing (Hard Mode Permanen):** Tidak perlu membuat pilihan tingkat kesulitan (`easy/normal/hard`). Seluruh drop rate, biaya upgrade, kurva EXP, dan syarat pertumbuhan tanaman disetel secara permanen pada tingkat yang **menantang & rewarding** agar setiap progress, item langka, dan koleksi benar-benar memotivasi konsistensi harian.

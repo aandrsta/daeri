@@ -21,6 +21,11 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
         ShopItemType.royalStarChest => 'royal_chest',
         ShopItemType.weaponCrate => 'weapon_crate',
         ShopItemType.armorCrate => 'armor_crate',
+        ShopItemType.charmCrate => 'charm_crate',
+        ShopItemType.companionCrate => 'companion_crate',
+        ShopItemType.starPrism => 'star_prism',
+        ShopItemType.morningMist => 'morning_mist',
+        ShopItemType.sunbeamBottle => 'sunbeam_bottle',
         ShopItemType.dungeonKey => 'dungeon_key',
         ShopItemType.raidKey => 'raid_key',
         ShopItemType.fertilizerTicket => 'fertilizer',
@@ -45,8 +50,20 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
     if (res.fertilizerTicketsGained > 0) {
       await plant.grantFertilizerTickets(res.fertilizerTicketsGained);
     }
+    if (res.morningMistGained > 0) {
+      await plant.grantMorningMist(res.morningMistGained);
+    }
+    if (res.sunbeamBottlesGained > 0) {
+      await plant.grantSunbeamBottle(res.sunbeamBottlesGained);
+    }
     if (context.mounted) {
-      await syncAndEvaluateBadges(context);
+      await recordCodexItem(context, _spriteForItem(item.type));
+      if (res.droppedGear != null && context.mounted) {
+        await recordCodexGear(context, res.droppedGear!);
+      }
+      if (context.mounted) {
+        await syncAndEvaluateBadges(context);
+      }
     }
     if (!context.mounted) return;
 
@@ -193,7 +210,7 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                 shadowOffset: 2,
                 padding: const EdgeInsets.all(10),
                 child: Text(
-                  'star shards are daeri quest currency. earn them by finishing to-dos & habits (+10), unlocking achievements, beating bosses, and salvaging extra gear. spend them to upgrade gear or buy chests, keys, & garden boosts.',
+                  'star shards are daeri quest currency. earn them by finishing to-dos & habits (+7), daily bounties, unlocking achievements, beating bosses, and salvaging extra gear. spend them on chests, star prisms, keys, & garden items.',
                   style: AppTextStyles.caption.copyWith(
                     color: c.textPrimary,
                     height: 1.4,

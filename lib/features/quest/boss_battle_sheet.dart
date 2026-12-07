@@ -325,7 +325,10 @@ class _BossBattleSheetState extends State<BossBattleSheet>
                           const SizedBox(height: 6),
                           Text(
                             '+${res.expGained} exp · +${res.shardsGained} shards'
-                            '${res.fertilizerTicketsGained > 0 ? ' · +${res.fertilizerTicketsGained} fertilizer' : ''}',
+                            '${res.fertilizerTicketsGained > 0 ? ' · +${res.fertilizerTicketsGained} fertilizer' : ''}'
+                            '${res.morningMistGained > 0 ? ' · +${res.morningMistGained} morning mist' : ''}'
+                            '${res.sunbeamBottlesGained > 0 ? ' · +${res.sunbeamBottlesGained} sunbeam bottle' : ''}'
+                            '${res.starPrismsGained > 0 ? ' · +${res.starPrismsGained} star prism' : ''}',
                             style: PixelText.style(
                               fontSize: 10.5,
                               color: c.textPrimary,

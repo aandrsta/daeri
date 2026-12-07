@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <!-- Crystal dew halo -->
+  <circle cx="80" cy="48" r="32" fill="#E0F4FF" opacity="0.6"/>
+  <ellipse cx="80" cy="144" rx="38" ry="7" fill="#D4EAF5" opacity="0.8"/>
+  <ellipse cx="80" cy="96" rx="34" ry="8" fill="#6F8C9B"/>
+  <!-- Lily pad leaves -->
+  <ellipse cx="80" cy="84" rx="36" ry="11" fill="#A6DEC9" stroke="#5EA38C" stroke-width="2"/>
+  <path d="M80 84 L96 76" stroke="#5EA38C" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Translucent Crystal Lotus Petals -->
+  <g transform="translate(80, 68)">
+    <!-- Outer crystal petals -->
+    <path d="M0 4 C-22 2, -34 -12, -26 -24 C-16 -22, -6 -10, 0 4 Z" fill="#D2EEFF" stroke="#7CB6DB" stroke-width="1.7" stroke-linejoin="round"/>
+    <path d="M0 4 C22 2, 34 -12, 26 -24 C16 -22, 6 -10, 0 4 Z" fill="#D2EEFF" stroke="#7CB6DB" stroke-width="1.7" stroke-linejoin="round"/>
+    <!-- Mid iridescent petals -->
+    <path d="M0 4 C-18 -4, -22 -24, -12 -34 C-4 -28, -2 -12, 0 4 Z" fill="#E5DCFF" stroke="#9A85CC" stroke-width="1.7" stroke-linejoin="round"/>
+    <path d="M0 4 C18 -4, 22 -24, 12 -34 C4 -28, 2 -12, 0 4 Z" fill="#E5DCFF" stroke="#9A85CC" stroke-width="1.7" stroke-linejoin="round"/>
+    <!-- Center upright crystal petal -->
+    <path d="M0 4 C-12 -10, -10 -32, 0 -42 C10 -32, 12 -10, 0 4 Z" fill="#FFF2FA" stroke="#D19AC2" stroke-width="1.7" stroke-linejoin="round"/>
+    <circle cx="0" cy="-14" r="5" fill="#FFF0A8" opacity="0.9"/>
+  </g>
+  <!-- Dew sparkles -->
+  <circle cx="44" cy="40" r="3" fill="#B8E4FF"/>
+  <circle cx="116" cy="42" r="2.6" fill="#E5D6FF"/>
+  <path d="M80 14 L81.8 18 L86 19.5 L81.8 21 L80 25 L78.2 21 L74 19.5 L78.2 18 Z" fill="#BCE4FF"/>
+  <!-- Cute Porcelain Pot -->
+  <path d="M46 96 L114 96 L104 139 C103 142, 99 144, 95 144 L65 144 C61 144, 57 142, 56 139 Z" fill="#CBEAF7" stroke="#76B0CC" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="41" y="88" width="78" height="12" rx="6" fill="#E4F5FC" stroke="#76B0CC" stroke-width="2.5"/>
+  <path d="M64 117 Q68 113 72 117" stroke="#3B5366" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <path d="M88 117 Q92 113 96 117" stroke="#3B5366" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <ellipse cx="62" cy="122" rx="4" ry="2.2" fill="#F2AEBE" opacity="0.8"/>
+  <ellipse cx="98" cy="122" rx="4" ry="2.2" fill="#F2AEBE" opacity="0.8"/>
+  <path d="M75 120 Q80 125 85 120" stroke="#3B5366" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+</svg>

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 export 'badge_models.dart';
+export 'codex_models.dart';
 export 'expense_models.dart';
 export 'plant_models.dart';
 export 'rpg_models.dart';

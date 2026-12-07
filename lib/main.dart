@@ -9,6 +9,10 @@ import 'features/settings/app_lock_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Keep decoded image memory cache lean for smooth, lightweight scrolling
+  PaintingBinding.instance.imageCache.maximumSize = 150;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 50 << 20; // 50 MB
+
   // Lock to portrait
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
@@ -36,6 +40,7 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
   final _plant = PlantProvider();
   final _badges = BadgeProvider();
   final _rpg = RpgProvider();
+  final _codex = CodexProvider();
   final _expenses = ExpenseProvider();
   final _healthTags = HealthTagProvider();
 
@@ -73,9 +78,21 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
       _plant.load(),
       _badges.load(),
       _rpg.load(),
+      _codex.load(),
       _expenses.load(),
       _healthTags.load(),
     ]);
+    await _codex.syncFromExistingData(
+      harvests: _plant.harvests,
+      gear: _rpg.gear,
+      starShards: _rpg.starShards,
+      dungeonKeys: _rpg.dungeonKeys,
+      raidKeys: _rpg.raidKeys,
+      fertilizerTickets: _plant.fertilizerTickets,
+      morningMist: _plant.morningMistCount,
+      sunbeamBottles: _plant.sunbeamBottleCount,
+      starPrisms: _rpg.starPrisms,
+    );
     if (_settings.appLockEnabled && mounted) {
       setState(() => _isLocked = true);
     }
@@ -99,6 +116,7 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
         ChangeNotifierProvider.value(value: _plant),
         ChangeNotifierProvider.value(value: _badges),
         ChangeNotifierProvider.value(value: _rpg),
+        ChangeNotifierProvider.value(value: _codex),
         ChangeNotifierProvider.value(value: _expenses),
         ChangeNotifierProvider.value(value: _healthTags),
       ],

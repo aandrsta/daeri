@@ -110,18 +110,81 @@ Future<void> trackBounty(BuildContext context, BountyType type) async {
   }
 }
 
+Future<void> recordCodexGear(BuildContext context, RpgGear gear) async {
+  final codex = _maybeRead<CodexProvider>(context);
+  if (codex != null) {
+    await codex.recordGear(gear);
+  }
+}
+
+Future<void> recordCodexPlant(BuildContext context, HarvestedPlant harvest) async {
+  final codex = _maybeRead<CodexProvider>(context);
+  if (codex != null) {
+    await codex.recordPlant(harvest);
+  }
+}
+
+Future<void> recordCodexItem(
+  BuildContext context,
+  String itemId, {
+  int amount = 1,
+}) async {
+  final codex = _maybeRead<CodexProvider>(context);
+  if (codex != null && amount > 0) {
+    await codex.recordItem(itemId, amount: amount);
+  }
+}
+
 Future<void> handleTaskCompletionRewards(
   BuildContext context,
-  String claimKey,
-) async {
+  String claimKey, {
+  bool isHighPriorityTodo = false,
+}) async {
   final rpg = _maybeRead<RpgProvider>(context);
+  final plant = _maybeRead<PlantProvider>(context);
+  final codex = _maybeRead<CodexProvider>(context);
   RpgRewardResult? reward;
   if (rpg != null) {
     reward = await rpg.claimTaskReward(claimKey);
     if (claimKey.startsWith('todo_')) {
       await rpg.incrementBountyProgress(BountyType.completeTodo);
+      if (isHighPriorityTodo) {
+        await rpg.incrementBountyProgress(BountyType.clearHighPriorityTodo);
+      }
     } else if (claimKey.startsWith('habit_')) {
       await rpg.incrementBountyProgress(BountyType.completeHabit);
+    }
+
+    if (reward.claimed) {
+      if (reward.morningMistGained > 0 && plant != null) {
+        await plant.grantMorningMist(reward.morningMistGained);
+      }
+      if (reward.sunbeamBottlesGained > 0 && plant != null) {
+        await plant.grantSunbeamBottle(reward.sunbeamBottlesGained);
+      }
+      if (codex != null) {
+        if (reward.shardsGained > 0) {
+          await codex.recordItem('star_shard', amount: reward.shardsGained);
+        }
+        if (reward.dungeonKeysGained > 0) {
+          await codex.recordItem('dungeon_key', amount: reward.dungeonKeysGained);
+        }
+        if (reward.raidKeysGained > 0) {
+          await codex.recordItem('raid_key', amount: reward.raidKeysGained);
+        }
+        if (reward.morningMistGained > 0) {
+          await codex.recordItem('morning_mist', amount: reward.morningMistGained);
+        }
+        if (reward.sunbeamBottlesGained > 0) {
+          await codex.recordItem(
+            'sunbeam_bottle',
+            amount: reward.sunbeamBottlesGained,
+          );
+        }
+        if (reward.droppedGear != null) {
+          await codex.recordGear(reward.droppedGear!);
+        }
+      }
     }
   }
 
@@ -130,15 +193,16 @@ Future<void> handleTaskCompletionRewards(
 
   if (!context.mounted) return;
   if (reward != null && reward.claimed) {
-    final keyText = reward.dungeonKeysGained > 0
-        ? ' · +${reward.dungeonKeysGained} dungeon key'
-        : '';
-    final lvlText = reward.leveledUp ? ' · level up!' : '';
-    DaeriToast.show(
-      context,
-      message:
-          '+${reward.expGained} exp · +${reward.shardsGained} shards$keyText$lvlText',
-    );
+    final parts = <String>[
+      '+${reward.expGained} exp',
+      '+${reward.shardsGained} shards',
+      if (reward.dungeonKeysGained > 0) '+${reward.dungeonKeysGained} dungeon key',
+      if (reward.morningMistGained > 0) '+${reward.morningMistGained} morning mist',
+      if (reward.sunbeamBottlesGained > 0)
+        '+${reward.sunbeamBottlesGained} sunbeam bottle',
+      if (reward.leveledUp) 'level up!',
+    ];
+    DaeriToast.show(context, message: parts.join(' · '));
 
     if (reward.droppedGear != null) {
       final g = reward.droppedGear!;

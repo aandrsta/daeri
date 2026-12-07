@@ -18,6 +18,9 @@ class RpgRewardResult {
     this.shardsGained = 0,
     this.dungeonKeysGained = 0,
     this.raidKeysGained = 0,
+    this.morningMistGained = 0,
+    this.sunbeamBottlesGained = 0,
+    this.starPrismsGained = 0,
     this.leveledUp = false,
     this.droppedGear,
   });
@@ -27,6 +30,9 @@ class RpgRewardResult {
   final int shardsGained;
   final int dungeonKeysGained;
   final int raidKeysGained;
+  final int morningMistGained;
+  final int sunbeamBottlesGained;
+  final int starPrismsGained;
   final bool leveledUp;
   final RpgGear? droppedGear;
 }
@@ -64,6 +70,9 @@ class BossBattleResult {
     required this.expGained,
     required this.shardsGained,
     required this.fertilizerTicketsGained,
+    this.morningMistGained = 0,
+    this.sunbeamBottlesGained = 0,
+    this.starPrismsGained = 0,
     this.droppedGear,
     this.leveledUp = false,
   });
@@ -79,6 +88,9 @@ class BossBattleResult {
   final int expGained;
   final int shardsGained;
   final int fertilizerTicketsGained;
+  final int morningMistGained;
+  final int sunbeamBottlesGained;
+  final int starPrismsGained;
   final RpgGear? droppedGear;
   final bool leveledUp;
 }
@@ -93,6 +105,9 @@ class ShopPurchaseResult {
     this.dungeonKeysGained = 0,
     this.raidKeysGained = 0,
     this.fertilizerTicketsGained = 0,
+    this.morningMistGained = 0,
+    this.sunbeamBottlesGained = 0,
+    this.starPrismsGained = 0,
   });
 
   final bool success;
@@ -103,6 +118,39 @@ class ShopPurchaseResult {
   final int dungeonKeysGained;
   final int raidKeysGained;
   final int fertilizerTicketsGained;
+  final int morningMistGained;
+  final int sunbeamBottlesGained;
+  final int starPrismsGained;
+}
+
+class MergeResult {
+  const MergeResult({
+    required this.success,
+    required this.message,
+    this.mergedGear,
+    this.shardsSpent = 0,
+  });
+
+  final bool success;
+  final String message;
+  final RpgGear? mergedGear;
+  final int shardsSpent;
+}
+
+class FusionResult {
+  const FusionResult({
+    required this.success,
+    required this.message,
+    this.resultGear,
+    this.shardsSpent = 0,
+    this.prismsSpent = 0,
+  });
+
+  final bool success;
+  final String message;
+  final RpgGear? resultGear;
+  final int shardsSpent;
+  final int prismsSpent;
 }
 
 typedef LoadGearFn = Future<List<RpgGear>> Function();
@@ -134,15 +182,23 @@ class RpgProvider extends ChangeNotifier {
   static const int maxDungeonKeys = 20;
   static const int maxRaidKeys = 10;
   static const int dungeonKeysPerRaidKey = 5;
-  static const int taskRewardExp = 15;
-  static const int taskRewardShards = 10;
-  static const double taskGearDropChance = 0.20;
-  static const double taskDungeonKeyDropChance = 0.70;
-  static const double taskRaidKeyDropChance = 0.15;
+  static const int taskRewardExp = 12;
+  static const int taskRewardShards = 7;
+  static const double taskGearDropChance = 0.10;
+  static const double taskDungeonKeyDropChance = 0.35;
+  static const double taskRaidKeyDropChance = 0.05;
+  static const double taskMorningMistDropChance = 0.08;
+  static const double taskSunbeamBottleDropChance = 0.04;
+  static const double repeatBossGearDropChance = 0.18;
+  static const double repeatBossBonusItemChance = 0.15;
+  static const double bossStarPrismDropChance = 0.08;
+  static const double bountyBonusItemChance = 0.15;
+  static const int forgeFuseShardCost = 30;
 
   static const _kExp = 'rpg_exp';
   static const _kLevel = 'rpg_level';
   static const _kStarShards = 'rpg_star_shards';
+  static const _kStarPrisms = 'rpg_star_prisms';
   static const _kDungeonKeys = 'rpg_dungeon_keys';
   static const _kRaidKeys = 'rpg_raid_keys';
   static const _kHighestStage = 'rpg_highest_stage';
@@ -165,6 +221,7 @@ class RpgProvider extends ChangeNotifier {
   int _exp = 0;
   int _level = 1;
   int _starShards = 0;
+  int _starPrisms = 0;
   int _dungeonKeys = 3;
   int _raidKeys = 1;
   int _highestStage = 0;
@@ -182,9 +239,12 @@ class RpgProvider extends ChangeNotifier {
 
   int get exp => _exp;
   int get level => _level;
-  int get expToNextLevel => 100 * _level;
+  int get expToNextLevel => expNeededForLevel(_level);
+  static int expNeededForLevel(int lv) =>
+      120 * lv + 20 * (lv - 1) * (lv - 1);
   double get expProgress => (_exp / expToNextLevel).clamp(0.0, 1.0);
   int get starShards => _starShards;
+  int get starPrisms => _starPrisms;
   int get dungeonKeys => _dungeonKeys;
   int get raidKeys => _raidKeys;
   bool get canCraftRaidKey =>
@@ -318,11 +378,27 @@ class RpgProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> grantStarPrisms(int amount) async {
+    if (amount <= 0) return;
+    _starPrisms += amount;
+    await _savePrefs();
+    notifyListeners();
+  }
+
+  Future<bool> grantBonusExp(int amount) async {
+    if (amount <= 0) return false;
+    final leveledUp = _grantExp(amount);
+    await _savePrefs();
+    notifyListeners();
+    return leveledUp;
+  }
+
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     _exp = prefs.getInt(_kExp) ?? 0;
     _level = prefs.getInt(_kLevel) ?? 1;
     _starShards = prefs.getInt(_kStarShards) ?? 0;
+    _starPrisms = prefs.getInt(_kStarPrisms) ?? 0;
     _dungeonKeys = prefs.getInt(_kDungeonKeys) ?? 3;
     _raidKeys = prefs.getInt(_kRaidKeys) ?? 1;
     _highestStage = prefs.getInt(_kHighestStage) ?? 0;
@@ -352,64 +428,137 @@ class RpgProvider extends ChangeNotifier {
     return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
   }
 
-  static const _bountyPool = [
+  static const _easyBountyPool = [
     (
       id: 'bounty_journal',
       title: 'write 1 daet entry',
       type: BountyType.journalEntry,
       target: 1,
-      exp: 25,
-      shards: 20,
-    ),
-    (
-      id: 'bounty_todos',
-      title: 'complete 2 to-dos',
-      type: BountyType.completeTodo,
-      target: 2,
-      exp: 30,
-      shards: 25,
-    ),
-    (
-      id: 'bounty_habit',
-      title: 'check off 2 habits',
-      type: BountyType.completeHabit,
-      target: 2,
-      exp: 30,
-      shards: 25,
+      exp: 22,
+      shards: 16,
     ),
     (
       id: 'bounty_mood',
-      title: 'log your mood today',
+      title: 'log 2 mood check-ins today',
       type: BountyType.logMood,
-      target: 1,
-      exp: 20,
-      shards: 15,
+      target: 2,
+      exp: 24,
+      shards: 18,
     ),
     (
       id: 'bounty_plant',
-      title: 'care for your plant',
+      title: 'water your plant',
       type: BountyType.waterPlant,
       target: 1,
       exp: 20,
       shards: 15,
     ),
     (
-      id: 'bounty_battle',
-      title: 'win 1 dungeon battle',
-      type: BountyType.winBattle,
+      id: 'bounty_expense',
+      title: 'log 1 expense entry',
+      type: BountyType.logExpense,
       target: 1,
-      exp: 35,
-      shards: 30,
+      exp: 22,
+      shards: 16,
+    ),
+    (
+      id: 'bounty_media',
+      title: 'log or update 1 media review',
+      type: BountyType.logMediaReview,
+      target: 1,
+      exp: 24,
+      shards: 18,
+    ),
+  ];
+
+  static const _mediumBountyPool = [
+    (
+      id: 'bounty_media_daet',
+      title: 'post a daet with photo, song, or vn',
+      type: BountyType.mediaDaet,
+      target: 1,
+      exp: 30,
+      shards: 22,
+    ),
+    (
+      id: 'bounty_todos',
+      title: 'complete 3 to-dos',
+      type: BountyType.completeTodo,
+      target: 3,
+      exp: 34,
+      shards: 26,
+    ),
+    (
+      id: 'bounty_habit',
+      title: 'check off 3 habits',
+      type: BountyType.completeHabit,
+      target: 3,
+      exp: 34,
+      shards: 26,
+    ),
+    (
+      id: 'bounty_garden_item',
+      title: 'use 1 garden care item',
+      type: BountyType.useGardenItem,
+      target: 1,
+      exp: 28,
+      shards: 22,
     ),
     (
       id: 'bounty_focus',
-      title: 'finish 1 focus timer',
+      title: 'finish 1 focus timer (25m)',
       type: BountyType.focusSession,
       target: 1,
-      exp: 35,
-      shards: 25,
+      exp: 36,
+      shards: 28,
+    ),
+    (
+      id: 'bounty_upgrade_gear',
+      title: 'upgrade or merge 1 gear',
+      type: BountyType.upgradeOrMergeGear,
+      target: 1,
+      exp: 32,
+      shards: 24,
     ),
   ];
+
+  static const _hardBountyPool = [
+    (
+      id: 'bounty_battle',
+      title: 'win 2 dungeon battles',
+      type: BountyType.winBattle,
+      target: 2,
+      exp: 46,
+      shards: 36,
+    ),
+    (
+      id: 'bounty_raid',
+      title: 'challenge the weekly raid boss',
+      type: BountyType.challengeRaid,
+      target: 1,
+      exp: 50,
+      shards: 40,
+    ),
+    (
+      id: 'bounty_focus_double',
+      title: 'finish 2 focus timers today',
+      type: BountyType.focusDouble,
+      target: 2,
+      exp: 55,
+      shards: 42,
+    ),
+    (
+      id: 'bounty_high_todo',
+      title: 'clear a high-priority to-do',
+      type: BountyType.clearHighPriorityTodo,
+      target: 1,
+      exp: 44,
+      shards: 34,
+    ),
+  ];
+
+  static int get totalBountyPoolCount =>
+      _easyBountyPool.length + _mediumBountyPool.length + _hardBountyPool.length;
 
   void _loadDailyBountiesFromPrefs(SharedPreferences prefs) {
     final today = _todayDateKey;
@@ -445,7 +594,7 @@ class RpgProvider extends ChangeNotifier {
     );
   }
 
-  /// 3 deterministic daily bounties selected for today.
+  /// 3 deterministic daily bounties selected for today: 1 easy, 1 medium, 1 hard.
   List<DailyBounty> get dailyBounties {
     final today = _todayDateKey;
     if (_bountyDate != today) {
@@ -455,8 +604,12 @@ class RpgProvider extends ChangeNotifier {
     }
     final seed = today.codeUnits.fold<int>(0, (s, c) => s * 31 + c);
     final rng = math.Random(seed);
-    final pool = List.of(_bountyPool)..shuffle(rng);
-    return pool.take(3).map((b) {
+    final selected = [
+      _easyBountyPool[rng.nextInt(_easyBountyPool.length)],
+      _mediumBountyPool[rng.nextInt(_mediumBountyPool.length)],
+      _hardBountyPool[rng.nextInt(_hardBountyPool.length)],
+    ];
+    return selected.map((b) {
       final p = (_bountyProgress[b.id] ?? 0).clamp(0, b.target);
       return DailyBounty(
         id: b.id,
@@ -495,6 +648,22 @@ class RpgProvider extends ChangeNotifier {
     _bountyClaimed.add(bountyId);
     final leveledUp = _grantExp(bounty.rewardExp);
     _starShards += bounty.rewardShards;
+
+    var morningMist = 0;
+    var sunbeamBottles = 0;
+    var starPrisms = 0;
+    if (_random.nextDouble() < bountyBonusItemChance) {
+      final itemRoll = _random.nextInt(100);
+      if (itemRoll < 50) {
+        morningMist = 1;
+      } else if (itemRoll < 80) {
+        sunbeamBottles = 1;
+      } else {
+        starPrisms = 1;
+        _starPrisms += 1;
+      }
+    }
+
     await _savePrefs();
     await _saveBountyPrefs();
     notifyListeners();
@@ -502,34 +671,21 @@ class RpgProvider extends ChangeNotifier {
       claimed: true,
       expGained: bounty.rewardExp,
       shardsGained: bounty.rewardShards,
+      morningMistGained: morningMist,
+      sunbeamBottlesGained: sunbeamBottles,
+      starPrismsGained: starPrisms,
       leveledUp: leveledUp,
     );
   }
 
   /// Grants bonus EXP & Star Shards for completing a Pomodoro focus session.
   Future<RpgRewardResult> claimFocusBonus({int minutes = 25}) async {
-    final expGain = (minutes * 1.0).round().clamp(10, 60);
-    final shardGain = (minutes * 0.6).round().clamp(5, 40);
+    final expGain = (minutes * 0.85).round().clamp(10, 50);
+    final shardGain = (minutes * 0.45).round().clamp(5, 30);
     final leveledUp = _grantExp(expGain);
     _starShards += shardGain;
     await incrementBountyProgress(BountyType.focusSession);
-    await _savePrefs();
-    notifyListeners();
-    return RpgRewardResult(
-      claimed: true,
-      expGained: expGain,
-      shardsGained: shardGain,
-      leveledUp: leveledUp,
-    );
-  }
-
-  /// Small care bonus for plant sunbath / mist mini-actions.
-  Future<RpgRewardResult> claimPlantCareBonus() async {
-    const expGain = 8;
-    const shardGain = 6;
-    final leveledUp = _grantExp(expGain);
-    _starShards += shardGain;
-    await incrementBountyProgress(BountyType.waterPlant);
+    await incrementBountyProgress(BountyType.focusDouble);
     await _savePrefs();
     notifyListeners();
     return RpgRewardResult(
@@ -545,6 +701,7 @@ class RpgProvider extends ChangeNotifier {
     await prefs.setInt(_kExp, _exp);
     await prefs.setInt(_kLevel, _level);
     await prefs.setInt(_kStarShards, _starShards);
+    await prefs.setInt(_kStarPrisms, _starPrisms);
     await prefs.setInt(_kDungeonKeys, _dungeonKeys);
     await prefs.setInt(_kRaidKeys, _raidKeys);
     await prefs.setInt(_kHighestStage, _highestStage);
@@ -652,6 +809,16 @@ class RpgProvider extends ChangeNotifier {
       raidKeysGained = 1;
     }
 
+    var morningMistGained = 0;
+    var sunbeamBottlesGained = 0;
+    final gardenRoll = _random.nextDouble();
+    if (gardenRoll < taskMorningMistDropChance) {
+      morningMistGained = 1;
+    } else if (gardenRoll <
+        taskMorningMistDropChance + taskSunbeamBottleDropChance) {
+      sunbeamBottlesGained = 1;
+    }
+
     RpgGear? dropped;
     if (_random.nextDouble() < taskGearDropChance) {
       dropped = _generateRandomGear();
@@ -667,6 +834,8 @@ class RpgProvider extends ChangeNotifier {
       shardsGained: taskRewardShards,
       dungeonKeysGained: dungeonKeysGained,
       raidKeysGained: raidKeysGained,
+      morningMistGained: morningMistGained,
+      sunbeamBottlesGained: sunbeamBottlesGained,
       leveledUp: leveledUp,
       droppedGear: dropped,
     );
@@ -674,35 +843,51 @@ class RpgProvider extends ChangeNotifier {
 
   RpgGear _generateRandomGear({GearRarity? minRarity}) {
     final rarity = _rollRarity(minRarity: minRarity);
-    final template = kGearTemplates[_random.nextInt(kGearTemplates.length)];
-    final mult = rarity.statMultiplier;
+    final pool = kNormalGearTemplates;
+    final template = pool[_random.nextInt(pool.length)];
+    return _instantiateTemplate(template, rarity);
+  }
 
-    return RpgGear(
+  RpgGear _instantiateTemplate(
+    GearTemplate template,
+    GearRarity rarity, {
+    int level = 1,
+    int rating = 1,
+    bool isEquipped = false,
+  }) {
+    final mult = rarity.statMultiplier;
+    var item = RpgGear(
       id: _uuid.v4(),
       templateId: template.templateId,
       name: template.name,
       slot: template.slot,
       rarity: rarity,
       level: 1,
+      rating: rating,
       atk: (template.baseAtk * mult).round(),
       hp: (template.baseHp * mult).round(),
       def: (template.baseDef * mult).round(),
       crit: (template.baseCrit * (1 + (rarity.index * 0.35))).round(),
+      isEquipped: isEquipped,
       obtainedAt: DateTime.now(),
     );
+    for (var lv = 1; lv < level; lv++) {
+      item = previewNextUpgrade(item);
+    }
+    return item;
   }
 
   GearRarity _rollRarity({GearRarity? minRarity}) {
-    // Pool: Common 55%, Uncommon 25%, Rare 13%, Epic 5%, Legendary 2%
-    final roll = _random.nextInt(100);
+    // Hard Mode Pool: C 64%, U 23%, R 9%, E 3.2%, L 0.8% (per 1000)
+    final roll = _random.nextInt(1000);
     GearRarity rolled;
-    if (roll < 55) {
+    if (roll < 640) {
       rolled = GearRarity.common;
-    } else if (roll < 80) {
+    } else if (roll < 870) {
       rolled = GearRarity.uncommon;
-    } else if (roll < 93) {
+    } else if (roll < 960) {
       rolled = GearRarity.rare;
-    } else if (roll < 98) {
+    } else if (roll < 992) {
       rolled = GearRarity.epic;
     } else {
       rolled = GearRarity.legendary;
@@ -757,9 +942,321 @@ class RpgProvider extends ChangeNotifier {
     final nextItem = previewNextUpgrade(item);
 
     await _updateGearItem(nextItem);
+    await incrementBountyProgress(BountyType.upgradeOrMergeGear);
     await _savePrefs();
     notifyListeners();
     return true;
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Duplicate Rating Merge (★1..★5) & Fusion Lab (Named Recipes + Forge Fuse)
+  // ───────────────────────────────────────────────────────────────────────────
+
+  List<RpgGear> mergeableDuplicatesFor(String gearId) {
+    final main = _gear.where((g) => g.id == gearId).firstOrNull;
+    if (main == null || main.rating >= RpgGear.maxRating) return const [];
+    final dupes = _gear
+        .where(
+          (g) =>
+              g.id != main.id &&
+              !g.isEquipped &&
+              g.templateId == main.templateId,
+        )
+        .toList();
+    dupes.sort((a, b) => a.powerScore.compareTo(b.powerScore));
+    return dupes;
+  }
+
+  /// Returns one representative main item per templateId that can currently be
+  /// merged with an unequipped duplicate in the bag.
+  List<({RpgGear main, List<RpgGear> dupes})> get mergeableGroups {
+    final byTemplate = <String, List<RpgGear>>{};
+    for (final g in _gear) {
+      byTemplate.putIfAbsent(g.templateId, () => []).add(g);
+    }
+    final groups = <({RpgGear main, List<RpgGear> dupes})>[];
+    for (final list in byTemplate.values) {
+      if (list.length < 2) continue;
+      list.sort((a, b) {
+        if (a.isEquipped != b.isEquipped) return a.isEquipped ? -1 : 1;
+        if (a.rating != b.rating) return b.rating.compareTo(a.rating);
+        return b.powerScore.compareTo(a.powerScore);
+      });
+      final main = list.first;
+      if (main.rating >= RpgGear.maxRating) continue;
+      final dupes = list.skip(1).where((g) => !g.isEquipped).toList();
+      if (dupes.isNotEmpty) {
+        groups.add((main: main, dupes: dupes));
+      }
+    }
+    return groups;
+  }
+
+  RpgGear previewMergeDuplicate(RpgGear mainItem, {RpgGear? sacrifice}) {
+    final nextRating = (mainItem.rating + 1).clamp(1, RpgGear.maxRating);
+    final nextRarity =
+        sacrifice != null && sacrifice.rarity.index > mainItem.rarity.index
+            ? sacrifice.rarity
+            : mainItem.rarity;
+    final rarityScale =
+        nextRarity.statMultiplier / mainItem.rarity.statMultiplier;
+    final totalMult = 1.15 * rarityScale;
+
+    return mainItem.copyWith(
+      rarity: nextRarity,
+      rating: nextRating,
+      atk: mainItem.atk > 0
+          ? math.max(mainItem.atk + 1, (mainItem.atk * totalMult).round())
+          : 0,
+      hp: mainItem.hp > 0
+          ? math.max(mainItem.hp + 2, (mainItem.hp * totalMult).round())
+          : 0,
+      def: mainItem.def > 0
+          ? math.max(mainItem.def + 1, (mainItem.def * totalMult).round())
+          : 0,
+      crit: mainItem.crit + (nextRating.isEven ? 1 : 0),
+    );
+  }
+
+  Future<MergeResult> mergeDuplicateGear({
+    required String mainGearId,
+    String? sacrificeGearId,
+  }) async {
+    final main = _gear.where((g) => g.id == mainGearId).firstOrNull;
+    if (main == null) {
+      return const MergeResult(success: false, message: 'gear not found');
+    }
+    if (main.rating >= RpgGear.maxRating) {
+      return const MergeResult(
+        success: false,
+        message: 'already at max rating (★5)',
+      );
+    }
+    final dupes = mergeableDuplicatesFor(mainGearId);
+    if (dupes.isEmpty) {
+      return const MergeResult(
+        success: false,
+        message: 'no unequipped duplicate available',
+      );
+    }
+    final sacrifice = sacrificeGearId != null
+        ? dupes.where((d) => d.id == sacrificeGearId).firstOrNull
+        : dupes.first;
+    if (sacrifice == null) {
+      return const MergeResult(
+        success: false,
+        message: 'selected duplicate is not available',
+      );
+    }
+
+    final cost = main.mergeCostShards;
+    if (_starShards < cost) {
+      return MergeResult(
+        success: false,
+        message: 'need $cost star shards to merge',
+      );
+    }
+
+    _starShards -= cost;
+    final merged = previewMergeDuplicate(main, sacrifice: sacrifice);
+    await _deleteGearItem(sacrifice.id);
+    await _updateGearItem(merged);
+    await incrementBountyProgress(BountyType.upgradeOrMergeGear);
+    await _savePrefs();
+    notifyListeners();
+
+    return MergeResult(
+      success: true,
+      message: 'merged ${merged.name} to ${merged.ratingLabel}!',
+      mergedGear: merged,
+      shardsSpent: cost,
+    );
+  }
+
+  ({RpgGear? itemA, RpgGear? itemB}) findRecipeIngredients(
+    FusionRecipe recipe,
+  ) {
+    RpgGear? pick(String templateId, {String? excludeId}) {
+      final matches = _gear
+          .where((g) => g.templateId == templateId && g.id != excludeId)
+          .toList();
+      if (matches.isEmpty) return null;
+      // Prefer unequipped first, then lower rating/power so player keeps best copy if multiple
+      matches.sort((a, b) {
+        if (a.isEquipped != b.isEquipped) return a.isEquipped ? 1 : -1;
+        return a.powerScore.compareTo(b.powerScore);
+      });
+      return matches.first;
+    }
+
+    final a = pick(recipe.ingredientAId);
+    final b = pick(recipe.ingredientBId, excludeId: a?.id);
+    return (itemA: a, itemB: b);
+  }
+
+  Future<FusionResult> fuseRecipe(
+    FusionRecipe recipe, {
+    String? gearAId,
+    String? gearBId,
+  }) async {
+    final auto = findRecipeIngredients(recipe);
+    final itemA = gearAId != null
+        ? _gear.where((g) => g.id == gearAId).firstOrNull
+        : auto.itemA;
+    final itemB = gearBId != null
+        ? _gear.where((g) => g.id == gearBId).firstOrNull
+        : auto.itemB;
+
+    if (itemA == null || itemB == null || itemA.id == itemB.id) {
+      return const FusionResult(
+        success: false,
+        message: 'missing required ingredients in bag',
+      );
+    }
+    if (itemA.templateId != recipe.ingredientAId ||
+        itemB.templateId != recipe.ingredientBId) {
+      return const FusionResult(
+        success: false,
+        message: 'ingredients do not match recipe',
+      );
+    }
+    if (_starPrisms < recipe.prismCost) {
+      return FusionResult(
+        success: false,
+        message: 'need ${recipe.prismCost} star prism to fuse',
+      );
+    }
+    if (_starShards < recipe.shardCost) {
+      return FusionResult(
+        success: false,
+        message: 'need ${recipe.shardCost} star shards to fuse',
+      );
+    }
+
+    final resultTemplate = recipe.resultTemplate;
+    final inheritedLevel = math.min(
+      RpgGear.maxLevel,
+      math.max(itemA.level, itemB.level) + 1,
+    );
+    final maxRarityIdx = math.max(itemA.rarity.index, itemB.rarity.index);
+    final resultRarityIdx = math.min(
+      GearRarity.legendary.index,
+      math.max(GearRarity.rare.index, maxRarityIdx + 1),
+    );
+    final resultRarity = GearRarity.values[resultRarityIdx];
+
+    final shouldReEquip =
+        (itemA.isEquipped && itemA.slot == resultTemplate.slot) ||
+            (itemB.isEquipped && itemB.slot == resultTemplate.slot);
+
+    _starPrisms -= recipe.prismCost;
+    _starShards -= recipe.shardCost;
+
+    await _deleteGearItem(itemA.id);
+    await _deleteGearItem(itemB.id);
+
+    final fused = _instantiateTemplate(
+      resultTemplate,
+      resultRarity,
+      level: inheritedLevel,
+      rating: 1,
+      isEquipped: shouldReEquip,
+    );
+    if (shouldReEquip) {
+      for (final existing in List<RpgGear>.from(_gear)) {
+        if (existing.isEquipped && existing.slot == fused.slot) {
+          await _updateGearItem(existing.copyWith(isEquipped: false));
+        }
+      }
+    }
+    await _insertGearItem(fused);
+    await incrementBountyProgress(BountyType.upgradeOrMergeGear);
+    await _savePrefs();
+    notifyListeners();
+
+    return FusionResult(
+      success: true,
+      message: 'fused [${fused.rarity.label}] ${fused.name} +${fused.level}!',
+      resultGear: fused,
+      shardsSpent: recipe.shardCost,
+      prismsSpent: recipe.prismCost,
+    );
+  }
+
+  RpgGear previewForgeFuse(RpgGear base, RpgGear material) {
+    final levelGain = material.rarity.index >= GearRarity.rare.index ? 2 : 1;
+    final targetLevel = math.min(RpgGear.maxLevel, base.level + levelGain);
+    var result = base;
+    for (var lv = base.level; lv < targetLevel; lv++) {
+      result = previewNextUpgrade(result);
+    }
+
+    // Permanent +8% forge bonus on slot's dominant stat(s)
+    var nextAtk = result.atk;
+    var nextHp = result.hp;
+    var nextDef = result.def;
+    switch (base.slot) {
+      case GearSlot.weapon:
+        nextAtk = math.max(nextAtk + 1, (nextAtk * 1.08).round());
+      case GearSlot.armor:
+        nextHp = math.max(nextHp + 2, (nextHp * 1.08).round());
+        nextDef = math.max(nextDef + 1, (nextDef * 1.08).round());
+      case GearSlot.charm:
+      case GearSlot.companion:
+        nextAtk = math.max(nextAtk + 1, (nextAtk * 1.08).round());
+        nextHp = math.max(nextHp + 2, (nextHp * 1.08).round());
+    }
+    return result.copyWith(atk: nextAtk, hp: nextHp, def: nextDef);
+  }
+
+  Future<FusionResult> forgeFuseGear({
+    required String baseGearId,
+    required String materialGearId,
+  }) async {
+    if (baseGearId == materialGearId) {
+      return const FusionResult(
+        success: false,
+        message: 'choose two different items',
+      );
+    }
+    final base = _gear.where((g) => g.id == baseGearId).firstOrNull;
+    final material = _gear.where((g) => g.id == materialGearId).firstOrNull;
+    if (base == null || material == null) {
+      return const FusionResult(success: false, message: 'gear not found');
+    }
+    if (base.slot != material.slot) {
+      return const FusionResult(
+        success: false,
+        message: 'both items must share the same slot',
+      );
+    }
+    if (material.isEquipped) {
+      return const FusionResult(
+        success: false,
+        message: 'unequip material gear before forging',
+      );
+    }
+    if (_starShards < forgeFuseShardCost) {
+      return const FusionResult(
+        success: false,
+        message: 'need $forgeFuseShardCost star shards to forge',
+      );
+    }
+
+    _starShards -= forgeFuseShardCost;
+    final forged = previewForgeFuse(base, material);
+    await _deleteGearItem(material.id);
+    await _updateGearItem(forged);
+    await incrementBountyProgress(BountyType.upgradeOrMergeGear);
+    await _savePrefs();
+    notifyListeners();
+
+    return FusionResult(
+      success: true,
+      message: 'forged ${forged.name} -> +${forged.level}!',
+      resultGear: forged,
+      shardsSpent: forgeFuseShardCost,
+    );
   }
 
   Future<int> dismantleGear(String gearId) async {
@@ -799,28 +1296,60 @@ class RpgProvider extends ChangeNotifier {
     return changed;
   }
 
-  ({int count, int totalShards}) salvageExtrasPreview() {
-    final extras = _gear.where(
-      (g) =>
-          !g.isEquipped &&
-          (g.rarity == GearRarity.common || g.rarity == GearRarity.uncommon),
-    );
+  Set<String> _mergeableTemplateIds() {
+    final counts = <String, int>{};
+    final hasUnderMax = <String, bool>{};
+    for (final g in _gear) {
+      counts[g.templateId] = (counts[g.templateId] ?? 0) + 1;
+      if (g.rating < RpgGear.maxRating) {
+        hasUnderMax[g.templateId] = true;
+      }
+    }
+    return counts.entries
+        .where((e) => e.value >= 2 && (hasUnderMax[e.key] ?? false))
+        .map((e) => e.key)
+        .toSet();
+  }
+
+  ({int count, int totalShards, int protectedDupes}) salvageExtrasPreview({
+    bool protectMergeableDupes = true,
+  }) {
+    final mergeableTemplates =
+        protectMergeableDupes ? _mergeableTemplateIds() : const <String>{};
     var count = 0;
     var totalShards = 0;
-    for (final g in extras) {
+    var protectedDupes = 0;
+    for (final g in _gear) {
+      if (g.isEquipped) continue;
+      if (g.rarity != GearRarity.common && g.rarity != GearRarity.uncommon) {
+        continue;
+      }
+      if (mergeableTemplates.contains(g.templateId)) {
+        protectedDupes += 1;
+        continue;
+      }
       count += 1;
       totalShards += g.dismantleRewardShards;
     }
-    return (count: count, totalShards: totalShards);
+    return (
+      count: count,
+      totalShards: totalShards,
+      protectedDupes: protectedDupes,
+    );
   }
 
-  Future<({int count, int totalShards})> salvageExtras() async {
+  Future<({int count, int totalShards})> salvageExtras({
+    bool protectMergeableDupes = true,
+  }) async {
+    final mergeableTemplates =
+        protectMergeableDupes ? _mergeableTemplateIds() : const <String>{};
     final targets = _gear
         .where(
           (g) =>
               !g.isEquipped &&
               (g.rarity == GearRarity.common ||
-                  g.rarity == GearRarity.uncommon),
+                  g.rarity == GearRarity.uncommon) &&
+              !mergeableTemplates.contains(g.templateId),
         )
         .toList();
     if (targets.isEmpty) return (count: 0, totalShards: 0);
@@ -837,39 +1366,27 @@ class RpgProvider extends ChangeNotifier {
   }
 
   GearRarity _rollShopRarity(ShopItemType type) {
-    final roll = _random.nextInt(100);
-    if (type == ShopItemType.mysteryGearBox) {
-      // Min Uncommon: Uncommon 55%, Rare 30%, Epic 12%, Legendary 3%
-      if (roll < 55) return GearRarity.uncommon;
-      if (roll < 85) return GearRarity.rare;
-      if (roll < 97) return GearRarity.epic;
+    final roll = _random.nextInt(1000);
+    if (type == ShopItemType.royalStarChest) {
+      // Hard Mode Royal Star Chest (min Rare): R 70%, E 24%, L 6%
+      if (roll < 700) return GearRarity.rare;
+      if (roll < 940) return GearRarity.epic;
       return GearRarity.legendary;
     }
-    // Royal Star Chest (min Rare): Rare 58%, Epic 30%, Legendary 12%
-    if (roll < 58) return GearRarity.rare;
-    if (roll < 88) return GearRarity.epic;
+    // Hard Mode Mystery Box / Slot Crates (min Uncommon): U 64%, R 27%, E 7.5%, L 1.5%
+    if (roll < 640) return GearRarity.uncommon;
+    if (roll < 910) return GearRarity.rare;
+    if (roll < 985) return GearRarity.epic;
     return GearRarity.legendary;
   }
 
   RpgGear _generateGearWithRarity(GearRarity rarity, {GearSlot? slot}) {
+    final normalPool = kNormalGearTemplates;
     final pool = slot == null
-        ? kGearTemplates
-        : kGearTemplates.where((t) => t.slot == slot).toList();
+        ? normalPool
+        : normalPool.where((t) => t.slot == slot).toList();
     final template = pool[_random.nextInt(pool.length)];
-    final mult = rarity.statMultiplier;
-    return RpgGear(
-      id: _uuid.v4(),
-      templateId: template.templateId,
-      name: template.name,
-      slot: template.slot,
-      rarity: rarity,
-      level: 1,
-      atk: (template.baseAtk * mult).round(),
-      hp: (template.baseHp * mult).round(),
-      def: (template.baseDef * mult).round(),
-      crit: (template.baseCrit * (1 + (rarity.index * 0.35))).round(),
-      obtainedAt: DateTime.now(),
-    );
+    return _instantiateTemplate(template, rarity);
   }
 
   Future<bool> craftRaidKeyFromDungeonKeys() async {
@@ -941,6 +1458,57 @@ class RpgProvider extends ChangeNotifier {
           success: true,
           message: 'opened [${gear.rarity.label}] ${gear.name}!',
           droppedGear: gear,
+        );
+      case ShopItemType.charmCrate:
+        final gear = _generateGearWithRarity(
+          _rollShopRarity(ShopItemType.mysteryGearBox),
+          slot: GearSlot.charm,
+        );
+        await _insertGearItem(gear);
+        await _savePrefs();
+        notifyListeners();
+        return ShopPurchaseResult(
+          success: true,
+          message: 'opened [${gear.rarity.label}] ${gear.name}!',
+          droppedGear: gear,
+        );
+      case ShopItemType.companionCrate:
+        final gear = _generateGearWithRarity(
+          _rollShopRarity(ShopItemType.mysteryGearBox),
+          slot: GearSlot.companion,
+        );
+        await _insertGearItem(gear);
+        await _savePrefs();
+        notifyListeners();
+        return ShopPurchaseResult(
+          success: true,
+          message: 'opened [${gear.rarity.label}] ${gear.name}!',
+          droppedGear: gear,
+        );
+      case ShopItemType.starPrism:
+        _starPrisms += 1;
+        await _savePrefs();
+        notifyListeners();
+        return const ShopPurchaseResult(
+          success: true,
+          message: 'acquired +1 star prism',
+          starPrismsGained: 1,
+        );
+      case ShopItemType.morningMist:
+        await _savePrefs();
+        notifyListeners();
+        return const ShopPurchaseResult(
+          success: true,
+          message: 'acquired +1 morning mist',
+          morningMistGained: 1,
+        );
+      case ShopItemType.sunbeamBottle:
+        await _savePrefs();
+        notifyListeners();
+        return const ShopPurchaseResult(
+          success: true,
+          message: 'acquired +1 sunbeam bottle',
+          sunbeamBottlesGained: 1,
         );
       case ShopItemType.dungeonKey:
         _dungeonKeys = (_dungeonKeys + 1).clamp(0, maxDungeonKeys);
@@ -1050,10 +1618,14 @@ class RpgProvider extends ChangeNotifier {
     var expGained = 0;
     var shardsGained = 0;
     var fertilizerGained = 0;
+    var morningMistGained = 0;
+    var sunbeamBottlesGained = 0;
+    var starPrismsGained = 0;
     var leveledUp = false;
     RpgGear? dropped;
 
     if (boss.isWeeklyRaid) {
+      await incrementBountyProgress(BountyType.challengeRaid);
       if (victory) {
         expGained = boss.rewardExp;
         shardsGained = boss.rewardShards;
@@ -1062,6 +1634,10 @@ class RpgProvider extends ChangeNotifier {
         _weeklyBossHp = boss.maxHp; // Reset for next weekly raid
         dropped = _generateRandomGear(minRarity: GearRarity.rare);
         await _insertGearItem(dropped);
+        if (_random.nextDouble() < 0.25) {
+          starPrismsGained = 1;
+          _starPrisms += 1;
+        }
       } else {
         _weeklyBossHp = bossHp;
         expGained = 12;
@@ -1076,9 +1652,27 @@ class RpgProvider extends ChangeNotifier {
         fertilizerGained = 1;
         dropped = _generateRandomGear(minRarity: GearRarity.uncommon);
         await _insertGearItem(dropped);
-      } else if (_random.nextDouble() < 0.45) {
-        dropped = _generateRandomGear();
-        await _insertGearItem(dropped);
+        if (boss.stage >= 5) {
+          starPrismsGained = 1;
+          _starPrisms += 1;
+        }
+      } else {
+        if (_random.nextDouble() < repeatBossGearDropChance) {
+          dropped = _generateRandomGear();
+          await _insertGearItem(dropped);
+        }
+        // Stage 5 Eclipse Seraph has higher Star Prism drop chance (20% vs 8%)
+        final prismChance = boss.stage >= 5 ? 0.20 : bossStarPrismDropChance;
+        if (_random.nextDouble() < prismChance) {
+          starPrismsGained = 1;
+          _starPrisms += 1;
+        } else if (_random.nextDouble() < repeatBossBonusItemChance) {
+          if (_random.nextInt(100) < 65) {
+            morningMistGained = 1;
+          } else {
+            sunbeamBottlesGained = 1;
+          }
+        }
       }
     } else {
       expGained = 8;
@@ -1087,7 +1681,7 @@ class RpgProvider extends ChangeNotifier {
 
     leveledUp = _grantExp(expGained);
     _starShards += shardsGained;
-    if (victory) {
+    if (victory && !boss.isWeeklyRaid) {
       await incrementBountyProgress(BountyType.winBattle);
     }
 
@@ -1106,6 +1700,9 @@ class RpgProvider extends ChangeNotifier {
       expGained: expGained,
       shardsGained: shardsGained,
       fertilizerTicketsGained: fertilizerGained,
+      morningMistGained: morningMistGained,
+      sunbeamBottlesGained: sunbeamBottlesGained,
+      starPrismsGained: starPrismsGained,
       droppedGear: dropped,
       leveledUp: leveledUp,
     );

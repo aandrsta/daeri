@@ -2,9 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
 
-/// Offline-safe retro pixel typography helper using monospace with crisp
-/// spacing and weights. Omits hardcoded color by default so it inherits
-/// `DefaultTextStyle` (`onSurface`) in both light and dark modes.
+/// Offline-first retro pixel typography helper backed by bundled
+/// `DepartureMono` (`assets/fonts/DepartureMono-Regular.otf`). Omits hardcoded
+/// color by default so it inherits `DefaultTextStyle` (`onSurface`) in both
+/// light and dark modes.
 class PixelText {
   PixelText._();
 
@@ -12,12 +13,12 @@ class PixelText {
     double fontSize = 12,
     Color? color,
     FontWeight fontWeight = FontWeight.w700,
-    double letterSpacing = 0.5,
+    double letterSpacing = 0.2,
     double? height,
   }) {
     return TextStyle(
-      fontFamily: 'monospace',
-      fontFamilyFallback: const ['Courier New', 'Nunito'],
+      fontFamily: 'DepartureMono',
+      fontFamilyFallback: const ['monospace', 'Nunito'],
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,

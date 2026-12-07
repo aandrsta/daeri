@@ -1,0 +1,708 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/providers/providers.dart';
+import '../../core/theme/theme.dart';
+import '../../core/utils/achievement_hooks.dart';
+import '../../core/widgets/widgets.dart';
+
+/// Reusable modal sheet wrapper for the Forge & Fusion Lab.
+class FusionSheet extends StatelessWidget {
+  const FusionSheet({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.daeriColors;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.scaffoldBg,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+        border: Border(
+          top: BorderSide(color: c.pixelBorder, width: 2.5),
+          left: BorderSide(color: c.pixelBorder, width: 2.5),
+          right: BorderSide(color: c.pixelBorder, width: 2.5),
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      child: SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.82,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  color: c.pixelBorder.withAlpha(110),
+                ),
+                const SizedBox(height: 12),
+                const ForgeLabPanel(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Embeddable Forge & Fusion Lab content (used in QuestScreen `forge` sub-tab
+/// and inside [FusionSheet]).
+class ForgeLabPanel extends StatefulWidget {
+  const ForgeLabPanel({super.key});
+
+  @override
+  State<ForgeLabPanel> createState() => _ForgeLabPanelState();
+}
+
+class _ForgeLabPanelState extends State<ForgeLabPanel> {
+  String? _forgeBaseId;
+  String? _forgeMaterialId;
+
+  Color _rarityColor(GearRarity rarity) => switch (rarity) {
+        GearRarity.common => AppColors.sageDark,
+        GearRarity.uncommon => AppColors.skyDark,
+        GearRarity.rare => AppColors.lavenderDark,
+        GearRarity.epic => AppColors.roseDark,
+        GearRarity.legendary => AppColors.amberDark,
+      };
+
+  Future<void> _handleMerge(
+    BuildContext context,
+    RpgProvider rpg,
+    RpgGear main,
+    RpgGear sacrifice,
+  ) async {
+    final preview = rpg.previewMergeDuplicate(main, sacrifice: sacrifice);
+    final ok = await showDaeriConfirmDialog(
+      context,
+      title: 'merge ${main.name}?',
+      message:
+          'combine duplicate + ${main.mergeCostShards} shards for ${main.ratingLabel} -> ${preview.ratingLabel} (${preview.summaryBonus})?',
+      confirmLabel: 'merge',
+      isDestructive: false,
+    );
+    if (!ok || !context.mounted) return;
+
+    final res = await rpg.mergeDuplicateGear(
+      mainGearId: main.id,
+      sacrificeGearId: sacrifice.id,
+    );
+    if (!context.mounted) return;
+    if (res.success && res.mergedGear != null) {
+      await recordCodexGear(context, res.mergedGear!);
+      if (!context.mounted) return;
+      await syncAndEvaluateBadges(context, showToast: false);
+      if (!context.mounted) return;
+      DaeriToast.show(context, message: res.message);
+    } else {
+      DaeriToast.show(
+        context,
+        message: res.message,
+        type: DaeriToastType.info,
+      );
+    }
+  }
+
+  Future<void> _handleRecipeFuse(
+    BuildContext context,
+    RpgProvider rpg,
+    FusionRecipe recipe,
+  ) async {
+    final res = await rpg.fuseRecipe(recipe);
+    if (!context.mounted) return;
+    if (!res.success || res.resultGear == null) {
+      DaeriToast.show(
+        context,
+        message: res.message,
+        type: DaeriToastType.info,
+      );
+      return;
+    }
+
+    final g = res.resultGear!;
+    await recordCodexGear(context, g);
+    if (!context.mounted) return;
+    await syncAndEvaluateBadges(context, showToast: false);
+    if (!context.mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dlgCtx) {
+        final c = dlgCtx.daeriColors;
+        final rColor = _rarityColor(g.rarity);
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          child: PixelBox(
+            color: c.cardBg,
+            borderColor: rColor,
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'fusion complete',
+                  style: PixelText.style(fontSize: 12, color: c.roseText),
+                ),
+                const SizedBox(height: 12),
+                PixelBox(
+                  color: rColor.withAlpha(45),
+                  borderColor: rColor,
+                  padding: const EdgeInsets.all(14),
+                  child: PixelSprite(spriteId: g.templateId, size: 52),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '[${g.rarity.label}] ${g.name} +${g.level}',
+                  style: PixelText.style(fontSize: 13),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${g.slot.label} · ${g.summaryBonus}',
+                  style: AppTextStyles.caption.copyWith(
+                    color: c.textSecondary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: PixelButton(
+                    label: 'keep gear',
+                    backgroundColor: AppColors.sageDark,
+                    onTap: () => Navigator.of(dlgCtx).pop(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _handleForgeFuse(
+    BuildContext context,
+    RpgProvider rpg,
+    RpgGear base,
+    RpgGear material,
+  ) async {
+    final preview = rpg.previewForgeFuse(base, material);
+    final ok = await showDaeriConfirmDialog(
+      context,
+      title: 'forge ${base.name}?',
+      message:
+          'consume ${material.name} (${material.rarity.label}) + ${RpgProvider.forgeFuseShardCost} shards -> +${preview.level} (${preview.summaryBonus})?',
+      confirmLabel: 'forge',
+      isDestructive: false,
+    );
+    if (!ok || !context.mounted) return;
+
+    final res = await rpg.forgeFuseGear(
+      baseGearId: base.id,
+      materialGearId: material.id,
+    );
+    if (!context.mounted) return;
+    if (res.success && res.resultGear != null) {
+      setState(() => _forgeMaterialId = null);
+      await recordCodexGear(context, res.resultGear!);
+      if (!context.mounted) return;
+      await syncAndEvaluateBadges(context, showToast: false);
+      if (!context.mounted) return;
+      DaeriToast.show(context, message: res.message);
+    } else {
+      DaeriToast.show(
+        context,
+        message: res.message,
+        type: DaeriToastType.info,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rpg = context.watch<RpgProvider>();
+    CodexProvider? codex;
+    try {
+      codex = context.watch<CodexProvider>();
+    } on ProviderNotFoundException {
+      codex = null;
+    }
+    final c = context.daeriColors;
+    final mergeGroups = rpg.mergeableGroups;
+
+    final selectedBase = rpg.gear
+        .where((g) => g.id == _forgeBaseId)
+        .firstOrNull;
+    final materialCandidates = selectedBase == null
+        ? const <RpgGear>[]
+        : rpg.gear
+            .where(
+              (g) =>
+                  g.id != selectedBase.id &&
+                  !g.isEquipped &&
+                  g.slot == selectedBase.slot,
+            )
+            .toList();
+    final selectedMaterial = materialCandidates
+        .where((g) => g.id == _forgeMaterialId)
+        .firstOrNull;
+    final forgePreview = (selectedBase != null && selectedMaterial != null)
+        ? rpg.previewForgeFuse(selectedBase, selectedMaterial)
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // ── Catalyst Strip ───────────────────────────────────────────────
+        PixelBox(
+          color: c.cardBg,
+          shadowOffset: 2,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              const PixelSprite(spriteId: 'star_prism', size: 22),
+              const SizedBox(width: 8),
+              Text(
+                'star prisms: ${rpg.starPrisms}',
+                style: PixelText.style(fontSize: 11),
+              ),
+              const Spacer(),
+              const PixelSprite(spriteId: 'star_shard', size: 18),
+              const SizedBox(width: 6),
+              Text(
+                '${rpg.starShards} shards',
+                style: PixelText.style(
+                  fontSize: 10.5,
+                  color: c.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
+        // ── Section 1: Merge Dupes (★1..★5) ──────────────────────────────
+        Text(
+          'merge dupes (rating up)',
+          style: PixelText.style(fontSize: 13),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'combine identical gear to raise rating (★1..★5) for +15% stats per star',
+          style: AppTextStyles.caption,
+        ),
+        const SizedBox(height: 8),
+
+        if (mergeGroups.isEmpty)
+          PixelBox(
+            color: c.cardBg,
+            shadowOffset: 2,
+            padding: const EdgeInsets.all(14),
+            child: Center(
+              child: Text(
+                'no mergeable duplicates in bag yet',
+                style: AppTextStyles.caption,
+              ),
+            ),
+          )
+        else
+          ...mergeGroups.map((group) {
+            final main = group.main;
+            final sac = group.dupes.first;
+            final preview = rpg.previewMergeDuplicate(main, sacrifice: sac);
+            final canAfford = rpg.starShards >= main.mergeCostShards;
+            final rColor = _rarityColor(main.rarity);
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: PixelBox(
+                color: c.cardBg,
+                borderColor: rColor,
+                shadowOffset: 2,
+                padding: const EdgeInsets.all(10),
+                child: Row(
+                  children: [
+                    PixelBox(
+                      color: rColor.withAlpha(40),
+                      borderColor: rColor,
+                      shadowOffset: 2,
+                      padding: const EdgeInsets.all(6),
+                      child: PixelSprite(spriteId: main.templateId, size: 26),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${main.name} ${main.ratingLabel} -> ${preview.ratingLabel}',
+                            style: PixelText.style(fontSize: 11),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '×${group.dupes.length + 1} copies · ${preview.summaryBonus}',
+                            style: AppTextStyles.caption.copyWith(fontSize: 10.5),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    PixelButton(
+                      label: 'merge (${main.mergeCostShards})',
+                      backgroundColor: canAfford
+                          ? AppColors.lavenderDark
+                          : c.divider,
+                      foregroundColor: canAfford
+                          ? Colors.white
+                          : c.textSecondary,
+                      fontSize: 10,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      enabled: canAfford,
+                      onTap: canAfford
+                          ? () => _handleMerge(context, rpg, main, sac)
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+
+        const SizedBox(height: 18),
+
+        // ── Section 2: Named Fusion Recipes (A + B = C) ──────────────────
+        Text(
+          'special fusion recipes',
+          style: PixelText.style(fontSize: 13),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'evolve specific pairs into exclusive world book gear & companions',
+          style: AppTextStyles.caption,
+        ),
+        const SizedBox(height: 8),
+
+        ...kFusionRecipes.map((recipe) {
+          final found = rpg.findRecipeIngredients(recipe);
+          final hasA = found.itemA != null;
+          final hasB = found.itemB != null;
+          final hasIngredients = hasA && hasB;
+          final canAfford = rpg.starPrisms >= recipe.prismCost &&
+              rpg.starShards >= recipe.shardCost;
+          final ready = hasIngredients && canAfford;
+
+          final resTemplate = recipe.resultTemplate;
+          final entryType = resTemplate.slot == GearSlot.companion
+              ? CodexEntryType.companion
+              : CodexEntryType.gear;
+          final discovered =
+              codex?.isDiscovered(entryType, resTemplate.templateId) ?? false;
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: PixelBox(
+              color: c.cardBg,
+              borderColor: ready ? AppColors.roseDark : c.pixelBorder,
+              shadowOffset: 2,
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      _RecipeChipSprite(
+                        spriteId: recipe.ingredientAId,
+                        owned: hasA,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        child: Text(
+                          '+',
+                          style: PixelText.style(
+                            fontSize: 11,
+                            color: c.textSecondary,
+                          ),
+                        ),
+                      ),
+                      _RecipeChipSprite(
+                        spriteId: recipe.ingredientBId,
+                        owned: hasB,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        child: Text(
+                          '=',
+                          style: PixelText.style(
+                            fontSize: 11,
+                            color: c.textSecondary,
+                          ),
+                        ),
+                      ),
+                      PixelBox(
+                        color: discovered
+                            ? AppColors.dustyRose.withAlpha(c.isDark ? 45 : 75)
+                            : c.surfaceAlt,
+                        borderColor: discovered ? AppColors.roseDark : c.divider,
+                        shadowOffset: 2,
+                        padding: const EdgeInsets.all(5),
+                        child: PixelSprite(
+                          spriteId: resTemplate.templateId,
+                          size: 24,
+                          flashColor:
+                              discovered ? null : c.textHint.withAlpha(140),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              discovered ? resTemplate.name : '???',
+                              style: PixelText.style(
+                                fontSize: 11,
+                                color: discovered ? c.textPrimary : c.textHint,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${recipe.ingredientA.name} + ${recipe.ingredientB.name}',
+                              style: AppTextStyles.caption.copyWith(
+                                fontSize: 10,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        hasIngredients
+                            ? 'ready · ${recipe.prismCost} prism · ${recipe.shardCost} shards'
+                            : 'cost: ${recipe.prismCost} prism · ${recipe.shardCost} shards',
+                        style: AppTextStyles.caption.copyWith(
+                          fontSize: 10.5,
+                          color: hasIngredients ? c.sageText : c.textSecondary,
+                          fontWeight: hasIngredients
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                      PixelButton(
+                        label: ready ? 'fuse' : 'locked',
+                        backgroundColor: ready ? AppColors.roseDark : c.divider,
+                        foregroundColor: ready ? Colors.white : c.textSecondary,
+                        fontSize: 10,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        enabled: ready,
+                        onTap: ready
+                            ? () => _handleRecipeFuse(context, rpg, recipe)
+                            : null,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+
+        const SizedBox(height: 16),
+
+        // ── Section 3: General Forge Fuse (Base A + Material B) ──────────
+        Text(
+          'forge fuse (level + bonus)',
+          style: PixelText.style(fontSize: 13),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'infuse any same-slot material gear into base gear for +1/+2 lv & +8% dominant stat (${RpgProvider.forgeFuseShardCost} shards)',
+          style: AppTextStyles.caption,
+        ),
+        const SizedBox(height: 8),
+
+        PixelBox(
+          color: c.cardBg,
+          shadowOffset: 2,
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '1. select base gear',
+                style: PixelText.style(fontSize: 10.5, color: c.textSecondary),
+              ),
+              const SizedBox(height: 6),
+              if (rpg.gear.isEmpty)
+                Text('no gear in bag', style: AppTextStyles.caption)
+              else
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: rpg.gear.map((g) {
+                      final isSel = g.id == selectedBase?.id;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: DaeriFilterChip(
+                          label: '${g.name} +${g.level} ${g.ratingLabel}',
+                          selected: isSel,
+                          onTap: () => setState(() {
+                            _forgeBaseId = g.id;
+                            _forgeMaterialId = null;
+                          }),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+
+              if (selectedBase != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  '2. select unequipped ${selectedBase.slot.label} material',
+                  style: PixelText.style(
+                    fontSize: 10.5,
+                    color: c.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                if (materialCandidates.isEmpty)
+                  Text(
+                    'no other unequipped ${selectedBase.slot.label} available',
+                    style: AppTextStyles.caption,
+                  )
+                else
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: materialCandidates.map((m) {
+                        final isSel = m.id == selectedMaterial?.id;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: DaeriFilterChip(
+                            label: '${m.name} [${m.rarity.label}]',
+                            selected: isSel,
+                            onTap: () => setState(() => _forgeMaterialId = m.id),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+              ],
+
+              if (selectedBase != null &&
+                  selectedMaterial != null &&
+                  forgePreview != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: c.surfaceAlt,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: c.divider),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'preview: ${forgePreview.name} +${forgePreview.level}',
+                        style: PixelText.style(
+                          fontSize: 11,
+                          color: c.lavenderText,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        forgePreview.summaryBonus,
+                        style: AppTextStyles.caption.copyWith(
+                          color: c.textPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: PixelButton(
+                    label:
+                        'forge fuse (${RpgProvider.forgeFuseShardCost} shards)',
+                    backgroundColor:
+                        rpg.starShards >= RpgProvider.forgeFuseShardCost
+                            ? AppColors.sageDark
+                            : c.divider,
+                    enabled: rpg.starShards >= RpgProvider.forgeFuseShardCost,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    onTap: rpg.starShards >= RpgProvider.forgeFuseShardCost
+                        ? () => _handleForgeFuse(
+                              context,
+                              rpg,
+                              selectedBase,
+                              selectedMaterial,
+                            )
+                        : null,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _RecipeChipSprite extends StatelessWidget {
+  const _RecipeChipSprite({
+    required this.spriteId,
+    required this.owned,
+  });
+
+  final String spriteId;
+  final bool owned;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.daeriColors;
+    return PixelBox(
+      color: owned
+          ? AppColors.sage.withAlpha(c.isDark ? 45 : 70)
+          : c.surfaceAlt,
+      borderColor: owned ? AppColors.sageDark : c.divider,
+      shadowOffset: 2,
+      padding: const EdgeInsets.all(5),
+      child: PixelSprite(
+        spriteId: spriteId,
+        size: 24,
+        flashColor: owned ? null : c.textHint.withAlpha(110),
+      ),
+    );
+  }
+}

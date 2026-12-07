@@ -43,14 +43,14 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('HarvestedPlant & FlowerCatalog', () {
-    test('catalog includes all 9 species and HarvestedPlant round-trips', () {
-      expect(kFlowerCatalog.length, 9);
+    test('catalog includes all 15 species and HarvestedPlant round-trips', () {
+      expect(kFlowerCatalog.length, 15);
       final now = DateTime(2026, 12, 4, 8, 30);
       final record = HarvestedPlant(
         id: 'hp1',
         speciesId: 'moonlight_orchid',
         rarity: FlowerRarity.secret,
-        watersUsed: 21,
+        watersUsed: 30,
         streakAtHarvest: 7,
         harvestedAt: now,
       );
@@ -58,7 +58,7 @@ void main() {
       final restored = HarvestedPlant.fromMap(map);
       expect(restored.speciesId, 'moonlight_orchid');
       expect(restored.rarity, FlowerRarity.secret);
-      expect(restored.watersUsed, 21);
+      expect(restored.watersUsed, 30);
       expect(restored.streakAtHarvest, 7);
       expect(restored.species.name, 'moonlight orchid');
     });
@@ -77,18 +77,18 @@ void main() {
       expect(plant.stage, PlantStage.seedling);
       expect(plant.currentSvgAsset, kPotSeedlingSvg);
 
-      SharedPreferences.setMockInitialValues({'plant_water_points': 3});
+      SharedPreferences.setMockInitialValues({'plant_water_points': 5});
       await plant.load();
       expect(plant.stage, PlantStage.sprout);
       expect(plant.currentSvgAsset, kPotSproutSvg);
 
-      SharedPreferences.setMockInitialValues({'plant_water_points': 9});
+      SharedPreferences.setMockInitialValues({'plant_water_points': 12});
       await plant.load();
       expect(plant.stage, PlantStage.growing);
       expect(plant.currentSvgAsset, kPotGrowingSvg);
 
       SharedPreferences.setMockInitialValues({
-        'plant_water_points': 15,
+        'plant_water_points': 20,
         'plant_current_species_id': 'lavender_mist',
       });
       await plant.load();
@@ -100,7 +100,7 @@ void main() {
       );
 
       SharedPreferences.setMockInitialValues({
-        'plant_water_points': 21,
+        'plant_water_points': 30,
         'plant_current_species_id': 'lavender_mist',
       });
       await plant.load();
@@ -108,10 +108,10 @@ void main() {
       expect(plant.canHarvest, isTrue);
     });
 
-    test('watering awards +1 fertilizer ticket every 10th all-time water', () async {
+    test('watering awards +1 fertilizer ticket every 15th all-time water', () async {
       SharedPreferences.setMockInitialValues({
-        'plant_water_points': 9,
-        'plant_total_waters_all_time': 9,
+        'plant_water_points': 14,
+        'plant_total_waters_all_time': 14,
         'plant_fertilizer_tickets': 0,
       });
       final store = <HarvestedPlant>[];
@@ -124,13 +124,13 @@ void main() {
       final result = await plant.waterPlantWithResult();
       expect(result.watered, isTrue);
       expect(result.earnedFertilizer, isTrue);
-      expect(plant.waterPoints, 10);
-      expect(plant.totalWatersAllTime, 10);
+      expect(plant.waterPoints, 15);
+      expect(plant.totalWatersAllTime, 15);
       expect(plant.fertilizerTickets, 1);
 
       final boosted = await plant.useFertilizerToBoost();
       expect(boosted, isTrue);
-      expect(plant.waterPoints, 13);
+      expect(plant.waterPoints, 18);
       expect(plant.fertilizerTickets, 0);
     });
   });
@@ -138,16 +138,16 @@ void main() {
   group('PlantProvider harvest & gacha pity', () {
     test('harvest records plant, resets waterPoints, preserves streak & totals', () async {
       SharedPreferences.setMockInitialValues({
-        'plant_water_points': 21,
-        'plant_total_waters_all_time': 21,
+        'plant_water_points': 30,
+        'plant_total_waters_all_time': 30,
         'plant_streak': 5,
         'plant_best_streak': 5,
         'plant_current_species_id': 'sakura_blossom',
       });
       final store = <HarvestedPlant>[];
-      // roll 85 -> Epic (golden_sunflower / velvet_rose), index 0 -> golden_sunflower
+      // roll 88 -> Epic (85..96 in hard mode 58/27/12/3)
       final plant = PlantProvider(
-        random: _FakeRandom([85, 0]),
+        random: _FakeRandom([88, 0]),
         loadHarvests: () async => store,
         insertHarvest: (r) async => store.add(r),
       );
@@ -162,19 +162,19 @@ void main() {
       expect(store.length, 1);
       expect(plant.waterPoints, 0);
       expect(plant.totalHarvests, 1);
-      expect(plant.totalWatersAllTime, 21);
+      expect(plant.totalWatersAllTime, 30);
       expect(plant.streak, 5);
       expect(plant.unlockedSpeciesCount, 1);
       expect(plant.isSpeciesUnlocked('sakura_blossom'), isTrue);
     });
 
-    test('pity guarantees Rare+ on 3rd pull after 2 Commons, and Epic/Secret on 5th', () async {
+    test('pity guarantees Rare+ on 4th pull after 3 Commons, and Epic/Secret on 8th', () async {
       final store = <HarvestedPlant>[];
-      // Always returns 0 so non-pity rolls would always pick Common (roll 0 < 50).
+      // Always returns 0 so non-pity rolls would always pick Common (roll 0 < 58).
       final fakeRandom = _FakeRandom([0]);
 
       SharedPreferences.setMockInitialValues({
-        'plant_water_points': 21,
+        'plant_water_points': 30,
         'plant_current_species_id': 'sakura_blossom',
       });
       final plant = PlantProvider(
@@ -190,31 +190,32 @@ void main() {
       expect(plant.gachaPity, 1);
       expect(plant.gachaEpicPity, 1);
 
-      // Pull 2: Common (pity=2, epicPity=2)
-      await plant.grantFertilizerTickets(3);
+      // Pull 2 & 3: Common (pity=3, epicPity=3)
+      await plant.grantFertilizerTickets(7);
       final r2 = await plant.rerollSeedWithFertilizer();
       expect(r2!.newSpecies.rarity, FlowerRarity.common);
-      expect(plant.gachaPity, 2);
-      expect(plant.gachaEpicPity, 2);
-
-      // Pull 3 (pity >= 2): guaranteed Rare+ (roll 0 < 30 -> Rare), rare pity resets, epicPity=3
       final r3 = await plant.rerollSeedWithFertilizer();
-      expect(r3!.newSpecies.rarity, FlowerRarity.rare);
-      expect(plant.gachaPity, 0);
+      expect(r3!.newSpecies.rarity, FlowerRarity.common);
+      expect(plant.gachaPity, 3);
       expect(plant.gachaEpicPity, 3);
 
-      // Pull 4: Common (pity=1, epicPity=4)
+      // Pull 4 (pity >= 3): guaranteed Rare+ (roll 0 < 27 -> Rare), rare pity resets, epicPity=4
       final r4 = await plant.rerollSeedWithFertilizer();
-      expect(r4!.newSpecies.rarity, FlowerRarity.common);
-      expect(plant.gachaPity, 1);
+      expect(r4!.newSpecies.rarity, FlowerRarity.rare);
+      expect(plant.gachaPity, 0);
       expect(plant.gachaEpicPity, 4);
 
-      // Pull 5 (epicPity >= 4): guaranteed Epic/Secret (roll 0 < 15 -> Epic), both reset!
-      await plant.grantFertilizerTickets(1);
-      final r5 = await plant.rerollSeedWithFertilizer();
+      // Pull 5..7: Common (epicPity reaches 7)
+      await plant.rerollSeedWithFertilizer();
+      await plant.rerollSeedWithFertilizer();
+      await plant.rerollSeedWithFertilizer();
+      expect(plant.gachaEpicPity, 7);
+
+      // Pull 8 (epicPity >= 7): guaranteed Epic/Secret, both reset!
+      final r8 = await plant.rerollSeedWithFertilizer();
       expect(
-        r5!.newSpecies.rarity == FlowerRarity.epic ||
-            r5.newSpecies.rarity == FlowerRarity.secret,
+        r8!.newSpecies.rarity == FlowerRarity.epic ||
+            r8.newSpecies.rarity == FlowerRarity.secret,
         isTrue,
       );
       expect(plant.gachaPity, 0);
@@ -238,14 +239,14 @@ void main() {
         ),
       ];
       SharedPreferences.setMockInitialValues({
-        'plant_water_points': 21,
-        'plant_total_waters_all_time': 42,
+        'plant_water_points': 30,
+        'plant_total_waters_all_time': 60,
         'plant_total_harvests': 1,
         'plant_current_species_id': 'sunny_daisy',
       });
 
       final plant = PlantProvider(
-        random: _FakeRandom([85, 0]),
+        random: _FakeRandom([88, 0]),
         loadHarvests: () async => store,
         insertHarvest: (r) async => store.add(r),
       );
@@ -271,15 +272,13 @@ void main() {
       expect(find.text('harvest flower'), findsOneWidget);
 
       await tester.scrollUntilVisible(
-        find.text('herbarium · 1/9 species'),
+        find.text('world book · herbarium (1/15)'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('herbarium · 1/9 species'), findsOneWidget);
-      expect(find.text('sakura blossom'), findsOneWidget);
-      expect(find.text('???'), findsWidgets);
+      expect(find.text('world book · herbarium (1/15)'), findsOneWidget);
 
       // Scroll back to top and tap harvest to verify Gacha Seed Reveal modal appears
       await tester.scrollUntilVisible(
@@ -292,7 +291,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('your next seed'), findsOneWidget);
-      expect(find.text('plant this seed 🌱'), findsOneWidget);
+      expect(find.text('plant this seed'), findsOneWidget);
       expect(find.text('new discovery!'), findsOneWidget);
     });
   });
