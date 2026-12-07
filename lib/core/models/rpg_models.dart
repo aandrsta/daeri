@@ -61,6 +61,8 @@ class GearTemplate {
     required this.baseDef,
     required this.baseCrit,
     this.setId,
+    this.isFusionExclusive = false,
+    this.lore = '',
   });
 
   final String templateId;
@@ -72,6 +74,8 @@ class GearTemplate {
   final int baseDef;
   final int baseCrit;
   final String? setId;
+  final bool isFusionExclusive;
+  final String lore;
 }
 
 const List<GearTemplate> kGearTemplates = [
@@ -150,6 +154,57 @@ const List<GearTemplate> kGearTemplates = [
     baseDef: 1,
     baseCrit: 6,
   ),
+  GearTemplate(
+    templateId: 'crescent_scythe',
+    name: 'crescent scythe',
+    slot: GearSlot.weapon,
+    emoji: '🌙',
+    baseAtk: 14,
+    baseHp: 5,
+    baseDef: 1,
+    baseCrit: 6,
+    setId: 'lunar',
+    lore: 'curved silver blade forged under a quiet eclipse.',
+  ),
+  GearTemplate(
+    templateId: 'honey_dipper_mace',
+    name: 'honey dipper mace',
+    slot: GearSlot.weapon,
+    emoji: '🍯',
+    baseAtk: 10,
+    baseHp: 16,
+    baseDef: 4,
+    baseCrit: 2,
+    setId: 'honey',
+    lore: 'sturdy golden dipper sweetening every heavy strike.',
+  ),
+  // Fusion-Exclusive Weapons
+  GearTemplate(
+    templateId: 'celestial_tea_scepter',
+    name: 'celestial tea scepter',
+    slot: GearSlot.weapon,
+    emoji: '🪄',
+    baseAtk: 17,
+    baseHp: 14,
+    baseDef: 3,
+    baseCrit: 7,
+    setId: 'starlight',
+    isFusionExclusive: true,
+    lore: 'fused from matcha wand & starlight staff; brews starlit magic.',
+  ),
+  GearTemplate(
+    templateId: 'prism_petal_blade',
+    name: 'prism petal blade',
+    slot: GearSlot.weapon,
+    emoji: '⚔️',
+    baseAtk: 18,
+    baseHp: 10,
+    baseDef: 2,
+    baseCrit: 9,
+    setId: 'sakura',
+    isFusionExclusive: true,
+    lore: 'fused from sakura katana & crystal dagger; cuts with prism petals.',
+  ),
 
   // Armor (dominant HP & DEF)
   GearTemplate(
@@ -226,6 +281,44 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 31,
     baseDef: 6,
     baseCrit: 2,
+  ),
+  GearTemplate(
+    templateId: 'midnight_mantle',
+    name: 'midnight mantle',
+    slot: GearSlot.armor,
+    emoji: '🧥',
+    baseAtk: 5,
+    baseHp: 30,
+    baseDef: 7,
+    baseCrit: 3,
+    setId: 'lunar',
+    lore: 'velvety night cloak woven with pale lunar thread.',
+  ),
+  GearTemplate(
+    templateId: 'beeswax_vest',
+    name: 'beeswax vest',
+    slot: GearSlot.armor,
+    emoji: '🐝',
+    baseAtk: 2,
+    baseHp: 40,
+    baseDef: 9,
+    baseCrit: 0,
+    setId: 'honey',
+    lore: 'warm quilted vest fortified with golden honeycomb.',
+  ),
+  // Fusion-Exclusive Armor
+  GearTemplate(
+    templateId: 'nebula_mantle',
+    name: 'nebula mantle',
+    slot: GearSlot.armor,
+    emoji: '🌌',
+    baseAtk: 6,
+    baseHp: 44,
+    baseDef: 11,
+    baseCrit: 4,
+    setId: 'starlight',
+    isFusionExclusive: true,
+    lore: 'fused from cloud cloak & starlight hoodie; shields like soft starlight.',
   ),
 
   // Charms (balanced ATK / HP / CRIT%)
@@ -304,6 +397,44 @@ const List<GearTemplate> kGearTemplates = [
     baseDef: 3,
     baseCrit: 3,
   ),
+  GearTemplate(
+    templateId: 'eclipse_amulet',
+    name: 'eclipse amulet',
+    slot: GearSlot.charm,
+    emoji: '🌘',
+    baseAtk: 8,
+    baseHp: 15,
+    baseDef: 3,
+    baseCrit: 5,
+    setId: 'lunar',
+    lore: 'crescent talisman pulsing with sharp lunar focus.',
+  ),
+  GearTemplate(
+    templateId: 'amber_locket',
+    name: 'amber locket',
+    slot: GearSlot.charm,
+    emoji: '🧡',
+    baseAtk: 4,
+    baseHp: 26,
+    baseDef: 6,
+    baseCrit: 1,
+    setId: 'honey',
+    lore: 'warm honey-amber keepsake that steadies the heart.',
+  ),
+  // Fusion-Exclusive Charm
+  GearTemplate(
+    templateId: 'eclipse_blossom_amulet',
+    name: 'eclipse blossom amulet',
+    slot: GearSlot.charm,
+    emoji: '🌸',
+    baseAtk: 11,
+    baseHp: 24,
+    baseDef: 6,
+    baseCrit: 6,
+    setId: 'lunar',
+    isFusionExclusive: true,
+    lore: 'fused from sakura pendant & moon crystal; blooms under eclipse light.',
+  ),
 
   // Companions (flower/animal themed stat bonus)
   GearTemplate(
@@ -380,7 +511,172 @@ const List<GearTemplate> kGearTemplates = [
     baseDef: 5,
     baseCrit: 2,
   ),
+  GearTemplate(
+    templateId: 'lunar_moth',
+    name: 'lunar moth',
+    slot: GearSlot.companion,
+    emoji: '🦋',
+    baseAtk: 8,
+    baseHp: 18,
+    baseDef: 4,
+    baseCrit: 5,
+    setId: 'lunar',
+    lore: 'pale lavender moth that dances around midnight lanterns.',
+  ),
+  GearTemplate(
+    templateId: 'bumble_bee',
+    name: 'bumble bee',
+    slot: GearSlot.companion,
+    emoji: '🐝',
+    baseAtk: 5,
+    baseHp: 28,
+    baseDef: 6,
+    baseCrit: 2,
+    setId: 'honey',
+    lore: 'plump golden bee humming cheerfully beside your pot.',
+  ),
+  // Fusion-Exclusive Companions
+  GearTemplate(
+    templateId: 'cloud_mochi_spirit',
+    name: 'cloud mochi spirit',
+    slot: GearSlot.companion,
+    emoji: '☁️',
+    baseAtk: 10,
+    baseHp: 34,
+    baseDef: 7,
+    baseCrit: 4,
+    setId: 'cloud',
+    isFusionExclusive: true,
+    lore: 'fluffy sky-spirit companion with balanced high hp and atk.',
+  ),
+  GearTemplate(
+    templateId: 'astral_lynx',
+    name: 'astral lynx',
+    slot: GearSlot.companion,
+    emoji: '🐈',
+    baseAtk: 13,
+    baseHp: 24,
+    baseDef: 5,
+    baseCrit: 7,
+    setId: 'starlight',
+    isFusionExclusive: true,
+    lore: 'nocturnal starlight guardian blessed with swift critical strikes.',
+  ),
+  GearTemplate(
+    templateId: 'berry_dryad',
+    name: 'berry dryad',
+    slot: GearSlot.companion,
+    emoji: '🍓',
+    baseAtk: 8,
+    baseHp: 38,
+    baseDef: 9,
+    baseCrit: 3,
+    setId: 'matcha',
+    isFusionExclusive: true,
+    lore: 'lush berry-forest guardian radiating calm vitality and defense.',
+  ),
+  GearTemplate(
+    templateId: 'sakura_kitsune',
+    name: 'sakura kitsune',
+    slot: GearSlot.companion,
+    emoji: '🦊',
+    baseAtk: 14,
+    baseHp: 26,
+    baseDef: 6,
+    baseCrit: 8,
+    setId: 'sakura',
+    isFusionExclusive: true,
+    lore: 'mythic blossom-moon fox carrying drifting petals and starlight.',
+  ),
 ];
+
+List<GearTemplate> get kNormalGearTemplates =>
+    kGearTemplates.where((t) => !t.isFusionExclusive).toList(growable: false);
+
+List<GearTemplate> get kFusionExclusiveTemplates =>
+    kGearTemplates.where((t) => t.isFusionExclusive).toList(growable: false);
+
+class FusionRecipe {
+  const FusionRecipe({
+    required this.id,
+    required this.ingredientAId,
+    required this.ingredientBId,
+    required this.resultTemplateId,
+    this.shardCost = 40,
+    this.prismCost = 1,
+  });
+
+  final String id;
+  final String ingredientAId;
+  final String ingredientBId;
+  final String resultTemplateId;
+  final int shardCost;
+  final int prismCost;
+
+  GearTemplate get ingredientA => findGearTemplate(ingredientAId)!;
+  GearTemplate get ingredientB => findGearTemplate(ingredientBId)!;
+  GearTemplate get resultTemplate => findGearTemplate(resultTemplateId)!;
+}
+
+const List<FusionRecipe> kFusionRecipes = [
+  // Companion Fusions
+  FusionRecipe(
+    id: 'fuse_cloud_mochi_spirit',
+    ingredientAId: 'mochi_bunny',
+    ingredientBId: 'cloud_puppy',
+    resultTemplateId: 'cloud_mochi_spirit',
+  ),
+  FusionRecipe(
+    id: 'fuse_astral_lynx',
+    ingredientAId: 'sleepy_kitten',
+    ingredientBId: 'star_owl',
+    resultTemplateId: 'astral_lynx',
+  ),
+  FusionRecipe(
+    id: 'fuse_berry_dryad',
+    ingredientAId: 'sprout_spirit',
+    ingredientBId: 'strawberry_frog',
+    resultTemplateId: 'berry_dryad',
+  ),
+  FusionRecipe(
+    id: 'fuse_sakura_kitsune',
+    ingredientAId: 'teacup_fox',
+    ingredientBId: 'lunar_moth',
+    resultTemplateId: 'sakura_kitsune',
+  ),
+  // Gear Fusions
+  FusionRecipe(
+    id: 'fuse_celestial_tea_scepter',
+    ingredientAId: 'matcha_wand',
+    ingredientBId: 'starlight_staff',
+    resultTemplateId: 'celestial_tea_scepter',
+  ),
+  FusionRecipe(
+    id: 'fuse_prism_petal_blade',
+    ingredientAId: 'sakura_katana',
+    ingredientBId: 'crystal_dagger',
+    resultTemplateId: 'prism_petal_blade',
+  ),
+  FusionRecipe(
+    id: 'fuse_nebula_mantle',
+    ingredientAId: 'cloud_cloak',
+    ingredientBId: 'starlight_hoodie',
+    resultTemplateId: 'nebula_mantle',
+  ),
+  FusionRecipe(
+    id: 'fuse_eclipse_blossom_amulet',
+    ingredientAId: 'sakura_pendant',
+    ingredientBId: 'moon_crystal',
+    resultTemplateId: 'eclipse_blossom_amulet',
+  ),
+];
+
+FusionRecipe? findFusionRecipeForResult(String resultTemplateId) {
+  for (final r in kFusionRecipes) {
+    if (r.resultTemplateId == resultTemplateId) return r;
+  }
+  return null;
+}
 
 GearTemplate? findGearTemplate(String templateId) {
   for (final t in kGearTemplates) {
@@ -397,6 +693,7 @@ class RpgGear {
     required this.slot,
     required this.rarity,
     this.level = 1,
+    this.rating = 1,
     required this.atk,
     required this.hp,
     required this.def,
@@ -406,6 +703,7 @@ class RpgGear {
   });
 
   static const int maxLevel = 10;
+  static const int maxRating = 5;
 
   final String id;
   final String templateId;
@@ -413,6 +711,7 @@ class RpgGear {
   final GearSlot slot;
   final GearRarity rarity;
   final int level;
+  final int rating;
   final int atk;
   final int hp;
   final int def;
@@ -424,10 +723,17 @@ class RpgGear {
 
   String? get setId => findGearTemplate(templateId)?.setId;
 
+  bool get isFusionExclusive =>
+      findGearTemplate(templateId)?.isFusionExclusive ?? false;
+
   int get upgradeCostShards => 15 * level;
 
+  int get mergeCostShards => 25 * rating;
+
+  String get ratingLabel => '★$rating';
+
   int get dismantleRewardShards =>
-      rarity.dismantleBaseShards + ((level - 1) * 6);
+      rarity.dismantleBaseShards + ((level - 1) * 6) + ((rating - 1) * 10);
 
   int get powerScore =>
       ((atk * 2.5) + (hp * 0.35) + (def * 2.0) + (crit * 2.5)).round();
@@ -442,7 +748,9 @@ class RpgGear {
   }
 
   RpgGear copyWith({
+    GearRarity? rarity,
     int? level,
+    int? rating,
     int? atk,
     int? hp,
     int? def,
@@ -454,8 +762,9 @@ class RpgGear {
         templateId: templateId,
         name: name,
         slot: slot,
-        rarity: rarity,
+        rarity: rarity ?? this.rarity,
         level: level ?? this.level,
+        rating: rating ?? this.rating,
         atk: atk ?? this.atk,
         hp: hp ?? this.hp,
         def: def ?? this.def,
@@ -471,6 +780,7 @@ class RpgGear {
         slot: GearSlot.fromString(map['slot'] as String),
         rarity: GearRarity.fromString(map['rarity'] as String),
         level: map['level'] as int? ?? 1,
+        rating: (map['rating'] as int? ?? 1).clamp(1, maxRating),
         atk: map['atk'] as int? ?? 0,
         hp: map['hp'] as int? ?? 0,
         def: map['def'] as int? ?? 0,
@@ -488,6 +798,7 @@ class RpgGear {
         'slot': slot.name,
         'rarity': rarity.name,
         'level': level,
+        'rating': rating,
         'atk': atk,
         'hp': hp,
         'def': def,
@@ -574,11 +885,23 @@ const List<BossDefinition> kDungeonBosses = [
     rewardExp: 180,
     rewardShards: 140,
   ),
+  BossDefinition(
+    id: 'eclipse_seraph',
+    stage: 5,
+    name: 'eclipse seraph',
+    emoji: '🪽',
+    recommendedPower: 1250,
+    maxHp: 1900,
+    atk: 95,
+    def: 32,
+    rewardExp: 280,
+    rewardShards: 220,
+  ),
 ];
 
 const BossDefinition kWeeklyRaidBoss = BossDefinition(
   id: 'weekly_chaos_insomnia',
-  stage: 5,
+  stage: 6,
   name: 'chaos insomnia lord',
   emoji: '🌙',
   recommendedPower: 600,
@@ -595,9 +918,14 @@ enum ShopItemType {
   royalStarChest,
   weaponCrate,
   armorCrate,
+  charmCrate,
+  companionCrate,
+  starPrism,
+  morningMist,
+  sunbeamBottle,
+  fertilizerTicket,
   dungeonKey,
   raidKey,
-  fertilizerTicket,
   expPotion,
 }
 
@@ -621,30 +949,72 @@ const List<ShopItemDefinition> kShopItems = [
   ShopItemDefinition(
     type: ShopItemType.mysteryGearBox,
     name: 'mystery gear box',
-    description: '1 random gear (min. uncommon, higher rare/epic odds)',
-    costShards: 40,
+    description: '1 random gear (min. uncommon, rare/epic/legendary chance)',
+    costShards: 55,
     emoji: '🎁',
   ),
   ShopItemDefinition(
     type: ShopItemType.royalStarChest,
     name: 'royal star chest',
-    description: '1 random gear (min. rare, high epic/legendary odds)',
-    costShards: 120,
+    description: '1 random gear (min. rare, higher epic/legendary odds)',
+    costShards: 160,
     emoji: '👑',
   ),
   ShopItemDefinition(
     type: ShopItemType.weaponCrate,
     name: 'weapon crate',
     description: '1 guaranteed weapon (min. uncommon)',
-    costShards: 55,
+    costShards: 65,
     emoji: '⚔️',
   ),
   ShopItemDefinition(
     type: ShopItemType.armorCrate,
     name: 'armor crate',
     description: '1 guaranteed armor (min. uncommon)',
-    costShards: 55,
+    costShards: 65,
     emoji: '🛡️',
+  ),
+  ShopItemDefinition(
+    type: ShopItemType.charmCrate,
+    name: 'charm crate',
+    description: '1 guaranteed charm (min. uncommon)',
+    costShards: 65,
+    emoji: '🔮',
+  ),
+  ShopItemDefinition(
+    type: ShopItemType.companionCrate,
+    name: 'companion crate',
+    description: '1 guaranteed companion (min. uncommon)',
+    costShards: 65,
+    emoji: '🐾',
+  ),
+  ShopItemDefinition(
+    type: ShopItemType.starPrism,
+    name: 'star prism',
+    description: 'catalyst required for named gear & companion fusion',
+    costShards: 50,
+    emoji: '💎',
+  ),
+  ShopItemDefinition(
+    type: ShopItemType.morningMist,
+    name: 'morning mist',
+    description: '+1 plant growth & revives wilted plant without losing streak',
+    costShards: 20,
+    emoji: '💧',
+  ),
+  ShopItemDefinition(
+    type: ShopItemType.sunbeamBottle,
+    name: 'sunbeam bottle',
+    description: '+2 plant growth & +10 hero exp in garden',
+    costShards: 35,
+    emoji: '☀️',
+  ),
+  ShopItemDefinition(
+    type: ShopItemType.fertilizerTicket,
+    name: 'garden fertilizer',
+    description: '+1 fertilizer ticket (+3 growth or reroll seed)',
+    costShards: 55,
+    emoji: '🎟️',
   ),
   ShopItemDefinition(
     type: ShopItemType.dungeonKey,
@@ -659,13 +1029,6 @@ const List<ShopItemDefinition> kShopItems = [
     description: '+1 raid key (max 10) to challenge weekly raid boss',
     costShards: 45,
     emoji: '🗝️',
-  ),
-  ShopItemDefinition(
-    type: ShopItemType.fertilizerTicket,
-    name: 'garden fertilizer',
-    description: '+1 fertilizer ticket to boost plant growth in garden',
-    costShards: 35,
-    emoji: '🎟️',
   ),
   ShopItemDefinition(
     type: ShopItemType.expPotion,
@@ -754,6 +1117,30 @@ const List<GearSetDefinition> kGearSets = [
     threePieceDef: 16,
     threePieceCrit: 4,
   ),
+  GearSetDefinition(
+    id: 'lunar',
+    name: 'lunar set',
+    twoPieceAtk: 11,
+    twoPieceHp: 0,
+    twoPieceDef: 2,
+    twoPieceCrit: 5,
+    threePieceAtk: 22,
+    threePieceHp: 15,
+    threePieceDef: 4,
+    threePieceCrit: 10,
+  ),
+  GearSetDefinition(
+    id: 'honey',
+    name: 'honey set',
+    twoPieceAtk: 2,
+    twoPieceHp: 50,
+    twoPieceDef: 8,
+    twoPieceCrit: 0,
+    threePieceAtk: 6,
+    threePieceHp: 110,
+    threePieceDef: 18,
+    threePieceCrit: 2,
+  ),
 ];
 
 GearSetDefinition? findGearSet(String? setId) {
@@ -796,12 +1183,20 @@ class ActiveGearSetBonus {
 // ─────────────────────────────────────────────────────────────────────────────
 enum BountyType {
   journalEntry,
+  mediaDaet,
   completeTodo,
   completeHabit,
   logMood,
   waterPlant,
+  useGardenItem,
   winBattle,
+  challengeRaid,
   focusSession,
+  focusDouble,
+  logExpense,
+  logMediaReview,
+  upgradeOrMergeGear,
+  clearHighPriorityTodo,
 }
 
 class DailyBounty {

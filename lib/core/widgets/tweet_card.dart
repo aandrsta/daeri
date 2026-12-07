@@ -106,6 +106,7 @@ class TweetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     final mood = findMoodMeta(entry.moodId);
     final hasAvatarFile =
         avatarImagePath.isNotEmpty && File(avatarImagePath).existsSync();
@@ -122,19 +123,19 @@ class TweetCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
           decoration: BoxDecoration(
-            color: Theme.of(context).cardTheme.color ?? AppColors.cardBg,
+            color: c.cardBg,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: entry.isPinned
                   ? AppColors.roseDark.withAlpha(170)
                   : entry.isRetweeted
                   ? AppColors.sage.withAlpha(180)
-                  : Theme.of(context).dividerColor,
+                  : c.divider,
               width: 1.2,
             ),
             boxShadow: [
               BoxShadow(
-                color: AppColors.textPrimary.withAlpha(10),
+                color: Colors.black.withAlpha(c.isDark ? 35 : 10),
                 blurRadius: 14,
                 offset: const Offset(0, 4),
               ),
@@ -234,7 +235,7 @@ class TweetCard extends StatelessWidget {
                             width: 20,
                             height: 20,
                             decoration: BoxDecoration(
-                              color: AppColors.cardBg,
+                              color: c.cardBg,
                               shape: BoxShape.circle,
                               border: Border.all(color: mood.color, width: 1.4),
                             ),
@@ -272,13 +273,13 @@ class TweetCard extends StatelessWidget {
                                   Text(
                                     nickname,
                                     style: AppTextStyles.caption.copyWith(
-                                      color: AppColors.textHint,
+                                      color: c.textHint,
                                     ),
                                   ),
                                   Text(
                                     '· ${formatRelativeTime(entry.createdAt)}',
                                     style: AppTextStyles.caption.copyWith(
-                                      color: AppColors.textHint,
+                                      color: c.textHint,
                                     ),
                                   ),
                                 ],
@@ -297,7 +298,7 @@ class TweetCard extends StatelessWidget {
                                     size: 16,
                                     color: entry.isPinned
                                         ? AppColors.roseDark
-                                        : AppColors.textHint,
+                                        : c.textHint,
                                   ),
                                 ),
                               ),
@@ -305,12 +306,12 @@ class TweetCard extends StatelessWidget {
                               InkWell(
                                 onTap: onDelete,
                                 borderRadius: BorderRadius.circular(12),
-                                child: const Padding(
-                                  padding: EdgeInsets.all(4),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
                                   child: Icon(
                                     Icons.delete_outline_rounded,
                                     size: 17,
-                                    color: AppColors.textHint,
+                                    color: c.textHint,
                                   ),
                                 ),
                               ),
@@ -531,7 +532,7 @@ class _AnimatedActionChipState extends State<_AnimatedActionChip> {
                 size: 18,
                 color: widget.isActive
                     ? widget.activeColor
-                    : AppColors.textSecondary,
+                    : context.daeriColors.textSecondary,
               ),
               const SizedBox(width: 5),
               Text(
@@ -539,7 +540,7 @@ class _AnimatedActionChipState extends State<_AnimatedActionChip> {
                 style: AppTextStyles.labelSmall.copyWith(
                   color: widget.isActive
                       ? widget.activeColor
-                      : AppColors.textSecondary,
+                      : context.daeriColors.textSecondary,
                   fontWeight: widget.isActive
                       ? FontWeight.w700
                       : FontWeight.w600,
@@ -572,18 +573,21 @@ class QuotedEntryPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     if (quotedEntry == null) {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: AppColors.scaffoldBg,
+          color: c.surfaceAlt,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.divider),
+          border: Border.all(color: c.divider),
         ),
         child: Text(
           'quoted daet is no longer available.',
-          style: AppTextStyles.caption.copyWith(fontStyle: FontStyle.italic),
+          style: AppTextStyles.captionOf(context).copyWith(
+            fontStyle: FontStyle.italic,
+          ),
         ),
       );
     }
@@ -604,9 +608,9 @@ class QuotedEntryPreview extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: AppColors.scaffoldBg.withAlpha(180),
+            color: c.isDark ? c.surfaceAlt : c.scaffoldBg.withAlpha(180),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.divider),
+            border: Border.all(color: c.divider),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -643,7 +647,7 @@ class QuotedEntryPreview extends StatelessWidget {
                       displayName,
                       style: AppTextStyles.labelSmall.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
+                        color: c.textPrimary,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -653,7 +657,7 @@ class QuotedEntryPreview extends StatelessWidget {
                     child: Text(
                       nickname,
                       style: AppTextStyles.caption.copyWith(
-                        color: AppColors.textHint,
+                        color: c.textHint,
                         fontSize: 11,
                       ),
                       overflow: TextOverflow.ellipsis,
@@ -668,7 +672,7 @@ class QuotedEntryPreview extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: AppTextStyles.bodyMedium.copyWith(
                   fontSize: 13,
-                  color: AppColors.textPrimary,
+                  color: c.textPrimary,
                   height: 1.35,
                 ),
               ),

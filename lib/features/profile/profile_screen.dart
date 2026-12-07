@@ -58,8 +58,7 @@ class ProfileScreen extends StatelessWidget {
             tooltip: 'edit profile',
             icon: const Icon(
               Icons.edit_rounded,
-              color: AppColors.textPrimary,
-              size: 24,
+              size: 23,
             ),
           ),
           IconButton(
@@ -67,7 +66,6 @@ class ProfileScreen extends StatelessWidget {
             tooltip: 'settings',
             icon: const Icon(
               CupertinoIcons.gear_solid,
-              color: AppColors.textPrimary,
               size: 22,
             ),
           ),
@@ -84,7 +82,10 @@ class ProfileScreen extends StatelessWidget {
               width: double.infinity,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(28),
-                border: Border.all(color: AppColors.divider, width: 1.2),
+                border: Border.all(
+                  color: context.daeriColors.divider,
+                  width: 1.2,
+                ),
                 boxShadow: [
                   BoxShadow(
                     color: AppColors.roseDark.withAlpha(30),
@@ -306,7 +307,7 @@ class ProfileScreen extends StatelessWidget {
                       settings.bio,
                       style: AppTextStyles.bodyLarge.copyWith(
                         height: 1.5,
-                        color: AppColors.textPrimary,
+                        color: context.daeriColors.textPrimary,
                       ),
                     ),
                   ],
@@ -318,7 +319,7 @@ class ProfileScreen extends StatelessWidget {
                       _PastelPill(
                         icon: CupertinoIcons.gift,
                         label: _formatBirthday(settings.birthday),
-                        bgColor: AppColors.cream,
+                        bgColor: context.daeriColors.surfaceAlt,
                         iconColor: AppColors.roseDark,
                       ),
                       if (settings.zodiac.isNotEmpty)
@@ -471,7 +472,7 @@ class _PastelPill extends StatelessWidget {
           Text(
             label,
             style: AppTextStyles.labelSmall.copyWith(
-              color: AppColors.textPrimary,
+              color: context.daeriColors.textPrimary,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -519,7 +520,10 @@ class _ProfileGridTile extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: statusDotColor,
                       shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.cardBg, width: 1.5),
+                      border: Border.all(
+                        color: context.daeriColors.cardBg,
+                        width: 1.5,
+                      ),
                     ),
                   ),
                 ),

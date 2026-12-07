@@ -60,7 +60,7 @@ class EmojiPickerSheet extends StatefulWidget {
   }) {
     return showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.cardBg,
+      backgroundColor: context.daeriColors.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -77,6 +77,7 @@ class _EmojiPickerSheetState extends State<EmojiPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     final category = _kEmojiCategories[_selectedCategory];
     final bottomPad = MediaQuery.of(context).padding.bottom;
 
@@ -89,7 +90,7 @@ class _EmojiPickerSheetState extends State<EmojiPickerSheet> {
             width: 38,
             height: 4,
             decoration: BoxDecoration(
-              color: AppColors.divider,
+              color: c.divider,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -105,19 +106,17 @@ class _EmojiPickerSheetState extends State<EmojiPickerSheet> {
                 final selected = idx == _selectedCategory;
                 return ChoiceChip(
                   label: Text(
-                    _kEmojiCategories[idx].label,
+                    _kEmojiCategories[idx].label.toLowerCase(),
                     style: AppTextStyles.labelSmall.copyWith(
-                      color: selected
-                          ? AppColors.textPrimary
-                          : AppColors.textSecondary,
+                      color: selected ? c.textPrimary : c.textSecondary,
                       fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                     ),
                   ),
                   selected: selected,
-                  selectedColor: AppColors.dustyRose.withAlpha(110),
-                  backgroundColor: AppColors.scaffoldBg,
+                  selectedColor: AppColors.dustyRose.withAlpha(c.isDark ? 90 : 110),
+                  backgroundColor: c.surfaceAlt,
                   side: BorderSide(
-                    color: selected ? AppColors.dustyRose : AppColors.divider,
+                    color: selected ? AppColors.dustyRose : c.divider,
                   ),
                   onSelected: (_) => setState(() => _selectedCategory = idx),
                 );

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/badges/badges_screen.dart';
+import '../features/codex/codex_screen.dart';
 import '../features/expenses/expense_screen.dart';
 import '../features/media/add_media_review_screen.dart';
 import '../features/media/media_screen.dart';
@@ -110,6 +111,15 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/plant',
       pageBuilder: (_, state) => _slideFadePage(state, const PlantScreen()),
+    ),
+    GoRoute(
+      path: '/codex',
+      pageBuilder: (_, state) => _slideFadePage(
+        state,
+        CodexScreen(
+          initialTab: CodexTab.fromQuery(state.uri.queryParameters['tab']),
+        ),
+      ),
     ),
     GoRoute(
       path: '/badges',

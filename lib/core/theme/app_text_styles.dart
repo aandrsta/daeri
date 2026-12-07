@@ -6,11 +6,12 @@ class AppTextStyles {
 
   static const String _font = 'Nunito';
 
+  // Primary styles omit hardcoded `color` so they inherit `DefaultTextStyle`
+  // (`colorScheme.onSurface`), staying accessible in both light & dark modes.
   static const TextStyle displayLarge = TextStyle(
     fontFamily: _font,
     fontSize: 28,
     fontWeight: FontWeight.w800,
-    color: AppColors.textPrimary,
     letterSpacing: -0.5,
   );
 
@@ -18,28 +19,24 @@ class AppTextStyles {
     fontFamily: _font,
     fontSize: 22,
     fontWeight: FontWeight.w700,
-    color: AppColors.textPrimary,
   );
 
   static const TextStyle titleLarge = TextStyle(
     fontFamily: _font,
     fontSize: 18,
     fontWeight: FontWeight.w700,
-    color: AppColors.textPrimary,
   );
 
   static const TextStyle titleMedium = TextStyle(
     fontFamily: _font,
     fontSize: 16,
     fontWeight: FontWeight.w600,
-    color: AppColors.textPrimary,
   );
 
   static const TextStyle bodyLarge = TextStyle(
     fontFamily: _font,
     fontSize: 15,
     fontWeight: FontWeight.w400,
-    color: AppColors.textPrimary,
     height: 1.6,
   );
 
@@ -47,7 +44,6 @@ class AppTextStyles {
     fontFamily: _font,
     fontSize: 13,
     fontWeight: FontWeight.w400,
-    color: AppColors.textSecondary,
     height: 1.5,
   );
 
@@ -55,7 +51,6 @@ class AppTextStyles {
     fontFamily: _font,
     fontSize: 13,
     fontWeight: FontWeight.w600,
-    color: AppColors.textPrimary,
     letterSpacing: 0.1,
   );
 
@@ -63,14 +58,21 @@ class AppTextStyles {
     fontFamily: _font,
     fontSize: 11,
     fontWeight: FontWeight.w600,
-    color: AppColors.textHint,
     letterSpacing: 0.2,
   );
 
+  // Contrast-safe muted caption style (`#9E87AE` / `#B89BB8` is legible on
+  // light & dark cards; prefer `captionOf(context)` for exact theme tuning).
   static const TextStyle caption = TextStyle(
     fontFamily: _font,
     fontSize: 11,
     fontWeight: FontWeight.w400,
     color: AppColors.textHint,
   );
+
+  static TextStyle captionOf(BuildContext context) =>
+      caption.copyWith(color: context.daeriColors.textSecondary);
+
+  static TextStyle mutedOf(BuildContext context) =>
+      bodyMedium.copyWith(color: context.daeriColors.textSecondary);
 }

@@ -98,22 +98,23 @@ class _DaeriToastWidgetState extends State<_DaeriToastWidget>
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     final topPad = MediaQuery.of(context).padding.top;
     final (bgColor, icon, iconColor) = switch (widget.type) {
       DaeriToastType.success => (
-        AppColors.cardBg,
+        c.cardBg,
         CupertinoIcons.checkmark_circle_fill,
-        AppColors.sageDark,
+        c.sageText,
       ),
       DaeriToastType.error => (
-        const Color(0xFFFFF0F2),
+        c.isDark ? const Color(0xFF3E1F29) : const Color(0xFFFFF0F2),
         CupertinoIcons.exclamationmark_circle_fill,
         AppColors.error,
       ),
       DaeriToastType.info => (
-        AppColors.cardBg,
+        c.cardBg,
         CupertinoIcons.sparkles,
-        AppColors.roseDark,
+        c.roseText,
       ),
     };
 
@@ -161,7 +162,7 @@ class _DaeriToastWidgetState extends State<_DaeriToastWidget>
                         widget.message,
                         style: AppTextStyles.labelLarge.copyWith(
                           fontSize: 13.5,
-                          color: AppColors.textPrimary,
+                          color: c.textPrimary,
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -189,42 +190,43 @@ Future<bool> showDaeriConfirmDialog(
 }) async {
   final result = await showDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: AppColors.cardBg,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      title: Text(
-        title.toLowerCase(),
-        style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.w800),
-      ),
-      content: Text(
-        message.toLowerCase(),
-        style: AppTextStyles.bodyMedium.copyWith(
-          color: AppColors.textSecondary,
+    builder: (ctx) {
+      final c = ctx.daeriColors;
+      return AlertDialog(
+        backgroundColor: c.cardBg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Text(
+          title.toLowerCase(),
+          style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.w800),
         ),
-      ),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text(
-            cancelLabel.toLowerCase(),
-            style: const TextStyle(color: AppColors.textSecondary),
+        content: Text(
+          message.toLowerCase(),
+          style: AppTextStyles.bodyMedium.copyWith(color: c.textSecondary),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(
+              cancelLabel.toLowerCase(),
+              style: TextStyle(color: c.textSecondary),
+            ),
           ),
-        ),
-        ElevatedButton(
-          onPressed: () => Navigator.of(ctx).pop(true),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: isDestructive
-                ? AppColors.error
-                : AppColors.dustyRose,
-            foregroundColor: Colors.white,
-            shape: const StadiumBorder(),
-            elevation: 0,
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: isDestructive
+                  ? AppColors.error
+                  : AppColors.roseDark,
+              foregroundColor: Colors.white,
+              shape: const StadiumBorder(),
+              elevation: 0,
+            ),
+            child: Text(confirmLabel.toLowerCase()),
           ),
-          child: Text(confirmLabel.toLowerCase()),
-        ),
-      ],
-    ),
+        ],
+      );
+    },
   );
   return result ?? false;
 }
@@ -244,43 +246,46 @@ Future<String?> showDaeriInputDialog(
   final ctrl = TextEditingController(text: initialValue);
   final result = await showDialog<String>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: AppColors.cardBg,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      title: Text(
-        title.toLowerCase(),
-        style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.w800),
-      ),
-      content: TextField(
-        controller: ctrl,
-        keyboardType: keyboardType,
-        autofocus: true,
-        decoration: InputDecoration(
-          hintText: hintText?.toLowerCase(),
-          prefixText: prefixText,
+    builder: (ctx) {
+      final c = ctx.daeriColors;
+      return AlertDialog(
+        backgroundColor: c.cardBg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Text(
+          title.toLowerCase(),
+          style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.w800),
         ),
-      ),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(),
-          child: Text(
-            cancelLabel.toLowerCase(),
-            style: const TextStyle(color: AppColors.textSecondary),
+        content: TextField(
+          controller: ctrl,
+          keyboardType: keyboardType,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: hintText?.toLowerCase(),
+            prefixText: prefixText,
           ),
         ),
-        ElevatedButton(
-          onPressed: () => Navigator.of(ctx).pop(ctrl.text),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.roseDark,
-            foregroundColor: Colors.white,
-            shape: const StadiumBorder(),
-            elevation: 0,
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(
+              cancelLabel.toLowerCase(),
+              style: TextStyle(color: c.textSecondary),
+            ),
           ),
-          child: Text(confirmLabel.toLowerCase()),
-        ),
-      ],
-    ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(ctrl.text),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.roseDark,
+              foregroundColor: Colors.white,
+              shape: const StadiumBorder(),
+              elevation: 0,
+            ),
+            child: Text(confirmLabel.toLowerCase()),
+          ),
+        ],
+      );
+    },
   );
   ctrl.dispose();
   return result;

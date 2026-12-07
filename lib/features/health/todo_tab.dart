@@ -42,7 +42,7 @@ class _TodoTabState extends State<TodoTab> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.cardBg,
+      backgroundColor: context.daeriColors.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -63,7 +63,7 @@ class _TodoTabState extends State<TodoTab> {
                       height: 4,
                       margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(
-                        color: AppColors.divider,
+                        color: ctx.daeriColors.divider,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -177,7 +177,7 @@ class _TodoTabState extends State<TodoTab> {
                             size: 16,
                             color: st.isDone
                                 ? AppColors.sageDark
-                                : AppColors.textHint,
+                                : ctx.daeriColors.textHint,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -480,9 +480,11 @@ class _TodoTabState extends State<TodoTab> {
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.cardBg,
+                            color: context.daeriColors.cardBg,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: AppColors.divider),
+                            border: Border.all(
+                              color: context.daeriColors.divider,
+                            ),
                           ),
                           child: Text(
                             'sort: ${_sort.name}',
@@ -555,6 +557,7 @@ class _TodoTabState extends State<TodoTab> {
                         await handleTaskCompletionRewards(
                           context,
                           'todo_${todo.id}',
+                          isHighPriorityTodo: todo.priority >= 1,
                         );
                       }
                     },
@@ -597,13 +600,13 @@ class _TodoTabState extends State<TodoTab> {
                                 ? CupertinoIcons.chevron_down
                                 : CupertinoIcons.chevron_right,
                             size: 15,
-                            color: AppColors.textSecondary,
+                            color: context.daeriColors.textSecondary,
                           ),
                           const SizedBox(width: 6),
                           Text(
                             'completed (${completed.length})',
                             style: AppTextStyles.labelLarge.copyWith(
-                              color: AppColors.textSecondary,
+                              color: context.daeriColors.textSecondary,
                             ),
                           ),
                         ],
@@ -728,8 +731,8 @@ class _TodoCard extends StatelessWidget {
                           ? TextDecoration.lineThrough
                           : TextDecoration.none,
                       color: todo.isDone
-                          ? AppColors.textHint
-                          : AppColors.textPrimary,
+                          ? context.daeriColors.textHint
+                          : context.daeriColors.textPrimary,
                     ),
                   ),
                 ),
@@ -767,7 +770,7 @@ class _TodoCard extends StatelessWidget {
                     size: 17,
                     color: isImportant
                         ? AppColors.amber
-                        : AppColors.textHint,
+                        : context.daeriColors.textHint,
                   ),
                 ),
                 IconButton(
@@ -780,10 +783,10 @@ class _TodoCard extends StatelessWidget {
                   style: IconButton.styleFrom(
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  icon: const Icon(
+                  icon: Icon(
                     CupertinoIcons.trash,
                     size: 16,
-                    color: AppColors.textHint,
+                    color: context.daeriColors.textHint,
                   ),
                 ),
               ],
@@ -798,7 +801,7 @@ class _TodoCard extends StatelessWidget {
                       Text(
                         todo.notes!.toLowerCase(),
                         style: AppTextStyles.caption.copyWith(
-                          color: AppColors.textSecondary,
+                          color: context.daeriColors.textSecondary,
                         ),
                       ),
                     if (hasDueDate || hasRecurrence || hasSubtasks) ...[
@@ -906,7 +909,7 @@ class _TodoCard extends StatelessWidget {
                                   size: 15,
                                   color: st.isDone
                                       ? AppColors.sageDark
-                                      : AppColors.textHint,
+                                      : context.daeriColors.textHint,
                                 ),
                                 const SizedBox(width: 6),
                                 Expanded(
@@ -917,8 +920,8 @@ class _TodoCard extends StatelessWidget {
                                           ? TextDecoration.lineThrough
                                           : TextDecoration.none,
                                       color: st.isDone
-                                          ? AppColors.textHint
-                                          : AppColors.textSecondary,
+                                          ? context.daeriColors.textHint
+                                          : context.daeriColors.textSecondary,
                                     ),
                                   ),
                                 ),

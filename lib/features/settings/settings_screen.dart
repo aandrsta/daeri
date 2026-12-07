@@ -203,7 +203,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.cardBg,
+      backgroundColor: context.daeriColors.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -355,64 +355,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 20),
 
-          // 2. Appearance (Theme Mode & Accent Color)
+          // 2. Appearance (Theme Mode)
           const _SettingsSectionLabel('appearance'),
           const SizedBox(height: 8),
           DaeriCard(
             padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DaeriSegmentBar<String>(
-                  options: const [
-                    DaeriSegmentOption(value: 'light', label: 'light'),
-                    DaeriSegmentOption(value: 'dark', label: 'dark'),
-                    DaeriSegmentOption(value: 'system', label: 'system'),
-                  ],
-                  selected: settings.themeModeKey,
-                  onChanged: (mode) => settings.setThemeMode(mode),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Text('accent color', style: AppTextStyles.labelLarge),
-                    const Spacer(),
-                    ...AppTheme.accentPalettes.entries.map((entry) {
-                      final active = settings.accentTheme == entry.key;
-                      return GestureDetector(
-                        onTap: () => settings.setAccentTheme(entry.key),
-                        child: Container(
-                          width: 26,
-                          height: 26,
-                          margin: const EdgeInsets.only(left: 8),
-                          decoration: BoxDecoration(
-                            color: entry.value.$2,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: active
-                                  ? entry.value.$1
-                                  : Colors.transparent,
-                              width: 2.5,
-                            ),
-                          ),
-                          child: active
-                              ? Center(
-                                  child: Container(
-                                    width: 8,
-                                    height: 8,
-                                    decoration: BoxDecoration(
-                                      color: entry.value.$1,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                )
-                              : null,
-                        ),
-                      );
-                    }),
-                  ],
-                ),
+            child: DaeriSegmentBar<String>(
+              options: const [
+                DaeriSegmentOption(value: 'light', label: 'light'),
+                DaeriSegmentOption(value: 'dark', label: 'dark'),
+                DaeriSegmentOption(value: 'system', label: 'system'),
               ],
+              selected: settings.themeModeKey,
+              onChanged: (mode) => settings.setThemeMode(mode),
             ),
           ),
 
@@ -667,13 +622,12 @@ class _SettingsSectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     return Padding(
       padding: const EdgeInsets.only(left: 4),
       child: Text(
         text,
-        style: AppTextStyles.labelLarge.copyWith(
-          color: AppColors.textSecondary,
-        ),
+        style: AppTextStyles.labelLarge.copyWith(color: c.textSecondary),
       ),
     );
   }
@@ -753,7 +707,7 @@ class _ReminderRow extends StatelessWidget {
               child: Text(
                 timeLabel,
                 style: AppTextStyles.labelSmall.copyWith(
-                  color: AppColors.lavenderDark,
+                  color: context.daeriColors.lavenderText,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -824,10 +778,10 @@ class _SettingsGroupTile extends StatelessWidget {
             else if (trailing != null)
               trailing!
             else if (showChevron)
-              const Icon(
+              Icon(
                 CupertinoIcons.chevron_forward,
                 size: 16,
-                color: AppColors.textHint,
+                color: context.daeriColors.textHint,
               ),
           ],
         ),

@@ -245,10 +245,11 @@ class _UpdateSheetState extends State<_UpdateSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.cardBg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
       child: Column(
@@ -259,7 +260,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
             height: 4,
             margin: const EdgeInsets.only(bottom: 20),
             decoration: BoxDecoration(
-              color: AppColors.divider,
+              color: c.divider,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -297,13 +298,13 @@ class _UpdateSheetState extends State<_UpdateSheet> {
               child: LinearProgressIndicator(
                 value: _progress > 0 ? _progress : null,
                 minHeight: 8,
-                backgroundColor: AppColors.scaffoldBg,
+                backgroundColor: c.scaffoldBg,
                 valueColor:
                     const AlwaysStoppedAnimation<Color>(AppColors.roseDark),
               ),
             ),
             const SizedBox(height: 8),
-            Text(_statusText, style: AppTextStyles.caption),
+            Text(_statusText, style: AppTextStyles.captionOf(context)),
             const SizedBox(height: 16),
           ],
           Row(
@@ -314,7 +315,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
                     onPressed: () => Navigator.pop(context),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(48),
-                      side: const BorderSide(color: AppColors.divider),
+                      side: BorderSide(color: c.divider),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),

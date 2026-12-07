@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <ellipse cx="80" cy="144" rx="38" ry="7" fill="#D5E3F0" opacity="0.75"/>
+  <ellipse cx="80" cy="96" rx="34" ry="8" fill="#7D6B62"/>
+  <!-- Stem & wide hydrangea leaves -->
+  <path d="M80 94 L80 56" stroke="#5E9472" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M78 82 C54 68, 40 78, 48 90 C58 96, 72 89, 78 82 Z" fill="#9BCFA8" stroke="#5E9472" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M82 82 C106 68, 120 78, 112 90 C102 96, 88 89, 82 82 Z" fill="#ABD9B7" stroke="#5E9472" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Rain-kissed Blue Hydrangea Cluster -->
+  <circle cx="80" cy="48" r="28" fill="#CBE6FA" opacity="0.5"/>
+  <g stroke="#6D9EC7" stroke-width="1.5">
+    <circle cx="62" cy="48" r="10" fill="#B5DCFA"/>
+    <circle cx="98" cy="48" r="10" fill="#A8D4F7"/>
+    <circle cx="71" cy="34" r="10.5" fill="#C4E4FC"/>
+    <circle cx="90" cy="35" r="10" fill="#B5DCFA"/>
+    <circle cx="80" cy="56" r="10.5" fill="#A8D4F7"/>
+    <circle cx="68" cy="55" r="9" fill="#C9E7FD"/>
+    <circle cx="92" cy="55" r="9" fill="#C4E4FC"/>
+    <circle cx="80" cy="43" r="11" fill="#D6EEFF"/>
+  </g>
+  <!-- Floret centers -->
+  <circle cx="62" cy="48" r="2.2" fill="#FFF2B8"/>
+  <circle cx="98" cy="48" r="2.2" fill="#FFF2B8"/>
+  <circle cx="71" cy="34" r="2.2" fill="#FFF2B8"/>
+  <circle cx="90" cy="35" r="2.2" fill="#FFF2B8"/>
+  <circle cx="80" cy="43" r="2.5" fill="#FFE79A"/>
+  <circle cx="80" cy="56" r="2" fill="#FFF2B8"/>
+  <!-- Dew drops -->
+  <path d="M44 34 Q48 41 44 44 Q40 41 44 34 Z" fill="#9ED2FA"/>
+  <path d="M116 30 Q119 36 116 39 Q113 36 116 30 Z" fill="#9ED2FA"/>
+  <!-- Cute Pot -->
+  <path d="M46 96 L114 96 L104 139 C103 142, 99 144, 95 144 L65 144 C61 144, 57 142, 56 139 Z" fill="#BBDDF7" stroke="#75A3CC" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="41" y="88" width="78" height="12" rx="6" fill="#D6ECFC" stroke="#75A3CC" stroke-width="2.5"/>
+  <path d="M64 117 Q68 113 72 117" stroke="#3D4E63" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <path d="M88 117 Q92 113 96 117" stroke="#3D4E63" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <ellipse cx="62" cy="122" rx="4" ry="2.2" fill="#F2AEBE" opacity="0.8"/>
+  <ellipse cx="98" cy="122" rx="4" ry="2.2" fill="#F2AEBE" opacity="0.8"/>
+  <path d="M75 120 Q80 125 85 120" stroke="#3D4E63" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+</svg>

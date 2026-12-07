@@ -406,7 +406,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               Text(
                                 'change',
                                 style: AppTextStyles.labelSmall.copyWith(
-                                  color: AppColors.textPrimary,
+                                  color: context.daeriColors.textPrimary,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -436,7 +436,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             shape: BoxShape.circle,
                             border: selected
                                 ? Border.all(
-                                    color: AppColors.textPrimary,
+                                    color: context.daeriColors.textPrimary,
                                     width: 2.5,
                                   )
                                 : null,
@@ -541,8 +541,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         label: item,
                         selected: selected,
                         activeColor: AppColors.dustyRose.withAlpha(170),
-                        activeTextColor: AppColors.textPrimary,
-                        unselectedColor: AppColors.scaffoldBg,
+                        activeTextColor: context.daeriColors.textPrimary,
+                        unselectedColor: context.daeriColors.surfaceAlt,
                         showCheckmark: true,
                         onTap: () => _toggleItem(_hobbies, item),
                       );
@@ -601,8 +601,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         label: item,
                         selected: selected,
                         activeColor: AppColors.lavender.withAlpha(170),
-                        activeTextColor: AppColors.textPrimary,
-                        unselectedColor: AppColors.scaffoldBg,
+                        activeTextColor: context.daeriColors.textPrimary,
+                        unselectedColor: context.daeriColors.surfaceAlt,
                         showCheckmark: true,
                         onTap: () => _toggleItem(_interests, item),
                       );

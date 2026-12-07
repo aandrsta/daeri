@@ -34,6 +34,12 @@ class GearDetailSheet extends StatelessWidget {
     final isMax = item.level >= RpgGear.maxLevel;
     final nextPreview = isMax ? null : rpg.previewNextUpgrade(item);
     final canAffordUpgrade = rpg.starShards >= item.upgradeCostShards;
+    final mergeDupes = rpg.mergeableDuplicatesFor(item.id);
+    final mergeSacrifice = mergeDupes.isNotEmpty ? mergeDupes.first : null;
+    final mergePreview = mergeSacrifice != null
+        ? rpg.previewMergeDuplicate(item, sacrifice: mergeSacrifice)
+        : null;
+    final canAffordMerge = rpg.starShards >= item.mergeCostShards;
 
     final diffs = <String>[];
     if (!item.isEquipped) {
@@ -52,14 +58,15 @@ class GearDetailSheet extends StatelessWidget {
       }
     }
 
+    final c = context.daeriColors;
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.scaffoldBg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+      decoration: BoxDecoration(
+        color: c.scaffoldBg,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
         border: Border(
-          top: BorderSide(color: Color(0xFF5D4C5C), width: 2.5),
-          left: BorderSide(color: Color(0xFF5D4C5C), width: 2.5),
-          right: BorderSide(color: Color(0xFF5D4C5C), width: 2.5),
+          top: BorderSide(color: c.pixelBorder, width: 2.5),
+          left: BorderSide(color: c.pixelBorder, width: 2.5),
+          right: BorderSide(color: c.pixelBorder, width: 2.5),
         ),
       ),
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
@@ -73,16 +80,16 @@ class GearDetailSheet extends StatelessWidget {
               child: Container(
                 width: 40,
                 height: 4,
-                color: const Color(0xFF5D4C5C).withAlpha(110),
+                color: c.pixelBorder.withAlpha(110),
               ),
             ),
             const SizedBox(height: 14),
 
             // Header Card
             PixelBox(
-              color: AppColors.cardBg,
+              color: c.cardBg,
               borderColor: rarityColor,
-              shadowColor: rarityColor.withAlpha(90),
+              shadowColor: c.isDark ? c.pixelShadow : rarityColor.withAlpha(90),
               padding: const EdgeInsets.all(14),
               child: Row(
                 children: [
@@ -103,7 +110,10 @@ class GearDetailSheet extends StatelessWidget {
                           style: PixelText.style(fontSize: 13.5),
                         ),
                         const SizedBox(height: 4),
-                        Row(
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -126,12 +136,34 @@ class GearDetailSheet extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.starGold.withAlpha(
+                                  c.isDark ? 45 : 90,
+                                ),
+                                borderRadius: BorderRadius.circular(2),
+                                border: Border.all(
+                                  color: AppColors.starGoldDark,
+                                  width: 1.2,
+                                ),
+                              ),
+                              child: Text(
+                                item.ratingLabel,
+                                style: PixelText.style(
+                                  fontSize: 9.5,
+                                  color: c.goldText,
+                                ),
+                              ),
+                            ),
                             Text(
                               '${item.slot.label} · pwr ${item.powerScore}',
                               style: PixelText.style(
                                 fontSize: 10.5,
-                                color: AppColors.textSecondary,
+                                color: c.textSecondary,
                               ),
                             ),
                           ],
@@ -150,7 +182,7 @@ class GearDetailSheet extends StatelessWidget {
                             '${setDef.name}: 2pc (+${setDef.twoPieceAtk} atk / +${setDef.twoPieceHp} hp / +${setDef.twoPieceDef} def / +${setDef.twoPieceCrit}% crit)',
                             style: AppTextStyles.caption.copyWith(
                               fontSize: 10.5,
-                              color: AppColors.starGoldDeep,
+                              color: c.goldText,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -166,7 +198,7 @@ class GearDetailSheet extends StatelessWidget {
 
             // Comparison vs currently equipped
             PixelBox(
-              color: AppColors.cardBg,
+              color: c.cardBg,
               shadowOffset: 2,
               padding: const EdgeInsets.all(12),
               child: Column(
@@ -180,9 +212,7 @@ class GearDetailSheet extends StatelessWidget {
                               : 'vs ${currentEquipped.name} +${currentEquipped.level}:'),
                     style: PixelText.style(
                       fontSize: 10.5,
-                      color: item.isEquipped
-                          ? AppColors.sageDark
-                          : AppColors.textSecondary,
+                      color: item.isEquipped ? c.sageText : c.textSecondary,
                     ),
                   ),
                   if (!item.isEquipped && diffs.isNotEmpty) ...[
@@ -191,7 +221,7 @@ class GearDetailSheet extends StatelessWidget {
                       diffs.join(' · '),
                       style: PixelText.style(
                         fontSize: 11.5,
-                        color: AppColors.textPrimary,
+                        color: c.textPrimary,
                       ),
                     ),
                   ],
@@ -208,7 +238,7 @@ class GearDetailSheet extends StatelessWidget {
                           'next: ${nextPreview.summaryBonus}',
                           style: AppTextStyles.caption.copyWith(
                             fontSize: 10.5,
-                            color: AppColors.lavenderDark,
+                            color: c.lavenderText,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -252,7 +282,7 @@ class GearDetailSheet extends StatelessWidget {
                         : 'upgrade (${item.upgradeCostShards})',
                     backgroundColor: !isMax && canAffordUpgrade
                         ? AppColors.lavenderDark
-                        : AppColors.divider,
+                        : c.divider,
                     enabled: !isMax,
                     padding: const EdgeInsets.symmetric(vertical: 11),
                     onTap: isMax
@@ -273,6 +303,94 @@ class GearDetailSheet extends StatelessWidget {
               ],
             ),
 
+            // Duplicate Merge Action (when duplicate copy exists in bag)
+            if (mergeSacrifice != null && mergePreview != null) ...[
+              const SizedBox(height: 12),
+              PixelBox(
+                color: c.surfaceAlt,
+                borderColor: AppColors.starGoldDark,
+                shadowOffset: 2,
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'duplicate found (${mergeDupes.length} available) · ${item.ratingLabel} -> ${mergePreview.ratingLabel}',
+                      style: PixelText.style(
+                        fontSize: 10.5,
+                        color: c.goldText,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'after merge: ${mergePreview.summaryBonus}',
+                      style: AppTextStyles.caption.copyWith(
+                        color: c.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: PixelButton(
+                        label:
+                            'merge dupe (${item.ratingLabel} -> ${mergePreview.ratingLabel} · ${item.mergeCostShards} shards)',
+                        backgroundColor: canAffordMerge
+                            ? AppColors.roseDark
+                            : c.divider,
+                        foregroundColor: canAffordMerge
+                            ? Colors.white
+                            : c.textSecondary,
+                        fontSize: 10.5,
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        enabled: canAffordMerge,
+                        onTap: canAffordMerge
+                            ? () async {
+                                final ok = await showDaeriConfirmDialog(
+                                  context,
+                                  title: 'merge duplicate?',
+                                  message:
+                                      'consume 1 duplicate ${item.name} + ${item.mergeCostShards} shards to upgrade to ${mergePreview.ratingLabel}?',
+                                  confirmLabel: 'merge',
+                                  isDestructive: false,
+                                );
+                                if (!ok || !context.mounted) return;
+                                final res = await rpg.mergeDuplicateGear(
+                                  mainGearId: item.id,
+                                  sacrificeGearId: mergeSacrifice.id,
+                                );
+                                if (!context.mounted) return;
+                                if (res.success && res.mergedGear != null) {
+                                  await recordCodexGear(
+                                    context,
+                                    res.mergedGear!,
+                                  );
+                                  if (!context.mounted) return;
+                                  await syncAndEvaluateBadges(
+                                    context,
+                                    showToast: false,
+                                  );
+                                  if (!context.mounted) return;
+                                  DaeriToast.show(
+                                    context,
+                                    message: res.message,
+                                  );
+                                } else {
+                                  DaeriToast.show(
+                                    context,
+                                    message: res.message,
+                                    type: DaeriToastType.info,
+                                  );
+                                }
+                              }
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
             // Separated Salvage action at bottom (hidden if equipped)
             if (!item.isEquipped) ...[
               const SizedBox(height: 12),
@@ -280,7 +398,7 @@ class GearDetailSheet extends StatelessWidget {
                 width: double.infinity,
                 child: PixelButton(
                   label: 'salvage (+${item.dismantleRewardShards} shards)',
-                  backgroundColor: AppColors.cardBg,
+                  backgroundColor: c.cardBg,
                   foregroundColor: AppColors.error,
                   borderColor: AppColors.error,
                   padding: const EdgeInsets.symmetric(vertical: 10),

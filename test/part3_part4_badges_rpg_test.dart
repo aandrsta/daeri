@@ -186,14 +186,14 @@ void main() {
   });
 
   group('Part 4 — RpgProvider & QuestScreen', () {
-    test('claimTaskReward enforces anti-exploit and handles 20% gear drop', () async {
+    test('claimTaskReward enforces anti-exploit and handles 10% gear drop', () async {
       SharedPreferences.setMockInitialValues({});
       final gearStore = <RpgGear>[];
       final claims = <String>{};
 
-      // doubleValue 0.10 < 0.20 guarantees drop; intValues [85, 0] -> Rare gear
+      // doubleValue 0.05 < 0.10 guarantees drop; intValues [900, 0] -> Rare gear
       final rpg = RpgProvider(
-        random: _FakeRandom(doubleValue: 0.10, intValues: [85, 0]),
+        random: _FakeRandom(doubleValue: 0.05, intValues: [900, 0]),
         loadGear: () async => gearStore,
         insertGear: (g) async => gearStore.add(g),
         updateGear: (g) async {

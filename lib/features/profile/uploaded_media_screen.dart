@@ -202,10 +202,10 @@ class _UploadedMediaScreenState extends State<UploadedMediaScreen> {
                                   File(item.path),
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, _, _) => Container(
-                                    color: AppColors.divider,
-                                    child: const Icon(
+                                    color: context.daeriColors.divider,
+                                    child: Icon(
                                       CupertinoIcons.photo,
-                                      color: AppColors.textHint,
+                                      color: context.daeriColors.textHint,
                                     ),
                                   ),
                                 ),

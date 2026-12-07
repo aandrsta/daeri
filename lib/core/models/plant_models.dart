@@ -36,7 +36,7 @@ const String kPotGrowingSvg = 'assets/images/plants/pot_growing.svg';
 const String kPotWiltedSvg = 'assets/images/plants/pot_wilted.svg';
 
 const List<FlowerSpecies> kFlowerCatalog = [
-  // Common (50% pool)
+  // Common (58% pool)
   FlowerSpecies(
     id: 'sakura_blossom',
     name: 'sakura blossom',
@@ -58,7 +58,14 @@ const List<FlowerSpecies> kFlowerCatalog = [
     svgAsset: 'assets/images/plants/peach_tulip.svg',
     description: 'plump pastel tulip cup glowing at dawn.',
   ),
-  // Rare (30% pool)
+  FlowerSpecies(
+    id: 'buttercup_bloom',
+    name: 'buttercup bloom',
+    rarity: FlowerRarity.common,
+    svgAsset: 'assets/images/plants/buttercup_bloom.svg',
+    description: 'warm pastel yellow petals shining like morning tea.',
+  ),
+  // Rare (27% pool)
   FlowerSpecies(
     id: 'lavender_mist',
     name: 'lavender mist',
@@ -80,7 +87,21 @@ const List<FlowerSpecies> kFlowerCatalog = [
     svgAsset: 'assets/images/plants/mint_clover.svg',
     description: 'a lucky four-leaf clover kissed by morning dew.',
   ),
-  // Epic (15% pool)
+  FlowerSpecies(
+    id: 'blue_hydrangea',
+    name: 'blue hydrangea',
+    rarity: FlowerRarity.rare,
+    svgAsset: 'assets/images/plants/blue_hydrangea.svg',
+    description: 'lush rain-kissed pastel blue cluster after soft showers.',
+  ),
+  FlowerSpecies(
+    id: 'wisteria_vine',
+    name: 'wisteria vine',
+    rarity: FlowerRarity.rare,
+    svgAsset: 'assets/images/plants/wisteria_vine.svg',
+    description: 'cascading lavender twilight blooms swaying gently.',
+  ),
+  // Epic (12% pool)
   FlowerSpecies(
     id: 'golden_sunflower',
     name: 'golden sunflower',
@@ -95,13 +116,34 @@ const List<FlowerSpecies> kFlowerCatalog = [
     svgAsset: 'assets/images/plants/velvet_rose.svg',
     description: 'lush velvety rose petals of gentle courage.',
   ),
-  // Secret (5% pool)
+  FlowerSpecies(
+    id: 'camellia_ruby',
+    name: 'camellia ruby',
+    rarity: FlowerRarity.epic,
+    svgAsset: 'assets/images/plants/camellia_ruby.svg',
+    description: 'velvet crimson-rose winter bloom full of quiet warmth.',
+  ),
+  FlowerSpecies(
+    id: 'crystal_lotus',
+    name: 'crystal lotus',
+    rarity: FlowerRarity.epic,
+    svgAsset: 'assets/images/plants/crystal_lotus.svg',
+    description: 'translucent pastel lotus floating softly on dew.',
+  ),
+  // Secret (3% pool)
   FlowerSpecies(
     id: 'moonlight_orchid',
     name: 'moonlight orchid',
     rarity: FlowerRarity.secret,
     svgAsset: 'assets/images/plants/moonlight_orchid.svg',
     description: 'rare nocturnal orchid shimmering under crescent light.',
+  ),
+  FlowerSpecies(
+    id: 'starlight_lily',
+    name: 'starlight lily',
+    rarity: FlowerRarity.secret,
+    svgAsset: 'assets/images/plants/starlight_lily.svg',
+    description: 'iridescent nocturnal lily dusted with quiet stardust.',
   ),
 ];
 

@@ -21,6 +21,11 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
         ShopItemType.royalStarChest => 'royal_chest',
         ShopItemType.weaponCrate => 'weapon_crate',
         ShopItemType.armorCrate => 'armor_crate',
+        ShopItemType.charmCrate => 'charm_crate',
+        ShopItemType.companionCrate => 'companion_crate',
+        ShopItemType.starPrism => 'star_prism',
+        ShopItemType.morningMist => 'morning_mist',
+        ShopItemType.sunbeamBottle => 'sunbeam_bottle',
         ShopItemType.dungeonKey => 'dungeon_key',
         ShopItemType.raidKey => 'raid_key',
         ShopItemType.fertilizerTicket => 'fertilizer',
@@ -45,8 +50,20 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
     if (res.fertilizerTicketsGained > 0) {
       await plant.grantFertilizerTickets(res.fertilizerTicketsGained);
     }
+    if (res.morningMistGained > 0) {
+      await plant.grantMorningMist(res.morningMistGained);
+    }
+    if (res.sunbeamBottlesGained > 0) {
+      await plant.grantSunbeamBottle(res.sunbeamBottlesGained);
+    }
     if (context.mounted) {
-      await syncAndEvaluateBadges(context);
+      await recordCodexItem(context, _spriteForItem(item.type));
+      if (res.droppedGear != null && context.mounted) {
+        await recordCodexGear(context, res.droppedGear!);
+      }
+      if (context.mounted) {
+        await syncAndEvaluateBadges(context);
+      }
     }
     if (!context.mounted) return;
 
@@ -54,56 +71,59 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
       final g = res.droppedGear!;
       await showDialog<void>(
         context: context,
-        builder: (_) => Dialog(
-          backgroundColor: Colors.transparent,
-          child: PixelBox(
-            color: AppColors.cardBg,
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'new gear unlocked',
-                  style: PixelText.style(
-                    fontSize: 12,
-                    color: AppColors.roseDark,
+        builder: (dlgCtx) {
+          final c = dlgCtx.daeriColors;
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            child: PixelBox(
+              color: c.cardBg,
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'new gear unlocked',
+                    style: PixelText.style(
+                      fontSize: 12,
+                      color: c.roseText,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                PixelBox(
-                  color: AppColors.lavender.withAlpha(70),
-                  borderColor: AppColors.lavenderDark,
-                  padding: const EdgeInsets.all(14),
-                  child: PixelSprite(spriteId: g.templateId, size: 48),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  '[${g.rarity.label}] ${g.name}',
-                  style: PixelText.style(fontSize: 13),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '${g.slot.label} · ${g.summaryBonus}',
-                  style: AppTextStyles.caption.copyWith(
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w700,
+                  const SizedBox(height: 12),
+                  PixelBox(
+                    color: AppColors.lavender.withAlpha(c.isDark ? 45 : 70),
+                    borderColor: AppColors.lavenderDark,
+                    padding: const EdgeInsets.all(14),
+                    child: PixelSprite(spriteId: g.templateId, size: 48),
                   ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  child: PixelButton(
-                    label: 'awesome',
-                    backgroundColor: AppColors.sageDark,
-                    onTap: () => Navigator.of(context).pop(),
+                  const SizedBox(height: 12),
+                  Text(
+                    '[${g.rarity.label}] ${g.name}',
+                    style: PixelText.style(fontSize: 13),
+                    textAlign: TextAlign.center,
                   ),
-                ),
-              ],
+                  const SizedBox(height: 6),
+                  Text(
+                    '${g.slot.label} · ${g.summaryBonus}',
+                    style: AppTextStyles.caption.copyWith(
+                      color: c.textSecondary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: PixelButton(
+                      label: 'awesome',
+                      backgroundColor: AppColors.sageDark,
+                      onTap: () => Navigator.of(dlgCtx).pop(),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       );
     } else {
       DaeriToast.show(context, message: res.message);
@@ -113,15 +133,16 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
   @override
   Widget build(BuildContext context) {
     final rpg = context.watch<RpgProvider>();
+    final c = context.daeriColors;
 
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.scaffoldBg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      decoration: BoxDecoration(
+        color: c.scaffoldBg,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
         border: Border(
-          top: BorderSide(color: Color(0xFF5D4C5C), width: 2.5),
-          left: BorderSide(color: Color(0xFF5D4C5C), width: 2.5),
-          right: BorderSide(color: Color(0xFF5D4C5C), width: 2.5),
+          top: BorderSide(color: c.pixelBorder, width: 2.5),
+          left: BorderSide(color: c.pixelBorder, width: 2.5),
+          right: BorderSide(color: c.pixelBorder, width: 2.5),
         ),
       ),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
@@ -135,7 +156,7 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
               child: Container(
                 width: 40,
                 height: 4,
-                color: const Color(0xFF5D4C5C).withAlpha(110),
+                color: c.pixelBorder.withAlpha(110),
               ),
             ),
             const SizedBox(height: 12),
@@ -150,7 +171,9 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                   ),
                 ),
                 PixelBox(
-                  color: AppColors.study.withAlpha(170),
+                  color: c.isDark
+                      ? AppColors.starGold.withAlpha(45)
+                      : AppColors.study.withAlpha(170),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 5,
@@ -160,7 +183,7 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                     '${rpg.starShards} shards',
                     style: PixelText.style(
                       fontSize: 11.5,
-                      color: AppColors.textPrimary,
+                      color: c.textPrimary,
                     ),
                   ),
                 ),
@@ -175,21 +198,21 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                     : 'info: what are star shards?',
                 style: PixelText.style(
                   fontSize: 10.5,
-                  color: AppColors.lavenderDark,
+                  color: c.lavenderText,
                 ),
               ),
             ),
             if (_showInfo) ...[
               const SizedBox(height: 8),
               PixelBox(
-                color: AppColors.cardBg,
+                color: c.cardBg,
                 borderColor: AppColors.lavenderDark,
                 shadowOffset: 2,
                 padding: const EdgeInsets.all(10),
                 child: Text(
-                  'star shards are daeri quest currency. earn them by finishing to-dos & habits (+10), unlocking achievements, beating bosses, and salvaging extra gear. spend them to upgrade gear or buy chests, keys, & garden boosts.',
+                  'star shards are daeri quest currency. earn them by finishing to-dos & habits (+7), daily bounties, unlocking achievements, beating bosses, and salvaging extra gear. spend them on chests, star prisms, keys, & garden items.',
                   style: AppTextStyles.caption.copyWith(
-                    color: AppColors.textPrimary,
+                    color: c.textPrimary,
                     height: 1.4,
                   ),
                 ),
@@ -263,12 +286,12 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                   final enabled = canAfford && !keysFull;
 
                   return PixelBox(
-                    color: AppColors.cardBg,
+                    color: c.cardBg,
                     padding: const EdgeInsets.all(12),
                     child: Row(
                       children: [
                         PixelBox(
-                          color: AppColors.lavender.withAlpha(65),
+                          color: AppColors.lavender.withAlpha(c.isDark ? 45 : 65),
                           borderColor: AppColors.lavenderDark,
                           shadowOffset: 2,
                           padding: const EdgeInsets.all(8),
@@ -291,7 +314,7 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                                 item.description,
                                 style: AppTextStyles.caption.copyWith(
                                   fontSize: 11,
-                                  color: AppColors.textSecondary,
+                                  color: c.textSecondary,
                                 ),
                               ),
                             ],
@@ -304,7 +327,7 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                               : '${item.costShards} shards',
                           backgroundColor: enabled
                               ? AppColors.roseDark
-                              : AppColors.divider,
+                              : c.divider,
                           enabled: enabled,
                           onTap: enabled ? () => _buy(context, item) : null,
                         ),

@@ -55,6 +55,15 @@ class _HealthScreenState extends State<HealthScreen> {
           Expanded(
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
+              layoutBuilder: (currentChild, previousChildren) {
+                return Stack(
+                  alignment: Alignment.topCenter,
+                  children: [
+                    ...previousChildren,
+                    ?currentChild,
+                  ],
+                );
+              },
               child: switch (_section) {
                 _HealthSection.todo => const TodoTab(key: ValueKey('todo')),
                 _HealthSection.habits => const HabitsScreen(

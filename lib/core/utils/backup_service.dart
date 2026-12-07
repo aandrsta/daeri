@@ -476,6 +476,12 @@ class BackupService {
     final plant = context.read<PlantProvider>();
     final badges = context.read<BadgeProvider>();
     final rpg = context.read<RpgProvider>();
+    CodexProvider? codex;
+    try {
+      codex = context.read<CodexProvider>();
+    } on ProviderNotFoundException {
+      codex = null;
+    }
 
     await Future.wait([
       settings.load(),
@@ -488,7 +494,21 @@ class BackupService {
       plant.load(),
       badges.load(),
       rpg.load(),
+      if (codex != null) codex.load(),
     ]);
+    if (codex != null) {
+      await codex.syncFromExistingData(
+        harvests: plant.harvests,
+        gear: rpg.gear,
+        starShards: rpg.starShards,
+        dungeonKeys: rpg.dungeonKeys,
+        raidKeys: rpg.raidKeys,
+        fertilizerTickets: plant.fertilizerTickets,
+        morningMist: plant.morningMistCount,
+        sunbeamBottles: plant.sunbeamBottleCount,
+        starPrisms: rpg.starPrisms,
+      );
+    }
     rpg.updatePassiveBonuses(
       unlockedSpeciesCount: plant.unlockedSpeciesCount,
       unlockedBadgesCount: badges.unlockedCount,

@@ -48,7 +48,7 @@ class _CycleTabState extends State<CycleTab> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.cardBg,
+      backgroundColor: context.daeriColors.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -68,7 +68,7 @@ class _CycleTabState extends State<CycleTab> {
                       height: 4,
                       margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(
-                        color: AppColors.divider,
+                        color: ctx.daeriColors.divider,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -237,7 +237,7 @@ class _CycleTabState extends State<CycleTab> {
                       height: 4,
                       margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(
-                        color: AppColors.divider,
+                        color: ctx.daeriColors.divider,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -424,7 +424,7 @@ class _CycleTabState extends State<CycleTab> {
                             ? 'cycle day $cycleDay · next period est. ${DateFormat('MMM d').format(nextPeriod!).toLowerCase()}${cycle.cycleVariabilityDays != null && cycle.cycleVariabilityDays! > 0 ? ' (±${cycle.cycleVariabilityDays}d)' : ''}'
                             : 'tap + below to log your period start date.',
                         style: AppTextStyles.bodyMedium.copyWith(
-                          color: AppColors.textSecondary,
+                          color: context.daeriColors.textSecondary,
                         ),
                       ),
                     ],
@@ -502,15 +502,16 @@ class _CycleTabState extends State<CycleTab> {
                 Builder(
                   builder: (_) {
                     final tip = CycleProvider.tipForPhase(todayPhase);
+                    final c = context.daeriColors;
                     return DaeriCard(
-                      color: AppColors.cream,
+                      color: c.surfaceAlt,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             'phase tips · ${tip.title}',
                             style: AppTextStyles.labelLarge.copyWith(
-                              color: AppColors.roseDark,
+                              color: c.roseText,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -518,7 +519,7 @@ class _CycleTabState extends State<CycleTab> {
                           Text(
                             tip.body,
                             style: AppTextStyles.bodyMedium.copyWith(
-                              color: AppColors.textPrimary,
+                              color: c.textPrimary,
                             ),
                           ),
                           const SizedBox(height: 10),
@@ -529,8 +530,10 @@ class _CycleTabState extends State<CycleTab> {
                                 .map(
                                   (s) => DaeriChip(
                                     label: s,
-                                    color: AppColors.dustyRose.withAlpha(80),
-                                    textColor: AppColors.roseDark,
+                                    color: AppColors.dustyRose.withAlpha(
+                                      c.isDark ? 60 : 80,
+                                    ),
+                                    textColor: c.roseText,
                                   ),
                                 )
                                 .toList(),
@@ -623,15 +626,16 @@ class _CycleTabState extends State<CycleTab> {
                           final isFertile = cycle.isFertileDate(d);
                           final bg = _phaseColor(phase);
                           final isToday = d == today;
+                          final c = context.daeriColors;
                           return Container(
                             decoration: BoxDecoration(
                               color: bg == Colors.transparent
-                                  ? AppColors.scaffoldBg
+                                  ? c.surfaceAlt
                                   : bg,
                               shape: BoxShape.circle,
                               border: isToday
                                   ? Border.all(
-                                      color: AppColors.textPrimary,
+                                      color: c.textPrimary,
                                       width: 2,
                                     )
                                   : isFertile
@@ -647,7 +651,9 @@ class _CycleTabState extends State<CycleTab> {
                                 style: AppTextStyles.caption.copyWith(
                                   color: phase == CyclePhase.menstruation
                                       ? Colors.white
-                                      : AppColors.textPrimary,
+                                      : (bg == Colors.transparent
+                                            ? c.textPrimary
+                                            : AppColors.textPrimary),
                                   fontWeight: isToday
                                       ? FontWeight.w800
                                       : FontWeight.w600,
@@ -812,7 +818,7 @@ class _CycleTabState extends State<CycleTab> {
                                     Text(
                                       log.notes!.toLowerCase(),
                                       style: AppTextStyles.caption.copyWith(
-                                        color: AppColors.textSecondary,
+                                        color: context.daeriColors.textSecondary,
                                       ),
                                     ),
                                   ],
@@ -820,10 +826,10 @@ class _CycleTabState extends State<CycleTab> {
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(
+                              icon: Icon(
                                 CupertinoIcons.trash,
                                 size: 16,
-                                color: AppColors.textHint,
+                                color: context.daeriColors.textHint,
                               ),
                               onPressed: () async {
                                 final ok = await showDaeriConfirmDialog(
@@ -867,13 +873,14 @@ class _CycleStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: AppColors.cardBg,
+          color: c.cardBg,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.divider),
+          border: Border.all(color: c.divider),
         ),
         child: Column(
           children: [
@@ -912,7 +919,7 @@ class _PhaseLegend extends StatelessWidget {
           label,
           style: AppTextStyles.caption.copyWith(
             fontSize: 11,
-            color: AppColors.textSecondary,
+            color: context.daeriColors.textSecondary,
           ),
         ),
       ],

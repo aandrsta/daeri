@@ -115,7 +115,7 @@ class MediaStarRow extends StatelessWidget {
               size: size,
               color: rating > i + 0.1
                   ? AppColors.starGold
-                  : AppColors.textHint,
+                  : context.daeriColors.textHint,
             ),
           ),
         );
@@ -194,12 +194,13 @@ class MediaReviewDaetCard extends StatelessWidget {
         '${entry.progress} $unit',
     ];
 
+    final c = context.daeriColors;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.cardBg,
+        color: c.cardBg,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.divider),
+        border: Border.all(color: c.divider),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -257,7 +258,7 @@ class MediaReviewDaetCard extends StatelessWidget {
                 Text(
                   '$dateVerb ${formatMediaDate(displayDate)}',
                   style: AppTextStyles.caption.copyWith(
-                    color: AppColors.textSecondary,
+                    color: c.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -269,7 +270,7 @@ class MediaReviewDaetCard extends StatelessWidget {
                   Text(
                     'logged without written notes',
                     style: AppTextStyles.bodyMedium.copyWith(
-                      color: AppColors.textHint,
+                      color: c.textHint,
                       fontStyle: FontStyle.italic,
                     ),
                   ),
@@ -315,14 +316,14 @@ class MediaReviewDaetCard extends StatelessWidget {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.scaffoldBg,
+                          color: c.surfaceAlt,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.divider),
+                          border: Border.all(color: c.divider),
                         ),
                         child: Text(
                           metaParts.join(' · '),
                           style: AppTextStyles.caption.copyWith(
-                            color: AppColors.textSecondary,
+                            color: c.textSecondary,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -333,10 +334,10 @@ class MediaReviewDaetCard extends StatelessWidget {
                       tooltip: 'edit review',
                       onPressed: onEdit,
                       visualDensity: VisualDensity.compact,
-                      icon: const Icon(
-                        CupertinoIcons.pencil,
-                        size: 17,
-                        color: AppColors.textSecondary,
+                      icon: Icon(
+                        Icons.edit_rounded,
+                        size: 18,
+                        color: context.daeriColors.textSecondary,
                       ),
                     ),
                     IconButton(
@@ -428,10 +429,11 @@ class MediaReviewComposerCard extends StatelessWidget {
     final finishedLabel = isScreens ? 'watched at' : 'read at';
     final rewatchLabel = isScreens ? 'rewatch' : 'reread';
 
+    final c = context.daeriColors;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.cardBg,
+        color: c.cardBg,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.dustyRose.withAlpha(140)),
       ),
@@ -490,7 +492,7 @@ class MediaReviewComposerCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: AppColors.scaffoldBg,
+              color: c.surfaceAlt,
               borderRadius: BorderRadius.circular(14),
             ),
             child: TextField(
@@ -528,21 +530,17 @@ class MediaReviewComposerCard extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: active
-                            ? AppColors.dustyRose
-                            : AppColors.scaffoldBg,
+                            ? AppColors.dustyRose.withAlpha(c.isDark ? 90 : 255)
+                            : c.surfaceAlt,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: active
-                              ? AppColors.roseDark
-                              : AppColors.divider,
+                          color: active ? AppColors.roseDark : c.divider,
                         ),
                       ),
                       child: Text(
                         mediaStatusLabel(s, isScreens),
                         style: AppTextStyles.labelSmall.copyWith(
-                          color: active
-                              ? AppColors.roseDark
-                              : AppColors.textSecondary,
+                          color: active ? c.roseText : c.textSecondary,
                           fontWeight: active
                               ? FontWeight.w800
                               : FontWeight.w600,
@@ -566,9 +564,9 @@ class MediaReviewComposerCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppColors.scaffoldBg,
+                  color: c.surfaceAlt,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.divider),
+                  border: Border.all(color: c.divider),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -580,9 +578,7 @@ class MediaReviewComposerCard extends StatelessWidget {
                       child: Icon(
                         CupertinoIcons.minus_circle,
                         size: 18,
-                        color: progress > 0
-                            ? AppColors.roseDark
-                            : AppColors.textHint,
+                        color: progress > 0 ? AppColors.roseDark : c.textHint,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -634,13 +630,11 @@ class MediaReviewComposerCard extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: isRewatch
-                        ? AppColors.lavender.withAlpha(90)
-                        : AppColors.scaffoldBg,
+                        ? AppColors.lavender.withAlpha(c.isDark ? 70 : 90)
+                        : c.surfaceAlt,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: isRewatch
-                          ? AppColors.lavenderDark
-                          : AppColors.divider,
+                      color: isRewatch ? AppColors.lavenderDark : c.divider,
                     ),
                   ),
                   child: Row(
@@ -649,9 +643,7 @@ class MediaReviewComposerCard extends StatelessWidget {
                       Icon(
                         CupertinoIcons.repeat,
                         size: 13,
-                        color: isRewatch
-                            ? AppColors.lavenderDark
-                            : AppColors.textSecondary,
+                        color: isRewatch ? c.lavenderText : c.textSecondary,
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -659,9 +651,7 @@ class MediaReviewComposerCard extends StatelessWidget {
                             ? '$rewatchLabel #${rewatchCount > 0 ? rewatchCount : 1}'
                             : rewatchLabel,
                         style: AppTextStyles.labelSmall.copyWith(
-                          color: isRewatch
-                              ? AppColors.lavenderDark
-                              : AppColors.textSecondary,
+                          color: isRewatch ? c.lavenderText : c.textSecondary,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -711,9 +701,9 @@ class MediaReviewComposerCard extends StatelessWidget {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.scaffoldBg,
+                    color: c.surfaceAlt,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.divider),
+                    border: Border.all(color: c.divider),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -744,13 +734,13 @@ class MediaReviewComposerCard extends StatelessWidget {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.dustyRose.withAlpha(80),
+                    color: AppColors.dustyRose.withAlpha(c.isDark ? 65 : 80),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
                     'today',
                     style: AppTextStyles.labelSmall.copyWith(
-                      color: AppColors.roseDark,
+                      color: c.roseText,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -764,9 +754,9 @@ class MediaReviewComposerCard extends StatelessWidget {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.scaffoldBg,
+                    color: c.surfaceAlt,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.divider),
+                    border: Border.all(color: c.divider),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -776,17 +766,17 @@ class MediaReviewComposerCard extends StatelessWidget {
                             ? 'started: ${formatMediaDate(startedAt!)}'
                             : 'started: optional',
                         style: AppTextStyles.labelSmall.copyWith(
-                          color: AppColors.textSecondary,
+                          color: c.textSecondary,
                         ),
                       ),
                       if (startedAt != null) ...[
                         const SizedBox(width: 4),
                         GestureDetector(
                           onTap: onClearStartedAt,
-                          child: const Icon(
+                          child: Icon(
                             CupertinoIcons.xmark_circle_fill,
                             size: 13,
-                            color: AppColors.textHint,
+                            color: c.textHint,
                           ),
                         ),
                       ],
@@ -815,21 +805,19 @@ class MediaReviewComposerCard extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: selected
-                            ? AppColors.lavender.withAlpha(110)
-                            : AppColors.scaffoldBg,
+                            ? AppColors.lavender.withAlpha(c.isDark ? 75 : 110)
+                            : c.surfaceAlt,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
                           color: selected
                               ? AppColors.lavenderDark
-                              : AppColors.divider,
+                              : c.divider,
                         ),
                       ),
                       child: Text(
                         '#$tag',
                         style: AppTextStyles.labelSmall.copyWith(
-                          color: selected
-                              ? AppColors.lavenderDark
-                              : AppColors.textSecondary,
+                          color: selected ? c.lavenderText : c.textSecondary,
                           fontWeight: selected
                               ? FontWeight.w800
                               : FontWeight.w600,

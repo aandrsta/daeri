@@ -26,6 +26,7 @@ class TweetDetailScreen extends StatefulWidget {
 class _TweetDetailScreenState extends State<TweetDetailScreen> {
   final _replyCtrl = TextEditingController();
   MediaAttachmentDraft _replyMedia = const MediaAttachmentDraft();
+  bool _showReplyTools = false;
   bool _showReplyMarkdown = false;
 
   @override
@@ -78,6 +79,7 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
     if (mounted) {
       setState(() {
         _replyMedia = const MediaAttachmentDraft();
+        _showReplyTools = false;
         _showReplyMarkdown = false;
       });
       DaeriToast.show(context, message: 'reply posted');
@@ -109,6 +111,7 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
         .where((p) => p.isNotEmpty && File(p).existsSync())
         .toList();
 
+    final c = context.daeriColors;
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -122,7 +125,7 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
           Expanded(
             child: RefreshIndicator(
               color: AppColors.dustyRose,
-              backgroundColor: AppColors.cardBg,
+              backgroundColor: c.cardBg,
               onRefresh: () async {
                 await journal.loadEntries();
                 if (mounted) setState(() {});
@@ -135,9 +138,9 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                   Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: AppColors.cardBg,
+                      color: c.cardBg,
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: AppColors.divider),
+                      border: Border.all(color: c.divider),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -211,7 +214,7 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                                 child: Text(
                                   '${mood.emoji} ${mood.label}',
                                   style: AppTextStyles.labelSmall.copyWith(
-                                    color: AppColors.textPrimary,
+                                    color: c.textPrimary,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
@@ -358,13 +361,13 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                     Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: AppColors.cardBg.withAlpha(180),
+                        color: c.cardBg.withAlpha(180),
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppColors.divider),
+                        border: Border.all(color: c.divider),
                       ),
                       child: Text(
                         'no replies yet — add a follow-up thought below',
-                        style: AppTextStyles.caption,
+                        style: AppTextStyles.captionOf(context),
                         textAlign: TextAlign.center,
                       ),
                     )
@@ -377,9 +380,9 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                         margin: const EdgeInsets.only(bottom: 10),
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: AppColors.cardBg,
+                          color: c.cardBg,
                           borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: AppColors.divider),
+                          border: Border.all(color: c.divider),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -453,10 +456,10 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                                             }
                                           }
                                         },
-                                        child: const Icon(
+                                        child: Icon(
                                           CupertinoIcons.xmark,
                                           size: 15,
-                                          color: AppColors.textHint,
+                                          color: c.textHint,
                                         ),
                                       ),
                                     ],
@@ -547,15 +550,15 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
               12,
               MediaQuery.of(context).padding.bottom + 10,
             ),
-            decoration: const BoxDecoration(
-              color: AppColors.cardBg,
-              border: Border(top: BorderSide(color: AppColors.divider)),
+            decoration: BoxDecoration(
+              color: c.cardBg,
+              border: Border(top: BorderSide(color: c.divider)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (_showReplyMarkdown) ...[
+                if (_showReplyTools && _showReplyMarkdown) ...[
                   Row(
                     children: [
                       IconButton(
@@ -599,33 +602,58 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                     onChanged: (next) => setState(() => _replyMedia = next),
                   ),
                 ],
-                Row(
-                  children: [
-                    MediaAttachmentToolbar(
-                      draft: _replyMedia,
-                      compact: true,
-                      onChanged: (next) => setState(() => _replyMedia = next),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      tooltip: 'markdown',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => setState(
-                        () => _showReplyMarkdown = !_showReplyMarkdown,
+                if (_showReplyTools) ...[
+                  Row(
+                    children: [
+                      MediaAttachmentToolbar(
+                        draft: _replyMedia,
+                        compact: true,
+                        onChanged: (next) => setState(() => _replyMedia = next),
                       ),
-                      icon: Icon(
-                        CupertinoIcons.bold,
-                        size: 18,
-                        color: _showReplyMarkdown
-                            ? AppColors.lavenderDark
-                            : AppColors.textSecondary,
+                      const Spacer(),
+                      IconButton(
+                        tooltip: 'markdown',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => setState(
+                          () => _showReplyMarkdown = !_showReplyMarkdown,
+                        ),
+                        icon: Icon(
+                          CupertinoIcons.bold,
+                          size: 18,
+                          color: _showReplyMarkdown
+                              ? AppColors.roseDark
+                              : c.textSecondary,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                ],
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
+                    IconButton(
+                      onPressed: () => setState(() {
+                        _showReplyTools = !_showReplyTools;
+                        if (!_showReplyTools) _showReplyMarkdown = false;
+                      }),
+                      tooltip: _showReplyTools ? 'hide tools' : 'attach media',
+                      style: IconButton.styleFrom(
+                        backgroundColor: _showReplyTools
+                            ? AppColors.dustyRose.withAlpha(c.isDark ? 90 : 120)
+                            : c.surfaceAlt,
+                        foregroundColor: _showReplyTools
+                            ? c.roseText
+                            : c.textSecondary,
+                      ),
+                      icon: Icon(
+                        _showReplyTools
+                            ? CupertinoIcons.xmark
+                            : CupertinoIcons.add,
+                        size: 18,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
                     Expanded(
                       child: TextField(
                         controller: _replyCtrl,
@@ -695,13 +723,13 @@ class _DetailAction extends StatelessWidget {
             Icon(
               icon,
               size: 19,
-              color: active ? activeColor : AppColors.textSecondary,
+              color: active ? activeColor : context.daeriColors.textSecondary,
             ),
             const SizedBox(width: 6),
             Text(
               label,
               style: AppTextStyles.labelSmall.copyWith(
-                color: active ? activeColor : AppColors.textSecondary,
+                color: active ? activeColor : context.daeriColors.textSecondary,
                 fontWeight: active ? FontWeight.w700 : FontWeight.w600,
               ),
             ),

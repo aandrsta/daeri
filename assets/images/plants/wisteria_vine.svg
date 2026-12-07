@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <ellipse cx="80" cy="144" rx="38" ry="7" fill="#E3DAF0" opacity="0.75"/>
+  <ellipse cx="80" cy="96" rx="34" ry="8" fill="#826778"/>
+  <!-- Arching vine -->
+  <path d="M80 94 C78 66, 62 34, 84 26 C100 20, 114 34, 112 52" stroke="#6B9E75" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <path d="M78 82 C60 72, 46 78, 52 88 C60 94, 72 88, 78 82 Z" fill="#A5D4AD" stroke="#6B9E75" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M82 78 C98 68, 112 74, 106 84 C98 90, 88 84, 82 78 Z" fill="#B4DFBA" stroke="#6B9E75" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Cascading Wisteria Clusters -->
+  <g stroke="#8E72BA" stroke-width="1.4">
+    <!-- Left cascade -->
+    <ellipse cx="64" cy="40" rx="8" ry="6" fill="#C9B2EC"/>
+    <ellipse cx="62" cy="49" rx="7" ry="5.5" fill="#D5C2F2"/>
+    <ellipse cx="60" cy="57" rx="5.8" ry="4.8" fill="#E2D4F7"/>
+    <ellipse cx="59" cy="64" rx="4.2" ry="3.8" fill="#EFE6FC"/>
+    <!-- Center cascade -->
+    <ellipse cx="84" cy="34" rx="9" ry="6.5" fill="#BFA4E8"/>
+    <ellipse cx="84" cy="44" rx="8" ry="6" fill="#CBB3ED"/>
+    <ellipse cx="84" cy="53" rx="6.8" ry="5.2" fill="#D9C6F5"/>
+    <ellipse cx="84" cy="61" rx="5.2" ry="4.4" fill="#E7DBFA"/>
+    <ellipse cx="84" cy="68" rx="3.8" ry="3.4" fill="#F2ECFC"/>
+    <!-- Right cascade -->
+    <ellipse cx="106" cy="44" rx="8" ry="6" fill="#C9B2EC"/>
+    <ellipse cx="108" cy="53" rx="6.8" ry="5.2" fill="#D8C5F4"/>
+    <ellipse cx="109" cy="61" rx="5.2" ry="4.4" fill="#E6D9F9"/>
+    <ellipse cx="110" cy="68" rx="3.8" ry="3.4" fill="#F1E9FC"/>
+  </g>
+  <!-- Cute Pot -->
+  <path d="M46 96 L114 96 L104 139 C103 142, 99 144, 95 144 L65 144 C61 144, 57 142, 56 139 Z" fill="#D8C8F2" stroke="#947BC2" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="41" y="88" width="78" height="12" rx="6" fill="#EAE0FA" stroke="#947BC2" stroke-width="2.5"/>
+  <path d="M64 117 Q68 113 72 117" stroke="#4D3D63" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <path d="M88 117 Q92 113 96 117" stroke="#4D3D63" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <ellipse cx="62" cy="122" rx="4" ry="2.2" fill="#F2AEBE" opacity="0.8"/>
+  <ellipse cx="98" cy="122" rx="4" ry="2.2" fill="#F2AEBE" opacity="0.8"/>
+  <path d="M75 120 Q80 125 85 120" stroke="#4D3D63" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+</svg>

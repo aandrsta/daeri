@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../../core/theme/theme.dart';
+import '../../core/utils/daeri_cache.dart';
+import '../../core/widgets/daeri_cached_image.dart';
 
 class SongSelection {
   final String title;
@@ -45,7 +47,7 @@ class SongPickerSheet extends StatefulWidget {
     return showModalBottomSheet<SongSelection>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.cardBg,
+      backgroundColor: context.daeriColors.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -62,7 +64,7 @@ class SongPickerSheet extends StatefulWidget {
     return showModalBottomSheet<SongSelection>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.cardBg,
+      backgroundColor: context.daeriColors.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -383,12 +385,53 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
       _isLoading = true;
       _error = null;
     });
+
+    final cacheKey = 'song_search:${query.trim().toLowerCase()}';
+    final cached = await DaeriCacheService.instance.getJson(
+      cacheKey,
+      ttl: const Duration(hours: 24),
+    );
+    if (cached is List && cached.isNotEmpty) {
+      if (!mounted || seq != _searchSeq) return;
+      final songs = cached
+          .whereType<Map<String, dynamic>>()
+          .map(
+            (m) => SongSelection(
+              title: (m['title'] as String?) ?? 'unknown',
+              artist: (m['artist'] as String?) ?? 'unknown',
+              artworkUrl: m['artworkUrl'] as String?,
+              previewUrl: m['previewUrl'] as String?,
+            ),
+          )
+          .toList();
+      setState(() {
+        _results = songs;
+        _isLoading = false;
+      });
+      return;
+    }
+
     try {
       List<SongSelection> songs;
       try {
         songs = await _fetchItunes(query);
       } catch (_) {
         songs = await _fetchDeezer(query);
+      }
+      if (songs.isNotEmpty) {
+        await DaeriCacheService.instance.putJson(
+          cacheKey,
+          songs
+              .map(
+                (s) => {
+                  'title': s.title,
+                  'artist': s.artist,
+                  'artworkUrl': s.artworkUrl,
+                  'previewUrl': s.previewUrl,
+                },
+              )
+              .toList(),
+        );
       }
       if (!mounted || seq != _searchSeq) return;
       setState(() {
@@ -436,7 +479,7 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
             height: 4,
             margin: const EdgeInsets.only(bottom: 14),
             decoration: BoxDecoration(
-              color: AppColors.divider,
+              color: context.daeriColors.divider,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -488,21 +531,21 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: AppColors.scaffoldBg,
+            color: context.daeriColors.surfaceAlt,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.divider),
+            border: Border.all(color: context.daeriColors.divider),
           ),
           child: Row(
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: song.artworkUrl != null
-                    ? Image.network(
-                        song.artworkUrl!,
+                    ? DaeriCachedImage(
+                        source: song.artworkUrl!,
                         width: 48,
                         height: 48,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => _ArtworkFallback(),
+                        placeholder: _ArtworkFallback(),
                       )
                     : _ArtworkFallback(),
               ),
@@ -594,7 +637,7 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                                   ? AppColors.roseDark
                                   : inRange
                                   ? AppColors.lavenderDark.withAlpha(180)
-                                  : AppColors.divider;
+                                  : context.daeriColors.divider;
                               return AnimatedContainer(
                                 duration: const Duration(milliseconds: 90),
                                 width: 4.0,
@@ -758,7 +801,7 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                     '${_formatSec(_trimStartMs)} - ${_formatSec(_trimEndMs)}',
                     style: AppTextStyles.labelSmall.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
+                      color: context.daeriColors.textPrimary,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -838,7 +881,7 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 14),
                 decoration: BoxDecoration(
-                  color: AppColors.divider,
+                  color: context.daeriColors.divider,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -898,12 +941,12 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                 controller: _searchCtrl,
                 autofocus: true,
                 onChanged: _onSearchChanged,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   hintText: 'search song or artist...',
                   prefixIcon: Icon(
                     CupertinoIcons.search,
                     size: 18,
-                    color: AppColors.textHint,
+                    color: context.daeriColors.textHint,
                   ),
                 ),
               ),
@@ -941,17 +984,16 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),
-                            tileColor: AppColors.scaffoldBg,
+                            tileColor: context.daeriColors.surfaceAlt,
                             leading: ClipRRect(
                               borderRadius: BorderRadius.circular(10),
                               child: song.artworkUrl != null
-                                  ? Image.network(
-                                      song.artworkUrl!,
+                                  ? DaeriCachedImage(
+                                      source: song.artworkUrl!,
                                       width: 44,
                                       height: 44,
                                       fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) =>
-                                          _ArtworkFallback(),
+                                      placeholder: _ArtworkFallback(),
                                     )
                                   : _ArtworkFallback(),
                             ),
@@ -1013,17 +1055,16 @@ class _StepSecondChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
         decoration: BoxDecoration(
-          color: onTap != null
-              ? AppColors.cardBg
-              : AppColors.cardBg.withAlpha(110),
+          color: onTap != null ? c.cardBg : c.cardBg.withAlpha(110),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: onTap != null ? AppColors.lavenderDark : AppColors.divider,
+            color: onTap != null ? c.lavenderText : c.divider,
           ),
         ),
         child: Text(
@@ -1031,7 +1072,7 @@ class _StepSecondChip extends StatelessWidget {
           style: AppTextStyles.caption.copyWith(
             fontSize: 11,
             fontWeight: FontWeight.w700,
-            color: onTap != null ? AppColors.lavenderDark : AppColors.textHint,
+            color: onTap != null ? c.lavenderText : c.textHint,
           ),
         ),
       ),

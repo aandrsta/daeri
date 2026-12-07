@@ -123,7 +123,7 @@ class _PomodoroSheetState extends State<PomodoroSheet> {
               height: 4,
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
-                color: AppColors.divider,
+                color: context.daeriColors.divider,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -140,7 +140,7 @@ class _PomodoroSheetState extends State<PomodoroSheet> {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: AppTextStyles.bodyMedium.copyWith(
-                color: AppColors.textSecondary,
+                color: context.daeriColors.textSecondary,
               ),
             ),
             const SizedBox(height: 16),
@@ -207,7 +207,7 @@ class _PomodoroSheetState extends State<PomodoroSheet> {
             Text(
               'finish a session to earn +$_selectedMinutes exp & bonus shards',
               style: AppTextStyles.caption.copyWith(
-                color: AppColors.textSecondary,
+                color: context.daeriColors.textSecondary,
               ),
             ),
             const SizedBox(height: 18),

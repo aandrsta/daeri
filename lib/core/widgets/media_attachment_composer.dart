@@ -142,7 +142,7 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
   Future<void> _openCameraOptions() async {
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.cardBg,
+      backgroundColor: context.daeriColors.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -253,6 +253,7 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     final iconSize = widget.compact ? 19.0 : 21.0;
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -262,7 +263,7 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
           icon: Icon(
             CupertinoIcons.camera,
             size: iconSize,
-            color: AppColors.textSecondary,
+            color: c.textSecondary,
           ),
           tooltip: 'camera',
           visualDensity: VisualDensity.compact,
@@ -276,7 +277,7 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
             size: iconSize,
             color: widget.draft.imagePaths.isNotEmpty
                 ? AppColors.roseDark
-                : AppColors.textSecondary,
+                : c.textSecondary,
           ),
           tooltip: 'photo',
           visualDensity: VisualDensity.compact,
@@ -287,8 +288,8 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
             CupertinoIcons.videocam_fill,
             size: iconSize,
             color: widget.draft.videoPaths.isNotEmpty
-                ? AppColors.lavenderDark
-                : AppColors.textSecondary,
+                ? AppColors.roseDark
+                : c.textSecondary,
           ),
           tooltip: 'video',
           visualDensity: VisualDensity.compact,
@@ -301,8 +302,8 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
             color: _isRecording
                 ? AppColors.error
                 : (widget.draft.voiceNotePath != null
-                    ? AppColors.sageDark
-                    : AppColors.textSecondary),
+                    ? AppColors.roseDark
+                    : c.textSecondary),
           ),
           tooltip: _isRecording ? 'stop recording' : 'voice note',
           visualDensity: VisualDensity.compact,
@@ -313,8 +314,8 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
             CupertinoIcons.music_note_2,
             size: iconSize,
             color: widget.draft.song != null
-                ? AppColors.lavenderDark
-                : AppColors.textSecondary,
+                ? AppColors.roseDark
+                : c.textSecondary,
           ),
           tooltip: 'song',
           visualDensity: VisualDensity.compact,

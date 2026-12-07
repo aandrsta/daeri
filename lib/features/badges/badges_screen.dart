@@ -92,7 +92,7 @@ class _BadgesScreenState extends State<BadgesScreen> {
                           Text(
                             '${badges.earnedPoints} / ${badges.totalPoints} pts · pin up to ${BadgeProvider.maxPinnedBadges} to profile',
                             style: AppTextStyles.caption.copyWith(
-                              color: AppColors.textSecondary,
+                              color: context.daeriColors.textSecondary,
                             ),
                           ),
                         ],
@@ -106,7 +106,9 @@ class _BadgesScreenState extends State<BadgesScreen> {
                   child: LinearProgressIndicator(
                     value: progress.clamp(0.0, 1.0),
                     minHeight: 9,
-                    backgroundColor: Colors.white.withAlpha(180),
+                    backgroundColor: context.isDark
+                        ? Colors.white.withAlpha(35)
+                        : Colors.white.withAlpha(180),
                     valueColor: const AlwaysStoppedAnimation<Color>(
                       AppColors.roseDark,
                     ),
@@ -152,12 +154,11 @@ class _BadgesScreenState extends State<BadgesScreen> {
             final clamped = current.clamp(0, badge.target);
             final ratio = badge.target == 0 ? 1.0 : clamped / badge.target;
 
+            final c = context.daeriColors;
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: DaeriCard(
-                color: isUnlocked
-                    ? AppColors.cardBg
-                    : AppColors.scaffoldBg.withAlpha(220),
+                color: isUnlocked ? c.cardBg : c.surfaceAlt.withAlpha(220),
                 padding: const EdgeInsets.all(14),
                 child: Row(
                   children: [
@@ -167,7 +168,7 @@ class _BadgesScreenState extends State<BadgesScreen> {
                       decoration: BoxDecoration(
                         color: isUnlocked
                             ? _categoryBg(badge.category).withAlpha(120)
-                            : AppColors.divider,
+                            : c.divider,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Center(
@@ -194,8 +195,8 @@ class _BadgesScreenState extends State<BadgesScreen> {
                                     fontSize: 15,
                                     fontWeight: FontWeight.w800,
                                     color: isUnlocked
-                                        ? AppColors.textPrimary
-                                        : AppColors.textHint,
+                                        ? c.textPrimary
+                                        : c.textHint,
                                   ),
                                 ),
                               ),
@@ -216,7 +217,7 @@ class _BadgesScreenState extends State<BadgesScreen> {
                                     fontSize: 10,
                                     color: isUnlocked
                                         ? _categoryFg(badge.category)
-                                        : AppColors.textHint,
+                                        : c.textHint,
                                   ),
                                 ),
                               ),
@@ -226,9 +227,7 @@ class _BadgesScreenState extends State<BadgesScreen> {
                           Text(
                             badge.description,
                             style: AppTextStyles.caption.copyWith(
-                              color: isUnlocked
-                                  ? AppColors.textSecondary
-                                  : AppColors.textHint,
+                              color: isUnlocked ? c.textSecondary : c.textHint,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -236,7 +235,7 @@ class _BadgesScreenState extends State<BadgesScreen> {
                             Text(
                               'unlocked ${DateFormat('MMM d, yyyy').format(unlocked.unlockedAt).toLowerCase()} · +${badge.points} pts · +${badge.rewardShards} shards',
                               style: AppTextStyles.labelSmall.copyWith(
-                                color: AppColors.sageDark,
+                                color: c.sageText,
                                 fontWeight: FontWeight.w700,
                               ),
                             )
@@ -246,7 +245,7 @@ class _BadgesScreenState extends State<BadgesScreen> {
                               child: LinearProgressIndicator(
                                 value: ratio.clamp(0.0, 1.0),
                                 minHeight: 6,
-                                backgroundColor: AppColors.divider,
+                                backgroundColor: c.divider,
                                 valueColor: AlwaysStoppedAnimation<Color>(
                                   _categoryFg(badge.category),
                                 ),
@@ -285,7 +284,7 @@ class _BadgesScreenState extends State<BadgesScreen> {
                           size: 18,
                           color: unlocked.isPinned
                               ? AppColors.roseDark
-                              : AppColors.textHint,
+                              : c.textHint,
                         ),
                       ),
                     ],

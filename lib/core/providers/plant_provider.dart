@@ -64,24 +64,33 @@ class PlantProvider extends ChangeNotifier {
         _loadHarvestsOverride = loadHarvests,
         _insertHarvestOverride = insertHarvest;
 
-  static const int harvestThreshold = 21;
-  static const int watersPerFertilizer = 10;
+  static const int harvestThreshold = 30;
+  static const int sproutThreshold = 5;
+  static const int growingThreshold = 12;
+  static const int bloomingThreshold = 20;
+  static const int watersPerFertilizer = 15;
   static const int fertilizerBoostWaters = 3;
+  static const int morningMistBoostWaters = 1;
+  static const int sunbeamBottleBoostWaters = 2;
+  static const int sunbeamBottleBonusExp = 10;
+  static const int rarePityThreshold = 4; // guarantees Rare+ on 4th pull
+  static const int epicPityThreshold = 8; // guarantees Epic/Secret on 8th pull
 
   static const _kWaterPoints = 'plant_water_points';
   static const _kLastWatered = 'plant_last_watered_date';
   static const _kStreak = 'plant_streak';
   static const _kBestStreak = 'plant_best_streak';
+  static const _kPreWiltStreak = 'plant_pre_wilt_streak';
   static const _kCurrentSpeciesId = 'plant_current_species_id';
   static const _kTotalWatersAllTime = 'plant_total_waters_all_time';
   static const _kTotalHarvests = 'plant_total_harvests';
   static const _kGachaPity = 'plant_gacha_pity';
   static const _kGachaEpicPity = 'plant_gacha_epic_pity';
   static const _kFertilizerTickets = 'plant_fertilizer_tickets';
+  static const _kMorningMistCount = 'plant_morning_mist_count';
+  static const _kSunbeamBottleCount = 'plant_sunbeam_bottle_count';
   static const _kPotSkinId = 'plant_pot_skin_id';
   static const _kShelfStyleId = 'plant_shelf_style_id';
-  static const _kLastSunbathDate = 'plant_last_sunbath_date';
-  static const _kLastMistDate = 'plant_last_mist_date';
 
   final math.Random _random;
   final DatabaseHelper _db;
@@ -93,6 +102,7 @@ class PlantProvider extends ChangeNotifier {
   String? _lastWateredDate; // YYYY-MM-DD
   int _streak = 0;
   int _bestStreak = 0;
+  int _preWiltStreak = 0;
 
   String _currentSpeciesId = kFlowerCatalog.first.id;
   int _totalWatersAllTime = 0;
@@ -100,10 +110,10 @@ class PlantProvider extends ChangeNotifier {
   int _gachaPity = 0; // consecutive common pulls without rare+
   int _gachaEpicPity = 0; // consecutive pulls without epic/secret
   int _fertilizerTickets = 0;
+  int _morningMistCount = 0;
+  int _sunbeamBottleCount = 0;
   String _selectedPotSkinId = kPotSkins.first.id;
   String _selectedShelfStyleId = kShelfStyles.first.id;
-  String? _lastSunbathDate;
-  String? _lastMistDate;
   List<HarvestedPlant> _harvests = [];
 
   int get waterPoints => _waterPoints;
@@ -118,12 +128,12 @@ class PlantProvider extends ChangeNotifier {
   int get gachaPity => _gachaPity;
   int get gachaEpicPity => _gachaEpicPity;
   int get fertilizerTickets => _fertilizerTickets;
+  int get morningMistCount => _morningMistCount;
+  int get sunbeamBottleCount => _sunbeamBottleCount;
   String get selectedPotSkinId => _selectedPotSkinId;
   String get selectedShelfStyleId => _selectedShelfStyleId;
   PotSkin get selectedPotSkin => findPotSkin(_selectedPotSkinId);
   ShelfStyle get selectedShelfStyle => findShelfStyle(_selectedShelfStyleId);
-  bool get sunbathedToday => _lastSunbathDate == _todayKey;
-  bool get mistedToday => _lastMistDate == _todayKey;
   List<HarvestedPlant> get harvests => List.unmodifiable(_harvests);
 
   bool get canHarvest => _waterPoints >= harvestThreshold;
@@ -143,9 +153,9 @@ class PlantProvider extends ChangeNotifier {
 
   PlantStage get stage {
     if (_waterPoints >= harvestThreshold) return PlantStage.thriving;
-    if (_waterPoints >= 15) return PlantStage.blooming;
-    if (_waterPoints >= 9) return PlantStage.growing;
-    if (_waterPoints >= 3) return PlantStage.sprout;
+    if (_waterPoints >= bloomingThreshold) return PlantStage.blooming;
+    if (_waterPoints >= growingThreshold) return PlantStage.growing;
+    if (_waterPoints >= sproutThreshold) return PlantStage.sprout;
     return PlantStage.seedling;
   }
 
@@ -185,9 +195,9 @@ class PlantProvider extends ChangeNotifier {
   }
 
   int get nextMilestonePoints => switch (stage) {
-        PlantStage.seedling => 3,
-        PlantStage.sprout => 9,
-        PlantStage.growing => 15,
+        PlantStage.seedling => sproutThreshold,
+        PlantStage.sprout => growingThreshold,
+        PlantStage.growing => bloomingThreshold,
         PlantStage.blooming => harvestThreshold,
         PlantStage.thriving => harvestThreshold,
       };
@@ -195,9 +205,9 @@ class PlantProvider extends ChangeNotifier {
   double get stageProgress {
     final prev = switch (stage) {
       PlantStage.seedling => 0,
-      PlantStage.sprout => 3,
-      PlantStage.growing => 9,
-      PlantStage.blooming => 15,
+      PlantStage.sprout => sproutThreshold,
+      PlantStage.growing => growingThreshold,
+      PlantStage.blooming => bloomingThreshold,
       PlantStage.thriving => harvestThreshold,
     };
     if (stage == PlantStage.thriving) return 1.0;
@@ -240,11 +250,12 @@ class PlantProvider extends ChangeNotifier {
     _gachaPity = prefs.getInt(_kGachaPity) ?? 0;
     _gachaEpicPity = prefs.getInt(_kGachaEpicPity) ?? 0;
     _fertilizerTickets = prefs.getInt(_kFertilizerTickets) ?? 0;
+    _morningMistCount = prefs.getInt(_kMorningMistCount) ?? 0;
+    _sunbeamBottleCount = prefs.getInt(_kSunbeamBottleCount) ?? 0;
+    _preWiltStreak = prefs.getInt(_kPreWiltStreak) ?? 0;
     _selectedPotSkinId = prefs.getString(_kPotSkinId) ?? kPotSkins.first.id;
     _selectedShelfStyleId =
         prefs.getString(_kShelfStyleId) ?? kShelfStyles.first.id;
-    _lastSunbathDate = prefs.getString(_kLastSunbathDate);
-    _lastMistDate = prefs.getString(_kLastMistDate);
 
     // Persist initialized species/all-time waters on first v2 load
     if (!prefs.containsKey(_kCurrentSpeciesId)) {
@@ -254,14 +265,16 @@ class PlantProvider extends ChangeNotifier {
       await prefs.setInt(_kTotalWatersAllTime, _totalWatersAllTime);
     }
 
-    // Reset streak if missed > 1 day
+    // Reset streak if missed > 1 day (preserve pre-wilt streak for Morning Mist revive)
     if (_lastWateredDate != null) {
       final last = DateTime.tryParse(_lastWateredDate!);
       if (last != null) {
         final now = DateTime.now();
         final today = DateTime(now.year, now.month, now.day);
-        if (today.difference(last).inDays > 1) {
+        if (today.difference(last).inDays > 1 && _streak > 0) {
+          _preWiltStreak = _streak;
           _streak = 0;
+          await prefs.setInt(_kPreWiltStreak, _preWiltStreak);
           await prefs.setInt(_kStreak, 0);
         }
       }
@@ -423,6 +436,22 @@ class PlantProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> grantMorningMist(int count) async {
+    if (count <= 0) return;
+    _morningMistCount += count;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_kMorningMistCount, _morningMistCount);
+    notifyListeners();
+  }
+
+  Future<void> grantSunbeamBottle(int count) async {
+    if (count <= 0) return;
+    _sunbeamBottleCount += count;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_kSunbeamBottleCount, _sunbeamBottleCount);
+    notifyListeners();
+  }
+
   Future<bool> selectPotSkin(String skinId) async {
     final skin = findPotSkin(skinId);
     if (_totalHarvests < skin.requiredHarvests) return false;
@@ -443,37 +472,54 @@ class PlantProvider extends ChangeNotifier {
     return true;
   }
 
-  /// Daily care mini-action: Sunbath (once per day, +1 water point if not ready to harvest).
-  Future<bool> sunbathePlant() async {
-    if (sunbathedToday) return false;
-    _lastSunbathDate = _todayKey;
+  /// Consumable item: Morning Mist (+1 growth and revives wilted plant without
+  /// resetting plant streak).
+  Future<({bool used, bool revived})> useMorningMist() async {
+    if (_morningMistCount <= 0) return (used: false, revived: false);
+    final wasWilted = isWilted;
+    if (!wasWilted && canHarvest) return (used: false, revived: false);
+
+    _morningMistCount -= 1;
     if (!canHarvest) {
-      _waterPoints += 1;
+      _waterPoints += morningMistBoostWaters;
     }
+
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kLastSunbathDate, _lastSunbathDate!);
+    if (wasWilted) {
+      final now = DateTime.now();
+      final yesterday = DateTime(now.year, now.month, now.day)
+          .subtract(const Duration(days: 1));
+      _lastWateredDate = DateFormat('yyyy-MM-dd').format(yesterday);
+      if (_streak == 0 && _preWiltStreak > 0) {
+        _streak = _preWiltStreak;
+      }
+      _preWiltStreak = 0;
+      await prefs.setString(_kLastWatered, _lastWateredDate!);
+      await prefs.setInt(_kStreak, _streak);
+      await prefs.setInt(_kPreWiltStreak, 0);
+    }
+
+    await prefs.setInt(_kMorningMistCount, _morningMistCount);
+    await prefs.setInt(_kWaterPoints, _waterPoints);
+    notifyListeners();
+    return (used: true, revived: wasWilted);
+  }
+
+  /// Consumable item: Sunbeam Bottle (+2 growth; caller also awards +10 hero exp).
+  Future<bool> useSunbeamBottle() async {
+    if (_sunbeamBottleCount <= 0 || canHarvest) return false;
+    _sunbeamBottleCount -= 1;
+    _waterPoints += sunbeamBottleBoostWaters;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_kSunbeamBottleCount, _sunbeamBottleCount);
     await prefs.setInt(_kWaterPoints, _waterPoints);
     notifyListeners();
     return true;
   }
 
-  /// Daily care mini-action: Mist leaves (once per day, +1 water point if not ready to harvest).
-  Future<bool> mistPlant() async {
-    if (mistedToday) return false;
-    _lastMistDate = _todayKey;
-    if (!canHarvest) {
-      _waterPoints += 1;
-    }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kLastMistDate, _lastMistDate!);
-    await prefs.setInt(_kWaterPoints, _waterPoints);
-    notifyListeners();
-    return true;
-  }
-
-  /// Weighted gacha roll with dual pity:
-  /// - 5th pull without Epic/Secret (`_gachaEpicPity >= 4`) guarantees Epic/Secret.
-  /// - 3rd pull after 2 consecutive Commons (`_gachaPity >= 2`) guarantees Rare+.
+  /// Weighted gacha roll with hard-mode dual pity:
+  /// - 8th pull without Epic/Secret (`_gachaEpicPity >= 7`) guarantees Epic/Secret.
+  /// - 4th pull after 3 consecutive Commons (`_gachaPity >= 3`) guarantees Rare+.
   FlowerSpecies _rollNextSpecies({String? excludeSpeciesId}) {
     final rarity = _rollRarityWithPity();
 
@@ -498,24 +544,24 @@ class PlantProvider extends ChangeNotifier {
   }
 
   FlowerRarity _rollRarityWithPity() {
-    if (_gachaEpicPity >= 4) {
-      // 75% Epic, 25% Secret (preserves 15:5 ratio)
-      final roll = _random.nextInt(20);
-      return roll < 15 ? FlowerRarity.epic : FlowerRarity.secret;
+    if (_gachaEpicPity >= epicPityThreshold - 1) {
+      // 80% Epic, 20% Secret (preserves 12:3 ratio)
+      final roll = _random.nextInt(15);
+      return roll < 12 ? FlowerRarity.epic : FlowerRarity.secret;
     }
-    if (_gachaPity >= 2) {
-      // 60% Rare, 30% Epic, 10% Secret (preserves 30:15:5 ratio)
-      final roll = _random.nextInt(50);
-      if (roll < 30) return FlowerRarity.rare;
-      if (roll < 45) return FlowerRarity.epic;
+    if (_gachaPity >= rarePityThreshold - 1) {
+      // Preserves 27:12:3 ratio (total 42)
+      final roll = _random.nextInt(42);
+      if (roll < 27) return FlowerRarity.rare;
+      if (roll < 39) return FlowerRarity.epic;
       return FlowerRarity.secret;
     }
 
-    // Standard weights: Common 50%, Rare 30%, Epic 15%, Secret 5%
+    // Hard-mode weights: Common 58%, Rare 27%, Epic 12%, Secret 3%
     final roll = _random.nextInt(100);
-    if (roll < 50) return FlowerRarity.common;
-    if (roll < 80) return FlowerRarity.rare;
-    if (roll < 95) return FlowerRarity.epic;
+    if (roll < 58) return FlowerRarity.common;
+    if (roll < 85) return FlowerRarity.rare;
+    if (roll < 97) return FlowerRarity.epic;
     return FlowerRarity.secret;
   }
 }

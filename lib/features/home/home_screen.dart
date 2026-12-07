@@ -217,17 +217,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 onChanged: (val) => setState(() => _searchQuery = val.trim()),
                 decoration: InputDecoration(
                   hintText: 'search daets, #tags, mood...',
-                  prefixIcon: const Icon(
+                  prefixIcon: Icon(
                     CupertinoIcons.search,
                     size: 18,
-                    color: AppColors.textHint,
+                    color: context.daeriColors.textHint,
                   ),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(
+                          icon: Icon(
                             CupertinoIcons.xmark_circle_fill,
                             size: 18,
-                            color: AppColors.textHint,
+                            color: context.daeriColors.textHint,
                           ),
                           onPressed: () {
                             _searchCtrl.clear();
@@ -367,7 +367,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   )
                 : RefreshIndicator(
                     color: AppColors.dustyRose,
-                    backgroundColor: AppColors.cardBg,
+                    backgroundColor: context.daeriColors.cardBg,
                     onRefresh: () async {
                       await journal.loadEntries();
                       if (mounted) setState(() {});
@@ -484,6 +484,7 @@ class _OnThisDayBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     final latest = memories.first;
     final yearsAgo = DateTime.now().year - latest.createdAt.year;
     final yearLabel = yearsAgo == 1 ? '1 year ago' : '$yearsAgo years ago';
@@ -491,7 +492,7 @@ class _OnThisDayBanner extends StatelessWidget {
 
     return DaeriCard(
       onTap: () => onTapEntry(latest),
-      color: AppColors.cream,
+      color: c.surfaceAlt,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       child: Row(
         children: [
@@ -499,7 +500,7 @@ class _OnThisDayBanner extends StatelessWidget {
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: AppColors.dustyRose.withAlpha(110),
+              color: AppColors.dustyRose.withAlpha(c.isDark ? 70 : 110),
               shape: BoxShape.circle,
             ),
             child: const Center(
@@ -514,7 +515,7 @@ class _OnThisDayBanner extends StatelessWidget {
                 Text(
                   'on this day · $yearLabel$extra',
                   style: AppTextStyles.labelSmall.copyWith(
-                    color: AppColors.roseDark,
+                    color: c.roseText,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -524,16 +525,16 @@ class _OnThisDayBanner extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.textPrimary,
+                    color: c.textPrimary,
                   ),
                 ),
               ],
             ),
           ),
-          const Icon(
+          Icon(
             CupertinoIcons.chevron_right,
             size: 16,
-            color: AppColors.roseDark,
+            color: c.roseText,
           ),
         ],
       ),

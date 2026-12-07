@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/achievement_hooks.dart';
 import '../../core/widgets/widgets.dart';
 import 'media_review_widgets.dart';
 
@@ -223,6 +222,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
       );
       await prov.updateMedia(updated);
       if (mounted) {
+        await trackBounty(context, BountyType.logMediaReview);
+        if (!mounted) return;
         setState(() {
           _currentEntry = updated;
           _selectedTags = tags;
@@ -251,6 +252,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
       finishedAt: _finishedAt,
     );
 
+    if (!mounted) return;
+    await trackBounty(context, BountyType.logMediaReview);
     if (!mounted) return;
     // Pop back through add screen to /media if requested
     for (var i = 0; i < widget.popCountOnSave; i++) {
@@ -360,7 +363,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
                         Text(
                           creator,
                           style: AppTextStyles.bodyMedium.copyWith(
-                            color: AppColors.textSecondary,
+                            color: context.daeriColors.textSecondary,
                           ),
                         ),
                       ],
@@ -439,7 +442,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
               Text(
                 'synopsis',
                 style: AppTextStyles.labelLarge.copyWith(
-                  color: AppColors.textSecondary,
+                  color: context.daeriColors.textSecondary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -448,14 +451,14 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppColors.cardBg,
+                  color: context.daeriColors.cardBg,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.divider),
+                  border: Border.all(color: context.daeriColors.divider),
                 ),
                 child: Text(
                   description,
                   style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.textPrimary,
+                    color: context.daeriColors.textPrimary,
                     height: 1.5,
                   ),
                 ),
@@ -543,24 +546,14 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
   }
 
   Widget _buildCover() {
-    if (_coverUrl.startsWith('http')) {
-      return Image.network(
-        _coverUrl,
-        width: 112,
-        height: 162,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _fallbackCover(),
-      );
-    }
-    if (_coverUrl.isNotEmpty && File(_coverUrl).existsSync()) {
-      return Image.file(
-        File(_coverUrl),
-        width: 112,
-        height: 162,
-        fit: BoxFit.cover,
-      );
-    }
-    return _fallbackCover();
+    if (_coverUrl.isEmpty) return _fallbackCover();
+    return DaeriCachedImage(
+      source: _coverUrl,
+      width: 112,
+      height: 162,
+      fit: BoxFit.cover,
+      placeholder: _fallbackCover(),
+    );
   }
 
   Widget _fallbackCover() => Container(
@@ -580,24 +573,21 @@ class _MetaPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: highlight
-            ? AppColors.starGold.withAlpha(40)
-            : AppColors.cardBg,
+        color: highlight ? AppColors.starGold.withAlpha(40) : c.cardBg,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: highlight
-              ? AppColors.starGold.withAlpha(120)
-              : AppColors.divider,
+          color: highlight ? AppColors.starGold.withAlpha(120) : c.divider,
         ),
       ),
       child: Text(
         label,
         style: AppTextStyles.caption.copyWith(
           fontWeight: FontWeight.w700,
-          color: highlight ? AppColors.starGoldDark : AppColors.textSecondary,
+          color: highlight ? c.goldText : c.textSecondary,
         ),
       ),
     );
