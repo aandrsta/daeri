@@ -1,6 +1,6 @@
-# Daeri — Completed Implementation History (Part 1–13)
+# Daeri — Completed Implementation History (Part 1–15)
 
-> Arsip detail implementasi Part 1–13 (termasuk Custom Emoji Font Fallback) yang sudah **SELESAI**. Untuk plan aktif, rules, dan proposal fitur baru, lihat [daeri-plan.md](daeri-plan.md).
+> Arsip detail implementasi Part 1–15 (termasuk Custom Emoji Font Fallback) yang sudah **SELESAI**. Untuk plan aktif, rules, dan proposal fitur baru, lihat [daeri-plan.md](daeri-plan.md).
 
 ---
 
@@ -312,3 +312,23 @@ flowchart TD
 
 #### 6. Daet Scrapbook Albums (Koleksi Kenangan Bertema)
 - **Kenapa berguna:** Memudahkan mengelompokkan Daets tertentu ke dalam album bertema (mis. *trip jogja*, *konser*, *skripsi*, *favorit 2026*) lengkap dengan judul & cover pilihan agar nyaman dibaca ulang berurutan seperti buku scrapbook.
+
+---
+
+## Part 15 — Responsive Viewport Polish, Daeri Quest Rebalance, Media Grid Fix & Notification Fix [SELESAI]
+
+### Track A — Proportional Viewport & Anti-Overflow Polish
+- `ResponsiveViewport` (`lib/core/theme/responsive.dart`, dipasang di `MaterialApp.builder` pada `lib/main.dart`) mengunci `MediaQuery.textScaler` ke `TextScaler.noScaling` dan menjamin lebar logis minimal `412 dp` (`kMinLogicalWidth = 412.0`). Layar sempit / Screen Zoom besar diskalakan turun proporsional termasuk `padding`, `viewInsets`, dan `devicePixelRatio`; layar `>= 412 dp` dirender tajam 1:1.
+- Audit & perbaikan baris ketat pada `quest_screen.dart`, `expedition_sheet.dart`, `codex_screen.dart`, dan `expense_screen.dart`, diverifikasi dengan widget test lintas 5 layar utama pada `320 dp` + font sistem `1.6x` (`test/responsive_viewport_test.dart`).
+- Menyamakan tinggi poster & posisi judul di `_MediaGridCell` (`lib/features/media/media_screen.dart`) antara media dengan bintang dan tanpa bintang via slot tetap `SizedBox(height: 12)`.
+
+### Track B — Daeri Quest Rebalance & QOL ("Hard Mode, Bukan Hardcore")
+- **Weekly Dungeon Reset & Pity Key:** Reset progres dungeon diubah dari harian ke mingguan (setiap Senin 00:00, `weeklyDungeonStage`), drop rate `dungeon key` dinaikkan ke `45%` dengan pity 3 task (`dungeonKeyPityThreshold = 3`), bonus key dari bounty, dan kurva power/HP boss stage 1–5 (`115 -> 250 -> 450 -> 740 -> 1120`) + Weekly Raid (`2000 HP`) diperhalus.
+- **Unique Boss Drop Tables:** Loot pool khusus per boss pada `BossDefinition` & `RpgProvider.fightBoss` (`sleepy slime` → armor, `deadline goblin` → weapon, `midnight overthinker` → charm, `burnout dragon` → companion, `eclipse seraph` → rare+ weapon/armor, `chaos insomnia lord` → semua slot rare+ gear + prism + job scroll).
+- **Full Status Breakdown (`show full`):** Modal `HeroStatsBreakdownSheet` + model `HeroStatBreakdown` yang mencocokkan rincian `base`, `job`, `equipped gear`, `set bonuses`, dan `passive & cozy buffs` 1:1 dengan total stat hero.
+- **Weekly Raid Counter:** Pelacakan `weeklyRaidAttempts` & `weeklyRaidClears` per minggu yang tampil pada kartu `weekly raid` dan otomatis reset setiap Senin.
+
+### Track C — Notification Reminder Fix (Android 13+ & Local Timezone)
+- Melengkapi `android/app/src/main/AndroidManifest.xml` dengan `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `SCHEDULE_EXACT_ALARM`, `VIBRATE`, serta `ScheduledNotificationReceiver` dan `ScheduledNotificationBootReceiver`.
+- Memperbaiki `NotificationService` (`lib/core/utils/notification_service.dart`): resolusi `tz.local` offline dari offset device (`resolveLocalLocation`), channel baru `daeri_reminders_v2` (`Importance.high`), request runtime permission + exact/inexact fallback, `syncAllReminders()` saat startup di `lib/main.dart`, dan tombol `send test notification` di `lib/features/settings/settings_screen.dart`.
+- Diverifikasi lewat `test/part15_quest_rebalance_notifications_test.dart` dan full test suite (`83/83 passed`, `flutter analyze` 0 issues).

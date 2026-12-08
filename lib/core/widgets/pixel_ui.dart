@@ -40,6 +40,7 @@ class PixelBox extends StatelessWidget {
     this.borderWidth = 2,
     this.shadowOffset = 3,
     this.onTap,
+    this.onLongPress,
   });
 
   final Widget child;
@@ -50,6 +51,7 @@ class PixelBox extends StatelessWidget {
   final double borderWidth;
   final double shadowOffset;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -75,8 +77,12 @@ class PixelBox extends StatelessWidget {
       child: child,
     );
 
-    if (onTap == null) return box;
-    return GestureDetector(onTap: onTap, child: box);
+    if (onTap == null && onLongPress == null) return box;
+    return GestureDetector(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: box,
+    );
   }
 }
 

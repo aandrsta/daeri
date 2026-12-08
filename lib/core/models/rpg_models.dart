@@ -1846,6 +1846,9 @@ class StatContributionRow {
     this.def = 0,
     this.crit = 0,
     this.note,
+    this.spriteId,
+    this.rarity,
+    this.slot,
   });
 
   final String label;
@@ -1855,6 +1858,9 @@ class StatContributionRow {
   final int def;
   final int crit;
   final String? note;
+  final String? spriteId;
+  final GearRarity? rarity;
+  final GearSlot? slot;
 
   bool get hasNumericStats => atk != 0 || hp != 0 || def != 0 || crit != 0;
 }

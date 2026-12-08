@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +8,7 @@ import '../../core/theme/theme.dart';
 import '../../core/utils/achievement_hooks.dart';
 import '../../core/widgets/widgets.dart';
 import 'boss_battle_sheet.dart';
+import 'boss_detail_sheet.dart';
 import 'expedition_sheet.dart';
 import 'fusion_sheet.dart';
 import 'gear_detail_sheet.dart';
@@ -872,6 +874,21 @@ class _QuestScreenState extends State<QuestScreen> {
               weeklyRaidAttempts: rpg.weeklyRaidAttempts,
               weeklyRaidClears: rpg.weeklyRaidClears,
               onFight: () => _startBossBattle(context, rpg, kWeeklyRaidBoss),
+              onLongPress: () {
+                HapticFeedback.mediumImpact();
+                BossDetailSheet.show(
+                  context,
+                  boss: kWeeklyRaidBoss,
+                  kind: BossEncounterKind.weeklyRaid,
+                  heroPower: rpg.totalPower,
+                  currentHp: rpg.weeklyBossHp,
+                  isLocked: false,
+                  buttonLabel: 'raid',
+                  weeklyRaidAttempts: rpg.weeklyRaidAttempts,
+                  weeklyRaidClears: rpg.weeklyRaidClears,
+                  onFight: () => _startBossBattle(context, rpg, kWeeklyRaidBoss),
+                );
+              },
             ),
 
             const SizedBox(height: 16),
@@ -940,6 +957,25 @@ class _QuestScreenState extends State<QuestScreen> {
               onFight: rpg.towerAttemptsRemaining > 0
                   ? () => _startTowerBattle(context, rpg)
                   : null,
+              onLongPress: () {
+                HapticFeedback.mediumImpact();
+                BossDetailSheet.show(
+                  context,
+                  boss: rpg.nextTowerBoss,
+                  kind: BossEncounterKind.starlightTower,
+                  heroPower: rpg.totalPower,
+                  currentHp: rpg.nextTowerBoss.maxHp,
+                  isLocked: false,
+                  buttonLabel: rpg.towerAttemptsRemaining > 0
+                      ? 'climb f.${rpg.nextTowerFloor}'
+                      : 'done today',
+                  towerBestFloor: rpg.towerBestFloor,
+                  towerAttemptsRemaining: rpg.towerAttemptsRemaining,
+                  onFight: rpg.towerAttemptsRemaining > 0
+                      ? () => _startTowerBattle(context, rpg)
+                      : null,
+                );
+              },
             ),
 
             const SizedBox(height: 16),
@@ -980,6 +1016,9 @@ class _QuestScreenState extends State<QuestScreen> {
             ...kDungeonBosses.map((boss) {
               final isClearedThisWeek = rpg.weeklyDungeonStage >= boss.stage;
               final isLocked = boss.stage > rpg.weeklyDungeonStage + 1;
+              final label = isLocked
+                  ? 'locked'
+                  : (isClearedThisWeek ? 'rematch' : 'fight');
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: _BossCard(
@@ -987,12 +1026,26 @@ class _QuestScreenState extends State<QuestScreen> {
                   heroPower: rpg.totalPower,
                   currentHp: boss.maxHp,
                   isLocked: isLocked,
-                  buttonLabel: isLocked
-                      ? 'locked'
-                      : (isClearedThisWeek ? 'rematch' : 'fight'),
+                  buttonLabel: label,
                   onFight: isLocked
                       ? null
                       : () => _startBossBattle(context, rpg, boss),
+                  onLongPress: () {
+                    HapticFeedback.mediumImpact();
+                    BossDetailSheet.show(
+                      context,
+                      boss: boss,
+                      kind: BossEncounterKind.dungeonStage,
+                      heroPower: rpg.totalPower,
+                      currentHp: boss.maxHp,
+                      isLocked: isLocked,
+                      isClearedThisWeek: isClearedThisWeek,
+                      buttonLabel: label,
+                      onFight: isLocked
+                          ? null
+                          : () => _startBossBattle(context, rpg, boss),
+                    );
+                  },
                 ),
               );
             }),
@@ -1530,6 +1583,7 @@ class _BossCard extends StatelessWidget {
     required this.isLocked,
     required this.buttonLabel,
     required this.onFight,
+    this.onLongPress,
     this.weeklyRaidAttempts = 0,
     this.weeklyRaidClears = 0,
   });
@@ -1540,6 +1594,7 @@ class _BossCard extends StatelessWidget {
   final bool isLocked;
   final String buttonLabel;
   final VoidCallback? onFight;
+  final VoidCallback? onLongPress;
   final int weeklyRaidAttempts;
   final int weeklyRaidClears;
 
@@ -1551,6 +1606,7 @@ class _BossCard extends StatelessWidget {
     final isReady = heroPower >= boss.recommendedPower;
 
     return PixelBox(
+      onLongPress: onLongPress,
       color: isLocked ? c.surfaceAlt : c.cardBg,
       borderColor: isLocked
           ? c.divider
@@ -1604,19 +1660,6 @@ class _BossCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (boss.dropPreview.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        'drops: ${boss.dropPreview}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: PixelText.style(
-                          fontSize: 8.5,
-                          color: c.textSecondary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),

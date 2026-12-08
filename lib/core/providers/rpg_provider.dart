@@ -756,6 +756,7 @@ class RpgProvider extends ChangeNotifier {
       hp: rawHp,
       def: rawDef,
       crit: rawCrit,
+      spriteId: 'hero',
     );
 
     StatContributionRow? jobRow;
@@ -774,6 +775,7 @@ class RpgProvider extends ChangeNotifier {
         hp: jobHp,
         def: jobDef,
         crit: jobCrit,
+        spriteId: 'job_scroll',
       );
     }
 
@@ -795,6 +797,9 @@ class RpgProvider extends ChangeNotifier {
           hp: (g.hp * mult).round(),
           def: (g.def * mult).round(),
           crit: g.crit,
+          spriteId: g.templateId,
+          rarity: g.rarity,
+          slot: slot,
         ),
       );
     }
@@ -807,6 +812,7 @@ class RpgProvider extends ChangeNotifier {
             hp: b.hpBonus,
             def: b.defBonus,
             crit: b.critBonus,
+            spriteId: 'star_prism',
           ),
         )
         .toList();
@@ -821,6 +827,7 @@ class RpgProvider extends ChangeNotifier {
           atk: passiveAtkBonus,
           hp: passiveHpBonus,
           def: passiveDefBonus,
+          spriteId: 'fertilizer',
         ),
       );
     }
@@ -831,6 +838,7 @@ class RpgProvider extends ChangeNotifier {
           label: '${equippedCompanion!.name} bond lv.$activeCompanionBondLevel',
           crit: support == CompanionSupportType.crit ? 5 : 0,
           note: support == CompanionSupportType.crit ? null : support.label,
+          spriteId: equippedCompanion!.templateId,
         ),
       );
     }
@@ -842,6 +850,7 @@ class RpgProvider extends ChangeNotifier {
           note: _bouquetExpBonusPercent > 0
               ? '+$_bouquetExpBonusPercent% exp gain'
               : null,
+          spriteId: 'morning_mist',
         ),
       );
     }

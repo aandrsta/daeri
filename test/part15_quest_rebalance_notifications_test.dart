@@ -273,7 +273,7 @@ void main() {
 
       expect(find.text('hero status breakdown'), findsOneWidget);
       expect(find.text('base & job'), findsOneWidget);
-      expect(find.text('equipped gear'), findsOneWidget);
+      expect(find.text('equipped gear (0/4)'), findsOneWidget);
       expect(find.text('set bonuses'), findsOneWidget);
     });
   });
