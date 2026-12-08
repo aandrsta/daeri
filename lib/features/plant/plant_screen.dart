@@ -9,6 +9,7 @@ import '../../core/theme/theme.dart';
 import '../../core/utils/achievement_hooks.dart';
 import '../../core/widgets/widgets.dart';
 import '../quest/quest_shop_sheet.dart';
+import 'bouquet_sheet.dart';
 
 class PlantScreen extends StatelessWidget {
   const PlantScreen({super.key});
@@ -153,6 +154,15 @@ class PlantScreen extends StatelessWidget {
     final result = await plant.harvestPlant();
     if (result == null || !context.mounted) return;
     await recordCodexPlant(context, result.harvestedRecord);
+    if (!context.mounted) return;
+    try {
+      await context.read<RpgProvider>().grantFlowerTreats(2);
+      if (context.mounted) {
+        await recordCodexItem(context, 'flower_treat', amount: 2);
+      }
+    } on ProviderNotFoundException {
+      // RPG provider optional in isolated widget tests
+    }
     if (!context.mounted) return;
     await syncAndEvaluateBadges(context, showToast: false);
     if (!context.mounted) return;
@@ -720,6 +730,11 @@ class PlantScreen extends StatelessWidget {
               ],
             ),
           ),
+
+          const SizedBox(height: 18),
+
+          // ── Cozy Flower Bouquet Shelf ───────────────────────────────────
+          const CozyBouquetShelfCard(),
 
           const SizedBox(height: 18),
 

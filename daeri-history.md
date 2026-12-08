@@ -1,6 +1,6 @@
-# Daeri — Completed Implementation History (Part 1–11)
+# Daeri — Completed Implementation History (Part 1–13)
 
-> Arsip detail implementasi Part 1–11 yang sudah **SELESAI**. Untuk plan aktif, rules, dan backlog, lihat [daeri-plan.md](daeri-plan.md).
+> Arsip detail implementasi Part 1–13 (termasuk Custom Emoji Font Fallback) yang sudah **SELESAI**. Untuk plan aktif, rules, dan proposal fitur baru, lihat [daeri-plan.md](daeri-plan.md).
 
 ---
 
@@ -227,3 +227,43 @@ flowchart TD
 5. **Expense Tracker Overhaul (`number_formatter.dart`, `expense_models.dart`, `expense_provider.dart`, `add_expense_sheet.dart`, `expense_screen.dart`):**
    - Auto-dot pemisah ribuan (`ThousandsSeparatorInputFormatter`) pada input `amount` dan `monthly budget`.
    - Menghapus `payment method` dari UI, filter, dan markdown export; menambahkan inline custom category (`add custom category...`) yang tersimpan permanen di SQLite `expense_categories` (dengan hapus aman untuk kategori custom + filter kategori di `ExpenseScreen`).
+
+---
+
+## Part 12 — Hero Job System (Lv. 5), Active Skills, Class Reforge & Custom Emoji Fallback [SELESAI]
+
+1. **4 Cozy RPG Jobs & Job-Locked Gear (`rpg_models.dart`, `codex_models.dart`, `rpg_provider.dart`):**
+   - Menambahkan 4 job (`petal blade`, `starlight mage`, `honey guardian`, `clover ranger`) yang terbuka di **Lv. 5** (`novice` di bawah Lv. 5 tetap bebas memakai semua gear).
+   - Seluruh **weapon & armor** memiliki tag `allowedJobs` (1–3 job relevan), sementara **charm & companion** tetap universal (`all jobs`).
+   - **Lv. 5 Awakening Roll:** Roll job perdana gratis + otomatis unequip aman gear off-class + hadiah **1 Rare Starter Weapon** sesuai job hasil roll. Tersedia **1× free reroll** dan item **`job awakening scroll`** (`120 shards` di Star Shard Shop, masuk World Book `items`) untuk ganti job (dijamin berbeda).
+   - **Smart Loot Bias (`65%`):** Drop dari task, boss, dan crate memiliki bias `65%` ke gear yang kompatibel dengan job aktif.
+2. **Passive Perks, Active Turn-3 Skills & Gear Class Reforge (`rpg_provider.dart`, `fusion_sheet.dart`, `boss_battle_sheet.dart`):**
+   - Passive class stats (`+12%/+15% base atk`, `+20% hp/+18% def + 4% regen/turn`, `+8% crit + 10% shards/drop luck`, `+10% crit dmg`, `15% double spark`).
+   - Skill aktif otomatis tiap Turn 3 di battle (`petal flurry`, `starlight burst`, `honey shield`, `lucky volley`).
+   - Section **Class Reforge** di `ForgeLabPanel` (`1 star prism + 45 shards`) untuk mengubah weapon/armor off-class menjadi gear job aktif tanpa kehilangan `rarity`, `level`, maupun `rating`.
+3. **UI Job Roulette & Aksesoris Hero Pixel (`job_roll_sheet.dart`, `quest_screen.dart`, `pixel_sprites.dart`, `gear_detail_sheet.dart`, `quest_shop_sheet.dart`, `codex_screen.dart`):**
+   - Modal pixel roulette `JobRollSheet` (`DepartureMono`), badge job + banner Lv. 5 di `QuestScreen`, serta aksesoris pixel khas job di `DynamicHeroPixelSprite`.
+4. **Custom Emoji Fallback Super Ringan (`assets/fonts/DaeriEmoji.ttf`, `pubspec.yaml`, `app_theme.dart`, `app_text_styles.dart`, `pixel_ui.dart`):**
+   - Mengompres Apple Color Emoji CBDT (`44.85 MB → 8.25 MB`, `64×64` PNG-8 RGBA, seluruh 4.221 glyph utuh, nol huruf Latin).
+   - Dipasang di `fontFamilyFallback: const ['DaeriEmoji']` pada `AppTheme`, `AppTextStyles`, dan `PixelText` sehingga seluruh emoji tampil bergaya Apple tanpa mengganti font utama `Nunito` maupun `DepartureMono`.
+
+---
+
+## Part 13 — Daeri Quest Endgame (Bond, Tower, Modifiers, Loadouts) & Daily Life Utilities (Digest, Expense Templates/Bills, Time Capsule) [SELESAI]
+
+1. **Companion Bond / Affinity System (`lv. 1–10`) + Garden Treats (`rpg_models.dart`, `rpg_provider.dart`, `gear_detail_sheet.dart`, `quest_screen.dart`, `pixel_sprites.dart`, `plant_screen.dart`, `codex_models.dart`):**
+   - Companion terpasang naik Bond EXP dari To-Do, Habit, Focus Timer, Battle, dan item **`flower_treat`** (`+35 bond exp`, diperoleh `+2` tiap panen bunga di Garden & tercatat di World Book `items`).
+   - Milestone Bond: `lv. 3` dialog mini lucu di Hero Header, `lv. 5` `+8%` stat companion, `lv. 8` Companion Support Passive di battle (*mochi heal*, *starlight eye*, *fluffy guard*, *lucky paws*), dan `lv. 10` aura sparkle khusus di `DynamicHeroPixelSprite`.
+2. **Endless Starlight Tower & Weekly Dungeon Modifiers (`rpg_models.dart`, `rpg_provider.dart`, `quest_screen.dart`, `boss_battle_sheet.dart`):**
+   - **Weekly Modifier** bergilir deterministik tiap Senin (*blossom surge*, *arcane week*, *eclipse trial*, *honey breeze*) ditampilkan di tab `battle` dan aktif di Dungeon & Tower.
+   - **Endless Starlight Tower** (Floor 1 → ∞, reset bulanan, `3` attempt gratis/hari, rekor `best floor` & title eksklusif) dengan reward milestone tiap 5 lantai (`+1 star prism` + Rare+ gear) dan tiap 10 lantai (`+1 job awakening scroll`).
+3. **Gear Loadout Presets (`rpg_models.dart`, `rpg_provider.dart`, `quest_screen.dart`):**
+   - 3 slot build cepat (`build 1 | build 2 | build 3`) di tab `gear` untuk menyimpan & mengganti 4 slot gear sekaligus dalam 1 tap (tetap menghormati aturan kompatibilitas job).
+4. **Daeri Digest — Weekly & Monthly Life Recap (`daeri_digest_sheet.dart`, `profile_screen.dart`):**
+   - Kartu rekap offline terpadu (toggle `this week | this month`) merangkum Daets & hari teraktif, mood dominan + rata-rata energi, to-do selesai + best habit streak, pengeluaran & top 3 kategori, panen Garden, progres RPG/Tower, serta tombol `share digest`.
+5. **Quick Expense Templates & Recurring Bills (`database_helper.dart` DB v14, `expense_models.dart`, `expense_provider.dart`, `add_expense_sheet.dart`, `expense_screen.dart`):**
+   - Tabel `expense_templates` & strip pill 1-tap `quick templates` di `AddExpenseSheet` (dengan toggle `save as 1-tap quick template`).
+   - Tabel `recurring_bills` & kartu `recurring bills` di `ExpenseScreen` dengan tanggal jatuh tempo (`day 1..28`), status `paid` bulanan, dan 1-tap `log paid` yang langsung mencatat transaksi.
+6. **Time Capsule Daet & Cozy Writing Prompts (`database_helper.dart` DB v14, `models.dart`, `providers.dart`, `compose_screen.dart`, `tweet_card.dart`, `home_screen.dart`):**
+   - Kolom `entries.unlock_at` di DB v14, tombol `new prompt` (15 prompt refleksi cozy offline) dan `time capsule` (preset 1 minggu–1 tahun / tanggal custom) di `ComposeScreen`.
+   - `TweetCard` menyembunyikan isi Time Capsule yang masih terkunci sebagai amplop pastel tersegel dengan hitung mundur hari buka (termasuk aman dari spoiler saat search), dan otomatis menampilkan badge `unsealed time capsule` saat tanggal tiba.

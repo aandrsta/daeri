@@ -79,6 +79,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _matchesQuery(EntryModel e, JournalProvider journal, String q) {
     if (q.isEmpty) return true;
     final lower = q.toLowerCase();
+    if (e.isLockedCapsule) return 'time capsule'.contains(lower);
     if (e.body.toLowerCase().contains(lower)) return true;
     if (e.tags.any((t) => t.toLowerCase().contains(lower))) return true;
     final mood = findMoodMeta(e.moodId);
@@ -164,6 +165,11 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
+        leading: IconButton(
+          onPressed: () => context.push('/albums'),
+          tooltip: 'scrapbook albums',
+          icon: const Icon(CupertinoIcons.book_fill, size: 21),
+        ),
         title: Text(
           'daeri',
           style: AppTextStyles.displayMedium.copyWith(
@@ -423,8 +429,29 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ? () =>
                                         context.push('/tweet/${quotedEntry.id}')
                                   : null,
-                              onTap: () => context.push('/tweet/${entry.id}'),
-                              onReply: () => context.push('/tweet/${entry.id}'),
+                              onTap: () {
+                                if (entry.isLockedCapsule) {
+                                  DaeriToast.show(
+                                    context,
+                                    message:
+                                        'time capsule sealed until ${DateFormat('MMM d, yyyy').format(entry.unlockAt!).toLowerCase()}',
+                                    type: DaeriToastType.info,
+                                  );
+                                  return;
+                                }
+                                context.push('/tweet/${entry.id}');
+                              },
+                              onReply: () {
+                                if (entry.isLockedCapsule) {
+                                  DaeriToast.show(
+                                    context,
+                                    message: 'unseals on its target date',
+                                    type: DaeriToastType.info,
+                                  );
+                                  return;
+                                }
+                                context.push('/tweet/${entry.id}');
+                              },
                               onRetweet: () => journal.toggleRetweet(entry.id),
                               onQuoteEcho: () =>
                                   context.push('/compose?quoteId=${entry.id}'),

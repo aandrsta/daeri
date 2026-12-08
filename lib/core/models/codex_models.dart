@@ -193,6 +193,13 @@ const List<CodexItemDefinition> kCodexItems = [
     description: 'rerolls your lv. 5+ hero into a different cozy rpg job.',
     obtainHint: 'star shard shop (120 shards)',
   ),
+  CodexItemDefinition(
+    id: 'flower_treat',
+    name: 'flower petal treat',
+    spriteId: 'flower_treat',
+    description: 'cozy snack from your garden that boosts companion bond (+35 exp).',
+    obtainHint: 'harvest thriving flowers in garden (+2 per harvest) or bounties',
+  ),
 ];
 
 String obtainHintForPlant(FlowerSpecies species) =>

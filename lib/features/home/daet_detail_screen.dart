@@ -13,6 +13,7 @@ import '../../core/utils/time_formatter.dart';
 import '../../core/widgets/simple_markdown.dart';
 import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
+import 'daet_albums_screen.dart';
 
 class TweetDetailScreen extends StatefulWidget {
   const TweetDetailScreen({super.key, required this.entryId});
@@ -119,6 +120,13 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
           onPressed: () => context.pop(),
         ),
         title: const Text('daets'),
+        actions: [
+          IconButton(
+            tooltip: 'add to scrapbook album',
+            icon: const Icon(CupertinoIcons.book_fill, size: 20),
+            onPressed: () => showAlbumPickerSheet(context, entry.id),
+          ),
+        ],
       ),
       body: Column(
         children: [

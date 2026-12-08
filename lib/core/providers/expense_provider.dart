@@ -22,6 +22,19 @@ typedef DeleteExpenseFn = Future<void> Function(String id);
 typedef LoadCategoriesFn = Future<List<ExpenseCategory>> Function();
 typedef InsertCategoryFn = Future<void> Function(ExpenseCategory cat);
 typedef DeleteCategoryFn = Future<void> Function(String id);
+typedef LoadTemplatesFn = Future<List<ExpenseTemplate>> Function();
+typedef InsertTemplateFn = Future<void> Function(ExpenseTemplate tpl);
+typedef DeleteTemplateFn = Future<void> Function(String id);
+typedef LoadBillsFn = Future<List<RecurringBill>> Function();
+typedef InsertBillFn = Future<void> Function(RecurringBill bill);
+typedef UpdateBillFn = Future<void> Function(RecurringBill bill);
+typedef DeleteBillFn = Future<void> Function(String id);
+typedef LoadSavingsJarsFn = Future<List<SavingsJar>> Function();
+typedef InsertSavingsJarFn = Future<void> Function(SavingsJar jar);
+typedef UpdateSavingsJarFn = Future<void> Function(SavingsJar jar);
+typedef DeleteSavingsJarFn = Future<void> Function(String id);
+typedef LoadSavingsDepositsFn = Future<List<SavingsDeposit>> Function();
+typedef InsertSavingsDepositFn = Future<void> Function(SavingsDeposit dep);
 
 class ExpenseProvider extends ChangeNotifier {
   ExpenseProvider({
@@ -33,6 +46,19 @@ class ExpenseProvider extends ChangeNotifier {
     LoadCategoriesFn? loadCategories,
     InsertCategoryFn? insertCategory,
     DeleteCategoryFn? deleteCategory,
+    LoadTemplatesFn? loadTemplates,
+    InsertTemplateFn? insertTemplate,
+    DeleteTemplateFn? deleteTemplate,
+    LoadBillsFn? loadBills,
+    InsertBillFn? insertBill,
+    UpdateBillFn? updateBill,
+    DeleteBillFn? deleteBill,
+    LoadSavingsJarsFn? loadSavingsJars,
+    InsertSavingsJarFn? insertSavingsJar,
+    UpdateSavingsJarFn? updateSavingsJar,
+    DeleteSavingsJarFn? deleteSavingsJar,
+    LoadSavingsDepositsFn? loadSavingsDeposits,
+    InsertSavingsDepositFn? insertSavingsDeposit,
   })  : _db = dbHelper ?? DatabaseHelper(),
         _loadOverride = loadExpenses,
         _insertOverride = insertExpense,
@@ -40,7 +66,20 @@ class ExpenseProvider extends ChangeNotifier {
         _deleteOverride = deleteExpense,
         _loadCategoriesOverride = loadCategories,
         _insertCategoryOverride = insertCategory,
-        _deleteCategoryOverride = deleteCategory;
+        _deleteCategoryOverride = deleteCategory,
+        _loadTemplatesOverride = loadTemplates,
+        _insertTemplateOverride = insertTemplate,
+        _deleteTemplateOverride = deleteTemplate,
+        _loadBillsOverride = loadBills,
+        _insertBillOverride = insertBill,
+        _updateBillOverride = updateBill,
+        _deleteBillOverride = deleteBill,
+        _loadJarsOverride = loadSavingsJars,
+        _insertJarOverride = insertSavingsJar,
+        _updateJarOverride = updateSavingsJar,
+        _deleteJarOverride = deleteSavingsJar,
+        _loadDepositsOverride = loadSavingsDeposits,
+        _insertDepositOverride = insertSavingsDeposit;
 
   static const _kMonthlyBudget = 'expense_monthly_budget';
 
@@ -52,14 +91,39 @@ class ExpenseProvider extends ChangeNotifier {
   final LoadCategoriesFn? _loadCategoriesOverride;
   final InsertCategoryFn? _insertCategoryOverride;
   final DeleteCategoryFn? _deleteCategoryOverride;
+  final LoadTemplatesFn? _loadTemplatesOverride;
+  final InsertTemplateFn? _insertTemplateOverride;
+  final DeleteTemplateFn? _deleteTemplateOverride;
+  final LoadBillsFn? _loadBillsOverride;
+  final InsertBillFn? _insertBillOverride;
+  final UpdateBillFn? _updateBillOverride;
+  final DeleteBillFn? _deleteBillOverride;
+  final LoadSavingsJarsFn? _loadJarsOverride;
+  final InsertSavingsJarFn? _insertJarOverride;
+  final UpdateSavingsJarFn? _updateJarOverride;
+  final DeleteSavingsJarFn? _deleteJarOverride;
+  final LoadSavingsDepositsFn? _loadDepositsOverride;
+  final InsertSavingsDepositFn? _insertDepositOverride;
   final _uuid = const Uuid();
 
   List<ExpenseModel> _expenses = [];
   List<ExpenseCategory> _categories = List.of(kDefaultExpenseCategories);
+  List<ExpenseTemplate> _templates = [];
+  List<RecurringBill> _recurringBills = [];
+  List<SavingsJar> _savingsJars = [];
+  List<SavingsDeposit> _savingsDeposits = [];
   int _monthlyBudget = 0;
 
   List<ExpenseModel> get expenses => List.unmodifiable(_expenses);
   List<ExpenseCategory> get categories => List.unmodifiable(_categories);
+  List<ExpenseTemplate> get templates => List.unmodifiable(_templates);
+  List<RecurringBill> get recurringBills => List.unmodifiable(_recurringBills);
+  List<SavingsJar> get savingsJars => List.unmodifiable(_savingsJars);
+  int get totalSavedInJars =>
+      _savingsJars.fold(0, (sum, j) => sum + j.savedAmount);
+  List<SavingsDeposit> depositsForJar(String jarId) => _savingsDeposits
+      .where((d) => d.jarId == jarId)
+      .toList(growable: false);
   int get monthlyBudget => _monthlyBudget;
 
   bool isDefaultCategory(String id) => kDefaultExpenseCategoryIds.contains(id);
@@ -104,7 +168,272 @@ class ExpenseProvider extends ChangeNotifier {
       final rows = await db.query('expenses', orderBy: 'spent_at DESC');
       _expenses = rows.map(ExpenseModel.fromMap).toList();
     }
+
+    if (_loadTemplatesOverride != null) {
+      _templates = List<ExpenseTemplate>.from(await _loadTemplatesOverride());
+    } else if (_loadOverride == null) {
+      final db = await _db.database;
+      final tplRows = await db.query(
+        'expense_templates',
+        orderBy: 'created_at DESC',
+      );
+      _templates = tplRows.map(ExpenseTemplate.fromMap).toList();
+    }
+
+    if (_loadBillsOverride != null) {
+      _recurringBills = List<RecurringBill>.from(await _loadBillsOverride());
+    } else if (_loadOverride == null) {
+      final db = await _db.database;
+      final billRows = await db.query(
+        'recurring_bills',
+        orderBy: 'due_day ASC, created_at ASC',
+      );
+      _recurringBills = billRows.map(RecurringBill.fromMap).toList();
+    }
+
+    if (_loadJarsOverride != null) {
+      _savingsJars = List<SavingsJar>.from(await _loadJarsOverride());
+    } else if (_loadOverride == null) {
+      final db = await _db.database;
+      final jarRows = await db.query('savings_jars', orderBy: 'created_at DESC');
+      _savingsJars = jarRows.map(SavingsJar.fromMap).toList();
+    }
+
+    if (_loadDepositsOverride != null) {
+      _savingsDeposits = List<SavingsDeposit>.from(
+        await _loadDepositsOverride(),
+      );
+    } else if (_loadOverride == null) {
+      final db = await _db.database;
+      final depRows = await db.query(
+        'savings_deposits',
+        orderBy: 'created_at DESC',
+      );
+      _savingsDeposits = depRows.map(SavingsDeposit.fromMap).toList();
+    }
     notifyListeners();
+  }
+
+  // ── Savings Goals & Wishlist Jars ─────────────────────────────────────────
+  Future<SavingsJar?> createSavingsJar({
+    required String title,
+    required int targetAmount,
+    int? color,
+  }) async {
+    final clean = title.trim().toLowerCase();
+    if (clean.isEmpty || targetAmount <= 0) return null;
+
+    final jarColor = color ??
+        AppColors
+            .pastelSwatches[_savingsJars.length % AppColors.pastelSwatches.length]
+            .toARGB32();
+    final jar = SavingsJar(
+      id: _uuid.v4(),
+      title: clean,
+      targetAmount: targetAmount,
+      savedAmount: 0,
+      color: jarColor,
+      createdAt: DateTime.now(),
+    );
+
+    if (_insertJarOverride != null) {
+      await _insertJarOverride(jar);
+    } else if (_loadOverride == null) {
+      final db = await _db.database;
+      await db.insert('savings_jars', jar.toMap());
+    }
+    _savingsJars.insert(0, jar);
+    notifyListeners();
+    return jar;
+  }
+
+  Future<SavingsDeposit?> addDepositToJar({
+    required String jarId,
+    required int amount,
+    String? note,
+  }) async {
+    if (amount <= 0) return null;
+    final idx = _savingsJars.indexWhere((j) => j.id == jarId);
+    if (idx < 0) return null;
+
+    final deposit = SavingsDeposit(
+      id: _uuid.v4(),
+      jarId: jarId,
+      amount: amount,
+      note: note?.trim().isEmpty == true ? null : note?.trim().toLowerCase(),
+      createdAt: DateTime.now(),
+    );
+    final updatedJar = _savingsJars[idx].copyWith(
+      savedAmount: _savingsJars[idx].savedAmount + amount,
+    );
+
+    if (_insertDepositOverride != null) {
+      await _insertDepositOverride(deposit);
+    } else if (_loadOverride == null) {
+      final db = await _db.database;
+      await db.insert('savings_deposits', deposit.toMap());
+    }
+
+    if (_updateJarOverride != null) {
+      await _updateJarOverride(updatedJar);
+    } else if (_loadOverride == null) {
+      final db = await _db.database;
+      await db.update(
+        'savings_jars',
+        updatedJar.toMap(),
+        where: 'id = ?',
+        whereArgs: [updatedJar.id],
+      );
+    }
+
+    _savingsJars[idx] = updatedJar;
+    _savingsDeposits.insert(0, deposit);
+    notifyListeners();
+    return deposit;
+  }
+
+  Future<void> deleteSavingsJar(String jarId) async {
+    if (_deleteJarOverride != null) {
+      await _deleteJarOverride(jarId);
+    } else if (_loadOverride == null) {
+      final db = await _db.database;
+      await db.delete('savings_jars', where: 'id = ?', whereArgs: [jarId]);
+    }
+    _savingsJars.removeWhere((j) => j.id == jarId);
+    _savingsDeposits.removeWhere((d) => d.jarId == jarId);
+    notifyListeners();
+  }
+
+  // ── Quick Expense Templates ───────────────────────────────────────────────
+  Future<ExpenseTemplate?> addTemplate({
+    required String title,
+    required int amount,
+    required String categoryId,
+  }) async {
+    final clean = title.trim().toLowerCase();
+    if (clean.isEmpty || amount <= 0) return null;
+    final dup = _templates
+        .where(
+          (t) =>
+              t.title == clean &&
+              t.amount == amount &&
+              t.categoryId == categoryId,
+        )
+        .firstOrNull;
+    if (dup != null) return dup;
+
+    final tpl = ExpenseTemplate(
+      id: _uuid.v4(),
+      title: clean,
+      amount: amount,
+      categoryId: categoryId,
+      createdAt: DateTime.now(),
+    );
+    if (_insertTemplateOverride != null) {
+      await _insertTemplateOverride(tpl);
+    } else if (_loadOverride == null) {
+      final db = await _db.database;
+      await db.insert('expense_templates', tpl.toMap());
+    }
+    _templates.insert(0, tpl);
+    notifyListeners();
+    return tpl;
+  }
+
+  Future<void> deleteTemplate(String id) async {
+    if (_deleteTemplateOverride != null) {
+      await _deleteTemplateOverride(id);
+    } else if (_loadOverride == null) {
+      final db = await _db.database;
+      await db.delete('expense_templates', where: 'id = ?', whereArgs: [id]);
+    }
+    _templates.removeWhere((t) => t.id == id);
+    notifyListeners();
+  }
+
+  // ── Recurring Bills ───────────────────────────────────────────────────────
+  Future<RecurringBill?> addRecurringBill({
+    required String title,
+    required int amount,
+    required String categoryId,
+    int dueDay = 1,
+  }) async {
+    final clean = title.trim().toLowerCase();
+    if (clean.isEmpty || amount <= 0) return null;
+
+    final bill = RecurringBill(
+      id: _uuid.v4(),
+      title: clean,
+      amount: amount,
+      categoryId: categoryId,
+      dueDay: dueDay.clamp(1, 28),
+      createdAt: DateTime.now(),
+    );
+    if (_insertBillOverride != null) {
+      await _insertBillOverride(bill);
+    } else if (_loadOverride == null) {
+      final db = await _db.database;
+      await db.insert('recurring_bills', bill.toMap());
+    }
+    _recurringBills.add(bill);
+    _recurringBills.sort((a, b) => a.dueDay.compareTo(b.dueDay));
+    notifyListeners();
+    return bill;
+  }
+
+  Future<void> deleteRecurringBill(String id) async {
+    if (_deleteBillOverride != null) {
+      await _deleteBillOverride(id);
+    } else if (_loadOverride == null) {
+      final db = await _db.database;
+      await db.delete('recurring_bills', where: 'id = ?', whereArgs: [id]);
+    }
+    _recurringBills.removeWhere((b) => b.id == id);
+    notifyListeners();
+  }
+
+  /// Logs the bill as an expense for `[year, month]` and marks it paid.
+  Future<ExpenseModel?> markBillPaid(
+    String billId, {
+    int? year,
+    int? month,
+  }) async {
+    final idx = _recurringBills.indexWhere((b) => b.id == billId);
+    if (idx < 0) return null;
+    final bill = _recurringBills[idx];
+    final now = DateTime.now();
+    final targetYear = year ?? now.year;
+    final targetMonth = month ?? now.month;
+    if (bill.isPaidForMonth(targetYear, targetMonth)) return null;
+
+    final spentAt = (targetYear == now.year && targetMonth == now.month)
+        ? now
+        : DateTime(targetYear, targetMonth, bill.dueDay.clamp(1, 28), 12, 0);
+    final logged = await addExpense(
+      amount: bill.amount,
+      title: bill.title,
+      categoryId: bill.categoryId,
+      note: 'recurring bill',
+      spentAt: spentAt,
+    );
+
+    final updated = bill.copyWith(
+      lastPaidMonth: RecurringBill.monthKey(targetYear, targetMonth),
+    );
+    if (_updateBillOverride != null) {
+      await _updateBillOverride(updated);
+    } else if (_loadOverride == null) {
+      final db = await _db.database;
+      await db.update(
+        'recurring_bills',
+        updated.toMap(),
+        where: 'id = ?',
+        whereArgs: [updated.id],
+      );
+    }
+    _recurringBills[idx] = updated;
+    notifyListeners();
+    return logged;
   }
 
   /// Creates and persists a custom category in SQLite (`expense_categories`)

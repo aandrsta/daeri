@@ -85,9 +85,14 @@ Future<void> syncAndEvaluateBadges(
       );
       await rpg.grantStarShards(bonusShards);
     }
+    final hasBouquet = plant?.hasActiveBouquet ?? false;
+    final bouquetBuff = plant?.bouquet.buff;
     rpg.updatePassiveBonuses(
       unlockedSpeciesCount: plant?.unlockedSpeciesCount ?? 0,
       unlockedBadgesCount: badges.unlockedCount,
+      bouquetCritBonus: hasBouquet && bouquetBuff == BouquetBuffType.crit ? 2 : 0,
+      bouquetExpBonusPercent:
+          hasBouquet && bouquetBuff == BouquetBuffType.exp ? 5 : 0,
     );
   }
 

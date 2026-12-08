@@ -19,7 +19,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 13,
+      version: 15,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -230,6 +230,106 @@ class DatabaseHelper {
     if (oldVersion < 13) {
       await runV13Migration(db);
     }
+    if (oldVersion < 14) {
+      await runV14Migration(db);
+    }
+    if (oldVersion < 15) {
+      await runV15Migration(db);
+    }
+  }
+
+  /// Migrates a v14 database to v15: adds `savings_jars`, `savings_deposits`,
+  /// `sleep_logs`, `daet_albums`, and `daet_album_entries`.
+  static Future<void> runV15Migration(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS savings_jars (
+        id            TEXT PRIMARY KEY,
+        title         TEXT NOT NULL,
+        target_amount INTEGER NOT NULL,
+        saved_amount  INTEGER NOT NULL DEFAULT 0,
+        color         INTEGER NOT NULL,
+        created_at    INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS savings_deposits (
+        id         TEXT PRIMARY KEY,
+        jar_id     TEXT NOT NULL,
+        amount     INTEGER NOT NULL,
+        note       TEXT,
+        created_at INTEGER NOT NULL,
+        FOREIGN KEY (jar_id) REFERENCES savings_jars(id) ON DELETE CASCADE
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sleep_logs (
+        id                TEXT PRIMARY KEY,
+        date              TEXT NOT NULL,
+        bed_time_minutes  INTEGER NOT NULL,
+        wake_time_minutes INTEGER NOT NULL,
+        duration_minutes  INTEGER NOT NULL,
+        quality           INTEGER NOT NULL DEFAULT 3,
+        gratitude_json    TEXT NOT NULL DEFAULT '[]',
+        note              TEXT,
+        created_at        INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS daet_albums (
+        id               TEXT PRIMARY KEY,
+        title            TEXT NOT NULL,
+        description      TEXT,
+        cover_image_path TEXT,
+        color            INTEGER NOT NULL,
+        created_at       INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS daet_album_entries (
+        album_id TEXT NOT NULL,
+        entry_id TEXT NOT NULL,
+        added_at INTEGER NOT NULL,
+        PRIMARY KEY (album_id, entry_id),
+        FOREIGN KEY (album_id) REFERENCES daet_albums(id) ON DELETE CASCADE,
+        FOREIGN KEY (entry_id) REFERENCES entries(id) ON DELETE CASCADE
+      )
+    ''');
+  }
+
+  /// Migrates a v13 database to v14: adds `entries.unlock_at` for Time Capsule
+  /// Daets, plus `expense_templates` and `recurring_bills` tables.
+  static Future<void> runV14Migration(Database db) async {
+    final entryCols = await db.rawQuery('PRAGMA table_info(entries)');
+    final hasUnlockAt = entryCols.any((c) => c['name'] == 'unlock_at');
+    if (!hasUnlockAt) {
+      await db.execute('ALTER TABLE entries ADD COLUMN unlock_at INTEGER');
+    }
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS expense_templates (
+        id          TEXT PRIMARY KEY,
+        title       TEXT NOT NULL,
+        amount      INTEGER NOT NULL,
+        category_id TEXT NOT NULL,
+        created_at  INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS recurring_bills (
+        id              TEXT PRIMARY KEY,
+        title           TEXT NOT NULL,
+        amount          INTEGER NOT NULL,
+        category_id     TEXT NOT NULL,
+        due_day         INTEGER NOT NULL DEFAULT 1,
+        last_paid_month TEXT,
+        created_at      INTEGER NOT NULL
+      )
+    ''');
   }
 
   static const Map<String, int> _rarityOrder = {
@@ -375,6 +475,7 @@ class DatabaseHelper {
         song_start_ms   INTEGER NOT NULL DEFAULT 0,
         song_end_ms     INTEGER,
         video_paths     TEXT,
+        unlock_at       INTEGER,
         created_at    INTEGER NOT NULL,
         updated_at    INTEGER NOT NULL
       )
@@ -533,6 +634,89 @@ class DatabaseHelper {
         name      TEXT NOT NULL UNIQUE,
         icon_name TEXT NOT NULL,
         color     INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE expense_templates (
+        id          TEXT PRIMARY KEY,
+        title       TEXT NOT NULL,
+        amount      INTEGER NOT NULL,
+        category_id TEXT NOT NULL,
+        created_at  INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE recurring_bills (
+        id              TEXT PRIMARY KEY,
+        title           TEXT NOT NULL,
+        amount          INTEGER NOT NULL,
+        category_id     TEXT NOT NULL,
+        due_day         INTEGER NOT NULL DEFAULT 1,
+        last_paid_month TEXT,
+        created_at      INTEGER NOT NULL
+      )
+    ''');
+
+    // ── Savings Jars & Deposits ──────────────────────────────────
+    await db.execute('''
+      CREATE TABLE savings_jars (
+        id            TEXT PRIMARY KEY,
+        title         TEXT NOT NULL,
+        target_amount INTEGER NOT NULL,
+        saved_amount  INTEGER NOT NULL DEFAULT 0,
+        color         INTEGER NOT NULL,
+        created_at    INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE savings_deposits (
+        id         TEXT PRIMARY KEY,
+        jar_id     TEXT NOT NULL,
+        amount     INTEGER NOT NULL,
+        note       TEXT,
+        created_at INTEGER NOT NULL,
+        FOREIGN KEY (jar_id) REFERENCES savings_jars(id) ON DELETE CASCADE
+      )
+    ''');
+
+    // ── Night Wind-Down & Sleep Logs ─────────────────────────────
+    await db.execute('''
+      CREATE TABLE sleep_logs (
+        id                TEXT PRIMARY KEY,
+        date              TEXT NOT NULL,
+        bed_time_minutes  INTEGER NOT NULL,
+        wake_time_minutes INTEGER NOT NULL,
+        duration_minutes  INTEGER NOT NULL,
+        quality           INTEGER NOT NULL DEFAULT 3,
+        gratitude_json    TEXT NOT NULL DEFAULT '[]',
+        note              TEXT,
+        created_at        INTEGER NOT NULL
+      )
+    ''');
+
+    // ── Daet Scrapbook Albums ────────────────────────────────────
+    await db.execute('''
+      CREATE TABLE daet_albums (
+        id               TEXT PRIMARY KEY,
+        title            TEXT NOT NULL,
+        description      TEXT,
+        cover_image_path TEXT,
+        color            INTEGER NOT NULL,
+        created_at       INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE daet_album_entries (
+        album_id TEXT NOT NULL,
+        entry_id TEXT NOT NULL,
+        added_at INTEGER NOT NULL,
+        PRIMARY KEY (album_id, entry_id),
+        FOREIGN KEY (album_id) REFERENCES daet_albums(id) ON DELETE CASCADE,
+        FOREIGN KEY (entry_id) REFERENCES entries(id) ON DELETE CASCADE
       )
     ''');
 

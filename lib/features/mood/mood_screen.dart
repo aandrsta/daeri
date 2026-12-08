@@ -8,6 +8,7 @@ import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/achievement_hooks.dart';
 import '../../core/widgets/widgets.dart';
+import 'wind_down_sheet.dart';
 
 enum _MoodView { checkin, pixels, insights }
 
@@ -161,6 +162,8 @@ class _MoodScreenState extends State<MoodScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const NightWindDownCard(),
+        const SizedBox(height: 14),
         if (todayLogs.isNotEmpty) ...[
           DaeriSectionHeader(
             title: 'today\'s check-ins (${todayLogs.length})',
@@ -747,6 +750,8 @@ class _MoodScreenState extends State<MoodScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 14),
+        const SleepEnergyInsightCard(),
         const SizedBox(height: 14),
         DaeriCard(
           child: Column(

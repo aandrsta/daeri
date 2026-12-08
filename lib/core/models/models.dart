@@ -108,8 +108,16 @@ class EntryModel {
   final String? songPreviewUrl;
   final int songStartMs;
   final int? songEndMs;
+  final DateTime? unlockAt;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  bool get isTimeCapsule => unlockAt != null;
+
+  bool isLockedCapsuleAt(DateTime now) =>
+      unlockAt != null && now.isBefore(unlockAt!);
+
+  bool get isLockedCapsule => isLockedCapsuleAt(DateTime.now());
 
   const EntryModel({
     required this.id,
@@ -133,6 +141,7 @@ class EntryModel {
     this.songPreviewUrl,
     this.songStartMs = 0,
     this.songEndMs,
+    this.unlockAt,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -163,6 +172,9 @@ class EntryModel {
     songPreviewUrl: map['song_preview_url'] as String?,
     songStartMs: (map['song_start_ms'] as int?) ?? 0,
     songEndMs: map['song_end_ms'] as int?,
+    unlockAt: map['unlock_at'] != null
+        ? DateTime.fromMillisecondsSinceEpoch(map['unlock_at'] as int)
+        : null,
     createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
     updatedAt: DateTime.fromMillisecondsSinceEpoch(map['updated_at'] as int),
   );
@@ -189,6 +201,7 @@ class EntryModel {
     'song_preview_url': songPreviewUrl,
     'song_start_ms': songStartMs,
     'song_end_ms': songEndMs,
+    'unlock_at': unlockAt?.millisecondsSinceEpoch,
     'created_at': createdAt.millisecondsSinceEpoch,
     'updated_at': updatedAt.millisecondsSinceEpoch,
   };
@@ -215,6 +228,7 @@ class EntryModel {
     String? songPreviewUrl,
     int? songStartMs,
     int? songEndMs,
+    DateTime? unlockAt,
   }) => EntryModel(
     id: id,
     body: body ?? this.body,
@@ -237,6 +251,7 @@ class EntryModel {
     songPreviewUrl: songPreviewUrl ?? this.songPreviewUrl,
     songStartMs: songStartMs ?? this.songStartMs,
     songEndMs: songEndMs ?? this.songEndMs,
+    unlockAt: unlockAt ?? this.unlockAt,
     createdAt: createdAt,
     updatedAt: DateTime.now(),
   );
@@ -675,6 +690,138 @@ class CycleLog {
     'flow': flow,
     'symptoms': jsonEncode(symptoms),
     'notes': notes,
+    'created_at': createdAt.millisecondsSinceEpoch,
+  };
+}
+
+/// Night Wind-Down & Sleep Log persisted in SQLite (`sleep_logs`).
+class SleepLog {
+  final String id;
+  final String date; // YYYY-MM-DD
+  final int bedTimeMinutes; // 0..1439
+  final int wakeTimeMinutes; // 0..1439
+  final int durationMinutes;
+  final int quality; // 1..5
+  final List<String> gratitude;
+  final String? note;
+  final DateTime createdAt;
+
+  const SleepLog({
+    required this.id,
+    required this.date,
+    required this.bedTimeMinutes,
+    required this.wakeTimeMinutes,
+    required this.durationMinutes,
+    this.quality = 3,
+    this.gratitude = const [],
+    this.note,
+    required this.createdAt,
+  });
+
+  /// Calculates sleep duration handling overnight wrap (e.g. 23:30 -> 07:00 = 450m).
+  static int computeDurationMinutes(int bedMinutes, int wakeMinutes) {
+    var diff = wakeMinutes - bedMinutes;
+    if (diff <= 0) diff += 24 * 60;
+    return diff;
+  }
+
+  static String formatMinutes(int minutes) {
+    final safe = minutes.clamp(0, 1439);
+    final h = (safe ~/ 60).toString().padLeft(2, '0');
+    final m = (safe % 60).toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
+  double get durationHours => durationMinutes / 60.0;
+
+  String get durationLabel {
+    final h = durationMinutes ~/ 60;
+    final m = durationMinutes % 60;
+    return m == 0 ? '${h}h' : '${h}h ${m}m';
+  }
+
+  String get bedTimeLabel => formatMinutes(bedTimeMinutes);
+  String get wakeTimeLabel => formatMinutes(wakeTimeMinutes);
+
+  factory SleepLog.fromMap(Map<String, dynamic> map) => SleepLog(
+    id: map['id'] as String,
+    date: map['date'] as String,
+    bedTimeMinutes: map['bed_time_minutes'] as int? ?? 1380,
+    wakeTimeMinutes: map['wake_time_minutes'] as int? ?? 420,
+    durationMinutes: map['duration_minutes'] as int? ?? 480,
+    quality: (map['quality'] as int? ?? 3).clamp(1, 5),
+    gratitude: _parseImagePaths(map['gratitude_json'] as String?),
+    note: map['note'] as String?,
+    createdAt: DateTime.fromMillisecondsSinceEpoch(
+      map['created_at'] as int? ?? 0,
+    ),
+  );
+
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'date': date,
+    'bed_time_minutes': bedTimeMinutes,
+    'wake_time_minutes': wakeTimeMinutes,
+    'duration_minutes': durationMinutes,
+    'quality': quality,
+    'gratitude_json': jsonEncode(gratitude),
+    'note': note,
+    'created_at': createdAt.millisecondsSinceEpoch,
+  };
+}
+
+/// Themed Daet Scrapbook Album persisted in SQLite (`daet_albums`).
+class DaetAlbum {
+  final String id;
+  final String title;
+  final String? description;
+  final String? coverImagePath;
+  final int color;
+  final DateTime createdAt;
+
+  const DaetAlbum({
+    required this.id,
+    required this.title,
+    this.description,
+    this.coverImagePath,
+    required this.color,
+    required this.createdAt,
+  });
+
+  DaetAlbum copyWith({
+    String? title,
+    String? description,
+    bool clearDescription = false,
+    String? coverImagePath,
+    bool clearCoverImage = false,
+    int? color,
+  }) => DaetAlbum(
+    id: id,
+    title: title ?? this.title,
+    description: clearDescription ? null : (description ?? this.description),
+    coverImagePath:
+        clearCoverImage ? null : (coverImagePath ?? this.coverImagePath),
+    color: color ?? this.color,
+    createdAt: createdAt,
+  );
+
+  factory DaetAlbum.fromMap(Map<String, dynamic> map) => DaetAlbum(
+    id: map['id'] as String,
+    title: map['title'] as String,
+    description: map['description'] as String?,
+    coverImagePath: map['cover_image_path'] as String?,
+    color: map['color'] as int? ?? 0xFFF3B5C8,
+    createdAt: DateTime.fromMillisecondsSinceEpoch(
+      map['created_at'] as int? ?? 0,
+    ),
+  );
+
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'title': title,
+    'description': description,
+    'cover_image_path': coverImagePath,
+    'color': color,
     'created_at': createdAt.millisecondsSinceEpoch,
   };
 }

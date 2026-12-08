@@ -46,6 +46,10 @@ void main() {
       expect(darkColors.textPrimary, AppColors.darkText);
       expect(AppTextStyles.titleMedium.color, isNull);
       expect(PixelText.style().color, isNull);
+      expect(AppTextStyles.bodyLarge.fontFamily, 'Nunito');
+      expect(AppTextStyles.bodyLarge.fontFamilyFallback, contains('DaeriEmoji'));
+      expect(PixelText.style().fontFamily, 'DepartureMono');
+      expect(PixelText.style().fontFamilyFallback, contains('DaeriEmoji'));
     });
 
     testWidgets('AppBar icon theme is uniform Daeri pink in both light and dark modes', (

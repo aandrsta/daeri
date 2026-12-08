@@ -743,6 +743,18 @@ const Map<String, List<String>> _spriteMap = {
     '..rr..rr..',
     '..........',
   ],
+  'flower_treat': [
+    '....pp....',
+    '..ppwwpp..',
+    '.ppyyyypp.',
+    'ppywwwwypp',
+    '.ppyyyypp.',
+    '..ppmmpp..',
+    '...smms...',
+    '....ss....',
+    '..........',
+    '..........',
+  ],
   // Lunar Set (12x12)
   'crescent_scythe': [
     '....llllll..',
@@ -980,12 +992,16 @@ class DynamicHeroPixelSprite extends StatelessWidget {
     super.key,
     required this.equippedBySlot,
     this.heroJob,
+    this.jobTier = 1,
+    this.hasMaxBondAura = false,
     this.size = 52,
     this.flashColor,
   });
 
   final Map<GearSlot, RpgGear?> equippedBySlot;
   final HeroJob? heroJob;
+  final int jobTier;
+  final bool hasMaxBondAura;
   final double size;
   final Color? flashColor;
 
@@ -1001,6 +1017,8 @@ class DynamicHeroPixelSprite extends StatelessWidget {
           charmId: equippedBySlot[GearSlot.charm]?.templateId,
           companionId: equippedBySlot[GearSlot.companion]?.templateId,
           heroJob: heroJob,
+          jobTier: jobTier,
+          hasMaxBondAura: hasMaxBondAura,
           flashColor: flashColor,
         ),
       ),
@@ -1015,6 +1033,8 @@ class _DynamicHeroPainter extends CustomPainter {
     this.charmId,
     this.companionId,
     this.heroJob,
+    this.jobTier = 1,
+    this.hasMaxBondAura = false,
     this.flashColor,
   });
 
@@ -1023,6 +1043,8 @@ class _DynamicHeroPainter extends CustomPainter {
   final String? charmId;
   final String? companionId;
   final HeroJob? heroJob;
+  final int jobTier;
+  final bool hasMaxBondAura;
   final Color? flashColor;
 
   ({Color main, Color accent, Color trim}) _armorColors() => switch (armorId) {
@@ -1358,6 +1380,38 @@ class _DynamicHeroPainter extends CustomPainter {
       case null:
         break;
     }
+
+    // 6. Bond Lv. 10 Companion Sparkle Aura (golden & sakura heart glints)
+    if (hasMaxBondAura && companionId != null) {
+      px(0, 9, const Color(0xFFF6D365));
+      px(1, 8, const Color(0xFFF3B5C8));
+      px(3, 10, const Color(0xFFF6D365));
+      px(14, 1, const Color(0xFFF6D365));
+      px(15, 2, const Color(0xFFF3B5C8));
+    }
+
+    // 7. Multi-Tier Job Awakening Crest & Radiant Mastery Aura (Tier 2 / 3 / 4)
+    if (heroJob != null && jobTier >= 2) {
+      // Tier 2+: golden shoulder crest glint
+      px(4, 7, const Color(0xFFF6D365));
+      px(11, 7, const Color(0xFFF6D365));
+    }
+    if (heroJob != null && jobTier >= 3) {
+      // Tier 3+: floating starlight twin motes
+      px(3, 2, const Color(0xFFCBB2E8));
+      px(12, 2, const Color(0xFFCBB2E8));
+      px(2, 5, const Color(0xFFF6D365));
+      px(13, 5, const Color(0xFFF6D365));
+    }
+    if (heroJob != null && jobTier >= 4) {
+      // Tier 4 Mastery: transcendent prism halo & radiant aura sparkles
+      px(5, 0, const Color(0xFFF6D365));
+      px(10, 0, const Color(0xFFF6D365));
+      px(1, 3, const Color(0xFFF3B5C8));
+      px(14, 3, const Color(0xFFA7D3F5));
+      px(1, 14, const Color(0xFFF6D365));
+      px(14, 14, const Color(0xFFF6D365));
+    }
   }
 
   @override
@@ -1367,5 +1421,7 @@ class _DynamicHeroPainter extends CustomPainter {
       oldDelegate.charmId != charmId ||
       oldDelegate.companionId != companionId ||
       oldDelegate.heroJob != heroJob ||
+      oldDelegate.jobTier != jobTier ||
+      oldDelegate.hasMaxBondAura != hasMaxBondAura ||
       oldDelegate.flashColor != flashColor;
 }

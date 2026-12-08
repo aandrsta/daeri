@@ -18,7 +18,7 @@ class PixelText {
   }) {
     return TextStyle(
       fontFamily: 'DepartureMono',
-      fontFamilyFallback: const ['monospace', 'Nunito'],
+      fontFamilyFallback: const ['monospace', 'Nunito', 'DaeriEmoji'],
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,

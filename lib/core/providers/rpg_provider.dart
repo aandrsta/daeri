@@ -73,6 +73,9 @@ class BossBattleResult {
     this.morningMistGained = 0,
     this.sunbeamBottlesGained = 0,
     this.starPrismsGained = 0,
+    this.jobScrollsGained = 0,
+    this.isTowerBattle = false,
+    this.towerFloorCleared = 0,
     this.droppedGear,
     this.leveledUp = false,
   });
@@ -91,6 +94,9 @@ class BossBattleResult {
   final int morningMistGained;
   final int sunbeamBottlesGained;
   final int starPrismsGained;
+  final int jobScrollsGained;
+  final bool isTowerBattle;
+  final int towerFloorCleared;
   final RpgGear? droppedGear;
   final bool leveledUp;
 }
@@ -216,9 +222,16 @@ class RpgProvider extends ChangeNotifier {
   static const double bountyBonusItemChance = 0.15;
   static const int forgeFuseShardCost = 30;
   static const int jobUnlockLevel = 5;
+  static const int jobTier2UnlockLevel = 30;
+  static const int jobTier3UnlockLevel = 60;
+  static const int jobTier4UnlockLevel = 99;
   static const double jobSmartLootBias = 0.65;
   static const int reforgeJobShardCost = 45;
   static const int reforgeJobPrismCost = 1;
+  static const int maxDailyTowerAttempts = 3;
+  static const int flowerTreatBondExp = 35;
+  static const int loadoutPresetCount = 3;
+  static const int maxConcurrentExpeditions = 2;
 
   static const _kExp = 'rpg_exp';
   static const _kLevel = 'rpg_level';
@@ -235,8 +248,19 @@ class RpgProvider extends ChangeNotifier {
   static const _kBountyDate = 'rpg_bounty_date';
   static const _kBountyState = 'rpg_bounty_state';
   static const _kHeroJob = 'rpg_hero_job';
+  static const _kJobBranch = 'rpg_job_branch';
+  static const _kJobTier = 'rpg_job_tier';
   static const _kJobScrolls = 'rpg_job_scrolls';
   static const _kJobFreeRerollUsed = 'rpg_job_free_reroll_used';
+  static const _kFlowerTreats = 'rpg_flower_treats';
+  static const _kCompanionBonds = 'rpg_companion_bonds';
+  static const _kTowerFloor = 'rpg_tower_floor';
+  static const _kTowerBestFloor = 'rpg_tower_best_floor';
+  static const _kTowerMonth = 'rpg_tower_month';
+  static const _kTowerAttemptsUsed = 'rpg_tower_attempts_used';
+  static const _kTowerAttemptsDate = 'rpg_tower_attempts_date';
+  static const _kLoadouts = 'rpg_loadouts';
+  static const _kActiveExpeditions = 'rpg_active_expeditions';
 
   final math.Random _random;
   final DateTime Function() _now;
@@ -262,11 +286,28 @@ class RpgProvider extends ChangeNotifier {
   int _weeklyBossHp = kWeeklyRaidBoss.maxHp;
   int _weeklyBossDefeats = 0;
   HeroJob? _heroJob;
+  HeroJobBranch? _jobBranch;
+  int _jobTier = 0;
   int _jobScrolls = 0;
   bool _jobFreeRerollUsed = false;
+  int _flowerTreats = 0;
+  Map<String, int> _companionBondLevels = {};
+  Map<String, int> _companionBondExp = {};
+  int _towerFloor = 0;
+  int _towerBestFloor = 0;
+  String _towerMonth = '';
+  int _towerAttemptsUsed = 0;
+  String _towerAttemptsDate = '';
+  List<GearLoadoutPreset> _loadouts = List.generate(
+    loadoutPresetCount,
+    (i) => GearLoadoutPreset(slotIndex: i, name: 'build ${i + 1}'),
+  );
+  List<ActiveExpedition> _activeExpeditions = [];
 
   int _unlockedSpeciesBonusCount = 0;
   int _unlockedBadgeBonusCount = 0;
+  int _bouquetCritBonus = 0;
+  int _bouquetExpBonusPercent = 0;
 
   List<RpgGear> _gear = [];
   String _bountyDate = '';
@@ -302,18 +343,160 @@ class RpgProvider extends ChangeNotifier {
   int get weeklyBossHp => _weeklyBossHp;
   int get weeklyBossDefeats => _weeklyBossDefeats;
   HeroJob? get heroJob => _heroJob;
+  HeroJobBranch? get jobBranch => _jobBranch;
+  int get jobTier => _heroJob == null ? 0 : _jobTier.clamp(1, 4);
   int get jobScrolls => _jobScrolls;
   bool get jobFreeRerollUsed => _jobFreeRerollUsed;
   bool get isJobUnlocked => _level >= jobUnlockLevel;
   bool get canAwakenJob => isJobUnlocked && _heroJob == null;
   bool get canFreeRerollJob => _heroJob != null && !_jobFreeRerollUsed;
-  bool canEquipGear(RpgGear item) => item.isCompatibleWith(_heroJob);
+
+  /// Required level for the next Job Awakening tier (`5 / 30 / 60 / 99`),
+  /// or `null` when already at Tier 4 Mastery.
+  int? get nextJobTierRequiredLevel {
+    if (_heroJob == null) return jobUnlockLevel;
+    return switch (jobTier) {
+      1 => jobTier2UnlockLevel,
+      2 => jobTier3UnlockLevel,
+      3 => jobTier4UnlockLevel,
+      _ => null,
+    };
+  }
+
+  int get nextJobTierTarget => (jobTier + 1).clamp(1, 4);
+
+  bool get canAdvanceJobTier {
+    final req = nextJobTierRequiredLevel;
+    return _heroJob != null && req != null && _level >= req;
+  }
+
+  String get activeJobDisplayName {
+    if (_heroJob == null) return 'novice';
+    if (jobTier >= 2 && _jobBranch != null) {
+      return _jobBranch!.titleForTier(jobTier);
+    }
+    return _heroJob!.label;
+  }
+
+  String get activeJobTierBadge =>
+      _heroJob == null ? 'novice' : 't$jobTier · $activeJobDisplayName';
+
+  // ── Companion Expeditions ─────────────────────────────────────────────────
+  List<ActiveExpedition> get activeExpeditions =>
+      List.unmodifiable(_activeExpeditions);
+
+  bool isGearOnExpedition(String gearId) =>
+      _activeExpeditions.any((e) => e.companionGearId == gearId);
+
+  int get readyExpeditionsCount {
+    final now = _now();
+    return _activeExpeditions.where((e) => e.isReadyAt(now)).length;
+  }
+
+  List<RpgGear> get availableExpeditionCompanions => _gear
+      .where(
+        (g) =>
+            g.slot == GearSlot.companion &&
+            !g.isEquipped &&
+            !isGearOnExpedition(g.id),
+      )
+      .toList(growable: false);
+
+  bool canEquipGear(RpgGear item) =>
+      item.isCompatibleWith(_heroJob) && !isGearOnExpedition(item.id);
   List<RpgGear> get reforgableOffClassGear => _heroJob == null
       ? const []
       : _gear
-          .where((g) => !g.isEquipped && !g.isCompatibleWith(_heroJob))
+          .where(
+            (g) =>
+                !g.isEquipped &&
+                !isGearOnExpedition(g.id) &&
+                !g.isCompatibleWith(_heroJob),
+          )
           .toList(growable: false);
   List<RpgGear> get gear => List.unmodifiable(_gear);
+
+  // ── Companion Bond / Affinity ─────────────────────────────────────────────
+  int get flowerTreats => _flowerTreats;
+
+  int companionBondLevel(String templateId) =>
+      (_companionBondLevels[templateId] ?? 1).clamp(1, kMaxCompanionBondLevel);
+
+  int companionBondExp(String templateId) => _companionBondExp[templateId] ?? 0;
+
+  double companionBondProgress(String templateId) {
+    final lv = companionBondLevel(templateId);
+    if (lv >= kMaxCompanionBondLevel) return 1.0;
+    final needed = bondExpNeededForLevel(lv);
+    return (companionBondExp(templateId) / needed).clamp(0.0, 1.0);
+  }
+
+  RpgGear? get equippedCompanion => equippedBySlot[GearSlot.companion];
+
+  int get activeCompanionBondLevel => equippedCompanion == null
+      ? 0
+      : companionBondLevel(equippedCompanion!.templateId);
+
+  bool get hasMaxBondAura => activeCompanionBondLevel >= kMaxCompanionBondLevel;
+
+  String? get activeCompanionQuote =>
+      equippedCompanion != null && activeCompanionBondLevel >= 3
+          ? companionQuoteFor(equippedCompanion!.templateId)
+          : null;
+
+  CompanionSupportType? get activeCompanionSupport =>
+      equippedCompanion != null && activeCompanionBondLevel >= 8
+          ? companionSupportFor(equippedCompanion!.templateId)
+          : null;
+
+  // ── Weekly Modifier & Endless Starlight Tower ─────────────────────────────
+  WeeklyModifierDefinition get activeWeeklyModifier =>
+      weeklyModifierForDate(_now());
+
+  String get _currentMonthKey {
+    final now = _now();
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}';
+  }
+
+  void _syncTowerCycles() {
+    final month = _currentMonthKey;
+    if (_towerMonth != month) {
+      _towerMonth = month;
+      _towerFloor = 0;
+    }
+    final today = _todayDateKey;
+    if (_towerAttemptsDate != today) {
+      _towerAttemptsDate = today;
+      _towerAttemptsUsed = 0;
+    }
+  }
+
+  int get towerFloor {
+    _syncTowerCycles();
+    return _towerFloor;
+  }
+
+  int get towerBestFloor => _towerBestFloor;
+
+  int get towerAttemptsRemaining {
+    _syncTowerCycles();
+    return (maxDailyTowerAttempts - _towerAttemptsUsed)
+        .clamp(0, maxDailyTowerAttempts);
+  }
+
+  int get nextTowerFloor => towerFloor + 1;
+
+  BossDefinition get nextTowerBoss => towerBossForFloor(nextTowerFloor);
+
+  String? get towerTitle {
+    if (_towerBestFloor >= 20) return 'eclipse sovereign';
+    if (_towerBestFloor >= 10) return 'nebula walker';
+    if (_towerBestFloor >= 5) return 'starlight climber';
+    return null;
+  }
+
+  // ── Gear Loadout Presets ──────────────────────────────────────────────────
+  List<GearLoadoutPreset> get loadouts => List.unmodifiable(_loadouts);
 
   int get passiveBonusCount =>
       _unlockedSpeciesBonusCount + _unlockedBadgeBonusCount;
@@ -344,28 +527,66 @@ class RpgProvider extends ChangeNotifier {
   bool get hasLegendaryGear =>
       _gear.any((g) => g.rarity == GearRarity.legendary);
 
+  double get _tierAtkHpMultiplier => switch (jobTier) {
+        >= 4 => 1.22,
+        3 => 1.10,
+        _ => 1.0,
+      };
+
   int get baseAtk {
     final raw = 14 + (_level - 1) * 4;
-    return switch (_heroJob) {
-      HeroJob.petalBlade => (raw * 1.12).round(),
-      HeroJob.starlightMage => (raw * 1.15).round(),
-      _ => raw,
+    var val = switch (_heroJob) {
+      HeroJob.petalBlade => raw * 1.12,
+      HeroJob.starlightMage => raw * 1.15,
+      _ => raw.toDouble(),
     };
+    if (jobTier >= 2 && _jobBranch == HeroJobBranch.windScout) {
+      final branchMult = switch (jobTier) {
+        >= 4 => 1.38,
+        3 => 1.25,
+        _ => 1.15,
+      };
+      val *= branchMult;
+    } else if (jobTier >= 3) {
+      val *= _tierAtkHpMultiplier;
+    }
+    return val.round();
   }
 
   int get baseHp {
     final raw = 110 + (_level - 1) * 22;
-    return _heroJob == HeroJob.honeyGuardian ? (raw * 1.20).round() : raw;
+    var val = _heroJob == HeroJob.honeyGuardian ? raw * 1.20 : raw.toDouble();
+    if (jobTier >= 3) {
+      val *= _tierAtkHpMultiplier;
+    }
+    return val.round();
   }
 
   int get baseDef {
     final raw = 5 + (_level - 1) * 2;
-    return _heroJob == HeroJob.honeyGuardian ? (raw * 1.18).round() : raw;
+    var val = _heroJob == HeroJob.honeyGuardian ? raw * 1.18 : raw.toDouble();
+    if (jobTier >= 2 && _jobBranch == HeroJobBranch.royalPaladin) {
+      final defMult = switch (jobTier) {
+        >= 4 => 1.60,
+        3 => 1.40,
+        _ => 1.25,
+      };
+      val *= defMult;
+    }
+    return val.round();
   }
 
   int get baseCrit {
-    final raw = 6 + ((_level - 1) ~/ 2);
-    return _heroJob == HeroJob.cloverRanger ? raw + 8 : raw;
+    var val = 6 + ((_level - 1) ~/ 2);
+    if (_heroJob == HeroJob.cloverRanger) val += 8;
+    if (jobTier >= 2 && _jobBranch == HeroJobBranch.sakuraDancer) {
+      val += switch (jobTier) {
+        >= 4 => 25,
+        3 => 20,
+        _ => 15,
+      };
+    }
+    return val;
   }
 
   /// Active Gear Set Bonuses from equipped gear sharing a `setId`.
@@ -404,7 +625,13 @@ class RpgProvider extends ChangeNotifier {
   int get totalAtk {
     var sum = baseAtk + passiveAtkBonus + setAtkBonus;
     for (final g in _gear) {
-      if (g.isEquipped) sum += g.atk;
+      if (g.isEquipped) {
+        final mult =
+            g.slot == GearSlot.companion && companionBondLevel(g.templateId) >= 5
+                ? 1.08
+                : 1.0;
+        sum += (g.atk * mult).round();
+      }
     }
     return sum;
   }
@@ -412,7 +639,13 @@ class RpgProvider extends ChangeNotifier {
   int get totalHp {
     var sum = baseHp + passiveHpBonus + setHpBonus;
     for (final g in _gear) {
-      if (g.isEquipped) sum += g.hp;
+      if (g.isEquipped) {
+        final mult =
+            g.slot == GearSlot.companion && companionBondLevel(g.templateId) >= 5
+                ? 1.08
+                : 1.0;
+        sum += (g.hp * mult).round();
+      }
     }
     return sum;
   }
@@ -420,7 +653,13 @@ class RpgProvider extends ChangeNotifier {
   int get totalDef {
     var sum = baseDef + passiveDefBonus + setDefBonus;
     for (final g in _gear) {
-      if (g.isEquipped) sum += g.def;
+      if (g.isEquipped) {
+        final mult =
+            g.slot == GearSlot.companion && companionBondLevel(g.templateId) >= 5
+                ? 1.08
+                : 1.0;
+        sum += (g.def * mult).round();
+      }
     }
     return sum;
   }
@@ -430,8 +669,15 @@ class RpgProvider extends ChangeNotifier {
     for (final g in _gear) {
       if (g.isEquipped) sum += g.crit;
     }
-    return sum.clamp(0, 75);
+    if (activeCompanionSupport == CompanionSupportType.crit) {
+      sum += 5;
+    }
+    sum += _bouquetCritBonus;
+    return sum.clamp(0, 85);
   }
+
+  int get bouquetCritBonus => _bouquetCritBonus;
+  int get bouquetExpBonusPercent => _bouquetExpBonusPercent;
 
   int get totalPower =>
       ((totalAtk * 2.5) + (totalHp * 0.35) + (totalDef * 2.0) + (totalCrit * 2.5))
@@ -440,13 +686,21 @@ class RpgProvider extends ChangeNotifier {
   void updatePassiveBonuses({
     required int unlockedSpeciesCount,
     required int unlockedBadgesCount,
+    int? bouquetCritBonus,
+    int? bouquetExpBonusPercent,
   }) {
+    final nextCrit = bouquetCritBonus ?? _bouquetCritBonus;
+    final nextExp = bouquetExpBonusPercent ?? _bouquetExpBonusPercent;
     if (_unlockedSpeciesBonusCount == unlockedSpeciesCount &&
-        _unlockedBadgeBonusCount == unlockedBadgesCount) {
+        _unlockedBadgeBonusCount == unlockedBadgesCount &&
+        _bouquetCritBonus == nextCrit &&
+        _bouquetExpBonusPercent == nextExp) {
       return;
     }
     _unlockedSpeciesBonusCount = unlockedSpeciesCount;
     _unlockedBadgeBonusCount = unlockedBadgesCount;
+    _bouquetCritBonus = nextCrit;
+    _bouquetExpBonusPercent = nextExp;
     notifyListeners();
   }
 
@@ -462,6 +716,104 @@ class RpgProvider extends ChangeNotifier {
     _starPrisms += amount;
     await _savePrefs();
     notifyListeners();
+  }
+
+  Future<void> grantFlowerTreats(int amount) async {
+    if (amount <= 0) return;
+    _flowerTreats += amount;
+    await _savePrefs();
+    notifyListeners();
+  }
+
+  bool _grantCompanionBondExp(String templateId, int amount) {
+    if (amount <= 0) return false;
+    var lv = companionBondLevel(templateId);
+    if (lv >= kMaxCompanionBondLevel) return false;
+    var exp = companionBondExp(templateId) + amount;
+    var leveledUp = false;
+    while (lv < kMaxCompanionBondLevel && exp >= bondExpNeededForLevel(lv)) {
+      exp -= bondExpNeededForLevel(lv);
+      lv += 1;
+      leveledUp = true;
+    }
+    if (lv >= kMaxCompanionBondLevel) exp = 0;
+    _companionBondLevels[templateId] = lv;
+    _companionBondExp[templateId] = exp;
+    return leveledUp;
+  }
+
+  Future<({bool fed, bool leveledUp, int newLevel})> feedCompanionTreat(
+    String templateId,
+  ) async {
+    if (_flowerTreats <= 0) {
+      return (
+        fed: false,
+        leveledUp: false,
+        newLevel: companionBondLevel(templateId),
+      );
+    }
+    if (companionBondLevel(templateId) >= kMaxCompanionBondLevel) {
+      return (fed: false, leveledUp: false, newLevel: kMaxCompanionBondLevel);
+    }
+    _flowerTreats -= 1;
+    final leveled = _grantCompanionBondExp(templateId, flowerTreatBondExp);
+    await _savePrefs();
+    notifyListeners();
+    return (
+      fed: true,
+      leveledUp: leveled,
+      newLevel: companionBondLevel(templateId),
+    );
+  }
+
+  Future<void> saveLoadout(int slotIndex, {String? name}) async {
+    if (slotIndex < 0 || slotIndex >= loadoutPresetCount) return;
+    final current = _loadouts[slotIndex];
+    final ids = <GearSlot, String?>{
+      for (final slot in GearSlot.values) slot: equippedBySlot[slot]?.id,
+    };
+    _loadouts[slotIndex] = GearLoadoutPreset(
+      slotIndex: slotIndex,
+      name: name?.trim().isNotEmpty == true
+          ? name!.trim().toLowerCase()
+          : current.name,
+      gearIdsBySlot: ids,
+    );
+    await _savePrefs();
+    notifyListeners();
+  }
+
+  Future<({int equippedCount, int skippedCount})> applyLoadout(
+    int slotIndex,
+  ) async {
+    if (slotIndex < 0 || slotIndex >= loadoutPresetCount) {
+      return (equippedCount: 0, skippedCount: 0);
+    }
+    final preset = _loadouts[slotIndex];
+    if (preset.isEmpty) return (equippedCount: 0, skippedCount: 0);
+
+    var equippedCount = 0;
+    var skippedCount = 0;
+    for (final slot in GearSlot.values) {
+      final wantedId = preset.gearIdsBySlot[slot];
+      if (wantedId == null) continue;
+      final item = _gear.where((g) => g.id == wantedId).firstOrNull;
+      if (item == null || !canEquipGear(item)) {
+        skippedCount += 1;
+        continue;
+      }
+      if (!item.isEquipped) {
+        for (final existing in List<RpgGear>.from(_gear)) {
+          if (existing.isEquipped && existing.slot == slot) {
+            await _updateGearItem(existing.copyWith(isEquipped: false));
+          }
+        }
+        await _updateGearItem(item.copyWith(isEquipped: true));
+      }
+      equippedCount += 1;
+    }
+    notifyListeners();
+    return (equippedCount: equippedCount, skippedCount: skippedCount);
   }
 
   Future<bool> grantBonusExp(int amount) async {
@@ -488,8 +840,82 @@ class RpgProvider extends ChangeNotifier {
     _weeklyBossHp = prefs.getInt(_kWeeklyBossHp) ?? kWeeklyRaidBoss.maxHp;
     _weeklyBossDefeats = prefs.getInt(_kWeeklyBossDefeats) ?? 0;
     _heroJob = HeroJob.tryFromString(prefs.getString(_kHeroJob));
+    _jobBranch = HeroJobBranch.tryFromString(prefs.getString(_kJobBranch));
+    _jobTier = prefs.getInt(_kJobTier) ?? (_heroJob != null ? 1 : 0);
+    if (_heroJob == null) {
+      _jobBranch = null;
+      _jobTier = 0;
+    } else {
+      if (_jobTier < 1) _jobTier = 1;
+      if (_jobBranch != null && _jobBranch!.parentJob != _heroJob) {
+        _jobBranch = null;
+        _jobTier = 1;
+      }
+      if (_jobTier >= 2 && _jobBranch == null) {
+        _jobTier = 1;
+      }
+    }
     _jobScrolls = prefs.getInt(_kJobScrolls) ?? 0;
     _jobFreeRerollUsed = prefs.getBool(_kJobFreeRerollUsed) ?? false;
+    _flowerTreats = prefs.getInt(_kFlowerTreats) ?? 0;
+    _towerFloor = prefs.getInt(_kTowerFloor) ?? 0;
+    _towerBestFloor = prefs.getInt(_kTowerBestFloor) ?? 0;
+    _towerMonth = prefs.getString(_kTowerMonth) ?? '';
+    _towerAttemptsUsed = prefs.getInt(_kTowerAttemptsUsed) ?? 0;
+    _towerAttemptsDate = prefs.getString(_kTowerAttemptsDate) ?? '';
+    _syncTowerCycles();
+
+    _companionBondLevels = {};
+    _companionBondExp = {};
+    final rawBonds = prefs.getString(_kCompanionBonds);
+    if (rawBonds != null && rawBonds.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawBonds) as Map<String, dynamic>;
+        final lvMap = decoded['levels'] as Map<String, dynamic>? ?? {};
+        final expMap = decoded['exp'] as Map<String, dynamic>? ?? {};
+        _companionBondLevels = lvMap.map(
+          (k, v) => MapEntry(k, (v as num).toInt().clamp(1, kMaxCompanionBondLevel)),
+        );
+        _companionBondExp = expMap.map(
+          (k, v) => MapEntry(k, (v as num).toInt()),
+        );
+      } catch (_) {}
+    }
+
+    _loadouts = List.generate(
+      loadoutPresetCount,
+      (i) => GearLoadoutPreset(slotIndex: i, name: 'build ${i + 1}'),
+    );
+    final rawLoadouts = prefs.getString(_kLoadouts);
+    if (rawLoadouts != null && rawLoadouts.isNotEmpty) {
+      try {
+        final list = jsonDecode(rawLoadouts) as List<dynamic>;
+        for (final entry in list) {
+          final parsed = GearLoadoutPreset.fromJson(
+            Map<String, dynamic>.from(entry as Map),
+          );
+          if (parsed.slotIndex >= 0 && parsed.slotIndex < loadoutPresetCount) {
+            _loadouts[parsed.slotIndex] = parsed;
+          }
+        }
+      } catch (_) {}
+    }
+
+    _activeExpeditions = [];
+    final rawExpeditions = prefs.getString(_kActiveExpeditions);
+    if (rawExpeditions != null && rawExpeditions.isNotEmpty) {
+      try {
+        final list = jsonDecode(rawExpeditions) as List<dynamic>;
+        _activeExpeditions = list
+            .map(
+              (e) => ActiveExpedition.fromJson(
+                Map<String, dynamic>.from(e as Map),
+              ),
+            )
+            .where((e) => e.id.isNotEmpty && e.companionGearId.isNotEmpty)
+            .toList();
+      } catch (_) {}
+    }
 
     if (_weeklyBossHp <= 0 || _weeklyBossHp > kWeeklyRaidBoss.maxHp) {
       _weeklyBossHp = kWeeklyRaidBoss.maxHp;
@@ -769,6 +1195,9 @@ class RpgProvider extends ChangeNotifier {
     final shardGain = (minutes * 0.45).round().clamp(5, 30);
     final leveledUp = _grantExp(expGain);
     _starShards += shardGain;
+    if (equippedCompanion != null) {
+      _grantCompanionBondExp(equippedCompanion!.templateId, 12);
+    }
     await incrementBountyProgress(BountyType.focusSession);
     await incrementBountyProgress(BountyType.focusDouble);
     await _savePrefs();
@@ -800,12 +1229,45 @@ class RpgProvider extends ChangeNotifier {
     } else {
       await prefs.remove(_kHeroJob);
     }
+    if (_jobBranch != null) {
+      await prefs.setString(_kJobBranch, _jobBranch!.name);
+    } else {
+      await prefs.remove(_kJobBranch);
+    }
+    await prefs.setInt(_kJobTier, _jobTier);
     await prefs.setInt(_kJobScrolls, _jobScrolls);
     await prefs.setBool(_kJobFreeRerollUsed, _jobFreeRerollUsed);
+    await prefs.setInt(_kFlowerTreats, _flowerTreats);
+    await prefs.setString(
+      _kCompanionBonds,
+      jsonEncode({
+        'levels': _companionBondLevels,
+        'exp': _companionBondExp,
+      }),
+    );
+    await prefs.setInt(_kTowerFloor, _towerFloor);
+    await prefs.setInt(_kTowerBestFloor, _towerBestFloor);
+    await prefs.setString(_kTowerMonth, _towerMonth);
+    await prefs.setInt(_kTowerAttemptsUsed, _towerAttemptsUsed);
+    await prefs.setString(_kTowerAttemptsDate, _towerAttemptsDate);
+    await prefs.setString(
+      _kLoadouts,
+      jsonEncode(_loadouts.map((l) => l.toJson()).toList()),
+    );
+    await prefs.setString(
+      _kActiveExpeditions,
+      jsonEncode(_activeExpeditions.map((e) => e.toJson()).toList()),
+    );
   }
 
   bool _grantExp(int amount) {
-    _exp += amount;
+    final boosted = _bouquetExpBonusPercent > 0 && amount > 0
+        ? math.max(
+            amount + 1,
+            (amount * (100 + _bouquetExpBonusPercent) / 100.0).round(),
+          )
+        : amount;
+    _exp += boosted;
     var leveledUp = false;
     while (_exp >= expToNextLevel) {
       _exp -= expToNextLevel;
@@ -887,10 +1349,22 @@ class RpgProvider extends ChangeNotifier {
     await _recordClaim(claimKey);
 
     final leveledUp = _grantExp(taskRewardExp);
-    final shardGain = _heroJob == HeroJob.cloverRanger
-        ? math.max(taskRewardShards + 1, (taskRewardShards * 1.10).round())
+    final shardMult = _heroJob == HeroJob.cloverRanger
+        ? (jobTier >= 2 && _jobBranch == HeroJobBranch.treasureHunter
+            ? switch (jobTier) {
+                >= 4 => 1.50,
+                3 => 1.35,
+                _ => 1.20,
+              }
+            : 1.10)
+        : 1.0;
+    final shardGain = shardMult > 1.0
+        ? math.max(taskRewardShards + 1, (taskRewardShards * shardMult).round())
         : taskRewardShards;
     _starShards += shardGain;
+    if (equippedCompanion != null) {
+      _grantCompanionBondExp(equippedCompanion!.templateId, 6);
+    }
 
     var dungeonKeysGained = 0;
     if (_random.nextDouble() < taskDungeonKeyDropChance &&
@@ -918,7 +1392,7 @@ class RpgProvider extends ChangeNotifier {
 
     RpgGear? dropped;
     final gearDropChance = _heroJob == HeroJob.cloverRanger
-        ? taskGearDropChance * 1.10
+        ? taskGearDropChance * shardMult
         : taskGearDropChance;
     if (_random.nextDouble() < gearDropChance) {
       dropped = _generateRandomGear();
@@ -1087,6 +1561,8 @@ class RpgProvider extends ChangeNotifier {
       }
     }
     _heroJob = rolled;
+    _jobTier = 1;
+    _jobBranch = null;
 
     // Safely unequip any equipped weapon/armor incompatible with the new job.
     var unequippedCount = 0;
@@ -1137,6 +1613,187 @@ class RpgProvider extends ChangeNotifier {
       starterWeapon: starterWeapon,
       unequippedCount: unequippedCount,
     );
+  }
+
+  /// Advances Hero Job Awakening through staged tiers:
+  /// - Tier 2 (Lv. 30): requires picking 1 of 2 prestige branches for [heroJob]
+  /// - Tier 3 (Lv. 60): ascends the chosen branch
+  /// - Tier 4 (Lv. 99): transcends into final mastery class + radiant aura
+  Future<({bool success, String message, int newTier})> awakenNextJobTier({
+    HeroJobBranch? branch,
+  }) async {
+    final job = _heroJob;
+    if (job == null) {
+      return (
+        success: false,
+        message: 'roll a base job at lv. $jobUnlockLevel first',
+        newTier: 0,
+      );
+    }
+    final reqLevel = nextJobTierRequiredLevel;
+    if (reqLevel == null) {
+      return (
+        success: false,
+        message: 'already at max job tier (tier 4 mastery)',
+        newTier: jobTier,
+      );
+    }
+    if (_level < reqLevel) {
+      return (
+        success: false,
+        message: 'reach lv. $reqLevel to awaken tier $nextJobTierTarget',
+        newTier: jobTier,
+      );
+    }
+
+    if (jobTier == 1) {
+      if (branch == null || branch.parentJob != job) {
+        return (
+          success: false,
+          message: 'choose a valid prestige branch for ${job.label}',
+          newTier: jobTier,
+        );
+      }
+      _jobBranch = branch;
+      _jobTier = 2;
+      await _savePrefs();
+      notifyListeners();
+      return (
+        success: true,
+        message: 'awakened tier 2: ${branch.titleForTier(2)}!',
+        newTier: 2,
+      );
+    }
+
+    final currentBranch = _jobBranch;
+    if (currentBranch == null) {
+      return (
+        success: false,
+        message: 'choose a tier 2 prestige branch first',
+        newTier: jobTier,
+      );
+    }
+
+    final targetTier = jobTier + 1;
+    _jobTier = targetTier;
+    await _savePrefs();
+    notifyListeners();
+    return (
+      success: true,
+      message:
+          'awakened tier $targetTier: ${currentBranch.titleForTier(targetTier)}!',
+      newTier: targetTier,
+    );
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Companion Expeditions (AFK Dispatch)
+  // ───────────────────────────────────────────────────────────────────────────
+  Future<({bool started, String message})> startExpedition({
+    required String companionGearId,
+    required String routeId,
+  }) async {
+    if (_activeExpeditions.length >= maxConcurrentExpeditions) {
+      return (
+        started: false,
+        message: 'max $maxConcurrentExpeditions active expeditions at once',
+      );
+    }
+    final companion = _gear.where((g) => g.id == companionGearId).firstOrNull;
+    if (companion == null || companion.slot != GearSlot.companion) {
+      return (started: false, message: 'select a companion from your bag');
+    }
+    if (companion.isEquipped) {
+      return (
+        started: false,
+        message: 'unequip companion before sending on expedition',
+      );
+    }
+    if (isGearOnExpedition(companion.id)) {
+      return (started: false, message: 'companion is already on expedition');
+    }
+    final route = findExpeditionRoute(routeId);
+    final exp = ActiveExpedition(
+      id: _uuid.v4(),
+      routeId: route.id,
+      companionGearId: companion.id,
+      companionTemplateId: companion.templateId,
+      companionName: companion.name,
+      startedAt: _now(),
+      durationHours: route.durationHours,
+    );
+    _activeExpeditions.add(exp);
+    await _savePrefs();
+    notifyListeners();
+    return (
+      started: true,
+      message: '${companion.name} departed for ${route.name} (${route.durationHours}h)',
+    );
+  }
+
+  Future<ExpeditionClaimResult> claimExpedition(String expeditionId) async {
+    final idx = _activeExpeditions.indexWhere((e) => e.id == expeditionId);
+    if (idx < 0) {
+      return const ExpeditionClaimResult(
+        success: false,
+        message: 'expedition not found',
+      );
+    }
+    final exp = _activeExpeditions[idx];
+    if (!exp.isReadyAt(_now())) {
+      return const ExpeditionClaimResult(
+        success: false,
+        message: 'expedition is still in progress',
+      );
+    }
+    final route = exp.route;
+    final bondLv = companionBondLevel(exp.companionTemplateId);
+    final bondMult = 1.0 + ((bondLv - 1) * 0.03);
+    final shardSpan = math.max(1, route.maxShards - route.minShards + 1);
+    var shards = ((route.minShards + _random.nextInt(shardSpan)) * bondMult)
+        .round();
+    if (_heroJob == HeroJob.cloverRanger &&
+        jobTier >= 2 &&
+        _jobBranch == HeroJobBranch.treasureHunter) {
+      shards = (shards * 1.15).round();
+    }
+    final treats = route.flowerTreats;
+    final mist = route.morningMist;
+    final prismChance = (route.starPrismChance + (bondLv >= 5 ? 0.05 : 0.0))
+        .clamp(0.0, 0.85);
+    final prisms = _random.nextDouble() < prismChance ? 1 : 0;
+
+    _activeExpeditions.removeAt(idx);
+    _starShards += shards;
+    _flowerTreats += treats;
+    _starPrisms += prisms;
+    final leveledUp =
+        _grantCompanionBondExp(exp.companionTemplateId, route.bondExp);
+
+    await _savePrefs();
+    notifyListeners();
+
+    return ExpeditionClaimResult(
+      success: true,
+      message:
+          '${exp.companionName} returned with +$shards shards & +$treats treats!',
+      shardsGained: shards,
+      flowerTreatsGained: treats,
+      morningMistGained: mist,
+      starPrismsGained: prisms,
+      bondExpGained: route.bondExp,
+      bondLeveledUp: leveledUp,
+      newBondLevel: companionBondLevel(exp.companionTemplateId),
+    );
+  }
+
+  Future<bool> recallExpedition(String expeditionId) async {
+    final idx = _activeExpeditions.indexWhere((e) => e.id == expeditionId);
+    if (idx < 0) return false;
+    _activeExpeditions.removeAt(idx);
+    await _savePrefs();
+    notifyListeners();
+    return true;
   }
 
   /// Reforges an off-class weapon or armor into a same-slot piece compatible
@@ -1283,6 +1940,7 @@ class RpgProvider extends ChangeNotifier {
           (g) =>
               g.id != main.id &&
               !g.isEquipped &&
+              !isGearOnExpedition(g.id) &&
               g.templateId == main.templateId,
         )
         .toList();
@@ -1307,7 +1965,10 @@ class RpgProvider extends ChangeNotifier {
       });
       final main = list.first;
       if (main.rating >= RpgGear.maxRating) continue;
-      final dupes = list.skip(1).where((g) => !g.isEquipped).toList();
+      final dupes = list
+          .skip(1)
+          .where((g) => !g.isEquipped && !isGearOnExpedition(g.id))
+          .toList();
       if (dupes.isNotEmpty) {
         groups.add((main: main, dupes: dupes));
       }
@@ -1401,7 +2062,12 @@ class RpgProvider extends ChangeNotifier {
   ) {
     RpgGear? pick(String templateId, {String? excludeId}) {
       final matches = _gear
-          .where((g) => g.templateId == templateId && g.id != excludeId)
+          .where(
+            (g) =>
+                g.templateId == templateId &&
+                g.id != excludeId &&
+                !isGearOnExpedition(g.id),
+          )
           .toList();
       if (matches.isEmpty) return null;
       // Prefer unequipped first, then lower rating/power so player keeps best copy if multiple
@@ -1554,10 +2220,10 @@ class RpgProvider extends ChangeNotifier {
         message: 'both items must share the same slot',
       );
     }
-    if (material.isEquipped) {
+    if (material.isEquipped || isGearOnExpedition(material.id)) {
       return const FusionResult(
         success: false,
-        message: 'unequip material gear before forging',
+        message: 'material gear is equipped or on expedition',
       );
     }
     if (_starShards < forgeFuseShardCost) {
@@ -1587,7 +2253,7 @@ class RpgProvider extends ChangeNotifier {
     final idx = _gear.indexWhere((g) => g.id == gearId);
     if (idx < 0) return 0;
     final item = _gear[idx];
-    if (item.isEquipped) return 0;
+    if (item.isEquipped || isGearOnExpedition(item.id)) return 0;
 
     final reward = item.dismantleRewardShards;
     await _deleteGearItem(item.id);
@@ -1645,7 +2311,7 @@ class RpgProvider extends ChangeNotifier {
     var totalShards = 0;
     var protectedDupes = 0;
     for (final g in _gear) {
-      if (g.isEquipped) continue;
+      if (g.isEquipped || isGearOnExpedition(g.id)) continue;
       if (g.rarity != GearRarity.common && g.rarity != GearRarity.uncommon) {
         continue;
       }
@@ -1672,6 +2338,7 @@ class RpgProvider extends ChangeNotifier {
         .where(
           (g) =>
               !g.isEquipped &&
+              !isGearOnExpedition(g.id) &&
               (g.rarity == GearRarity.common ||
                   g.rarity == GearRarity.uncommon) &&
               !mergeableTemplates.contains(g.templateId),
@@ -1892,27 +2559,42 @@ class RpgProvider extends ChangeNotifier {
     }
   }
 
-  Future<BossBattleResult?> fightBoss(BossDefinition boss) async {
-    if (boss.isWeeklyRaid) {
-      if (_raidKeys <= 0) return null;
-      _raidKeys -= 1;
-    } else {
-      if (_dungeonKeys <= 0) return null;
-      _dungeonKeys -= 1;
-    }
-
-    final heroMaxHp = totalHp;
+  ({
+    bool victory,
+    int heroMaxHp,
+    int bossInitialHp,
+    int heroRemainingHp,
+    int bossRemainingHp,
+    int totalDamageDealt,
+    List<BattleTurnLog> turns,
+  }) _simulateCombat(
+    BossDefinition boss, {
+    required int bossInitialHp,
+    required bool applyWeeklyModifier,
+  }) {
+    final mod = applyWeeklyModifier ? activeWeeklyModifier.type : null;
+    final companionSupport = activeCompanionSupport;
+    final heroMaxHp = mod == WeeklyModifierType.honeyBreeze
+        ? (totalHp * 1.15).round()
+        : totalHp;
     var heroHp = heroMaxHp;
-    final bossInitialHp = boss.isWeeklyRaid ? _weeklyBossHp : boss.maxHp;
-    var bossHp = bossInitialHp;
+    final effectiveBossInitialHp =
+        mod == WeeklyModifierType.eclipseTrial && !boss.isWeeklyRaid
+            ? (bossInitialHp * 1.10).round()
+            : bossInitialHp;
+    var bossHp = effectiveBossInitialHp;
     final logs = <BattleTurnLog>[];
 
+    final skillCadence = mod == WeeklyModifierType.arcaneWeek ? 2 : 3;
     const maxTurns = 24;
     for (int turn = 1; turn <= maxTurns && heroHp > 0 && bossHp > 0; turn++) {
       // Hero turn
       final job = _heroJob;
-      final isSkillTurn = job != null && turn % 3 == 0;
-      final critMultiplier = job == HeroJob.petalBlade ? 1.75 : 1.65;
+      final isSkillTurn = job != null && turn % skillCadence == 0;
+      var critMultiplier = job == HeroJob.petalBlade ? 1.75 : 1.65;
+      if (mod == WeeklyModifierType.blossomSurge) {
+        critMultiplier += 0.20;
+      }
       final variance = 0.9 + (_random.nextInt(21) / 100.0); // 0.90..1.10
 
       bool isCrit;
@@ -1921,11 +2603,26 @@ class RpgProvider extends ChangeNotifier {
       var honeyShieldActive = false;
 
       if (isSkillTurn) {
+        final branch = jobTier >= 2 ? _jobBranch : null;
         switch (job) {
           case HeroJob.petalBlade:
             isCrit = _random.nextInt(100) < (totalCrit + 25).clamp(0, 100);
             final baseHit = math.max(8, totalAtk - (boss.def ~/ 2));
-            heroDmg = (baseHit * variance * 1.45).round();
+            var skillMult = 1.45;
+            if (branch == HeroJobBranch.eclipseReaper) {
+              skillMult *= switch (jobTier) {
+                >= 4 => 1.60,
+                3 => 1.40,
+                _ => 1.25,
+              };
+            } else if (branch == HeroJobBranch.sakuraDancer) {
+              skillMult = switch (jobTier) {
+                >= 4 => 1.90,
+                3 => 1.65,
+                _ => 1.45,
+              };
+            }
+            heroDmg = (baseHit * variance * skillMult).round();
             if (isCrit) heroDmg = (heroDmg * critMultiplier).round();
             heroMsg = isCrit
                 ? 'skill crit! petal flurry hits ${boss.name} for $heroDmg dmg!'
@@ -1933,25 +2630,58 @@ class RpgProvider extends ChangeNotifier {
           case HeroJob.starlightMage:
             isCrit = _random.nextInt(100) < totalCrit;
             final baseHit = math.max(10, totalAtk); // ignores boss DEF
-            heroDmg = (baseHit * variance * 1.55).round();
+            final skillMult = branch == HeroJobBranch.astralSage
+                ? switch (jobTier) {
+                    >= 4 => 2.00,
+                    3 => 1.75,
+                    _ => 1.55,
+                  }
+                : 1.55;
+            heroDmg = (baseHit * variance * skillMult).round();
             if (isCrit) heroDmg = (heroDmg * critMultiplier).round();
+            var healTag = '';
+            if (branch == HeroJobBranch.teaAlchemist && heroHp < heroMaxHp) {
+              final healPct = switch (jobTier) {
+                >= 4 => 0.14,
+                3 => 0.09,
+                _ => 0.05,
+              };
+              final heal = math.max(6, (heroMaxHp * healPct).round());
+              heroHp = math.min(heroMaxHp, heroHp + heal);
+              healTag = ' (+$heal tea heal)';
+            }
             heroMsg = isCrit
-                ? 'skill crit! starlight burst blasts ${boss.name} for $heroDmg dmg!'
-                : 'skill: starlight burst blasts ${boss.name} for $heroDmg dmg!';
+                ? 'skill crit! starlight burst blasts ${boss.name} for $heroDmg dmg!$healTag'
+                : 'skill: starlight burst blasts ${boss.name} for $heroDmg dmg!$healTag';
           case HeroJob.honeyGuardian:
             isCrit = _random.nextInt(100) < totalCrit;
             final baseHit = math.max(8, totalAtk - (boss.def ~/ 2));
             heroDmg = (baseHit * variance).round();
             if (isCrit) heroDmg = (heroDmg * critMultiplier).round();
-            final heal = math.max(8, (heroMaxHp * 0.10).round());
+            final shieldHealPct = branch == HeroJobBranch.royalPaladin
+                ? switch (jobTier) {
+                    >= 4 => 0.18,
+                    3 => 0.14,
+                    _ => 0.10,
+                  }
+                : 0.10;
+            final heal = math.max(8, (heroMaxHp * shieldHealPct).round());
             heroHp = math.min(heroMaxHp, heroHp + heal);
             honeyShieldActive = true;
             heroMsg = 'skill: honey shield (+$heal hp) hits for $heroDmg dmg!';
           case HeroJob.cloverRanger:
             isCrit = true;
             final baseHit = math.max(8, totalAtk - (boss.def ~/ 2));
-            heroDmg = (baseHit * variance * 1.40 * critMultiplier).round();
-            heroMsg = 'skill crit! lucky volley strikes ${boss.name} for $heroDmg dmg!';
+            final volleyMult = branch == HeroJobBranch.windScout
+                ? switch (jobTier) {
+                    >= 4 => 1.85,
+                    3 => 1.60,
+                    _ => 1.40,
+                  }
+                : 1.40;
+            heroDmg = (baseHit * variance * volleyMult * critMultiplier).round();
+            heroMsg =
+                'skill crit! lucky volley strikes ${boss.name} for $heroDmg dmg!';
         }
       } else {
         isCrit = _random.nextInt(100) < totalCrit;
@@ -1959,7 +2689,16 @@ class RpgProvider extends ChangeNotifier {
         heroDmg = (baseHit * variance).round();
         if (isCrit) heroDmg = (heroDmg * critMultiplier).round();
         var doubleSpark = false;
-        if (job == HeroJob.starlightMage && _random.nextDouble() < 0.15) {
+        final doubleSparkChance =
+            jobTier >= 2 && _jobBranch == HeroJobBranch.astralSage
+                ? switch (jobTier) {
+                    >= 4 => 0.45,
+                    3 => 0.35,
+                    _ => 0.25,
+                  }
+                : 0.15;
+        if (job == HeroJob.starlightMage &&
+            _random.nextDouble() < doubleSparkChance) {
           heroDmg = (heroDmg * 1.35).round();
           doubleSpark = true;
         }
@@ -1968,6 +2707,15 @@ class RpgProvider extends ChangeNotifier {
             : (isCrit
                 ? 'crit! you hit ${boss.name} for $heroDmg dmg!'
                 : 'you strike ${boss.name} for $heroDmg dmg.');
+      }
+
+      // Bond Lv. 8 Companion Support: Mochi Heal (+6% HP every 2 turns)
+      if (companionSupport == CompanionSupportType.heal &&
+          turn.isEven &&
+          heroHp < heroMaxHp) {
+        final petHeal = math.max(6, (heroMaxHp * 0.06).round());
+        heroHp = math.min(heroMaxHp, heroHp + petHeal);
+        heroMsg = '$heroMsg (+$petHeal pet heal)';
       }
 
       bossHp = math.max(0, bossHp - heroDmg);
@@ -1993,6 +2741,9 @@ class RpgProvider extends ChangeNotifier {
       if (honeyShieldActive) {
         bossDmg = math.max(2, (bossDmg * 0.60).round());
       }
+      if (companionSupport == CompanionSupportType.guard) {
+        bossDmg = math.max(2, (bossDmg * 0.90).round());
+      }
       heroHp = math.max(0, heroHp - bossDmg);
 
       // Honey Guardian passive 4% HP regen while still standing
@@ -2003,6 +2754,22 @@ class RpgProvider extends ChangeNotifier {
         regenNote = ' (+$regen regen)';
       }
 
+      // Amber Warden Tier 2/3/4 counter-thorns reflects % of boss damage
+      var thornsNote = '';
+      if (jobTier >= 2 &&
+          _jobBranch == HeroJobBranch.amberWarden &&
+          bossDmg > 0 &&
+          bossHp > 0) {
+        final thornsPct = switch (jobTier) {
+          >= 4 => 0.35,
+          3 => 0.25,
+          _ => 0.15,
+        };
+        final reflected = math.max(2, (bossDmg * thornsPct).round());
+        bossHp = math.max(0, bossHp - reflected);
+        thornsNote = ' (thorns -$reflected)';
+      }
+
       logs.add(
         BattleTurnLog(
           turn: turn,
@@ -2011,13 +2778,43 @@ class RpgProvider extends ChangeNotifier {
           isCrit: false,
           heroHpAfter: heroHp,
           bossHpAfter: bossHp,
-          message: '${boss.name} counters for $bossDmg dmg.$regenNote',
+          message: '${boss.name} counters for $bossDmg dmg.$regenNote$thornsNote',
         ),
       );
     }
 
-    final victory = bossHp <= 0;
-    final totalDamageDealt = bossInitialHp - bossHp;
+    return (
+      victory: bossHp <= 0,
+      heroMaxHp: heroMaxHp,
+      bossInitialHp: effectiveBossInitialHp,
+      heroRemainingHp: heroHp,
+      bossRemainingHp: bossHp,
+      totalDamageDealt: effectiveBossInitialHp - bossHp,
+      turns: logs,
+    );
+  }
+
+  Future<BossBattleResult?> fightBoss(BossDefinition boss) async {
+    if (boss.isWeeklyRaid) {
+      if (_raidKeys <= 0) return null;
+      _raidKeys -= 1;
+    } else {
+      if (_dungeonKeys <= 0) return null;
+      _dungeonKeys -= 1;
+    }
+
+    final sim = _simulateCombat(
+      boss,
+      bossInitialHp: boss.isWeeklyRaid ? _weeklyBossHp : boss.maxHp,
+      applyWeeklyModifier: !boss.isWeeklyRaid,
+    );
+    final victory = sim.victory;
+    final heroMaxHp = sim.heroMaxHp;
+    final bossInitialHp = sim.bossInitialHp;
+    final heroHp = sim.heroRemainingHp;
+    final bossHp = sim.bossRemainingHp;
+    final totalDamageDealt = sim.totalDamageDealt;
+    final logs = sim.turns;
 
     var expGained = 0;
     var shardsGained = 0;
@@ -2069,15 +2866,29 @@ class RpgProvider extends ChangeNotifier {
         final baseGearChance = isDailyFirstClear
             ? dailyFirstClearGearDropChance
             : repeatBossGearDropChance;
+        final rangerLuckMult =
+            jobTier >= 2 && _jobBranch == HeroJobBranch.treasureHunter
+                ? switch (jobTier) {
+                    >= 4 => 1.50,
+                    3 => 1.35,
+                    _ => 1.20,
+                  }
+                : 1.10;
         final gearChance = _heroJob == HeroJob.cloverRanger
-            ? baseGearChance * 1.10
+            ? (baseGearChance * rangerLuckMult).clamp(0.0, 0.90)
             : baseGearChance;
         if (_random.nextDouble() < gearChance) {
           dropped = _generateRandomGear();
           await _insertGearItem(dropped);
         }
-        // Stage 5 Eclipse Seraph has higher Star Prism drop chance (20% vs 8%)
-        final prismChance = boss.stage >= 5 ? 0.20 : bossStarPrismDropChance;
+        // Stage 5 Eclipse Seraph has higher Star Prism drop chance (20% vs 8%);
+        // Eclipse Trial weekly modifier doubles Star Prism drop rate!
+        final basePrismChance =
+            boss.stage >= 5 ? 0.20 : bossStarPrismDropChance;
+        final prismChance =
+            activeWeeklyModifier.type == WeeklyModifierType.eclipseTrial
+                ? (basePrismChance * 2.0).clamp(0.0, 0.85)
+                : basePrismChance;
         if (_random.nextDouble() < prismChance) {
           starPrismsGained = 1;
           _starPrisms += 1;
@@ -2095,10 +2906,31 @@ class RpgProvider extends ChangeNotifier {
     }
 
     if (_heroJob == HeroJob.cloverRanger && shardsGained > 0) {
-      shardsGained = math.max(shardsGained + 1, (shardsGained * 1.10).round());
+      final rangerMult =
+          jobTier >= 2 && _jobBranch == HeroJobBranch.treasureHunter
+              ? switch (jobTier) {
+                  >= 4 => 1.50,
+                  3 => 1.35,
+                  _ => 1.20,
+                }
+              : 1.10;
+      shardsGained =
+          math.max(shardsGained + 1, (shardsGained * rangerMult).round());
+    }
+    if (!boss.isWeeklyRaid &&
+        activeWeeklyModifier.type == WeeklyModifierType.honeyBreeze &&
+        shardsGained > 0) {
+      shardsGained = (shardsGained * 1.20).round();
+    }
+    if (activeCompanionSupport == CompanionSupportType.shards &&
+        shardsGained > 0) {
+      shardsGained = (shardsGained * 1.15).round();
     }
     leveledUp = _grantExp(expGained);
     _starShards += shardsGained;
+    if (victory && equippedCompanion != null) {
+      _grantCompanionBondExp(equippedCompanion!.templateId, 10);
+    }
     if (victory && !boss.isWeeklyRaid) {
       await incrementBountyProgress(BountyType.winBattle);
     }
@@ -2121,6 +2953,101 @@ class RpgProvider extends ChangeNotifier {
       morningMistGained: morningMistGained,
       sunbeamBottlesGained: sunbeamBottlesGained,
       starPrismsGained: starPrismsGained,
+      droppedGear: dropped,
+      leveledUp: leveledUp,
+    );
+  }
+
+  /// Challenges the next floor of the Endless Starlight Tower using 1 of 3
+  /// free daily attempts. Resets monthly; milestone rewards every 5 floors!
+  Future<BossBattleResult?> fightTowerFloor() async {
+    _syncTowerCycles();
+    if (_towerAttemptsUsed >= maxDailyTowerAttempts) return null;
+    _towerAttemptsUsed += 1;
+
+    final floor = _towerFloor + 1;
+    final boss = towerBossForFloor(floor);
+    final sim = _simulateCombat(
+      boss,
+      bossInitialHp: boss.maxHp,
+      applyWeeklyModifier: true,
+    );
+
+    var expGained = 0;
+    var shardsGained = 0;
+    var starPrismsGained = 0;
+    var jobScrollsGained = 0;
+    var floorCleared = 0;
+    RpgGear? dropped;
+
+    if (sim.victory) {
+      _towerFloor = floor;
+      floorCleared = floor;
+      if (_towerFloor > _towerBestFloor) {
+        _towerBestFloor = _towerFloor;
+      }
+      expGained = boss.rewardExp;
+      shardsGained = boss.rewardShards;
+      if (floor % 5 == 0) {
+        starPrismsGained = 1;
+        _starPrisms += 1;
+        dropped = _generateRandomGear(minRarity: GearRarity.rare);
+        await _insertGearItem(dropped);
+      }
+      if (floor % 10 == 0) {
+        jobScrollsGained = 1;
+        _jobScrolls += 1;
+      }
+      if (equippedCompanion != null) {
+        _grantCompanionBondExp(equippedCompanion!.templateId, 12);
+      }
+    } else {
+      expGained = 10;
+      shardsGained = 6;
+    }
+
+    if (_heroJob == HeroJob.cloverRanger && shardsGained > 0) {
+      final rangerMult =
+          jobTier >= 2 && _jobBranch == HeroJobBranch.treasureHunter
+              ? switch (jobTier) {
+                  >= 4 => 1.50,
+                  3 => 1.35,
+                  _ => 1.20,
+                }
+              : 1.10;
+      shardsGained =
+          math.max(shardsGained + 1, (shardsGained * rangerMult).round());
+    }
+    if (activeWeeklyModifier.type == WeeklyModifierType.honeyBreeze &&
+        shardsGained > 0) {
+      shardsGained = (shardsGained * 1.20).round();
+    }
+    if (activeCompanionSupport == CompanionSupportType.shards &&
+        shardsGained > 0) {
+      shardsGained = (shardsGained * 1.15).round();
+    }
+
+    final leveledUp = _grantExp(expGained);
+    _starShards += shardsGained;
+    await _savePrefs();
+    notifyListeners();
+
+    return BossBattleResult(
+      boss: boss,
+      victory: sim.victory,
+      heroMaxHp: sim.heroMaxHp,
+      bossInitialHp: sim.bossInitialHp,
+      heroRemainingHp: sim.heroRemainingHp,
+      bossRemainingHp: sim.bossRemainingHp,
+      totalDamageDealt: sim.totalDamageDealt,
+      turns: sim.turns,
+      expGained: expGained,
+      shardsGained: shardsGained,
+      fertilizerTicketsGained: 0,
+      starPrismsGained: starPrismsGained,
+      jobScrollsGained: jobScrollsGained,
+      isTowerBattle: true,
+      towerFloorCleared: floorCleared,
       droppedGear: dropped,
       leveledUp: leveledUp,
     );

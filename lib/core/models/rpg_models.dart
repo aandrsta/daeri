@@ -55,6 +55,118 @@ enum HeroJob {
   }
 }
 
+/// Multi-tier Hero Job Awakening branches unlocked at:
+/// - Tier 2 (Lv. 30): choose 1 of 2 prestige branches for your active HeroJob
+/// - Tier 3 (Lv. 60): ascended class evolution
+/// - Tier 4 (Lv. 99): transcendent mastery class + radiant pixel aura
+enum HeroJobBranch {
+  sakuraDancer(HeroJob.petalBlade),
+  eclipseReaper(HeroJob.petalBlade),
+  astralSage(HeroJob.starlightMage),
+  teaAlchemist(HeroJob.starlightMage),
+  royalPaladin(HeroJob.honeyGuardian),
+  amberWarden(HeroJob.honeyGuardian),
+  windScout(HeroJob.cloverRanger),
+  treasureHunter(HeroJob.cloverRanger);
+
+  const HeroJobBranch(this.parentJob);
+
+  final HeroJob parentJob;
+
+  String get tier2Label => switch (this) {
+        HeroJobBranch.sakuraDancer => 'sakura dancer',
+        HeroJobBranch.eclipseReaper => 'eclipse reaper',
+        HeroJobBranch.astralSage => 'astral sage',
+        HeroJobBranch.teaAlchemist => 'tea alchemist',
+        HeroJobBranch.royalPaladin => 'royal paladin',
+        HeroJobBranch.amberWarden => 'amber warden',
+        HeroJobBranch.windScout => 'wind scout',
+        HeroJobBranch.treasureHunter => 'treasure hunter',
+      };
+
+  String get tier3Label => switch (this) {
+        HeroJobBranch.sakuraDancer => 'crimson dancer',
+        HeroJobBranch.eclipseReaper => 'lunar reaper',
+        HeroJobBranch.astralSage => 'celestial archmage',
+        HeroJobBranch.teaAlchemist => 'elixir alchemist',
+        HeroJobBranch.royalPaladin => 'seraph paladin',
+        HeroJobBranch.amberWarden => 'sunstone warden',
+        HeroJobBranch.windScout => 'tempest strider',
+        HeroJobBranch.treasureHunter => 'starlight corsair',
+      };
+
+  String get tier4Label => switch (this) {
+        HeroJobBranch.sakuraDancer => 'eternal blossom sovereign',
+        HeroJobBranch.eclipseReaper => 'astral eclipse empress',
+        HeroJobBranch.astralSage => 'cosmic starweaver',
+        HeroJobBranch.teaAlchemist => 'grand starlight brewer',
+        HeroJobBranch.royalPaladin => 'immortal honey monarch',
+        HeroJobBranch.amberWarden => 'radiant amber titan',
+        HeroJobBranch.windScout => 'gale horizon phantom',
+        HeroJobBranch.treasureHunter => 'mythic fortune sovereign',
+      };
+
+  String titleForTier(int tier) {
+    if (tier >= 4) return tier4Label;
+    if (tier >= 3) return tier3Label;
+    return tier2Label;
+  }
+
+  String bonusSummaryForTier(int tier) => switch (this) {
+        HeroJobBranch.sakuraDancer => switch (tier) {
+            >= 4 => '+25% crit chance · +22% atk/hp · skill 1.90x',
+            3 => '+20% crit chance · +10% atk/hp · skill 1.65x',
+            _ => '+15% crit chance',
+          },
+        HeroJobBranch.eclipseReaper => switch (tier) {
+            >= 4 => '+60% skill dmg · +22% atk/hp',
+            3 => '+40% skill dmg · +10% atk/hp',
+            _ => '+25% skill dmg',
+          },
+        HeroJobBranch.astralSage => switch (tier) {
+            >= 4 => 'double spark 45% · +22% atk/hp · skill 2.00x',
+            3 => 'double spark 35% · +10% atk/hp · skill 1.75x',
+            _ => 'double spark 25%',
+          },
+        HeroJobBranch.teaAlchemist => switch (tier) {
+            >= 4 => 'heal 14% hp per skill · +22% atk/hp',
+            3 => 'heal 9% hp per skill · +10% atk/hp',
+            _ => 'heal 5% hp per skill',
+          },
+        HeroJobBranch.royalPaladin => switch (tier) {
+            >= 4 => '+60% def · +22% atk/hp · shield 18% heal',
+            3 => '+40% def · +10% atk/hp · shield 14% heal',
+            _ => '+25% def',
+          },
+        HeroJobBranch.amberWarden => switch (tier) {
+            >= 4 => 'counter-thorns 35% boss dmg · +22% atk/hp',
+            3 => 'counter-thorns 25% boss dmg · +10% atk/hp',
+            _ => 'counter-thorns 15% boss dmg',
+          },
+        HeroJobBranch.windScout => switch (tier) {
+            >= 4 => '+38% atk · +22% hp · skill 1.85x',
+            3 => '+25% atk · +10% hp · skill 1.60x',
+            _ => '+15% atk',
+          },
+        HeroJobBranch.treasureHunter => switch (tier) {
+            >= 4 => '+50% shards & drop luck · +22% atk/hp',
+            3 => '+35% shards & drop luck · +10% atk/hp',
+            _ => '+20% shards & drop luck',
+          },
+      };
+
+  static List<HeroJobBranch> branchesFor(HeroJob job) =>
+      HeroJobBranch.values.where((b) => b.parentJob == job).toList();
+
+  static HeroJobBranch? tryFromString(String? value) {
+    if (value == null || value.isEmpty) return null;
+    for (final b in HeroJobBranch.values) {
+      if (b.name == value) return b;
+    }
+    return null;
+  }
+}
+
 enum GearSlot {
   weapon,
   armor,
@@ -1344,4 +1456,343 @@ class DailyBounty {
         rewardShards: rewardShards,
         claimed: claimed ?? this.claimed,
       );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Companion Bond / Affinity System (Lv. 1..10)
+// ─────────────────────────────────────────────────────────────────────────────
+enum CompanionSupportType {
+  heal,
+  crit,
+  guard,
+  shards;
+
+  String get label => switch (this) {
+        CompanionSupportType.heal => 'mochi heal (+6% hp every 2t)',
+        CompanionSupportType.crit => 'starlight eye (+5% crit)',
+        CompanionSupportType.guard => 'fluffy guard (-10% boss dmg)',
+        CompanionSupportType.shards => 'lucky paws (+15% shards)',
+      };
+}
+
+const int kMaxCompanionBondLevel = 10;
+
+int bondExpNeededForLevel(int level) => 40 * level.clamp(1, kMaxCompanionBondLevel);
+
+CompanionSupportType companionSupportFor(String templateId) => switch (templateId) {
+      'mochi_bunny' ||
+      'sprout_spirit' ||
+      'strawberry_frog' ||
+      'berry_dryad' =>
+        CompanionSupportType.heal,
+      'sleepy_kitten' ||
+      'teacup_fox' ||
+      'astral_lynx' ||
+      'sakura_kitsune' =>
+        CompanionSupportType.crit,
+      'cloud_puppy' ||
+      'bumble_bee' ||
+      'cloud_mochi_spirit' =>
+        CompanionSupportType.guard,
+      'star_owl' || 'lunar_moth' => CompanionSupportType.shards,
+      _ => CompanionSupportType.heal,
+    };
+
+String companionQuoteFor(String templateId) => switch (templateId) {
+      'mochi_bunny' => 'hop hop~ let\'s take today softly!',
+      'sleepy_kitten' => 'purr... one tiny task, then a cozy nap.',
+      'sprout_spirit' => 'every small step helps us bloom!',
+      'cloud_puppy' => 'woof! i\'ll guard your focus today.',
+      'teacup_fox' => 'warm tea is ready, hero~',
+      'star_owl' => 'shiny star shards ahead, hoot!',
+      'strawberry_frog' => 'ribbit! sweet wins only today.',
+      'lunar_moth' => 'drifting softly under the moonlight...',
+      'bumble_bee' => 'bzz~ steady work makes golden honey!',
+      'cloud_mochi_spirit' => 'floating right beside you, always!',
+      'astral_lynx' => 'stars align for our next crit!',
+      'berry_dryad' => 'the forest cheers for your streak!',
+      'sakura_kitsune' => 'petals dance wherever you walk~',
+      _ => 'cheering for you every day!',
+    };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Weekly Dungeon Modifiers & Endless Starlight Tower
+// ─────────────────────────────────────────────────────────────────────────────
+enum WeeklyModifierType {
+  blossomSurge,
+  arcaneWeek,
+  eclipseTrial,
+  honeyBreeze,
+}
+
+class WeeklyModifierDefinition {
+  const WeeklyModifierDefinition({
+    required this.type,
+    required this.name,
+    required this.description,
+  });
+
+  final WeeklyModifierType type;
+  final String name;
+  final String description;
+}
+
+const List<WeeklyModifierDefinition> kWeeklyModifiers = [
+  WeeklyModifierDefinition(
+    type: WeeklyModifierType.blossomSurge,
+    name: 'blossom surge',
+    description: '+20% crit damage in dungeon & starlight tower',
+  ),
+  WeeklyModifierDefinition(
+    type: WeeklyModifierType.arcaneWeek,
+    name: 'arcane week',
+    description: 'job signature skill triggers every 2 turns instead of 3',
+  ),
+  WeeklyModifierDefinition(
+    type: WeeklyModifierType.eclipseTrial,
+    name: 'eclipse trial',
+    description: '+10% boss hp · 2x star prism drop chance',
+  ),
+  WeeklyModifierDefinition(
+    type: WeeklyModifierType.honeyBreeze,
+    name: 'honey breeze',
+    description: '+15% hero max hp & +20% bonus shards in battle',
+  ),
+];
+
+/// Deterministic weekly modifier rotating every Monday.
+WeeklyModifierDefinition weeklyModifierForDate(DateTime date) {
+  final utcDay = DateTime.utc(date.year, date.month, date.day);
+  // Jan 1, 1970 was Thursday (+3 aligns Monday as week boundary)
+  final weekIndex = (utcDay.millisecondsSinceEpoch ~/ 86400000 + 3) ~/ 7;
+  return kWeeklyModifiers[weekIndex.abs() % kWeeklyModifiers.length];
+}
+
+/// Generates a scaling boss definition for Endless Starlight Tower floor `1..∞`.
+BossDefinition towerBossForFloor(int floor) {
+  final safeFloor = floor < 1 ? 1 : floor;
+  final base = kDungeonBosses[(safeFloor - 1) % kDungeonBosses.length];
+  final tier = (safeFloor - 1) ~/ kDungeonBosses.length;
+  final scale = 1.0 + ((safeFloor - 1) * 0.24) + (tier * 0.45);
+  final isMilestone = safeFloor % 5 == 0;
+  final bossBoost = isMilestone ? 1.15 : 1.0;
+
+  return BossDefinition(
+    id: base.id,
+    stage: safeFloor,
+    name: isMilestone ? 'f$safeFloor warden ${base.name}' : 'f$safeFloor ${base.name}',
+    emoji: base.emoji,
+    recommendedPower: (110 * scale * bossBoost).round(),
+    maxHp: (150 * scale * bossBoost).round(),
+    atk: (11 * (1.0 + (safeFloor - 1) * 0.20) * bossBoost).round(),
+    def: (2 + (safeFloor * 1.8)).round(),
+    rewardExp: (30 + (safeFloor * 10) + (isMilestone ? 35 : 0)),
+    rewardShards: (22 + (safeFloor * 7) + (isMilestone ? 30 : 0)),
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Gear Loadout Presets (3 Quick Build Slots)
+// ─────────────────────────────────────────────────────────────────────────────
+class GearLoadoutPreset {
+  const GearLoadoutPreset({
+    required this.slotIndex,
+    required this.name,
+    this.gearIdsBySlot = const {},
+  });
+
+  final int slotIndex;
+  final String name;
+  final Map<GearSlot, String?> gearIdsBySlot;
+
+  bool get isEmpty => gearIdsBySlot.values.every((v) => v == null);
+
+  int get savedCount => gearIdsBySlot.values.where((v) => v != null).length;
+
+  Map<String, dynamic> toJson() => {
+        'slotIndex': slotIndex,
+        'name': name,
+        'gearIds': {
+          for (final e in gearIdsBySlot.entries)
+            if (e.value != null) e.key.name: e.value,
+        },
+      };
+
+  factory GearLoadoutPreset.fromJson(Map<String, dynamic> map) {
+    final rawIds = map['gearIds'] as Map<String, dynamic>? ?? const {};
+    final parsed = <GearSlot, String?>{};
+    for (final slot in GearSlot.values) {
+      final v = rawIds[slot.name];
+      if (v is String && v.isNotEmpty) {
+        parsed[slot] = v;
+      }
+    }
+    final idx = (map['slotIndex'] as num?)?.toInt() ?? 0;
+    return GearLoadoutPreset(
+      slotIndex: idx,
+      name: (map['name'] as String?)?.trim().isNotEmpty == true
+          ? (map['name'] as String).trim().toLowerCase()
+          : 'build ${idx + 1}',
+      gearIdsBySlot: parsed,
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Companion Expeditions (AFK Dispatch for Unequipped Companions)
+// ─────────────────────────────────────────────────────────────────────────────
+class ExpeditionRoute {
+  const ExpeditionRoute({
+    required this.id,
+    required this.name,
+    required this.durationHours,
+    required this.minShards,
+    required this.maxShards,
+    required this.flowerTreats,
+    required this.morningMist,
+    required this.starPrismChance,
+    required this.bondExp,
+    required this.description,
+  });
+
+  final String id;
+  final String name;
+  final int durationHours;
+  final int minShards;
+  final int maxShards;
+  final int flowerTreats;
+  final int morningMist;
+  final double starPrismChance;
+  final int bondExp;
+  final String description;
+}
+
+const List<ExpeditionRoute> kExpeditionRoutes = [
+  ExpeditionRoute(
+    id: 'sakura_woods',
+    name: 'sakura woods',
+    durationHours: 4,
+    minShards: 18,
+    maxShards: 28,
+    flowerTreats: 1,
+    morningMist: 1,
+    starPrismChance: 0.08,
+    bondExp: 20,
+    description: 'short petal stroll · shards, treats & mist',
+  ),
+  ExpeditionRoute(
+    id: 'honey_meadow',
+    name: 'honey meadow',
+    durationHours: 6,
+    minShards: 30,
+    maxShards: 44,
+    flowerTreats: 2,
+    morningMist: 1,
+    starPrismChance: 0.16,
+    bondExp: 30,
+    description: 'golden trail · rich shards & higher bond exp',
+  ),
+  ExpeditionRoute(
+    id: 'starlight_peak',
+    name: 'starlight peak',
+    durationHours: 8,
+    minShards: 46,
+    maxShards: 66,
+    flowerTreats: 3,
+    morningMist: 2,
+    starPrismChance: 0.28,
+    bondExp: 42,
+    description: 'highland trek · best star prism chance & loot',
+  ),
+];
+
+ExpeditionRoute findExpeditionRoute(String id) =>
+    kExpeditionRoutes.firstWhere(
+      (r) => r.id == id,
+      orElse: () => kExpeditionRoutes.first,
+    );
+
+class ActiveExpedition {
+  const ActiveExpedition({
+    required this.id,
+    required this.routeId,
+    required this.companionGearId,
+    required this.companionTemplateId,
+    required this.companionName,
+    required this.startedAt,
+    required this.durationHours,
+  });
+
+  final String id;
+  final String routeId;
+  final String companionGearId;
+  final String companionTemplateId;
+  final String companionName;
+  final DateTime startedAt;
+  final int durationHours;
+
+  ExpeditionRoute get route => findExpeditionRoute(routeId);
+
+  DateTime get endsAt => startedAt.add(Duration(hours: durationHours));
+
+  bool isReadyAt(DateTime now) => !now.isBefore(endsAt);
+
+  Duration remainingAt(DateTime now) {
+    final diff = endsAt.difference(now);
+    return diff.isNegative ? Duration.zero : diff;
+  }
+
+  double progressAt(DateTime now) {
+    final totalSecs = durationHours * 3600;
+    if (totalSecs <= 0) return 1.0;
+    final elapsed = now.difference(startedAt).inSeconds;
+    return (elapsed / totalSecs).clamp(0.0, 1.0);
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'routeId': routeId,
+        'companionGearId': companionGearId,
+        'companionTemplateId': companionTemplateId,
+        'companionName': companionName,
+        'startedAt': startedAt.millisecondsSinceEpoch,
+        'durationHours': durationHours,
+      };
+
+  factory ActiveExpedition.fromJson(Map<String, dynamic> map) =>
+      ActiveExpedition(
+        id: map['id'] as String? ?? '',
+        routeId: map['routeId'] as String? ?? kExpeditionRoutes.first.id,
+        companionGearId: map['companionGearId'] as String? ?? '',
+        companionTemplateId: map['companionTemplateId'] as String? ?? '',
+        companionName: map['companionName'] as String? ?? 'companion',
+        startedAt: DateTime.fromMillisecondsSinceEpoch(
+          (map['startedAt'] as num?)?.toInt() ?? 0,
+        ),
+        durationHours: (map['durationHours'] as num?)?.toInt() ?? 4,
+      );
+}
+
+class ExpeditionClaimResult {
+  const ExpeditionClaimResult({
+    required this.success,
+    required this.message,
+    this.shardsGained = 0,
+    this.flowerTreatsGained = 0,
+    this.morningMistGained = 0,
+    this.starPrismsGained = 0,
+    this.bondExpGained = 0,
+    this.bondLeveledUp = false,
+    this.newBondLevel = 1,
+  });
+
+  final bool success;
+  final String message;
+  final int shardsGained;
+  final int flowerTreatsGained;
+  final int morningMistGained;
+  final int starPrismsGained;
+  final int bondExpGained;
+  final bool bondLeveledUp;
+  final int newBondLevel;
 }

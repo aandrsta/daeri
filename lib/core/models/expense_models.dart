@@ -167,3 +167,203 @@ class ExpenseModel {
         createdAt: createdAt,
       );
 }
+
+/// Reusable 1-tap quick expense pill persisted in SQLite (`expense_templates`).
+class ExpenseTemplate {
+  const ExpenseTemplate({
+    required this.id,
+    required this.title,
+    required this.amount,
+    required this.categoryId,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String title;
+  final int amount;
+  final String categoryId;
+  final DateTime createdAt;
+
+  factory ExpenseTemplate.fromMap(Map<String, dynamic> map) => ExpenseTemplate(
+        id: map['id'] as String,
+        title: map['title'] as String,
+        amount: map['amount'] as int,
+        categoryId: map['category_id'] as String,
+        createdAt: DateTime.fromMillisecondsSinceEpoch(
+          map['created_at'] as int? ?? 0,
+        ),
+      );
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'title': title,
+        'amount': amount,
+        'category_id': categoryId,
+        'created_at': createdAt.millisecondsSinceEpoch,
+      };
+}
+
+/// Monthly recurring bill persisted in SQLite (`recurring_bills`).
+class RecurringBill {
+  const RecurringBill({
+    required this.id,
+    required this.title,
+    required this.amount,
+    required this.categoryId,
+    this.dueDay = 1,
+    this.lastPaidMonth,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String title;
+  final int amount;
+  final String categoryId;
+  final int dueDay;
+  final String? lastPaidMonth; // 'yyyy-MM'
+  final DateTime createdAt;
+
+  static String monthKey(int year, int month) =>
+      '$year-${month.toString().padLeft(2, '0')}';
+
+  bool isPaidForMonth(int year, int month) =>
+      lastPaidMonth == monthKey(year, month);
+
+  RecurringBill copyWith({
+    String? title,
+    int? amount,
+    String? categoryId,
+    int? dueDay,
+    String? lastPaidMonth,
+  }) =>
+      RecurringBill(
+        id: id,
+        title: title ?? this.title,
+        amount: amount ?? this.amount,
+        categoryId: categoryId ?? this.categoryId,
+        dueDay: dueDay ?? this.dueDay,
+        lastPaidMonth: lastPaidMonth ?? this.lastPaidMonth,
+        createdAt: createdAt,
+      );
+
+  factory RecurringBill.fromMap(Map<String, dynamic> map) => RecurringBill(
+        id: map['id'] as String,
+        title: map['title'] as String,
+        amount: map['amount'] as int,
+        categoryId: map['category_id'] as String,
+        dueDay: (map['due_day'] as int? ?? 1).clamp(1, 28),
+        lastPaidMonth: map['last_paid_month'] as String?,
+        createdAt: DateTime.fromMillisecondsSinceEpoch(
+          map['created_at'] as int? ?? 0,
+        ),
+      );
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'title': title,
+        'amount': amount,
+        'category_id': categoryId,
+        'due_day': dueDay,
+        'last_paid_month': lastPaidMonth,
+        'created_at': createdAt.millisecondsSinceEpoch,
+      };
+}
+
+/// Visual Savings Goal / Wishlist Jar persisted in SQLite (`savings_jars`).
+class SavingsJar {
+  const SavingsJar({
+    required this.id,
+    required this.title,
+    required this.targetAmount,
+    this.savedAmount = 0,
+    required this.color,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String title;
+  final int targetAmount;
+  final int savedAmount;
+  final int color;
+  final DateTime createdAt;
+
+  double get progress =>
+      targetAmount <= 0 ? 1.0 : (savedAmount / targetAmount).clamp(0.0, 1.0);
+
+  int get progressPercent => (progress * 100).round();
+
+  bool get isCompleted => targetAmount > 0 && savedAmount >= targetAmount;
+
+  int get remainingAmount =>
+      savedAmount >= targetAmount ? 0 : targetAmount - savedAmount;
+
+  SavingsJar copyWith({
+    String? title,
+    int? targetAmount,
+    int? savedAmount,
+    int? color,
+  }) =>
+      SavingsJar(
+        id: id,
+        title: title ?? this.title,
+        targetAmount: targetAmount ?? this.targetAmount,
+        savedAmount: savedAmount ?? this.savedAmount,
+        color: color ?? this.color,
+        createdAt: createdAt,
+      );
+
+  factory SavingsJar.fromMap(Map<String, dynamic> map) => SavingsJar(
+        id: map['id'] as String,
+        title: map['title'] as String,
+        targetAmount: map['target_amount'] as int,
+        savedAmount: map['saved_amount'] as int? ?? 0,
+        color: map['color'] as int? ?? 0xFFF3B5C8,
+        createdAt: DateTime.fromMillisecondsSinceEpoch(
+          map['created_at'] as int? ?? 0,
+        ),
+      );
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'title': title,
+        'target_amount': targetAmount,
+        'saved_amount': savedAmount,
+        'color': color,
+        'created_at': createdAt.millisecondsSinceEpoch,
+      };
+}
+
+/// Deposit history entry for a [SavingsJar] (`savings_deposits`).
+class SavingsDeposit {
+  const SavingsDeposit({
+    required this.id,
+    required this.jarId,
+    required this.amount,
+    this.note,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String jarId;
+  final int amount;
+  final String? note;
+  final DateTime createdAt;
+
+  factory SavingsDeposit.fromMap(Map<String, dynamic> map) => SavingsDeposit(
+        id: map['id'] as String,
+        jarId: map['jar_id'] as String,
+        amount: map['amount'] as int,
+        note: map['note'] as String?,
+        createdAt: DateTime.fromMillisecondsSinceEpoch(
+          map['created_at'] as int? ?? 0,
+        ),
+      );
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'jar_id': jarId,
+        'amount': amount,
+        'note': note,
+        'created_at': createdAt.millisecondsSinceEpoch,
+      };
+}

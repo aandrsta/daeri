@@ -11,6 +11,7 @@ import '../features/media/media_detail_screen.dart';
 import '../features/compose/compose_screen.dart';
 import '../features/health/health_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/home/daet_albums_screen.dart';
 import '../features/home/daet_detail_screen.dart';
 import '../features/plant/plant_screen.dart';
 import '../features/profile/edit_profile_screen.dart';
@@ -92,6 +93,11 @@ final GoRouter appRouter = GoRouter(
         state,
         TweetDetailScreen(entryId: state.pathParameters['id']!),
       ),
+    ),
+    GoRoute(
+      path: '/albums',
+      pageBuilder: (_, state) =>
+          _slideFadePage(state, const DaetAlbumsScreen()),
     ),
     GoRoute(
       path: '/profile/edit',

@@ -287,6 +287,106 @@ class GearDetailSheet extends StatelessWidget {
               ),
             ),
 
+            // Companion Bond / Affinity Card (Lv. 1..10)
+            if (item.slot == GearSlot.companion) ...[
+              const SizedBox(height: 12),
+              Builder(
+                builder: (_) {
+                  final bondLv = rpg.companionBondLevel(item.templateId);
+                  final bondMax = bondLv >= kMaxCompanionBondLevel;
+                  final bondExp = rpg.companionBondExp(item.templateId);
+                  final bondNeeded = bondExpNeededForLevel(bondLv);
+                  final support = companionSupportFor(item.templateId);
+                  final canFeed = !bondMax && rpg.flowerTreats > 0;
+                  return PixelBox(
+                    color: c.surfaceAlt,
+                    borderColor: AppColors.roseDark,
+                    shadowOffset: 2,
+                    padding: const EdgeInsets.all(10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const PixelSprite(
+                              spriteId: 'flower_treat',
+                              size: 18,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'bond lv. $bondLv / $kMaxCompanionBondLevel',
+                                style: PixelText.style(
+                                  fontSize: 10.5,
+                                  color: c.roseText,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              bondMax ? 'max bond' : '$bondExp/$bondNeeded exp',
+                              style: PixelText.style(
+                                fontSize: 9.5,
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        PixelProgressBar(
+                          value: rpg.companionBondProgress(item.templateId),
+                          fillColor: AppColors.roseDark,
+                          height: 7,
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          'lv.3 quote · lv.5 +8% stats · lv.8 ${support.label} · lv.10 aura',
+                          style: PixelText.style(
+                            fontSize: 8.5,
+                            color: c.textSecondary,
+                            fontWeight: FontWeight.w500,
+                            height: 1.35,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: PixelButton(
+                            label: bondMax
+                                ? 'max bond reached'
+                                : (rpg.flowerTreats > 0
+                                      ? 'feed flower treat (x${rpg.flowerTreats} · +${RpgProvider.flowerTreatBondExp} exp)'
+                                      : 'no flower treats — harvest plants in garden'),
+                            backgroundColor:
+                                canFeed ? AppColors.roseDark : c.divider,
+                            foregroundColor:
+                                canFeed ? Colors.white : c.textSecondary,
+                            fontSize: 9.5,
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            enabled: canFeed,
+                            onTap: canFeed
+                                ? () async {
+                                    final res = await rpg.feedCompanionTreat(
+                                      item.templateId,
+                                    );
+                                    if (res.fed && context.mounted) {
+                                      DaeriToast.show(
+                                        context,
+                                        message: res.leveledUp
+                                            ? '${item.name} reached bond lv. ${res.newLevel}!'
+                                            : 'fed ${item.name} (+${RpgProvider.flowerTreatBondExp} bond exp)',
+                                      );
+                                    }
+                                  }
+                                : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+
             const SizedBox(height: 14),
 
             // Primary actions: Equip/Unequip & Upgrade

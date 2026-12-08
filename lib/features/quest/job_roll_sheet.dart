@@ -31,6 +31,24 @@ class _JobRollSheetState extends State<JobRollSheet> {
   int _rouletteIndex = 0;
   Timer? _rouletteTimer;
   JobRollResult? _lastResult;
+  HeroJobBranch? _selectedBranch;
+
+  Future<void> _performTierAwaken(
+    BuildContext context, {
+    HeroJobBranch? branch,
+  }) async {
+    final rpg = context.read<RpgProvider>();
+    final res = await rpg.awakenNextJobTier(branch: branch);
+    if (!context.mounted) return;
+    DaeriToast.show(
+      context,
+      message: res.message,
+      type: res.success ? DaeriToastType.success : DaeriToastType.info,
+    );
+    if (res.success && mounted) {
+      setState(() => _selectedBranch = rpg.jobBranch);
+    }
+  }
 
   @override
   void dispose() {
@@ -198,6 +216,7 @@ class _JobRollSheetState extends State<JobRollSheet> {
                       child: DynamicHeroPixelSprite(
                         equippedBySlot: rpg.equippedBySlot,
                         heroJob: _rolling ? displayedJob : rpg.heroJob,
+                        jobTier: _rolling ? 1 : rpg.jobTier,
                         size: 48,
                       ),
                     ),
@@ -210,7 +229,7 @@ class _JobRollSheetState extends State<JobRollSheet> {
                             _rolling
                                 ? 'rolling... ${displayedJob.label}'
                                 : (rpg.heroJob != null
-                                      ? '${rpg.heroJob!.label} (${rpg.heroJob!.role})'
+                                      ? '${rpg.activeJobTierBadge} (${rpg.heroJob!.role})'
                                       : 'novice · preview: ${displayedJob.label}'),
                             style: PixelText.style(
                               fontSize: 11.5,
@@ -219,7 +238,11 @@ class _JobRollSheetState extends State<JobRollSheet> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            displayedJob.passiveSummary,
+                            rpg.jobTier >= 2 &&
+                                    rpg.jobBranch != null &&
+                                    !_rolling
+                                ? '${displayedJob.passiveSummary} · ${rpg.jobBranch!.bonusSummaryForTier(rpg.jobTier)}'
+                                : displayedJob.passiveSummary,
                             style: PixelText.style(
                               fontSize: 9.5,
                               color: c.textSecondary,
@@ -371,6 +394,12 @@ class _JobRollSheetState extends State<JobRollSheet> {
 
               const SizedBox(height: 14),
 
+              // Multi-Tier Awakening Progression (Tier 2 Lv.30 · Tier 3 Lv.60 · Tier 4 Lv.99)
+              if (rpg.heroJob != null) ...[
+                _buildTierAwakeningSection(context, rpg, c, accent),
+                const SizedBox(height: 14),
+              ],
+
               // Primary Roll / Reroll Actions
               if (!rpg.isJobUnlocked)
                 PixelBox(
@@ -449,6 +478,234 @@ class _JobRollSheetState extends State<JobRollSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildTierAwakeningSection(
+    BuildContext context,
+    RpgProvider rpg,
+    DaeriColorScheme c,
+    Color accent,
+  ) {
+    final job = rpg.heroJob!;
+    final branches = HeroJobBranch.branchesFor(job);
+    final pickedBranch = (_selectedBranch != null &&
+            _selectedBranch!.parentJob == job)
+        ? _selectedBranch!
+        : (rpg.jobBranch ?? branches.first);
+
+    final tiers = [
+      (tier: 1, lv: RpgProvider.jobUnlockLevel, label: 'base'),
+      (tier: 2, lv: RpgProvider.jobTier2UnlockLevel, label: 'prestige'),
+      (tier: 3, lv: RpgProvider.jobTier3UnlockLevel, label: 'ascended'),
+      (tier: 4, lv: RpgProvider.jobTier4UnlockLevel, label: 'mastery'),
+    ];
+
+    final nextTier = rpg.nextJobTierTarget;
+    final reqLv = rpg.nextJobTierRequiredLevel;
+    final nextTitle = rpg.jobBranch?.titleForTier(nextTier) ?? '';
+    final nextBonus = rpg.jobBranch?.bonusSummaryForTier(nextTier) ?? '';
+
+    return PixelBox(
+      color: c.cardBg,
+      borderColor: rpg.canAdvanceJobTier ? AppColors.amberDark : c.pixelBorder,
+      shadowOffset: 3,
+      padding: const EdgeInsets.all(11),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'awakening tiers (lv. 30 / 60 / 99)',
+                  style: PixelText.style(fontSize: 10.5, color: c.textPrimary),
+                ),
+              ),
+              Text(
+                'tier ${rpg.jobTier}/4',
+                style: PixelText.style(
+                  fontSize: 9.5,
+                  color: rpg.jobTier >= 4 ? AppColors.amberDark : accent,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: tiers.map((t) {
+              final reached = rpg.jobTier >= t.tier;
+              final unlocked = rpg.level >= t.lv;
+              final pillColor = reached
+                  ? accent.withAlpha(c.isDark ? 65 : 50)
+                  : (unlocked
+                        ? AppColors.amber.withAlpha(c.isDark ? 45 : 70)
+                        : c.surfaceAlt);
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: t.tier < 4 ? 5 : 0),
+                  child: PixelBox(
+                    color: pillColor,
+                    borderColor: reached
+                        ? accent
+                        : (unlocked ? AppColors.amberDark : c.divider),
+                    shadowOffset: 1,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 5,
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          't${t.tier}',
+                          style: PixelText.style(
+                            fontSize: 9.5,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          'lv.${t.lv}',
+                          style: PixelText.style(
+                            fontSize: 8,
+                            color: c.textSecondary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 10),
+          if (rpg.jobTier == 1) ...[
+            Text(
+              'tier 2 prestige branches (pick 1 at lv. ${RpgProvider.jobTier2UnlockLevel})',
+              style: PixelText.style(
+                fontSize: 9,
+                color: c.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: branches.map((b) {
+                final isSelected = pickedBranch == b;
+                return Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      right: b == branches.first ? 6 : 0,
+                    ),
+                    child: PixelBox(
+                      onTap: () => setState(() => _selectedBranch = b),
+                      color: isSelected
+                          ? accent.withAlpha(c.isDark ? 55 : 40)
+                          : c.surfaceAlt,
+                      borderColor: isSelected ? accent : c.divider,
+                      shadowOffset: isSelected ? 2 : 1,
+                      padding: const EdgeInsets.all(8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            b.tier2Label,
+                            style: PixelText.style(
+                              fontSize: 9.5,
+                              color: c.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            b.bonusSummaryForTier(2),
+                            style: PixelText.style(
+                              fontSize: 8.5,
+                              color: c.textSecondary,
+                              fontWeight: FontWeight.w500,
+                              height: 1.3,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: PixelButton(
+                label: rpg.canAdvanceJobTier
+                    ? 'awaken tier 2: ${pickedBranch.tier2Label}'
+                    : 'unlocks at lv. ${RpgProvider.jobTier2UnlockLevel} (lv. ${rpg.level}/${RpgProvider.jobTier2UnlockLevel})',
+                backgroundColor: rpg.canAdvanceJobTier
+                    ? AppColors.amberDark
+                    : c.divider,
+                foregroundColor: rpg.canAdvanceJobTier
+                    ? Colors.white
+                    : c.textSecondary,
+                enabled: rpg.canAdvanceJobTier,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                onTap: rpg.canAdvanceJobTier
+                    ? () => _performTierAwaken(context, branch: pickedBranch)
+                    : null,
+              ),
+            ),
+          ] else if (rpg.jobTier < 4 && rpg.jobBranch != null && reqLv != null) ...[
+            Text(
+              'next: tier $nextTier · $nextTitle',
+              style: PixelText.style(fontSize: 9.5, color: accent),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              nextBonus,
+              style: PixelText.style(
+                fontSize: 8.5,
+                color: c.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: PixelButton(
+                label: rpg.canAdvanceJobTier
+                    ? 'awaken tier $nextTier: $nextTitle'
+                    : 'unlocks at lv. $reqLv (lv. ${rpg.level}/$reqLv)',
+                backgroundColor: rpg.canAdvanceJobTier
+                    ? AppColors.amberDark
+                    : c.divider,
+                foregroundColor: rpg.canAdvanceJobTier
+                    ? Colors.white
+                    : c.textSecondary,
+                enabled: rpg.canAdvanceJobTier,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                onTap: rpg.canAdvanceJobTier
+                    ? () => _performTierAwaken(context)
+                    : null,
+              ),
+            ),
+          ] else if (rpg.jobBranch != null) ...[
+            Text(
+              'max mastery reached: ${rpg.jobBranch!.titleForTier(4)}',
+              style: PixelText.style(
+                fontSize: 9.5,
+                color: AppColors.amberDark,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              rpg.jobBranch!.bonusSummaryForTier(4),
+              style: PixelText.style(
+                fontSize: 8.5,
+                color: c.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

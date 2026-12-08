@@ -99,6 +99,14 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
     _rpg.updatePassiveBonuses(
       unlockedSpeciesCount: _plant.unlockedSpeciesCount,
       unlockedBadgesCount: _badges.unlockedCount,
+      bouquetCritBonus: _plant.hasActiveBouquet &&
+              _plant.bouquet.buff == BouquetBuffType.crit
+          ? 2
+          : 0,
+      bouquetExpBonusPercent: _plant.hasActiveBouquet &&
+              _plant.bouquet.buff == BouquetBuffType.exp
+          ? 5
+          : 0,
     );
   }
 

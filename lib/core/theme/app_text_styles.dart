@@ -5,11 +5,13 @@ class AppTextStyles {
   AppTextStyles._();
 
   static const String _font = 'Nunito';
+  static const List<String> emojiFallback = ['DaeriEmoji'];
 
   // Primary styles omit hardcoded `color` so they inherit `DefaultTextStyle`
   // (`colorScheme.onSurface`), staying accessible in both light & dark modes.
   static const TextStyle displayLarge = TextStyle(
     fontFamily: _font,
+    fontFamilyFallback: emojiFallback,
     fontSize: 28,
     fontWeight: FontWeight.w800,
     letterSpacing: -0.5,
@@ -17,24 +19,28 @@ class AppTextStyles {
 
   static const TextStyle displayMedium = TextStyle(
     fontFamily: _font,
+    fontFamilyFallback: emojiFallback,
     fontSize: 22,
     fontWeight: FontWeight.w700,
   );
 
   static const TextStyle titleLarge = TextStyle(
     fontFamily: _font,
+    fontFamilyFallback: emojiFallback,
     fontSize: 18,
     fontWeight: FontWeight.w700,
   );
 
   static const TextStyle titleMedium = TextStyle(
     fontFamily: _font,
+    fontFamilyFallback: emojiFallback,
     fontSize: 16,
     fontWeight: FontWeight.w600,
   );
 
   static const TextStyle bodyLarge = TextStyle(
     fontFamily: _font,
+    fontFamilyFallback: emojiFallback,
     fontSize: 15,
     fontWeight: FontWeight.w400,
     height: 1.6,
@@ -42,6 +48,7 @@ class AppTextStyles {
 
   static const TextStyle bodyMedium = TextStyle(
     fontFamily: _font,
+    fontFamilyFallback: emojiFallback,
     fontSize: 13,
     fontWeight: FontWeight.w400,
     height: 1.5,
@@ -49,6 +56,7 @@ class AppTextStyles {
 
   static const TextStyle labelLarge = TextStyle(
     fontFamily: _font,
+    fontFamilyFallback: emojiFallback,
     fontSize: 13,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.1,
@@ -56,6 +64,7 @@ class AppTextStyles {
 
   static const TextStyle labelSmall = TextStyle(
     fontFamily: _font,
+    fontFamilyFallback: emojiFallback,
     fontSize: 11,
     fontWeight: FontWeight.w600,
     letterSpacing: 0.2,
@@ -65,6 +74,7 @@ class AppTextStyles {
   // light & dark cards; prefer `captionOf(context)` for exact theme tuning).
   static const TextStyle caption = TextStyle(
     fontFamily: _font,
+    fontFamilyFallback: emojiFallback,
     fontSize: 11,
     fontWeight: FontWeight.w400,
     color: AppColors.textHint,

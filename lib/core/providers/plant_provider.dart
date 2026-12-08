@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -91,6 +92,8 @@ class PlantProvider extends ChangeNotifier {
   static const _kSunbeamBottleCount = 'plant_sunbeam_bottle_count';
   static const _kPotSkinId = 'plant_pot_skin_id';
   static const _kShelfStyleId = 'plant_shelf_style_id';
+  static const _kBouquetSpecies = 'plant_bouquet_species';
+  static const _kBouquetBuff = 'plant_bouquet_buff';
 
   final math.Random _random;
   final DatabaseHelper _db;
@@ -114,6 +117,8 @@ class PlantProvider extends ChangeNotifier {
   int _sunbeamBottleCount = 0;
   String _selectedPotSkinId = kPotSkins.first.id;
   String _selectedShelfStyleId = kShelfStyles.first.id;
+  List<String> _bouquetSpeciesIds = [];
+  BouquetBuffType _bouquetBuff = BouquetBuffType.crit;
   List<HarvestedPlant> _harvests = [];
 
   int get waterPoints => _waterPoints;
@@ -134,6 +139,14 @@ class PlantProvider extends ChangeNotifier {
   String get selectedShelfStyleId => _selectedShelfStyleId;
   PotSkin get selectedPotSkin => findPotSkin(_selectedPotSkinId);
   ShelfStyle get selectedShelfStyle => findShelfStyle(_selectedShelfStyleId);
+  FlowerBouquet get bouquet => FlowerBouquet(
+        speciesIds: List.unmodifiable(_bouquetSpeciesIds),
+        buff: _bouquetBuff,
+      );
+  bool get hasActiveBouquet => _bouquetSpeciesIds.length == 3;
+  List<FlowerSpecies> get unlockedSpecies => kFlowerCatalog
+      .where((s) => isSpeciesUnlocked(s.id))
+      .toList(growable: false);
   List<HarvestedPlant> get harvests => List.unmodifiable(_harvests);
 
   bool get canHarvest => _waterPoints >= harvestThreshold;
@@ -256,6 +269,15 @@ class PlantProvider extends ChangeNotifier {
     _selectedPotSkinId = prefs.getString(_kPotSkinId) ?? kPotSkins.first.id;
     _selectedShelfStyleId =
         prefs.getString(_kShelfStyleId) ?? kShelfStyles.first.id;
+    _bouquetBuff = BouquetBuffType.fromString(prefs.getString(_kBouquetBuff));
+    _bouquetSpeciesIds = [];
+    final rawBouquet = prefs.getString(_kBouquetSpecies);
+    if (rawBouquet != null && rawBouquet.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawBouquet) as List<dynamic>;
+        _bouquetSpeciesIds = decoded.map((e) => e.toString()).take(3).toList();
+      } catch (_) {}
+    }
 
     // Persist initialized species/all-time waters on first v2 load
     if (!prefs.containsKey(_kCurrentSpeciesId)) {
@@ -503,6 +525,32 @@ class PlantProvider extends ChangeNotifier {
     await prefs.setInt(_kWaterPoints, _waterPoints);
     notifyListeners();
     return (used: true, revived: wasWilted);
+  }
+
+  /// Arranges 3 harvested flower species into the Cozy Flower Bouquet Shelf
+  /// and selects its passive buff (`+2% crit` or `+5% exp`).
+  Future<bool> setBouquet(
+    List<String> speciesIds,
+    BouquetBuffType buff,
+  ) async {
+    if (speciesIds.length != 3) return false;
+    for (final id in speciesIds) {
+      if (!isSpeciesUnlocked(id)) return false;
+    }
+    _bouquetSpeciesIds = List<String>.from(speciesIds);
+    _bouquetBuff = buff;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kBouquetSpecies, jsonEncode(_bouquetSpeciesIds));
+    await prefs.setString(_kBouquetBuff, _bouquetBuff.name);
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> clearBouquet() async {
+    _bouquetSpeciesIds = [];
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_kBouquetSpecies);
+    notifyListeners();
   }
 
   /// Consumable item: Sunbeam Bottle (+2 growth; caller also awards +10 hero exp).

@@ -1,7 +1,7 @@
 name: daeri
 description: "Your personal little world 🌸"
 publish_to: "none"
-version: 5.1.0+16
+version: 5.2.0+17
 environment:
   sdk: ^3.13.7
 
@@ -84,3 +84,6 @@ flutter:
     - family: DepartureMono
       fonts:
         - asset: assets/fonts/DepartureMono-Regular.otf
+    - family: DaeriEmoji
+      fonts:
+        - asset: assets/fonts/DaeriEmoji.ttf

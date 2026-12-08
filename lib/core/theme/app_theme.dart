@@ -24,6 +24,7 @@ class AppTheme {
       outline: AppColors.divider,
     ),
     fontFamily: 'Nunito',
+    fontFamilyFallback: AppTextStyles.emojiFallback,
     iconTheme: const IconThemeData(color: AppColors.textPrimary),
     textTheme: TextTheme(
       displayLarge: AppTextStyles.displayLarge.copyWith(
@@ -178,6 +179,7 @@ class AppTheme {
       outline: AppColors.darkDivider,
     ),
     fontFamily: 'Nunito',
+    fontFamilyFallback: AppTextStyles.emojiFallback,
     iconTheme: const IconThemeData(color: AppColors.darkText),
     textTheme: TextTheme(
       displayLarge: AppTextStyles.displayLarge.copyWith(

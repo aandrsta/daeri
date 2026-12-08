@@ -10,6 +10,8 @@ import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/time_formatter.dart';
 import '../../core/widgets/widgets.dart';
+import '../plant/bouquet_sheet.dart';
+import 'daeri_digest_sheet.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -53,6 +55,14 @@ class ProfileScreen extends StatelessWidget {
           ),
         ),
         actions: [
+          IconButton(
+            onPressed: () => DaeriDigestSheet.show(context),
+            tooltip: 'daeri digest',
+            icon: const Icon(
+              CupertinoIcons.sparkles,
+              size: 21,
+            ),
+          ),
           IconButton(
             onPressed: () => context.push('/profile/edit'),
             tooltip: 'edit profile',
@@ -233,6 +243,15 @@ class ProfileScreen extends StatelessWidget {
             ),
 
             const SizedBox(height: 16),
+
+            // ── Cozy Flower Bouquet Display (when complete) ────────────────
+            if (plant.hasActiveBouquet) ...[
+              CozyBouquetShelfCard(
+                compact: true,
+                onTapArrange: () => context.push('/plant'),
+              ),
+              const SizedBox(height: 14),
+            ],
 
             // ── 2x2 Cute Pastel Grid (1-tap shortcuts) ─────────────────────
             GridView.count(

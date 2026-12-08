@@ -13,11 +13,13 @@ class BossBattleSheet extends StatefulWidget {
     required this.result,
     this.equippedBySlot = const {},
     this.heroJob,
+    this.hasMaxBondAura = false,
   });
 
   final BossBattleResult result;
   final Map<GearSlot, RpgGear?> equippedBySlot;
   final HeroJob? heroJob;
+  final bool hasMaxBondAura;
 
   @override
   State<BossBattleSheet> createState() => _BossBattleSheetState();
@@ -144,9 +146,11 @@ class _BossBattleSheetState extends State<BossBattleSheet>
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  res.boss.isWeeklyRaid
-                      ? 'weekly raid · ${res.boss.name}'
-                      : 'stage ${res.boss.stage} · ${res.boss.name}',
+                  res.isTowerBattle
+                      ? 'starlight tower · ${res.boss.name}'
+                      : (res.boss.isWeeklyRaid
+                            ? 'weekly raid · ${res.boss.name}'
+                            : 'stage ${res.boss.stage} · ${res.boss.name}'),
                   style: PixelText.style(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w800,
@@ -194,6 +198,7 @@ class _BossBattleSheetState extends State<BossBattleSheet>
                             sprite: DynamicHeroPixelSprite(
                               equippedBySlot: widget.equippedBySlot,
                               heroJob: widget.heroJob,
+                              hasMaxBondAura: widget.hasMaxBondAura,
                               size: 46,
                               flashColor:
                                   bossAttacking && isFlashing
@@ -315,7 +320,9 @@ class _BossBattleSheetState extends State<BossBattleSheet>
                         children: [
                           Text(
                             res.victory
-                                ? 'victory!'
+                                ? (res.isTowerBattle
+                                      ? 'floor ${res.towerFloorCleared} cleared!'
+                                      : 'victory!')
                                 : (res.boss.isWeeklyRaid
                                     ? 'raid damage saved (${res.totalDamageDealt} dmg)'
                                     : 'defeated — upgrade gear & try again'),
@@ -331,7 +338,8 @@ class _BossBattleSheetState extends State<BossBattleSheet>
                             '${res.fertilizerTicketsGained > 0 ? ' · +${res.fertilizerTicketsGained} fertilizer' : ''}'
                             '${res.morningMistGained > 0 ? ' · +${res.morningMistGained} morning mist' : ''}'
                             '${res.sunbeamBottlesGained > 0 ? ' · +${res.sunbeamBottlesGained} sunbeam bottle' : ''}'
-                            '${res.starPrismsGained > 0 ? ' · +${res.starPrismsGained} star prism' : ''}',
+                            '${res.starPrismsGained > 0 ? ' · +${res.starPrismsGained} star prism' : ''}'
+                            '${res.jobScrollsGained > 0 ? ' · +${res.jobScrollsGained} job scroll' : ''}',
                             style: PixelText.style(
                               fontSize: 10.5,
                               color: c.textPrimary,

@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -319,12 +321,99 @@ class TweetCard extends StatelessWidget {
                         ),
 
                         const SizedBox(height: 5),
-                        SimpleMarkdownText(
-                          content: entry.body,
-                          onHashtagTap: onHashtagTap,
-                        ),
+                        if (entry.isLockedCapsule) ...[
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  AppColors.lavender.withAlpha(
+                                    c.isDark ? 55 : 95,
+                                  ),
+                                  AppColors.dustyRose.withAlpha(
+                                    c.isDark ? 45 : 85,
+                                  ),
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: AppColors.lavenderDark.withAlpha(140),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: c.cardBg.withAlpha(220),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    CupertinoIcons.lock_fill,
+                                    size: 16,
+                                    color: AppColors.lavenderDark,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'sealed time capsule',
+                                        style: AppTextStyles.labelLarge
+                                            .copyWith(
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'opens ${DateFormat('MMM d, yyyy').format(entry.unlockAt!).toLowerCase()} · ${entry.unlockAt!.difference(DateTime.now()).inDays + 1}d left',
+                                        style: AppTextStyles.caption.copyWith(
+                                          color: c.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ] else ...[
+                          if (entry.isTimeCapsule) ...[
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 5),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    CupertinoIcons.lock_open_fill,
+                                    size: 12,
+                                    color: AppColors.lavenderDark,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    'unsealed time capsule',
+                                    style: AppTextStyles.caption.copyWith(
+                                      color: c.lavenderText,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          SimpleMarkdownText(
+                            content: entry.body,
+                            onHashtagTap: onHashtagTap,
+                          ),
 
-                        if (validImages.length == 1) ...[
+                          if (validImages.length == 1) ...[
                           const SizedBox(height: 8),
                           GestureDetector(
                             onTap: () => FullscreenImageViewer.show(
@@ -414,6 +503,7 @@ class TweetCard extends StatelessWidget {
                             avatarImagePath: avatarImagePath,
                             onTap: onTapQuoted,
                           ),
+                        ],
                         ],
 
                         const SizedBox(height: 8),

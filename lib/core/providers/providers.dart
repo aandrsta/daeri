@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../database/database_helper.dart';
 import '../models/models.dart';
+import '../theme/app_colors.dart';
 import '../utils/daeri_cache.dart';
 
 export 'badge_provider.dart';
@@ -24,13 +25,54 @@ const _uuid = Uuid();
 // Journal Provider
 // ─────────────────────────────────────────────────────────────────────────────
 class JournalProvider extends ChangeNotifier {
+  JournalProvider({
+    this.inMemoryOnly = false,
+    List<EntryModel>? initialEntries,
+    List<DaetAlbum>? initialAlbums,
+    Map<String, List<String>>? initialAlbumEntryIds,
+  }) {
+    if (initialEntries != null) {
+      _entries = List<EntryModel>.from(initialEntries);
+    }
+    if (initialAlbums != null) {
+      _albums = List<DaetAlbum>.from(initialAlbums);
+    }
+    if (initialAlbumEntryIds != null) {
+      _albumEntryIds = initialAlbumEntryIds.map(
+        (k, v) => MapEntry(k, List<String>.from(v)),
+      );
+    }
+  }
+
+  final bool inMemoryOnly;
   final _db = DatabaseHelper();
   List<EntryModel> _entries = [];
   Map<String, List<EntryReply>> _replies = {};
+  List<DaetAlbum> _albums = [];
+  Map<String, List<String>> _albumEntryIds = {};
   bool _isLoading = false;
 
   List<EntryModel> get entries => _entries;
+  List<DaetAlbum> get albums => List.unmodifiable(_albums);
   bool get isLoading => _isLoading;
+
+  List<EntryModel> entriesForAlbum(String albumId) {
+    final ids = _albumEntryIds[albumId];
+    if (ids == null || ids.isEmpty) return const [];
+    final idSet = ids.toSet();
+    final matched = _entries.where((e) => idSet.contains(e.id)).toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return matched;
+  }
+
+  int entryCountForAlbum(String albumId) => entriesForAlbum(albumId).length;
+
+  bool isEntryInAlbum(String albumId, String entryId) =>
+      _albumEntryIds[albumId]?.contains(entryId) ?? false;
+
+  List<DaetAlbum> albumsForEntry(String entryId) => _albums
+      .where((a) => isEntryInAlbum(a.id, entryId))
+      .toList(growable: false);
 
   EntryModel? getEntryById(String id) {
     for (final e in _entries) {
@@ -85,6 +127,24 @@ class JournalProvider extends ChangeNotifier {
     }
     _replies = grouped;
 
+    final albumMaps = await db.query(
+      'daet_albums',
+      orderBy: 'created_at DESC',
+    );
+    _albums = albumMaps.map(DaetAlbum.fromMap).toList();
+
+    final linkMaps = await db.query(
+      'daet_album_entries',
+      orderBy: 'added_at ASC',
+    );
+    final albumLinks = <String, List<String>>{};
+    for (final row in linkMaps) {
+      final albumId = row['album_id'] as String;
+      final entryId = row['entry_id'] as String;
+      albumLinks.putIfAbsent(albumId, () => []).add(entryId);
+    }
+    _albumEntryIds = albumLinks;
+
     _isLoading = false;
     notifyListeners();
   }
@@ -104,6 +164,7 @@ class JournalProvider extends ChangeNotifier {
     String? songPreviewUrl,
     int songStartMs = 0,
     int? songEndMs,
+    DateTime? unlockAt,
   }) async {
     final now = DateTime.now();
     final entry = EntryModel(
@@ -122,6 +183,7 @@ class JournalProvider extends ChangeNotifier {
       songPreviewUrl: songPreviewUrl,
       songStartMs: songStartMs,
       songEndMs: songEndMs,
+      unlockAt: unlockAt,
       createdAt: now,
       updatedAt: now,
     );
@@ -260,23 +322,183 @@ class JournalProvider extends ChangeNotifier {
       whereArgs: [id],
     );
   }
+
+  // ── Daet Scrapbook Albums ─────────────────────────────────────────────────
+  Future<DaetAlbum?> createAlbum({
+    required String title,
+    String? description,
+    String? coverImagePath,
+    int? color,
+  }) async {
+    final clean = title.trim().toLowerCase();
+    if (clean.isEmpty) return null;
+    final albumColor = color ??
+        AppColors
+            .pastelSwatches[_albums.length % AppColors.pastelSwatches.length]
+            .toARGB32();
+    final album = DaetAlbum(
+      id: _uuid.v4(),
+      title: clean,
+      description: description?.trim().isEmpty == true
+          ? null
+          : description?.trim().toLowerCase(),
+      coverImagePath: coverImagePath,
+      color: albumColor,
+      createdAt: DateTime.now(),
+    );
+    if (!inMemoryOnly) {
+      final db = await _db.database;
+      await db.insert('daet_albums', album.toMap());
+    }
+    _albums.insert(0, album);
+    _albumEntryIds[album.id] = [];
+    notifyListeners();
+    return album;
+  }
+
+  Future<void> updateAlbum(DaetAlbum updated) async {
+    final idx = _albums.indexWhere((a) => a.id == updated.id);
+    if (idx < 0) return;
+    if (!inMemoryOnly) {
+      final db = await _db.database;
+      await db.update(
+        'daet_albums',
+        updated.toMap(),
+        where: 'id = ?',
+        whereArgs: [updated.id],
+      );
+    }
+    _albums[idx] = updated;
+    notifyListeners();
+  }
+
+  Future<void> deleteAlbum(String albumId) async {
+    if (!inMemoryOnly) {
+      final db = await _db.database;
+      await db.delete('daet_albums', where: 'id = ?', whereArgs: [albumId]);
+    }
+    _albums.removeWhere((a) => a.id == albumId);
+    _albumEntryIds.remove(albumId);
+    notifyListeners();
+  }
+
+  Future<void> addEntryToAlbum(String albumId, String entryId) async {
+    final list = _albumEntryIds.putIfAbsent(albumId, () => []);
+    if (list.contains(entryId)) return;
+    if (!inMemoryOnly) {
+      final db = await _db.database;
+      await db.insert(
+        'daet_album_entries',
+        {
+          'album_id': albumId,
+          'entry_id': entryId,
+          'added_at': DateTime.now().millisecondsSinceEpoch,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+    list.add(entryId);
+    notifyListeners();
+  }
+
+  Future<void> removeEntryFromAlbum(String albumId, String entryId) async {
+    final list = _albumEntryIds[albumId];
+    if (list == null || !list.contains(entryId)) return;
+    if (!inMemoryOnly) {
+      final db = await _db.database;
+      await db.delete(
+        'daet_album_entries',
+        where: 'album_id = ? AND entry_id = ?',
+        whereArgs: [albumId, entryId],
+      );
+    }
+    list.remove(entryId);
+    notifyListeners();
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Mood Provider
 // ─────────────────────────────────────────────────────────────────────────────
 class MoodProvider extends ChangeNotifier {
-  static const _kCustomActivitiesKey = 'mood_custom_activities';
+  MoodProvider({
+    this.inMemoryOnly = false,
+    List<MoodLog>? initialLogs,
+    List<SleepLog>? initialSleepLogs,
+  }) {
+    if (initialLogs != null) _logs = List<MoodLog>.from(initialLogs);
+    if (initialSleepLogs != null) {
+      _sleepLogs = List<SleepLog>.from(initialSleepLogs);
+    }
+  }
 
+  static const _kCustomActivitiesKey = 'mood_custom_activities';
+  static const int windDownBonusExp = 15;
+
+  final bool inMemoryOnly;
   final _db = DatabaseHelper();
   List<MoodLog> _logs = [];
+  List<SleepLog> _sleepLogs = [];
   MoodLog? _todayLog;
   List<String> _customActivities = [];
 
   List<MoodLog> get logs => _logs;
+  List<SleepLog> get sleepLogs => List.unmodifiable(_sleepLogs);
   MoodLog? get todayLog => _todayLog;
   bool get hasCheckedInToday => _todayLog != null;
   List<String> get customActivities => List.unmodifiable(_customActivities);
+
+  SleepLog? get todaySleepLog {
+    final today = _todayKey();
+    for (final s in _sleepLogs) {
+      if (s.date == today) return s;
+    }
+    return null;
+  }
+
+  bool get hasWindDownToday => todaySleepLog != null;
+
+  double get avgSleepHoursLast7Days {
+    if (_sleepLogs.isEmpty) return 0;
+    final cutoff = DateTime.now().subtract(const Duration(days: 7));
+    final recent = _sleepLogs.where((s) => s.createdAt.isAfter(cutoff)).toList();
+    final sample = recent.isNotEmpty ? recent : _sleepLogs.take(7).toList();
+    if (sample.isEmpty) return 0;
+    final totalMin = sample.fold<int>(0, (sum, s) => sum + s.durationMinutes);
+    return totalMin / sample.length / 60.0;
+  }
+
+  /// Correlates sleep duration (`>= 7h` vs `< 7h`) with same-day mood energy.
+  ({double? avgEnergyGoodSleep, double? avgEnergyShortSleep, int pairedDays})
+      get sleepEnergyCorrelation {
+    final energyByDate = <String, List<int>>{};
+    for (final m in _logs) {
+      energyByDate.putIfAbsent(_keyOf(m.date), () => []).add(m.energy);
+    }
+    final goodEnergies = <double>[];
+    final shortEnergies = <double>[];
+    final seenDates = <String>{};
+    for (final s in _sleepLogs) {
+      if (!seenDates.add(s.date)) continue;
+      final energies = energyByDate[s.date];
+      if (energies == null || energies.isEmpty) continue;
+      final avg = energies.reduce((a, b) => a + b) / energies.length;
+      if (s.durationMinutes >= 420) {
+        goodEnergies.add(avg);
+      } else {
+        shortEnergies.add(avg);
+      }
+    }
+    return (
+      avgEnergyGoodSleep: goodEnergies.isEmpty
+          ? null
+          : goodEnergies.reduce((a, b) => a + b) / goodEnergies.length,
+      avgEnergyShortSleep: shortEnergies.isEmpty
+          ? null
+          : shortEnergies.reduce((a, b) => a + b) / shortEnergies.length,
+      pairedDays: goodEnergies.length + shortEnergies.length,
+    );
+  }
 
   List<MoodLog> get todayLogs {
     final today = _todayKey();
@@ -304,6 +526,11 @@ class MoodProvider extends ChangeNotifier {
       orderBy: 'date DESC, created_at DESC',
     );
     _logs = maps.map(MoodLog.fromMap).toList();
+    final sleepMaps = await db.query(
+      'sleep_logs',
+      orderBy: 'date DESC, created_at DESC',
+    );
+    _sleepLogs = sleepMaps.map(SleepLog.fromMap).toList();
     final settingRows = await db.query(
       'settings',
       where: 'key = ?',
@@ -388,6 +615,55 @@ class MoodProvider extends ChangeNotifier {
       {'key': _kCustomActivitiesKey, 'value': jsonEncode(_customActivities)},
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
+    notifyListeners();
+  }
+
+  // ── Night Wind-Down & Sleep Log ───────────────────────────────────────────
+  Future<({SleepLog log, bool isFirstToday})> logSleepWindDown({
+    required int bedTimeMinutes,
+    required int wakeTimeMinutes,
+    required int quality,
+    List<String> gratitude = const [],
+    String? note,
+    DateTime? date,
+  }) async {
+    final targetDate = date ?? DateTime.now();
+    final dateKey = _keyOf(targetDate);
+    final isFirstToday = !_sleepLogs.any((s) => s.date == dateKey);
+    final cleanGratitude = gratitude
+        .map((g) => g.trim().toLowerCase())
+        .where((g) => g.isNotEmpty)
+        .take(3)
+        .toList();
+    final log = SleepLog(
+      id: _uuid.v4(),
+      date: dateKey,
+      bedTimeMinutes: bedTimeMinutes.clamp(0, 1439),
+      wakeTimeMinutes: wakeTimeMinutes.clamp(0, 1439),
+      durationMinutes: SleepLog.computeDurationMinutes(
+        bedTimeMinutes,
+        wakeTimeMinutes,
+      ),
+      quality: quality.clamp(1, 5),
+      gratitude: cleanGratitude,
+      note: note?.trim().isEmpty == true ? null : note?.trim().toLowerCase(),
+      createdAt: targetDate,
+    );
+    if (!inMemoryOnly) {
+      final db = await _db.database;
+      await db.insert('sleep_logs', log.toMap());
+    }
+    _sleepLogs = [log, ..._sleepLogs];
+    notifyListeners();
+    return (log: log, isFirstToday: isFirstToday);
+  }
+
+  Future<void> deleteSleepLog(String id) async {
+    if (!inMemoryOnly) {
+      final db = await _db.database;
+      await db.delete('sleep_logs', where: 'id = ?', whereArgs: [id]);
+    }
+    _sleepLogs.removeWhere((s) => s.id == id);
     notifyListeners();
   }
 

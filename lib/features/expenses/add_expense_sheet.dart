@@ -37,6 +37,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   final TextEditingController _customCatCtrl = TextEditingController();
   late String _categoryId;
   late DateTime _spentAt;
+  bool _saveAsTemplate = false;
 
   bool get _isEditing => widget.existing != null;
 
@@ -171,11 +172,23 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
         note: _noteCtrl.text.trim(),
         spentAt: _spentAt,
       );
+      if (_saveAsTemplate) {
+        await provider.addTemplate(
+          title: title,
+          amount: amount,
+          categoryId: _categoryId,
+        );
+      }
       if (mounted) {
         await trackBounty(context, BountyType.logExpense);
         if (!mounted) return;
         Navigator.pop(context);
-        DaeriToast.show(context, message: 'expense logged');
+        DaeriToast.show(
+          context,
+          message: _saveAsTemplate
+              ? 'expense logged & template saved'
+              : 'expense logged',
+        );
       }
     }
   }
@@ -202,7 +215,9 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final categories = context.watch<ExpenseProvider>().categories;
+    final provider = context.watch<ExpenseProvider>();
+    final categories = provider.categories;
+    final templates = provider.templates;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return Padding(
@@ -243,6 +258,67 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
               ],
             ),
             const SizedBox(height: 12),
+            if (!_isEditing && templates.isNotEmpty) ...[
+              Text('quick templates', style: AppTextStyles.labelSmall),
+              const SizedBox(height: 6),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: templates.map((tpl) {
+                    final c = context.daeriColors;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _amountCtrl.text = formatThousands(tpl.amount);
+                            _titleCtrl.text = tpl.title;
+                            _categoryId = tpl.categoryId;
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.lavender.withAlpha(
+                              c.isDark ? 45 : 70,
+                            ),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: AppColors.lavenderDark.withAlpha(140),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${tpl.title} · ${formatThousands(tpl.amount)}',
+                                style: AppTextStyles.labelSmall.copyWith(
+                                  color: c.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              GestureDetector(
+                                onTap: () => provider.deleteTemplate(tpl.id),
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 13,
+                                  color: c.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             TextField(
               controller: _amountCtrl,
               keyboardType: TextInputType.number,
@@ -390,6 +466,33 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                 labelText: 'note',
               ),
             ),
+            if (!_isEditing) ...[
+              const SizedBox(height: 10),
+              GestureDetector(
+                onTap: () => setState(() => _saveAsTemplate = !_saveAsTemplate),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _saveAsTemplate
+                          ? CupertinoIcons.checkmark_square_fill
+                          : CupertinoIcons.square,
+                      size: 18,
+                      color: _saveAsTemplate
+                          ? AppColors.roseDark
+                          : context.daeriColors.textHint,
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      'save as 1-tap quick template',
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: context.daeriColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,

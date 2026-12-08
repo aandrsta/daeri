@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gal/gal.dart';
 import 'package:go_router/go_router.dart';
@@ -38,19 +39,32 @@ class _ComposeScreenState extends State<ComposeScreen> {
     "any little win you want to remember?",
     "pour your thoughts here, safely",
     "what made you smile or sigh today?",
+    "one small thing you're grateful for right now?",
+    "what song fits the mood of today?",
+    "if today were a cup of tea, what flavor would it be?",
+    "what's something kind you'd tell your future self?",
+    "what drained your energy today, and what restored it?",
+    "describe a tiny cozy moment from today",
+    "what's one worry you want to set down tonight?",
+    "who or what brought you comfort recently?",
+    "what are you looking forward to next week?",
+    "write a 3-sentence note for yourself a year from now",
   ];
 
   static const _draftTextKey = 'draft_daet_text';
   static const _draftMoodKey = 'draft_daet_mood';
 
   final _controller = TextEditingController();
-  late final String _hintPrompt;
+  late int _promptIndex;
   String? _selectedMoodId;
+  DateTime? _unlockAt;
   final List<String> _imagePaths = [];
   final List<String> _videoPaths = [];
   bool _isPreview = false;
   Timer? _draftTimer;
   bool _draftCleared = false;
+
+  String get _hintPrompt => _prompts[_promptIndex % _prompts.length];
 
   final AudioRecorder _recorder = AudioRecorder();
   bool _isRecording = false;
@@ -63,7 +77,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
   @override
   void initState() {
     super.initState();
-    _hintPrompt = _prompts[Random().nextInt(_prompts.length)];
+    _promptIndex = Random().nextInt(_prompts.length);
     if (widget.quotedEntryId == null) {
       _loadDraft();
       _controller.addListener(_scheduleDraftSave);
@@ -269,6 +283,101 @@ class _ComposeScreenState extends State<ComposeScreen> {
         .toList();
   }
 
+  void _cyclePrompt() {
+    setState(() {
+      _promptIndex = (_promptIndex + 1) % _prompts.length;
+    });
+  }
+
+  Future<void> _pickTimeCapsuleDate() async {
+    final now = DateTime.now();
+    await showDaeriBottomSheet<void>(
+      context,
+      builder: (ctx) {
+        final c = ctx.daeriColors;
+        final presets = <(String, DateTime)>[
+          ('in 1 week', now.add(const Duration(days: 7))),
+          ('in 1 month', DateTime(now.year, now.month + 1, now.day)),
+          ('in 3 months', DateTime(now.year, now.month + 3, now.day)),
+          ('in 6 months', DateTime(now.year, now.month + 6, now.day)),
+          ('in 1 year', DateTime(now.year + 1, now.month, now.day)),
+        ];
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 26),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const DaeriSheetHandle(),
+              const SizedBox(height: 14),
+              Text('seal time capsule', style: AppTextStyles.titleLarge),
+              const SizedBox(height: 4),
+              Text(
+                'lock this daet like a sealed envelope until your chosen date.',
+                style: AppTextStyles.caption,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (label, target) in presets)
+                    DaeriFilterChip(
+                      label: label,
+                      selected: false,
+                      activeColor: AppColors.lavenderDark,
+                      unselectedColor: c.surfaceAlt,
+                      onTap: () {
+                        setState(() => _unlockAt = target);
+                        Navigator.pop(ctx);
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _unlockAt ??
+                              now.add(const Duration(days: 30)),
+                          firstDate: now.add(const Duration(days: 1)),
+                          lastDate: DateTime(now.year + 10),
+                        );
+                        if (picked != null && mounted) {
+                          setState(() => _unlockAt = picked);
+                        }
+                      },
+                      icon: const Icon(CupertinoIcons.calendar, size: 16),
+                      label: const Text('pick custom date'),
+                    ),
+                  ),
+                  if (_unlockAt != null) ...[
+                    const SizedBox(width: 8),
+                    TextButton(
+                      onPressed: () {
+                        setState(() => _unlockAt = null);
+                        Navigator.pop(ctx);
+                      },
+                      child: Text(
+                        'remove seal',
+                        style: TextStyle(color: AppColors.error),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _submit() async {
     if (_isRecording) {
       await _stopRecording();
@@ -298,6 +407,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
       songPreviewUrl: _song?.previewUrl,
       songStartMs: _song?.startMs ?? 0,
       songEndMs: _song?.endMs,
+      unlockAt: _unlockAt,
     );
 
     await _clearDraft();
@@ -314,7 +424,12 @@ class _ComposeScreenState extends State<ComposeScreen> {
       if (!mounted) return;
       await syncAndEvaluateBadges(context, showToast: false);
       if (!mounted) return;
-      DaeriToast.show(context, message: 'daet posted');
+      DaeriToast.show(
+        context,
+        message: _unlockAt != null
+            ? 'time capsule sealed until ${DateFormat('MMM d, yyyy').format(_unlockAt!).toLowerCase()}'
+            : 'daet posted',
+      );
       context.pop();
     }
   }
@@ -474,6 +589,97 @@ class _ComposeScreenState extends State<ComposeScreen> {
                         contentPadding: EdgeInsets.zero,
                       ),
                     ),
+
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      GestureDetector(
+                        onTap: _cyclePrompt,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: context.daeriColors.surfaceAlt,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: context.daeriColors.divider,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                CupertinoIcons.lightbulb,
+                                size: 13,
+                                color: AppColors.amberDark,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                'new prompt',
+                                style: AppTextStyles.labelSmall.copyWith(
+                                  color: context.daeriColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: _pickTimeCapsuleDate,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _unlockAt != null
+                                ? AppColors.lavender.withAlpha(
+                                    context.isDark ? 65 : 110,
+                                  )
+                                : context.daeriColors.surfaceAlt,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: _unlockAt != null
+                                  ? AppColors.lavenderDark
+                                  : context.daeriColors.divider,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                _unlockAt != null
+                                    ? CupertinoIcons.lock_fill
+                                    : CupertinoIcons.clock,
+                                size: 13,
+                                color: _unlockAt != null
+                                    ? AppColors.lavenderDark
+                                    : context.daeriColors.textSecondary,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                _unlockAt != null
+                                    ? 'sealed until ${DateFormat('MMM d, yyyy').format(_unlockAt!).toLowerCase()}'
+                                    : 'time capsule',
+                                style: AppTextStyles.labelSmall.copyWith(
+                                  color: _unlockAt != null
+                                      ? context.daeriColors.textPrimary
+                                      : context.daeriColors.textSecondary,
+                                  fontWeight: _unlockAt != null
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
 
                   // Horizontal Scrollable Photo Preview (up to 4)
                   if (_imagePaths.isNotEmpty) ...[

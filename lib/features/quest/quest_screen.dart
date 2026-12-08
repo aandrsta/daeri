@@ -7,6 +7,7 @@ import '../../core/theme/theme.dart';
 import '../../core/utils/achievement_hooks.dart';
 import '../../core/widgets/widgets.dart';
 import 'boss_battle_sheet.dart';
+import 'expedition_sheet.dart';
 import 'fusion_sheet.dart';
 import 'gear_detail_sheet.dart';
 import 'job_roll_sheet.dart';
@@ -133,9 +134,59 @@ class _QuestScreenState extends State<QuestScreen> {
         result: result,
         equippedBySlot: equippedSnapshot,
         heroJob: rpg.heroJob,
+        hasMaxBondAura: rpg.hasMaxBondAura,
       ),
     );
 
+    if (context.mounted) {
+      await syncAndEvaluateBadges(context);
+    }
+  }
+
+  Future<void> _startTowerBattle(BuildContext context, RpgProvider rpg) async {
+    if (rpg.towerAttemptsRemaining <= 0) {
+      DaeriToast.show(
+        context,
+        message: 'no tower attempts left today — resets tomorrow',
+        type: DaeriToastType.info,
+      );
+      return;
+    }
+
+    final equippedSnapshot = Map<GearSlot, RpgGear?>.from(rpg.equippedBySlot);
+    final result = await rpg.fightTowerFloor();
+    if (result == null || !context.mounted) return;
+
+    if (result.starPrismsGained > 0 && context.mounted) {
+      await recordCodexItem(
+        context,
+        'star_prism',
+        amount: result.starPrismsGained,
+      );
+    }
+    if (result.jobScrollsGained > 0 && context.mounted) {
+      await recordCodexItem(
+        context,
+        'job_scroll',
+        amount: result.jobScrollsGained,
+      );
+    }
+    if (result.droppedGear != null && context.mounted) {
+      await recordCodexGear(context, result.droppedGear!);
+    }
+
+    if (!context.mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => BossBattleSheet(
+        result: result,
+        equippedBySlot: equippedSnapshot,
+        heroJob: rpg.heroJob,
+        hasMaxBondAura: rpg.hasMaxBondAura,
+      ),
+    );
     if (context.mounted) {
       await syncAndEvaluateBadges(context);
     }
@@ -290,6 +341,8 @@ class _QuestScreenState extends State<QuestScreen> {
                       child: DynamicHeroPixelSprite(
                         equippedBySlot: equipped,
                         heroJob: rpg.heroJob,
+                        jobTier: rpg.jobTier,
+                        hasMaxBondAura: rpg.hasMaxBondAura,
                         size: 50,
                       ),
                     ),
@@ -319,7 +372,8 @@ class _QuestScreenState extends State<QuestScreen> {
                                     vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: rpg.canAwakenJob
+                                    color: (rpg.canAwakenJob ||
+                                            rpg.canAdvanceJobTier)
                                         ? AppColors.roseDark
                                         : (rpg.heroJob != null
                                               ? AppColors.lavenderDark
@@ -330,7 +384,8 @@ class _QuestScreenState extends State<QuestScreen> {
                                                     .withAlpha(200)),
                                     borderRadius: BorderRadius.circular(6),
                                     border: Border.all(
-                                      color: rpg.canAwakenJob
+                                      color: (rpg.canAwakenJob ||
+                                              rpg.canAdvanceJobTier)
                                           ? AppColors.roseDark
                                           : AppColors.lavenderDark,
                                       width: 1.1,
@@ -339,12 +394,15 @@ class _QuestScreenState extends State<QuestScreen> {
                                   child: Text(
                                     rpg.canAwakenJob
                                         ? 'roll job!'
-                                        : (rpg.heroJob != null
-                                              ? rpg.heroJob!.label
-                                              : 'job: lv. ${RpgProvider.jobUnlockLevel}'),
+                                        : (rpg.canAdvanceJobTier
+                                              ? 'awaken t${rpg.nextJobTierTarget}!'
+                                              : (rpg.heroJob != null
+                                                    ? rpg.activeJobTierBadge
+                                                    : 'job: lv. ${RpgProvider.jobUnlockLevel}')),
                                     style: PixelText.style(
                                       fontSize: 9,
-                                      color: rpg.canAwakenJob
+                                      color: (rpg.canAwakenJob ||
+                                              rpg.canAdvanceJobTier)
                                           ? Colors.white
                                           : context.daeriColors.textPrimary,
                                     ),
@@ -407,11 +465,39 @@ class _QuestScreenState extends State<QuestScreen> {
                     _MiniStat(label: 'crit', value: '${rpg.totalCrit}%'),
                   ],
                 ),
+                if (rpg.activeCompanionQuote != null &&
+                    rpg.equippedCompanion != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: context.daeriColors.cardBg.withAlpha(210),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: AppColors.roseDark.withAlpha(110),
+                      ),
+                    ),
+                    child: Text(
+                      '${rpg.equippedCompanion!.name} (bond lv.${rpg.activeCompanionBondLevel}): "${rpg.activeCompanionQuote!}"',
+                      style: PixelText.style(
+                        fontSize: 9,
+                        color: context.daeriColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
 
-          if (rpg.canAwakenJob) ...[
+          if (rpg.canAwakenJob || rpg.canAdvanceJobTier) ...[
             const SizedBox(height: 10),
             PixelBox(
               onTap: () => JobRollSheet.show(context),
@@ -425,7 +511,9 @@ class _QuestScreenState extends State<QuestScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'lv. ${RpgProvider.jobUnlockLevel} reached! roll your hero job + free rare weapon',
+                      rpg.canAwakenJob
+                          ? 'lv. ${RpgProvider.jobUnlockLevel} reached! roll your hero job + free rare weapon'
+                          : 'lv. ${rpg.nextJobTierRequiredLevel} reached! awaken tier ${rpg.nextJobTierTarget} job now',
                       style: PixelText.style(
                         fontSize: 10,
                         color: context.daeriColors.textPrimary,
@@ -434,7 +522,7 @@ class _QuestScreenState extends State<QuestScreen> {
                   ),
                   const SizedBox(width: 8),
                   PixelButton(
-                    label: 'roll',
+                    label: rpg.canAwakenJob ? 'roll' : 'awaken',
                     backgroundColor: AppColors.roseDark,
                     fontSize: 10,
                     padding: const EdgeInsets.symmetric(
@@ -662,6 +750,69 @@ class _QuestScreenState extends State<QuestScreen> {
 
             const SizedBox(height: 16),
 
+            // ── Weekly Modifier & Endless Starlight Tower ─────────────────
+            PixelBox(
+              color: AppColors.study.withAlpha(context.isDark ? 35 : 95),
+              borderColor: AppColors.amberDark,
+              shadowOffset: 2,
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              child: Row(
+                children: [
+                  const PixelSprite(spriteId: 'star_prism', size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'weekly mod: ${rpg.activeWeeklyModifier.name} · ${rpg.activeWeeklyModifier.description}',
+                      style: PixelText.style(
+                        fontSize: 9.5,
+                        color: context.daeriColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'starlight tower',
+                  style: PixelText.style(fontSize: 13),
+                ),
+                Text(
+                  'best f.${rpg.towerBestFloor} · ${rpg.towerAttemptsRemaining}/${RpgProvider.maxDailyTowerAttempts} tries',
+                  style: PixelText.style(
+                    fontSize: 9.5,
+                    color: context.daeriColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            _BossCard(
+              boss: rpg.nextTowerBoss,
+              heroPower: rpg.totalPower,
+              currentHp: rpg.nextTowerBoss.maxHp,
+              isLocked: false,
+              buttonLabel: rpg.towerAttemptsRemaining > 0
+                  ? 'climb f.${rpg.nextTowerFloor}'
+                  : 'done today',
+              onFight: rpg.towerAttemptsRemaining > 0
+                  ? () => _startTowerBattle(context, rpg)
+                  : null,
+            ),
+
+            const SizedBox(height: 16),
+
+            // ── Companion Expeditions (4-8h AFK Dispatch) ──────────────────
+            const CompanionExpeditionsSection(),
+
+            const SizedBox(height: 16),
+
             // ── Dungeon Stages (Resets Daily) ──────────────────────────────
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -751,6 +902,109 @@ class _QuestScreenState extends State<QuestScreen> {
                         ),
                       ),
                     ],
+                  ),
+                );
+              }).toList(),
+            ),
+
+            // ── Gear Loadout Presets (3 Quick Build Slots) ─────────────────
+            const SizedBox(height: 10),
+            Row(
+              children: rpg.loadouts.map((preset) {
+                final c = context.daeriColors;
+                final isLast = preset.slotIndex == rpg.loadouts.length - 1;
+                return Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(right: isLast ? 0 : 6),
+                    child: PixelBox(
+                      color: c.cardBg,
+                      borderColor: preset.isEmpty
+                          ? c.divider
+                          : AppColors.lavenderDark,
+                      shadowOffset: 1,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () async {
+                                if (preset.isEmpty) {
+                                  await rpg.saveLoadout(preset.slotIndex);
+                                  if (context.mounted) {
+                                    DaeriToast.show(
+                                      context,
+                                      message:
+                                          'saved current gear to ${preset.name}',
+                                    );
+                                  }
+                                  return;
+                                }
+                                final res = await rpg.applyLoadout(
+                                  preset.slotIndex,
+                                );
+                                if (!context.mounted) return;
+                                await syncAndEvaluateBadges(
+                                  context,
+                                  showToast: false,
+                                );
+                                if (!context.mounted) return;
+                                DaeriToast.show(
+                                  context,
+                                  message: res.skippedCount > 0
+                                      ? 'loaded ${preset.name} (${res.equippedCount} equipped, ${res.skippedCount} skipped)'
+                                      : 'loaded ${preset.name} (${res.equippedCount} slots)',
+                                );
+                              },
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    preset.name,
+                                    style: PixelText.style(
+                                      fontSize: 9.5,
+                                      color: preset.isEmpty
+                                          ? c.textHint
+                                          : c.textPrimary,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    preset.isEmpty
+                                        ? 'tap to save'
+                                        : '${preset.savedCount}/4 gear',
+                                    style: PixelText.style(
+                                      fontSize: 8,
+                                      color: c.textSecondary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: () async {
+                              await rpg.saveLoadout(preset.slotIndex);
+                              if (context.mounted) {
+                                DaeriToast.show(
+                                  context,
+                                  message: 'updated ${preset.name}',
+                                );
+                              }
+                            },
+                            child: Icon(
+                              Icons.bookmark_add_outlined,
+                              size: 14,
+                              color: c.lavenderText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 );
               }).toList(),
