@@ -47,5 +47,9 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
+# Android Backup & Build Artifacts
 /releases
-/temp
+*.ab
+*.apk
+*.aab
+*.ap_
