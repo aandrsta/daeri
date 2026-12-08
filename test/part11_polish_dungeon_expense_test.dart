@@ -118,14 +118,15 @@ void main() {
     );
   });
 
-  group('Part 11 — Daily Dungeon Stage Reset', () {
+  group('Part 11 / 15 — Weekly Dungeon Stage Reset', () {
     test(
-      'dungeon stages reset daily while preserving all-time highestStage',
+      'dungeon stages persist within the same week and reset on Monday while preserving highestStage',
       () async {
         SharedPreferences.setMockInitialValues({
           'rpg_dungeon_keys': 5,
           'rpg_level': 10,
         });
+        // Monday Dec 7, 2026
         var currentTime = DateTime(2026, 12, 7, 10, 0);
         final store = <RpgGear>[];
         final rpg = RpgProvider(
@@ -140,23 +141,28 @@ void main() {
         );
         await rpg.load();
 
-        expect(rpg.dailyDungeonStage, 0);
+        expect(rpg.weeklyDungeonStage, 0);
         expect(rpg.highestStage, 0);
 
         final res = await rpg.fightBoss(kDungeonBosses.first);
         expect(res, isNotNull);
         expect(res!.victory, isTrue);
-        expect(rpg.dailyDungeonStage, 1);
+        expect(rpg.weeklyDungeonStage, 1);
         expect(rpg.highestStage, 1);
 
-        // Next calendar day: daily stage resets to 0, all-time record stays 1
+        // Next day (Tuesday, same week): weekly stage stays 1
         currentTime = DateTime(2026, 12, 8, 8, 0);
-        expect(rpg.dailyDungeonStage, 0);
+        expect(rpg.weeklyDungeonStage, 1);
         expect(rpg.highestStage, 1);
 
-        // Reloading on the next day also keeps dailyDungeonStage == 0
+        // Next Monday (Dec 14): weekly stage resets to 0, all-time record stays 1
+        currentTime = DateTime(2026, 12, 14, 8, 0);
+        expect(rpg.weeklyDungeonStage, 0);
+        expect(rpg.highestStage, 1);
+
+        // Reloading on the new week also keeps weeklyDungeonStage == 0
         await rpg.load();
-        expect(rpg.dailyDungeonStage, 0);
+        expect(rpg.weeklyDungeonStage, 0);
         expect(rpg.highestStage, 1);
       },
     );

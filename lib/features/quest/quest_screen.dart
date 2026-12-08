@@ -10,6 +10,7 @@ import 'boss_battle_sheet.dart';
 import 'expedition_sheet.dart';
 import 'fusion_sheet.dart';
 import 'gear_detail_sheet.dart';
+import 'hero_stats_breakdown_sheet.dart';
 import 'job_roll_sheet.dart';
 import 'quest_shop_sheet.dart';
 
@@ -119,6 +120,27 @@ class _QuestScreenState extends State<QuestScreen> {
         context,
         'star_prism',
         amount: result.starPrismsGained,
+      );
+    }
+    if (result.dungeonKeysGained > 0 && context.mounted) {
+      await recordCodexItem(
+        context,
+        'dungeon_key',
+        amount: result.dungeonKeysGained,
+      );
+    }
+    if (result.raidKeysGained > 0 && context.mounted) {
+      await recordCodexItem(
+        context,
+        'raid_key',
+        amount: result.raidKeysGained,
+      );
+    }
+    if (result.jobScrollsGained > 0 && context.mounted) {
+      await recordCodexItem(
+        context,
+        'job_scroll',
+        amount: result.jobScrollsGained,
       );
     }
     if (result.droppedGear != null && context.mounted) {
@@ -263,27 +285,31 @@ class _QuestScreenState extends State<QuestScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(
-                text: 'daeri',
-                style: AppTextStyles.displayMedium.copyWith(
-                  color: AppColors.roseDark,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: 'daeri',
+                  style: AppTextStyles.displayMedium.copyWith(
+                    color: AppColors.roseDark,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                  ),
                 ),
-              ),
-              const TextSpan(text: ' '),
-              TextSpan(
-                text: 'quest',
-                style: PixelText.style(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: context.daeriColors.lavenderText,
+                const TextSpan(text: ' '),
+                TextSpan(
+                  text: 'quest',
+                  style: PixelText.style(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: context.daeriColors.lavenderText,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         actions: [
@@ -352,78 +378,104 @@ class _QuestScreenState extends State<QuestScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
-                            crossAxisAlignment: CrossAxisAlignment.baseline,
-                            textBaseline: TextBaseline.alphabetic,
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              Text(
-                                'lv. ${rpg.level}',
-                                style: PixelText.style(
-                                  fontSize: 12,
-                                  color: context.daeriColors.lavenderText,
-                                  fontWeight: FontWeight.w800,
+                              Expanded(
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'lv. ${rpg.level}',
+                                      style: PixelText.style(
+                                        fontSize: 12,
+                                        color: context.daeriColors.lavenderText,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: GestureDetector(
+                                        onTap: () => JobRollSheet.show(context),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: (rpg.canAwakenJob ||
+                                                    rpg.canAdvanceJobTier)
+                                                ? AppColors.roseDark
+                                                : (rpg.heroJob != null
+                                                      ? AppColors.lavenderDark
+                                                            .withAlpha(
+                                                              context.isDark
+                                                                  ? 95
+                                                                  : 45,
+                                                            )
+                                                      : context
+                                                            .daeriColors
+                                                            .cardBg
+                                                            .withAlpha(200)),
+                                            borderRadius: BorderRadius.circular(
+                                              6,
+                                            ),
+                                            border: Border.all(
+                                              color: (rpg.canAwakenJob ||
+                                                      rpg.canAdvanceJobTier)
+                                                  ? AppColors.roseDark
+                                                  : AppColors.lavenderDark,
+                                              width: 1.1,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            rpg.canAwakenJob
+                                                ? 'roll job!'
+                                                : (rpg.canAdvanceJobTier
+                                                      ? 'awaken t${rpg.nextJobTierTarget}!'
+                                                      : (rpg.heroJob != null
+                                                            ? rpg
+                                                                  .activeJobTierBadge
+                                                            : 'job: lv. ${RpgProvider.jobUnlockLevel}')),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: PixelText.style(
+                                              fontSize: 9,
+                                              color: (rpg.canAwakenJob ||
+                                                      rpg.canAdvanceJobTier)
+                                                  ? Colors.white
+                                                  : context
+                                                        .daeriColors
+                                                        .textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              GestureDetector(
-                                onTap: () => JobRollSheet.show(context),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: (rpg.canAwakenJob ||
-                                            rpg.canAdvanceJobTier)
-                                        ? AppColors.roseDark
-                                        : (rpg.heroJob != null
-                                              ? AppColors.lavenderDark
-                                                    .withAlpha(
-                                                      context.isDark ? 95 : 45,
-                                                    )
-                                              : context.daeriColors.cardBg
-                                                    .withAlpha(200)),
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(
-                                      color: (rpg.canAwakenJob ||
-                                              rpg.canAdvanceJobTier)
-                                          ? AppColors.roseDark
-                                          : AppColors.lavenderDark,
-                                      width: 1.1,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    rpg.canAwakenJob
-                                        ? 'roll job!'
-                                        : (rpg.canAdvanceJobTier
-                                              ? 'awaken t${rpg.nextJobTierTarget}!'
-                                              : (rpg.heroJob != null
-                                                    ? rpg.activeJobTierBadge
-                                                    : 'job: lv. ${RpgProvider.jobUnlockLevel}')),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  Text(
+                                    '${rpg.totalPower}',
                                     style: PixelText.style(
-                                      fontSize: 9,
-                                      color: (rpg.canAwakenJob ||
-                                              rpg.canAdvanceJobTier)
-                                          ? Colors.white
-                                          : context.daeriColors.textPrimary,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
                                     ),
                                   ),
-                                ),
-                              ),
-                              const Spacer(),
-                              Text(
-                                '${rpg.totalPower}',
-                                style: PixelText.style(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                'pwr',
-                                style: PixelText.style(
-                                  fontSize: 9.5,
-                                  color: context.daeriColors.textSecondary,
-                                ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'pwr',
+                                    style: PixelText.style(
+                                      fontSize: 9.5,
+                                      color: context.daeriColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -440,30 +492,100 @@ class _QuestScreenState extends State<QuestScreen> {
                 ),
                 const SizedBox(height: 12),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    _CurrencyBadge(
-                      spriteId: 'star_shard',
-                      value: '${rpg.starShards}',
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          _CurrencyBadge(
+                            spriteId: 'star_shard',
+                            value: '${rpg.starShards}',
+                          ),
+                          _CurrencyBadge(
+                            spriteId: 'dungeon_key',
+                            value: '${rpg.dungeonKeys}',
+                          ),
+                          _CurrencyBadge(
+                            spriteId: 'raid_key',
+                            value: '${rpg.raidKeys}',
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(width: 6),
-                    _CurrencyBadge(
-                      spriteId: 'dungeon_key',
-                      value: '${rpg.dungeonKeys}',
+                    GestureDetector(
+                      onTap: () => HeroStatsBreakdownSheet.show(context),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: context.isDark
+                              ? context.daeriColors.cardBg.withAlpha(220)
+                              : Colors.white.withAlpha(220),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: AppColors.lavenderDark.withAlpha(150),
+                          ),
+                        ),
+                        child: Text(
+                          'show full',
+                          style: PixelText.style(
+                            fontSize: 9,
+                            color: context.daeriColors.lavenderText,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
                     ),
-                    const SizedBox(width: 6),
-                    _CurrencyBadge(
-                      spriteId: 'raid_key',
-                      value: '${rpg.raidKeys}',
-                    ),
-                    const Spacer(),
-                    _MiniStat(label: 'atk', value: '${rpg.totalAtk}'),
-                    const SizedBox(width: 8),
-                    _MiniStat(label: 'hp', value: '${rpg.totalHp}'),
-                    const SizedBox(width: 8),
-                    _MiniStat(label: 'def', value: '${rpg.totalDef}'),
-                    const SizedBox(width: 8),
-                    _MiniStat(label: 'crit', value: '${rpg.totalCrit}%'),
                   ],
+                ),
+                const SizedBox(height: 8),
+                GestureDetector(
+                  onTap: () => HeroStatsBreakdownSheet.show(context),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: context.isDark
+                          ? context.daeriColors.cardBg.withAlpha(180)
+                          : Colors.white.withAlpha(175),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: AppColors.lavenderDark.withAlpha(90),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _MiniStat(
+                            label: 'atk',
+                            value: '${rpg.totalAtk}',
+                          ),
+                        ),
+                        Expanded(
+                          child: _MiniStat(label: 'hp', value: '${rpg.totalHp}'),
+                        ),
+                        Expanded(
+                          child: _MiniStat(
+                            label: 'def',
+                            value: '${rpg.totalDef}',
+                          ),
+                        ),
+                        Expanded(
+                          child: _MiniStat(
+                            label: 'crit',
+                            value: '${rpg.totalCrit}%',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
                 if (rpg.activeCompanionQuote != null &&
                     rpg.equippedCompanion != null) ...[
@@ -683,6 +805,8 @@ class _QuestScreenState extends State<QuestScreen> {
                                     final bonusParts = <String>[
                                       '+${res.expGained} exp',
                                       '+${res.shardsGained} shards',
+                                      if (res.dungeonKeysGained > 0)
+                                        '+${res.dungeonKeysGained} dungeon key',
                                       if (res.morningMistGained > 0)
                                         '+1 morning mist',
                                       if (res.sunbeamBottlesGained > 0)
@@ -745,6 +869,8 @@ class _QuestScreenState extends State<QuestScreen> {
               currentHp: rpg.weeklyBossHp,
               isLocked: false,
               buttonLabel: 'raid',
+              weeklyRaidAttempts: rpg.weeklyRaidAttempts,
+              weeklyRaidClears: rpg.weeklyRaidClears,
               onFight: () => _startBossBattle(context, rpg, kWeeklyRaidBoss),
             ),
 
@@ -779,15 +905,25 @@ class _QuestScreenState extends State<QuestScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'starlight tower',
-                  style: PixelText.style(fontSize: 13),
+                Flexible(
+                  child: Text(
+                    'starlight tower',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: PixelText.style(fontSize: 13),
+                  ),
                 ),
-                Text(
-                  'best f.${rpg.towerBestFloor} · ${rpg.towerAttemptsRemaining}/${RpgProvider.maxDailyTowerAttempts} tries',
-                  style: PixelText.style(
-                    fontSize: 9.5,
-                    color: context.daeriColors.textSecondary,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'best f.${rpg.towerBestFloor} · ${rpg.towerAttemptsRemaining}/${RpgProvider.maxDailyTowerAttempts} tries',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: PixelText.style(
+                      fontSize: 9.5,
+                      color: context.daeriColors.textSecondary,
+                    ),
                   ),
                 ),
               ],
@@ -813,27 +949,37 @@ class _QuestScreenState extends State<QuestScreen> {
 
             const SizedBox(height: 16),
 
-            // ── Dungeon Stages (Resets Daily) ──────────────────────────────
+            // ── Dungeon Stages (Resets Weekly) ─────────────────────────────
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'dungeon stages',
-                  style: PixelText.style(fontSize: 13),
+                Flexible(
+                  child: Text(
+                    'dungeon stages',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: PixelText.style(fontSize: 13),
+                  ),
                 ),
-                Text(
-                  'resets daily · ${rpg.dailyDungeonStage}/${kDungeonBosses.length}',
-                  style: PixelText.style(
-                    fontSize: 9.5,
-                    color: context.daeriColors.textSecondary,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'resets weekly · ${rpg.weeklyDungeonStage}/${kDungeonBosses.length}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: PixelText.style(
+                      fontSize: 9.5,
+                      color: context.daeriColors.textSecondary,
+                    ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
             ...kDungeonBosses.map((boss) {
-              final isClearedToday = rpg.dailyDungeonStage >= boss.stage;
-              final isLocked = boss.stage > rpg.dailyDungeonStage + 1;
+              final isClearedThisWeek = rpg.weeklyDungeonStage >= boss.stage;
+              final isLocked = boss.stage > rpg.weeklyDungeonStage + 1;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: _BossCard(
@@ -843,7 +989,7 @@ class _QuestScreenState extends State<QuestScreen> {
                   isLocked: isLocked,
                   buttonLabel: isLocked
                       ? 'locked'
-                      : (isClearedToday ? 'rematch' : 'fight'),
+                      : (isClearedThisWeek ? 'rematch' : 'fight'),
                   onFight: isLocked
                       ? null
                       : () => _startBossBattle(context, rpg, boss),
@@ -863,7 +1009,7 @@ class _QuestScreenState extends State<QuestScreen> {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 8,
               crossAxisSpacing: 8,
-              childAspectRatio: context.adaptiveAspectRatio(2.6),
+              childAspectRatio: context.adaptiveAspectRatio(2.3),
               children: GearSlot.values.map((slot) {
                 final c = context.daeriColors;
                 final item = equipped[slot];
@@ -976,6 +1122,8 @@ class _QuestScreenState extends State<QuestScreen> {
                                     preset.isEmpty
                                         ? 'tap to save'
                                         : '${preset.savedCount}/4 gear',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: PixelText.style(
                                       fontSize: 8,
                                       color: c.textSecondary,
@@ -1076,42 +1224,50 @@ class _QuestScreenState extends State<QuestScreen> {
             const SizedBox(height: 14),
 
             // ── Gear Bag ───────────────────────────────────────────────────
-            Row(
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   'gear bag (${rpg.gear.length})',
                   style: PixelText.style(fontSize: 13),
                 ),
-                const Spacer(),
-                PixelButton(
-                  label: 'auto-equip',
-                  backgroundColor: AppColors.sageDark,
-                  fontSize: 10,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  enabled: rpg.gear.isNotEmpty,
-                  onTap: rpg.gear.isNotEmpty
-                      ? () => _handleAutoEquip(context, rpg)
-                      : null,
-                ),
-                const SizedBox(width: 6),
-                PixelButton(
-                  label: extrasPreview.count > 0
-                      ? 'salvage (+${extrasPreview.totalShards})'
-                      : 'salvage',
-                  backgroundColor: AppColors.study,
-                  foregroundColor: AppColors.textPrimary,
-                  fontSize: 10,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  enabled: extrasPreview.count > 0,
-                  onTap: extrasPreview.count > 0
-                      ? () => _handleSalvageExtras(context, rpg)
-                      : null,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    PixelButton(
+                      label: 'auto-equip',
+                      backgroundColor: AppColors.sageDark,
+                      fontSize: 10,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      enabled: rpg.gear.isNotEmpty,
+                      onTap: rpg.gear.isNotEmpty
+                          ? () => _handleAutoEquip(context, rpg)
+                          : null,
+                    ),
+                    const SizedBox(width: 6),
+                    PixelButton(
+                      label: extrasPreview.count > 0
+                          ? 'salvage (+${extrasPreview.totalShards})'
+                          : 'salvage',
+                      backgroundColor: AppColors.study,
+                      foregroundColor: AppColors.textPrimary,
+                      fontSize: 10,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      enabled: extrasPreview.count > 0,
+                      onTap: extrasPreview.count > 0
+                          ? () => _handleSalvageExtras(context, rpg)
+                          : null,
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -1374,6 +1530,8 @@ class _BossCard extends StatelessWidget {
     required this.isLocked,
     required this.buttonLabel,
     required this.onFight,
+    this.weeklyRaidAttempts = 0,
+    this.weeklyRaidClears = 0,
   });
 
   final BossDefinition boss;
@@ -1382,6 +1540,8 @@ class _BossCard extends StatelessWidget {
   final bool isLocked;
   final String buttonLabel;
   final VoidCallback? onFight;
+  final int weeklyRaidAttempts;
+  final int weeklyRaidClears;
 
   @override
   Widget build(BuildContext context) {
@@ -1444,6 +1604,19 @@ class _BossCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (boss.dropPreview.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'drops: ${boss.dropPreview}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: PixelText.style(
+                          fontSize: 8.5,
+                          color: c.textSecondary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -1466,15 +1639,34 @@ class _BossCard extends StatelessWidget {
               height: 8,
             ),
             const SizedBox(height: 4),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Text(
-                'hp $currentHp / ${boss.maxHp}',
-                style: PixelText.style(
-                  fontSize: 9.5,
-                  color: c.textSecondary,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Text(
+                    weeklyRaidAttempts == 0
+                        ? 'not raided yet this week'
+                        : (weeklyRaidClears > 0
+                              ? 'raided ${weeklyRaidAttempts}x · ${weeklyRaidClears}x clear'
+                              : 'raided ${weeklyRaidAttempts}x this week'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: PixelText.style(
+                      fontSize: 9,
+                      color: c.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                Text(
+                  'hp $currentHp / ${boss.maxHp}',
+                  style: PixelText.style(
+                    fontSize: 9.5,
+                    color: c.textSecondary,
+                  ),
+                ),
+              ],
             ),
           ],
         ],

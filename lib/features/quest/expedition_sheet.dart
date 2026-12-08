@@ -313,10 +313,15 @@ class CompanionExpeditionsSection extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'companion expeditions',
-              style: PixelText.style(fontSize: 13),
+            Expanded(
+              child: Text(
+                'companion expeditions',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: PixelText.style(fontSize: 13),
+              ),
             ),
+            const SizedBox(width: 8),
             PixelButton(
               label: canDispatch ? '+ dispatch' : 'full (${active.length}/2)',
               backgroundColor: canDispatch ? AppColors.sageDark : c.divider,

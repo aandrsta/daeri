@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'core/theme/theme.dart';
 import 'core/router.dart';
 import 'core/providers/providers.dart';
+import 'core/utils/notification_service.dart';
 import 'features/settings/app_lock_screen.dart';
 
 void main() async {
@@ -107,6 +108,9 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
               _plant.bouquet.buff == BouquetBuffType.exp
           ? 5
           : 0,
+    );
+    await NotificationService.syncAllReminders(
+      predictedCycleStart: _cycle.predictedNextPeriod,
     );
   }
 

@@ -1,39 +1,32 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Scales the entire viewport proportionally against a reference logical width
-/// so UI elements keep rational proportions regardless of OS Screen Zoom
-/// (Display Size), while clamping [MediaQueryData.textScaler] to a safe range
-/// so OS Font Size adjustments stay legible without breaking layouts.
+/// Keeps the app's layout and typography strictly proportional and independent
+/// of the OS Font Size setting (`TextScaler.noScaling`).
+///
+/// When the device's logical width is narrower than [minLogicalWidth] (for
+/// example when Android Screen Zoom / Display Size is enlarged or on compact
+/// phones), the entire viewport scales down proportionally so the app always
+/// renders on at least [minLogicalWidth] logical pixels without clipping or
+/// overflowing. On wider screens (`>= minLogicalWidth`), the app renders at
+/// crisp 1:1 scale and uses the extra space naturally.
 class ResponsiveViewport extends StatelessWidget {
   const ResponsiveViewport({
     super.key,
     required this.child,
-    this.designWidth = kDesignWidth,
+    this.minLogicalWidth = kMinLogicalWidth,
     this.minScale = kMinViewportScale,
-    this.maxScale = kMaxViewportScale,
-    this.minTextScale = kMinTextScale,
-    this.maxTextScale = kMaxTextScale,
   });
 
-  /// Reference logical width (standard modern portrait phone).
-  static const double kDesignWidth = 390.0;
+  /// Minimum logical canvas width guaranteed to every screen.
+  /// Matches standard modern Android logical width (412 dp).
+  static const double kMinLogicalWidth = 412.0;
 
-  /// Lower bound for viewport scaling (guards ultra-narrow/max-zoom screens).
-  static const double kMinViewportScale = 0.72;
-
-  /// Upper bound for viewport scaling (guards tablets/foldables from giant UI).
-  static const double kMaxViewportScale = 1.20;
-
-  /// Safe lower/upper bounds for system font size scaling.
-  static const double kMinTextScale = 0.85;
-  static const double kMaxTextScale = 1.15;
+  /// Lower bound for viewport down-scaling on ultra-narrow viewports.
+  static const double kMinViewportScale = 0.65;
 
   final Widget child;
-  final double designWidth;
+  final double minLogicalWidth;
   final double minScale;
-  final double maxScale;
-  final double minTextScale;
-  final double maxTextScale;
 
   @override
   Widget build(BuildContext context) {
@@ -42,19 +35,18 @@ class ResponsiveViewport extends StatelessWidget {
       return child;
     }
 
-    final scale = (media.size.width / designWidth).clamp(minScale, maxScale);
-    final clampedTextScaler = media.textScaler.clamp(
-      minScaleFactor: minTextScale,
-      maxScaleFactor: maxTextScale,
-    );
+    // Never follow OS system font scaling — Daeri uses its own proportional
+    // typography so dense pixel/card layouts never break.
+    const lockedTextScaler = TextScaler.noScaling;
 
-    if ((scale - 1.0).abs() < 0.005) {
+    if (media.size.width >= minLogicalWidth) {
       return MediaQuery(
-        data: media.copyWith(textScaler: clampedTextScaler),
+        data: media.copyWith(textScaler: lockedTextScaler),
         child: child,
       );
     }
 
+    final scale = (media.size.width / minLogicalWidth).clamp(minScale, 1.0);
     final scaledWidth = media.size.width / scale;
     final scaledHeight = media.size.height / scale;
 
@@ -65,7 +57,7 @@ class ResponsiveViewport extends StatelessWidget {
       viewPadding: media.viewPadding / scale,
       viewInsets: media.viewInsets / scale,
       systemGestureInsets: media.systemGestureInsets / scale,
-      textScaler: clampedTextScaler,
+      textScaler: lockedTextScaler,
     );
 
     return FittedBox(
@@ -84,19 +76,19 @@ class ResponsiveViewport extends StatelessWidget {
 }
 
 extension ResponsiveContext on BuildContext {
-  /// Effective clamped text scale factor (e.g. 0.85 .. 1.15).
+  /// Effective text scale factor (locked to 1.0 inside [ResponsiveViewport]).
   double get textScale => MediaQuery.textScalerOf(this).scale(1.0);
 
-  /// Shrinks a GridView `childAspectRatio` proportionally when system text
-  /// scale is above 1.0 so cards grow taller and avoid vertical text overflow.
+  /// Returns an aspect ratio that stays stable at 1.0x and adapts gracefully
+  /// if ever rendered outside [ResponsiveViewport] with larger text scaling.
   double adaptiveAspectRatio(double baseRatio) {
     final scale = textScale;
     if (scale <= 1.0) return baseRatio;
     return baseRatio / scale;
   }
 
-  /// Scales a vertical dimension (e.g. bar height, tile height) when system
-  /// text scale is above 1.0 so text inside has breathing room.
+  /// Returns a vertical size that stays at [baseHeight] at 1.0x and expands if
+  /// ever rendered outside [ResponsiveViewport] with larger text scaling.
   double textScaledHeight(double baseHeight) {
     final scale = textScale;
     if (scale <= 1.0) return baseHeight;

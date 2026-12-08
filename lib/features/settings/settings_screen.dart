@@ -64,6 +64,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
   }
 
+  bool _sendingTestNotif = false;
+
+  Future<bool> _ensureNotificationPermission() async {
+    final granted = await NotificationService.requestPermissions();
+    if (!granted && mounted) {
+      DaeriToast.show(
+        context,
+        message: 'notification permission denied — enable it in phone settings',
+        type: DaeriToastType.info,
+      );
+    }
+    return granted;
+  }
+
+  Future<void> _sendTestNotification() async {
+    if (_sendingTestNotif) return;
+    setState(() => _sendingTestNotif = true);
+    final ok = await NotificationService.sendTestNotification();
+    if (!mounted) return;
+    setState(() => _sendingTestNotif = false);
+    DaeriToast.show(
+      context,
+      message: ok
+          ? 'test notification sent'
+          : 'notification permission denied — enable it in phone settings',
+      type: ok ? DaeriToastType.success : DaeriToastType.info,
+    );
+  }
+
   Future<void> _pickReminderTime(
     ReminderConfig current,
     Future<void> Function(ReminderConfig next) onSave,
@@ -272,7 +301,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
-    final hasPhoto = settings.avatarImagePath.isNotEmpty &&
+    final hasPhoto =
+        settings.avatarImagePath.isNotEmpty &&
         File(settings.avatarImagePath).existsSync();
 
     return Scaffold(
@@ -382,7 +412,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 icon: CupertinoIcons.lock_fill,
                 iconBg: AppColors.lavender.withAlpha(80),
                 iconColor: AppColors.lavenderDark,
-                title: settings.appLockEnabled ? 'change pin' : 'set app lock pin',
+                title: settings.appLockEnabled
+                    ? 'change pin'
+                    : 'set app lock pin',
                 trailing: Switch.adaptive(
                   value: settings.appLockEnabled,
                   activeTrackColor: AppColors.lavenderDark,
@@ -390,7 +422,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     if (v) {
                       final pin = await Navigator.of(context).push<String>(
                         MaterialPageRoute(
-                          builder: (_) => const AppLockScreen(isSetupMode: true),
+                          builder: (_) =>
+                              const AppLockScreen(isSetupMode: true),
                         ),
                       );
                       if (pin != null && pin.length == 4 && context.mounted) {
@@ -457,15 +490,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTapTime: () => _pickReminderTime(_plantRem, (next) async {
                   setState(() => _plantRem = next);
                   await NotificationService.setPlantReminder(next);
+                  if (context.mounted && next.enabled) {
+                    DaeriToast.show(
+                      context,
+                      message: 'plant reminder set for ${next.formattedTime}',
+                    );
+                  }
                 }),
                 onToggle: (v) async {
+                  if (v && !await _ensureNotificationPermission()) return;
                   final next = ReminderConfig(
                     enabled: v,
                     hour: _plantRem.hour,
                     minute: _plantRem.minute,
                   );
+                  if (!context.mounted) return;
                   setState(() => _plantRem = next);
                   await NotificationService.setPlantReminder(next);
+                  if (context.mounted && v) {
+                    DaeriToast.show(
+                      context,
+                      message: 'plant reminder set for ${next.formattedTime}',
+                    );
+                  }
                 },
               ),
               _ReminderRow(
@@ -478,15 +525,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTapTime: () => _pickReminderTime(_habitRem, (next) async {
                   setState(() => _habitRem = next);
                   await NotificationService.setHabitReminder(next);
+                  if (context.mounted && next.enabled) {
+                    DaeriToast.show(
+                      context,
+                      message: 'habit reminder set for ${next.formattedTime}',
+                    );
+                  }
                 }),
                 onToggle: (v) async {
+                  if (v && !await _ensureNotificationPermission()) return;
                   final next = ReminderConfig(
                     enabled: v,
                     hour: _habitRem.hour,
                     minute: _habitRem.minute,
                   );
+                  if (!context.mounted) return;
                   setState(() => _habitRem = next);
                   await NotificationService.setHabitReminder(next);
+                  if (context.mounted && v) {
+                    DaeriToast.show(
+                      context,
+                      message: 'habit reminder set for ${next.formattedTime}',
+                    );
+                  }
                 },
               ),
               _ReminderRow(
@@ -505,8 +566,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     next,
                     predictedStart: predicted,
                   );
+                  if (context.mounted && next.enabled) {
+                    DaeriToast.show(
+                      context,
+                      message: predicted != null
+                          ? 'cycle reminder set for ${next.formattedTime}'
+                          : 'saved — log your cycle first to schedule prediction',
+                      type: predicted != null
+                          ? DaeriToastType.success
+                          : DaeriToastType.info,
+                    );
+                  }
                 }),
                 onToggle: (v) async {
+                  if (v && !await _ensureNotificationPermission()) return;
+                  if (!context.mounted) return;
                   final predicted = context
                       .read<CycleProvider>()
                       .predictedNextPeriod;
@@ -520,7 +594,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     next,
                     predictedStart: predicted,
                   );
+                  if (context.mounted && v) {
+                    DaeriToast.show(
+                      context,
+                      message: predicted != null
+                          ? 'cycle reminder set for ${next.formattedTime}'
+                          : 'saved — log your cycle first to schedule prediction',
+                      type: predicted != null
+                          ? DaeriToastType.success
+                          : DaeriToastType.info,
+                    );
+                  }
                 },
+              ),
+              _SettingsGroupTile(
+                icon: CupertinoIcons.bell_fill,
+                iconBg: AppColors.study.withAlpha(90),
+                iconColor: AppColors.amberDark,
+                title: 'send test notification',
+                isLoading: _sendingTestNotif,
+                onTap: _sendTestNotification,
               ),
             ],
           ),
@@ -644,11 +737,7 @@ class _SettingsGroupCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
         children: [
-          for (var i = 0; i < children.length; i++) ...[
-            children[i],
-            if (i < children.length - 1)
-              const Divider(height: 1, indent: 64, endIndent: 16),
-          ],
+          for (var i = 0; i < children.length; i++) ...[children[i]],
         ],
       ),
     );

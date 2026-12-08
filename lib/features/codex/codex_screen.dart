@@ -78,13 +78,18 @@ class _CodexScreenState extends State<CodexScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      '${codex.discoveredCount} / ${codex.totalCatalogCount} discovered (${codex.discoveryPercent}%)',
-                      style: PixelText.style(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                    Expanded(
+                      child: Text(
+                        '${codex.discoveredCount} / ${codex.totalCatalogCount} discovered (${codex.discoveryPercent}%)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: PixelText.style(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     DaeriChip(
                       label: '${plant.totalHarvests} harvests',
                       color: AppColors.dustyRose.withAlpha(c.isDark ? 55 : 90),
@@ -458,10 +463,15 @@ class _PlantsCodexSection extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'herbarium · ${codex.discoveredPlantsCount}/${kFlowerCatalog.length} species',
-              style: PixelText.style(fontSize: 12),
+            Expanded(
+              child: Text(
+                'herbarium · ${codex.discoveredPlantsCount}/${kFlowerCatalog.length} species',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: PixelText.style(fontSize: 12),
+              ),
             ),
+            const SizedBox(width: 8),
             Text(
               'tap for lore',
               style: PixelText.style(
@@ -604,10 +614,15 @@ class _GearCodexSection extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'gear · ${codex.discoveredGearCount}/${all.length}',
-              style: PixelText.style(fontSize: 12),
+            Expanded(
+              child: Text(
+                'gear · ${codex.discoveredGearCount}/${all.length}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: PixelText.style(fontSize: 12),
+              ),
             ),
+            const SizedBox(width: 8),
             Text(
               'includes fusion gear',
               style: PixelText.style(
@@ -676,10 +691,15 @@ class _CompanionsCodexSection extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'companions · ${codex.discoveredCompanionsCount}/${all.length}',
-              style: PixelText.style(fontSize: 12),
+            Expanded(
+              child: Text(
+                'companions · ${codex.discoveredCompanionsCount}/${all.length}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: PixelText.style(fontSize: 12),
+              ),
             ),
+            const SizedBox(width: 8),
             Text(
               'normal + fusion',
               style: PixelText.style(

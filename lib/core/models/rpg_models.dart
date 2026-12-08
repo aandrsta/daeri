@@ -1036,6 +1036,11 @@ class BossDefinition {
     required this.rewardExp,
     required this.rewardShards,
     this.isWeeklyRaid = false,
+    this.dropSlots = const [],
+    this.dropMinRarity,
+    this.dungeonKeyDropChance = 0.0,
+    this.raidKeyDropChance = 0.0,
+    this.dropPreview = '',
   });
 
   final String id;
@@ -1049,6 +1054,21 @@ class BossDefinition {
   final int rewardExp;
   final int rewardShards;
   final bool isWeeklyRaid;
+
+  /// Restricts gear drops from this boss to specific slots. Empty means any slot.
+  final List<GearSlot> dropSlots;
+
+  /// Optional minimum rarity floor for gear dropped by this boss.
+  final GearRarity? dropMinRarity;
+
+  /// Bonus chance to drop +1 dungeon key on victory.
+  final double dungeonKeyDropChance;
+
+  /// Bonus chance to drop +1 raid key on victory.
+  final double raidKeyDropChance;
+
+  /// Short lowercase loot summary shown on boss cards.
+  final String dropPreview;
 }
 
 const List<BossDefinition> kDungeonBosses = [
@@ -1057,60 +1077,75 @@ const List<BossDefinition> kDungeonBosses = [
     stage: 1,
     name: 'sleepy slime',
     emoji: '😴',
-    recommendedPower: 120,
-    maxHp: 155,
+    recommendedPower: 115,
+    maxHp: 150,
     atk: 11,
     def: 2,
     rewardExp: 35,
-    rewardShards: 25,
+    rewardShards: 28,
+    dropSlots: [GearSlot.armor],
+    dungeonKeyDropChance: 0.25,
+    dropPreview: 'shards · key · armor',
   ),
   BossDefinition(
     id: 'deadline_goblin',
     stage: 2,
     name: 'deadline goblin',
     emoji: '👺',
-    recommendedPower: 260,
-    maxHp: 340,
-    atk: 24,
+    recommendedPower: 250,
+    maxHp: 325,
+    atk: 23,
     def: 6,
     rewardExp: 65,
-    rewardShards: 45,
+    rewardShards: 48,
+    dropSlots: [GearSlot.weapon],
+    dungeonKeyDropChance: 0.22,
+    dropPreview: 'shards · key · weapon',
   ),
   BossDefinition(
     id: 'midnight_overthinker',
     stage: 3,
     name: 'midnight overthinker',
     emoji: '🌀',
-    recommendedPower: 480,
-    maxHp: 650,
-    atk: 42,
-    def: 12,
-    rewardExp: 110,
-    rewardShards: 80,
+    recommendedPower: 450,
+    maxHp: 610,
+    atk: 39,
+    def: 11,
+    rewardExp: 115,
+    rewardShards: 85,
+    dropSlots: [GearSlot.charm],
+    dropPreview: 'shards · prism · charm',
   ),
   BossDefinition(
     id: 'burnout_dragon',
     stage: 4,
     name: 'burnout dragon',
     emoji: '🐉',
-    recommendedPower: 800,
-    maxHp: 1150,
-    atk: 68,
-    def: 20,
-    rewardExp: 180,
-    rewardShards: 140,
+    recommendedPower: 740,
+    maxHp: 1050,
+    atk: 62,
+    def: 18,
+    rewardExp: 185,
+    rewardShards: 145,
+    dropSlots: [GearSlot.companion],
+    raidKeyDropChance: 0.16,
+    dropPreview: 'shards · raid key · companion',
   ),
   BossDefinition(
     id: 'eclipse_seraph',
     stage: 5,
     name: 'eclipse seraph',
     emoji: '🪽',
-    recommendedPower: 1250,
-    maxHp: 1900,
-    atk: 95,
-    def: 32,
-    rewardExp: 280,
-    rewardShards: 220,
+    recommendedPower: 1120,
+    maxHp: 1700,
+    atk: 86,
+    def: 28,
+    rewardExp: 290,
+    rewardShards: 230,
+    dropSlots: [GearSlot.weapon, GearSlot.armor],
+    dropMinRarity: GearRarity.uncommon,
+    raidKeyDropChance: 0.22,
+    dropPreview: 'shards · prism · raid key · rare+ gear',
   ),
 ];
 
@@ -1119,13 +1154,15 @@ const BossDefinition kWeeklyRaidBoss = BossDefinition(
   stage: 6,
   name: 'chaos insomnia lord',
   emoji: '🌙',
-  recommendedPower: 600,
-  maxHp: 2200,
-  atk: 52,
-  def: 14,
-  rewardExp: 220,
-  rewardShards: 180,
+  recommendedPower: 580,
+  maxHp: 2000,
+  atk: 48,
+  def: 13,
+  rewardExp: 240,
+  rewardShards: 195,
   isWeeklyRaid: true,
+  dropMinRarity: GearRarity.rare,
+  dropPreview: 'shards · prism · scroll · rare+ gear',
 );
 
 enum ShopItemType {
@@ -1795,4 +1832,59 @@ class ExpeditionClaimResult {
   final int bondExpGained;
   final bool bondLeveledUp;
   final int newBondLevel;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Full Hero Stat Breakdown Models (for "show full" modal)
+// ─────────────────────────────────────────────────────────────────────────────
+class StatContributionRow {
+  const StatContributionRow({
+    required this.label,
+    this.subtitle,
+    this.atk = 0,
+    this.hp = 0,
+    this.def = 0,
+    this.crit = 0,
+    this.note,
+  });
+
+  final String label;
+  final String? subtitle;
+  final int atk;
+  final int hp;
+  final int def;
+  final int crit;
+  final String? note;
+
+  bool get hasNumericStats => atk != 0 || hp != 0 || def != 0 || crit != 0;
+}
+
+class HeroStatBreakdown {
+  const HeroStatBreakdown({
+    required this.baseRow,
+    required this.jobRow,
+    required this.gearRows,
+    required this.setBonusRows,
+    required this.passiveRows,
+    required this.totalAtk,
+    required this.totalHp,
+    required this.totalDef,
+    required this.totalCrit,
+    required this.rawCritBeforeCap,
+    required this.totalPower,
+  });
+
+  final StatContributionRow baseRow;
+  final StatContributionRow? jobRow;
+  final List<StatContributionRow> gearRows;
+  final List<StatContributionRow> setBonusRows;
+  final List<StatContributionRow> passiveRows;
+  final int totalAtk;
+  final int totalHp;
+  final int totalDef;
+  final int totalCrit;
+  final int rawCritBeforeCap;
+  final int totalPower;
+
+  bool get isCritCapped => rawCritBeforeCap > totalCrit;
 }

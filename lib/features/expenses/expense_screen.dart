@@ -362,17 +362,22 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        overBudget
-                            ? 'over budget by ${formatRupiah(monthTotal - budget)}'
-                            : '${formatRupiah(budget - monthTotal)} left',
-                        style: AppTextStyles.caption.copyWith(
-                          color: overBudget
-                              ? AppColors.error
-                              : context.daeriColors.textSecondary,
-                          fontWeight: FontWeight.w700,
+                      Flexible(
+                        child: Text(
+                          overBudget
+                              ? 'over budget by ${formatRupiah(monthTotal - budget)}'
+                              : '${formatRupiah(budget - monthTotal)} left',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.caption.copyWith(
+                            color: overBudget
+                                ? AppColors.error
+                                : context.daeriColors.textSecondary,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Text(
                         'budget ${formatRupiah(budget)}',
                         style: AppTextStyles.caption,

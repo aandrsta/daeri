@@ -530,21 +530,26 @@ class _MediaGridCell extends StatelessWidget {
               fontSize: 11,
             ),
           ),
-          if (hasRating)
-            Row(
-              children: List.generate(5, (i) {
-                final v = entry.rating!;
-                IconData icon;
-                if (v >= i + 1) {
-                  icon = Icons.star_rounded;
-                } else if (v >= i + 0.5) {
-                  icon = Icons.star_half_rounded;
-                } else {
-                  icon = Icons.star_outline_rounded;
-                }
-                return Icon(icon, size: 10, color: AppColors.starGold);
-              }),
-            ),
+          const SizedBox(height: 2),
+          SizedBox(
+            height: 12,
+            child: hasRating
+                ? Row(
+                    children: List.generate(5, (i) {
+                      final v = entry.rating!;
+                      IconData icon;
+                      if (v >= i + 1) {
+                        icon = Icons.star_rounded;
+                      } else if (v >= i + 0.5) {
+                        icon = Icons.star_half_rounded;
+                      } else {
+                        icon = Icons.star_outline_rounded;
+                      }
+                      return Icon(icon, size: 10, color: AppColors.starGold);
+                    }),
+                  )
+                : const SizedBox.shrink(),
+          ),
         ],
       ),
     );

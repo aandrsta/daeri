@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
@@ -24,10 +25,17 @@ class NotificationService {
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   static bool _initialized = false;
+  static bool _tzInitialized = false;
+
+  static const String _channelId = 'daeri_reminders_v2';
+  static const String _channelName = 'daeri reminders';
+  static const String _channelDesc =
+      'daily plant watering, habit check-in, and cycle reminders';
 
   static const int _plantId = 1001;
   static const int _habitId = 1002;
   static const int _cycleId = 1003;
+  static const int _testId = 1099;
 
   static const _kPlantEnabled = 'rem_plant_enabled';
   static const _kPlantHour = 'rem_plant_hour';
@@ -41,21 +49,198 @@ class NotificationService {
   static const _kCycleHour = 'rem_cycle_hour';
   static const _kCycleMin = 'rem_cycle_min';
 
+  static const List<String> _preferredTimezones = [
+    'Asia/Jakarta',
+    'Asia/Makassar',
+    'Asia/Jayapura',
+    'Asia/Singapore',
+    'Asia/Kuala_Lumpur',
+    'Asia/Bangkok',
+    'Asia/Tokyo',
+    'Asia/Seoul',
+    'Asia/Manila',
+    'Australia/Sydney',
+    'Europe/London',
+    'America/New_York',
+    'America/Los_Angeles',
+    'UTC',
+  ];
+
+  /// Initializes timezone database and resolves [tz.local] to match the
+  /// device's current UTC offset (works 100% offline).
+  static tz.Location resolveLocalLocation({Duration? offset}) {
+    if (!_tzInitialized) {
+      tz.initializeTimeZones();
+      _tzInitialized = true;
+    }
+    final targetMs = (offset ?? DateTime.now().timeZoneOffset).inMilliseconds;
+    final locations = tz.timeZoneDatabase.locations;
+
+    for (final name in _preferredTimezones) {
+      final loc = locations[name];
+      if (loc != null && loc.currentTimeZone.offset == targetMs) {
+        return loc;
+      }
+    }
+    for (final loc in locations.values) {
+      if (loc.currentTimeZone.offset == targetMs) {
+        return loc;
+      }
+    }
+    return tz.UTC;
+  }
+
+  static NotificationDetails get _details => const NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channelId,
+          _channelName,
+          channelDescription: _channelDesc,
+          importance: Importance.high,
+          priority: Priority.high,
+          playSound: true,
+          enableVibration: true,
+        ),
+        iOS: DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: true,
+        ),
+      );
+
   static Future<void> init() async {
     if (_initialized) return;
     try {
-      tz.initializeTimeZones();
+      final localLoc = resolveLocalLocation();
+      tz.setLocalLocation(localLoc);
       const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-      const darwinInit = DarwinInitializationSettings();
+      const darwinInit = DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      );
       await _plugin.initialize(
         const InitializationSettings(
           android: androidInit,
           iOS: darwinInit,
         ),
       );
+
+      final androidImpl = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      await androidImpl?.createNotificationChannel(
+        const AndroidNotificationChannel(
+          _channelId,
+          _channelName,
+          description: _channelDesc,
+          importance: Importance.high,
+        ),
+      );
+
       _initialized = true;
-    } catch (_) {
-      // Safe fallback in unit tests or unsupported desktop platforms.
+    } catch (e) {
+      debugPrint('NotificationService.init skipped: $e');
+    }
+  }
+
+  /// Requests runtime notification permission (Android 13+ & iOS) and
+  /// checks exact-alarm eligibility without blocking when unavailable.
+  static Future<bool> requestPermissions() async {
+    await init();
+    if (!_initialized) return false;
+    try {
+      final androidImpl = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (androidImpl != null) {
+        final granted = await androidImpl.requestNotificationsPermission();
+        // Best-effort exact alarm request on Android 12+; falls back cleanly
+        // to inexactAllowWhileIdle if user declines or OS restricts it.
+        try {
+          final canExact = await androidImpl.canScheduleExactNotifications();
+          if (canExact == false) {
+            await androidImpl.requestExactAlarmsPermission();
+          }
+        } catch (_) {}
+        return granted ?? true;
+      }
+
+      final iosImpl = _plugin.resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin>();
+      if (iosImpl != null) {
+        final granted = await iosImpl.requestPermissions(
+          alert: true,
+          badge: true,
+          sound: true,
+        );
+        return granted ?? false;
+      }
+      return true;
+    } catch (e) {
+      debugPrint('NotificationService.requestPermissions error: $e');
+      return false;
+    }
+  }
+
+  static Future<AndroidScheduleMode> _bestAndroidScheduleMode() async {
+    try {
+      final androidImpl = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      final canExact = await androidImpl?.canScheduleExactNotifications();
+      if (canExact == true) {
+        return AndroidScheduleMode.exactAllowWhileIdle;
+      }
+    } catch (_) {}
+    return AndroidScheduleMode.inexactAllowWhileIdle;
+  }
+
+  /// Immediately displays a test notification so the user can verify
+  /// device permissions & channel sound/heads-up directly from Settings.
+  static Future<bool> sendTestNotification() async {
+    final granted = await requestPermissions();
+    if (!granted) return false;
+    try {
+      await _plugin.show(
+        _testId,
+        'daeri reminders',
+        'notifications are working properly',
+        _details,
+      );
+      return true;
+    } catch (e) {
+      debugPrint('NotificationService.sendTestNotification error: $e');
+      return false;
+    }
+  }
+
+  /// Re-applies all enabled reminders on app startup so schedules stay synced
+  /// after OS updates, timezone changes, or cycle prediction updates.
+  static Future<void> syncAllReminders({DateTime? predictedCycleStart}) async {
+    await init();
+    if (!_initialized) return;
+    final plant = await loadPlantConfig();
+    final habit = await loadHabitConfig();
+    final cycle = await loadCycleConfig();
+    if (plant.enabled) {
+      await _applyDaily(
+        id: _plantId,
+        enabled: true,
+        hour: plant.hour,
+        minute: plant.minute,
+        title: 'daeri garden',
+        body: 'time to water your little plant today',
+      );
+    }
+    if (habit.enabled) {
+      await _applyDaily(
+        id: _habitId,
+        enabled: true,
+        hour: habit.hour,
+        minute: habit.minute,
+        title: 'daeri habits',
+        body: 'don\'t forget your daily habit check-in',
+      );
+    }
+    if (cycle.enabled && predictedCycleStart != null) {
+      await _applyCycle(cycle, predictedCycleStart);
     }
   }
 
@@ -126,9 +311,21 @@ class NotificationService {
     await prefs.setInt(_kCycleMin, cfg.minute);
     await init();
     if (!_initialized) return;
+    if (!cfg.enabled || predictedStart == null) {
+      try {
+        await _plugin.cancel(_cycleId);
+      } catch (_) {}
+      return;
+    }
+    await _applyCycle(cfg, predictedStart);
+  }
+
+  static Future<void> _applyCycle(
+    ReminderConfig cfg,
+    DateTime predictedStart,
+  ) async {
     try {
       await _plugin.cancel(_cycleId);
-      if (!cfg.enabled || predictedStart == null) return;
       final reminderDay = predictedStart.subtract(const Duration(days: 2));
       final scheduled = tz.TZDateTime(
         tz.local,
@@ -139,24 +336,20 @@ class NotificationService {
         cfg.minute,
       );
       if (scheduled.isBefore(tz.TZDateTime.now(tz.local))) return;
+      final mode = await _bestAndroidScheduleMode();
       await _plugin.zonedSchedule(
         _cycleId,
         'daeri cycle',
         'your next cycle is predicted in 2 days',
         scheduled,
-        const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'daeri_reminders',
-            'daeri reminders',
-            importance: Importance.defaultImportance,
-          ),
-          iOS: DarwinNotificationDetails(),
-        ),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        _details,
+        androidScheduleMode: mode,
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
       );
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('NotificationService._applyCycle error: $e');
+    }
   }
 
   static Future<void> _applyDaily({
@@ -181,27 +374,23 @@ class NotificationService {
         hour,
         minute,
       );
-      if (target.isBefore(now)) {
+      if (!target.isAfter(now)) {
         target = target.add(const Duration(days: 1));
       }
+      final mode = await _bestAndroidScheduleMode();
       await _plugin.zonedSchedule(
         id,
         title,
         body,
         target,
-        const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'daeri_reminders',
-            'daeri reminders',
-            importance: Importance.defaultImportance,
-          ),
-          iOS: DarwinNotificationDetails(),
-        ),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        _details,
+        androidScheduleMode: mode,
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
         matchDateTimeComponents: DateTimeComponents.time,
       );
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('NotificationService._applyDaily error: $e');
+    }
   }
 }

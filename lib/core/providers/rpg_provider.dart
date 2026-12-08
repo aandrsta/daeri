@@ -74,6 +74,9 @@ class BossBattleResult {
     this.sunbeamBottlesGained = 0,
     this.starPrismsGained = 0,
     this.jobScrollsGained = 0,
+    this.dungeonKeysGained = 0,
+    this.raidKeysGained = 0,
+    this.flowerTreatsGained = 0,
     this.isTowerBattle = false,
     this.towerFloorCleared = 0,
     this.droppedGear,
@@ -95,6 +98,9 @@ class BossBattleResult {
   final int sunbeamBottlesGained;
   final int starPrismsGained;
   final int jobScrollsGained;
+  final int dungeonKeysGained;
+  final int raidKeysGained;
+  final int flowerTreatsGained;
   final bool isTowerBattle;
   final int towerFloorCleared;
   final RpgGear? droppedGear;
@@ -210,16 +216,20 @@ class RpgProvider extends ChangeNotifier {
   static const int dungeonKeysPerRaidKey = 5;
   static const int taskRewardExp = 12;
   static const int taskRewardShards = 7;
-  static const double taskGearDropChance = 0.10;
-  static const double taskDungeonKeyDropChance = 0.35;
-  static const double taskRaidKeyDropChance = 0.05;
+  static const double taskGearDropChance = 0.12;
+  static const double taskDungeonKeyDropChance = 0.45;
+  static const int dungeonKeyPityThreshold = 3;
+  static const double taskRaidKeyDropChance = 0.06;
   static const double taskMorningMistDropChance = 0.08;
   static const double taskSunbeamBottleDropChance = 0.04;
-  static const double dailyFirstClearGearDropChance = 0.30;
-  static const double repeatBossGearDropChance = 0.18;
-  static const double repeatBossBonusItemChance = 0.15;
-  static const double bossStarPrismDropChance = 0.08;
-  static const double bountyBonusItemChance = 0.15;
+  static const double weeklyFirstClearGearDropChance = 0.45;
+  static const double dailyFirstClearGearDropChance =
+      weeklyFirstClearGearDropChance;
+  static const double repeatBossGearDropChance = 0.25;
+  static const double repeatBossBonusItemChance = 0.20;
+  static const double bossStarPrismDropChance = 0.10;
+  static const double bountyBonusItemChance = 0.18;
+  static const double bountyDungeonKeyDropChance = 0.35;
   static const int forgeFuseShardCost = 30;
   static const int jobUnlockLevel = 5;
   static const int jobTier2UnlockLevel = 30;
@@ -241,10 +251,15 @@ class RpgProvider extends ChangeNotifier {
   static const _kRaidKeys = 'rpg_raid_keys';
   static const _kHighestStage = 'rpg_highest_stage';
   static const _kDailyDungeonStage = 'rpg_daily_dungeon_stage';
-  static const _kDailyDungeonDate = 'rpg_daily_dungeon_date';
+  static const _kWeeklyDungeonStage = 'rpg_weekly_dungeon_stage';
+  static const _kWeeklyDungeonWeek = 'rpg_weekly_dungeon_week';
+  static const _kTasksSinceDungeonKey = 'rpg_tasks_since_dungeon_key';
   static const _kWeeklyBossId = 'rpg_weekly_boss_id';
   static const _kWeeklyBossHp = 'rpg_weekly_boss_hp';
   static const _kWeeklyBossDefeats = 'rpg_weekly_boss_defeats';
+  static const _kWeeklyRaidWeek = 'rpg_weekly_raid_week';
+  static const _kWeeklyRaidAttempts = 'rpg_weekly_raid_attempts';
+  static const _kWeeklyRaidClears = 'rpg_weekly_raid_clears';
   static const _kBountyDate = 'rpg_bounty_date';
   static const _kBountyState = 'rpg_bounty_state';
   static const _kHeroJob = 'rpg_hero_job';
@@ -280,11 +295,15 @@ class RpgProvider extends ChangeNotifier {
   int _dungeonKeys = 3;
   int _raidKeys = 1;
   int _highestStage = 0;
-  int _dailyDungeonStage = 0;
-  String _dailyDungeonDate = '';
+  int _weeklyDungeonStage = 0;
+  String _weeklyDungeonWeek = '';
+  int _tasksSinceDungeonKey = 0;
   String _weeklyBossId = kWeeklyRaidBoss.id;
   int _weeklyBossHp = kWeeklyRaidBoss.maxHp;
   int _weeklyBossDefeats = 0;
+  String _weeklyRaidWeek = '';
+  int _weeklyRaidAttempts = 0;
+  int _weeklyRaidClears = 0;
   HeroJob? _heroJob;
   HeroJobBranch? _jobBranch;
   int _jobTier = 0;
@@ -327,21 +346,61 @@ class RpgProvider extends ChangeNotifier {
   bool get canCraftRaidKey =>
       _dungeonKeys >= dungeonKeysPerRaidKey && _raidKeys < maxRaidKeys;
   int get highestStage => _highestStage;
-  int get dailyDungeonStage {
-    _syncDailyDungeonDate();
-    return _dailyDungeonStage;
+
+  /// Monday-anchored week key (`YYYY-MM-DD` of that week's Monday) so dungeon
+  /// stages and weekly raid counters reset cleanly every Monday at 00:00.
+  String get _currentWeekKey {
+    final now = _now();
+    final monday = DateTime(now.year, now.month, now.day)
+        .subtract(Duration(days: now.weekday - 1));
+    return '${monday.year}-${monday.month.toString().padLeft(2, '0')}-${monday.day.toString().padLeft(2, '0')}';
   }
 
-  void _syncDailyDungeonDate() {
-    final today = _todayDateKey;
-    if (_dailyDungeonDate != today) {
-      _dailyDungeonDate = today;
-      _dailyDungeonStage = 0;
+  int get weeklyDungeonStage {
+    _syncWeeklyDungeonCycle();
+    return _weeklyDungeonStage;
+  }
+
+  /// Backward-compatible alias pointing to [weeklyDungeonStage].
+  int get dailyDungeonStage => weeklyDungeonStage;
+
+  int get tasksSinceDungeonKey => _tasksSinceDungeonKey;
+
+  void _syncWeeklyDungeonCycle() {
+    final week = _currentWeekKey;
+    if (_weeklyDungeonWeek != week) {
+      _weeklyDungeonWeek = week;
+      _weeklyDungeonStage = 0;
     }
   }
+
+  void _syncWeeklyRaidCycle() {
+    final week = _currentWeekKey;
+    if (_weeklyRaidWeek != week) {
+      _weeklyRaidWeek = week;
+      _weeklyRaidAttempts = 0;
+      _weeklyRaidClears = 0;
+      _weeklyBossHp = kWeeklyRaidBoss.maxHp;
+    }
+  }
+
   String get weeklyBossId => _weeklyBossId;
-  int get weeklyBossHp => _weeklyBossHp;
+  int get weeklyBossHp {
+    _syncWeeklyRaidCycle();
+    return _weeklyBossHp;
+  }
+
   int get weeklyBossDefeats => _weeklyBossDefeats;
+
+  int get weeklyRaidAttempts {
+    _syncWeeklyRaidCycle();
+    return _weeklyRaidAttempts;
+  }
+
+  int get weeklyRaidClears {
+    _syncWeeklyRaidCycle();
+    return _weeklyRaidClears;
+  }
   HeroJob? get heroJob => _heroJob;
   HeroJobBranch? get jobBranch => _jobBranch;
   int get jobTier => _heroJob == null ? 0 : _jobTier.clamp(1, 4);
@@ -683,6 +742,134 @@ class RpgProvider extends ChangeNotifier {
       ((totalAtk * 2.5) + (totalHp * 0.35) + (totalDef * 2.0) + (totalCrit * 2.5))
           .round();
 
+  /// Transparent full stat breakdown matching [totalAtk], [totalHp],
+  /// [totalDef], [totalCrit], and [totalPower] 1:1 for the "show full" modal.
+  HeroStatBreakdown get statBreakdown {
+    final rawAtk = 14 + (_level - 1) * 4;
+    final rawHp = 110 + (_level - 1) * 22;
+    final rawDef = 5 + (_level - 1) * 2;
+    final rawCrit = 6 + ((_level - 1) ~/ 2);
+
+    final baseRow = StatContributionRow(
+      label: 'base hero (lv. $_level)',
+      atk: rawAtk,
+      hp: rawHp,
+      def: rawDef,
+      crit: rawCrit,
+    );
+
+    StatContributionRow? jobRow;
+    if (_heroJob != null) {
+      final jobAtk = baseAtk - rawAtk;
+      final jobHp = baseHp - rawHp;
+      final jobDef = baseDef - rawDef;
+      final jobCrit = baseCrit - rawCrit;
+      final tierNote = jobTier >= 2 && _jobBranch != null
+          ? _jobBranch!.bonusSummaryForTier(jobTier)
+          : _heroJob!.passiveSummary;
+      jobRow = StatContributionRow(
+        label: activeJobTierBadge,
+        subtitle: tierNote,
+        atk: jobAtk,
+        hp: jobHp,
+        def: jobDef,
+        crit: jobCrit,
+      );
+    }
+
+    final gearRows = <StatContributionRow>[];
+    for (final slot in GearSlot.values) {
+      final g = equippedBySlot[slot];
+      if (g == null) continue;
+      final bondLv =
+          slot == GearSlot.companion ? companionBondLevel(g.templateId) : 0;
+      final hasBondBoost = slot == GearSlot.companion && bondLv >= 5;
+      final mult = hasBondBoost ? 1.08 : 1.0;
+      final ratingPart = g.rating > 1 ? ' ${g.ratingLabel}' : '';
+      final bondPart = hasBondBoost ? ' · bond lv.$bondLv (+8%)' : '';
+      gearRows.add(
+        StatContributionRow(
+          label: '${g.name} +${g.level}$ratingPart',
+          subtitle: '${slot.label} · ${g.rarity.label}$bondPart',
+          atk: (g.atk * mult).round(),
+          hp: (g.hp * mult).round(),
+          def: (g.def * mult).round(),
+          crit: g.crit,
+        ),
+      );
+    }
+
+    final setBonusRows = activeSetBonuses
+        .map(
+          (b) => StatContributionRow(
+            label: '${b.setDef.name} set (${b.equippedCount}pc)',
+            atk: b.atkBonus,
+            hp: b.hpBonus,
+            def: b.defBonus,
+            crit: b.critBonus,
+          ),
+        )
+        .toList();
+
+    final passiveRows = <StatContributionRow>[];
+    if (passiveBonusCount > 0) {
+      passiveRows.add(
+        StatContributionRow(
+          label: 'herbarium & badges',
+          subtitle:
+              '$_unlockedSpeciesBonusCount species · $_unlockedBadgeBonusCount badges',
+          atk: passiveAtkBonus,
+          hp: passiveHpBonus,
+          def: passiveDefBonus,
+        ),
+      );
+    }
+    if (activeCompanionSupport != null && equippedCompanion != null) {
+      final support = activeCompanionSupport!;
+      passiveRows.add(
+        StatContributionRow(
+          label: '${equippedCompanion!.name} bond lv.$activeCompanionBondLevel',
+          crit: support == CompanionSupportType.crit ? 5 : 0,
+          note: support == CompanionSupportType.crit ? null : support.label,
+        ),
+      );
+    }
+    if (_bouquetCritBonus > 0 || _bouquetExpBonusPercent > 0) {
+      passiveRows.add(
+        StatContributionRow(
+          label: 'cozy flower bouquet',
+          crit: _bouquetCritBonus,
+          note: _bouquetExpBonusPercent > 0
+              ? '+$_bouquetExpBonusPercent% exp gain'
+              : null,
+        ),
+      );
+    }
+
+    var rawCritTotal = baseCrit + setCritBonus;
+    for (final g in _gear) {
+      if (g.isEquipped) rawCritTotal += g.crit;
+    }
+    if (activeCompanionSupport == CompanionSupportType.crit) {
+      rawCritTotal += 5;
+    }
+    rawCritTotal += _bouquetCritBonus;
+
+    return HeroStatBreakdown(
+      baseRow: baseRow,
+      jobRow: jobRow,
+      gearRows: gearRows,
+      setBonusRows: setBonusRows,
+      passiveRows: passiveRows,
+      totalAtk: totalAtk,
+      totalHp: totalHp,
+      totalDef: totalDef,
+      totalCrit: totalCrit,
+      rawCritBeforeCap: rawCritTotal,
+      totalPower: totalPower,
+    );
+  }
+
   void updatePassiveBonuses({
     required int unlockedSpeciesCount,
     required int unlockedBadgesCount,
@@ -833,12 +1020,31 @@ class RpgProvider extends ChangeNotifier {
     _dungeonKeys = prefs.getInt(_kDungeonKeys) ?? 3;
     _raidKeys = prefs.getInt(_kRaidKeys) ?? 1;
     _highestStage = prefs.getInt(_kHighestStage) ?? 0;
-    _dailyDungeonDate = prefs.getString(_kDailyDungeonDate) ?? '';
-    _dailyDungeonStage = prefs.getInt(_kDailyDungeonStage) ?? 0;
-    _syncDailyDungeonDate();
+    final savedDungeonWeek = prefs.getString(_kWeeklyDungeonWeek);
+    if (savedDungeonWeek != null && savedDungeonWeek.isNotEmpty) {
+      _weeklyDungeonWeek = savedDungeonWeek;
+      _weeklyDungeonStage = prefs.getInt(_kWeeklyDungeonStage) ?? 0;
+    } else {
+      // One-time migration from legacy daily dungeon keys into weekly cycle.
+      _weeklyDungeonWeek = _currentWeekKey;
+      _weeklyDungeonStage = prefs.getInt(_kDailyDungeonStage) ?? 0;
+    }
+    _syncWeeklyDungeonCycle();
+    _tasksSinceDungeonKey = prefs.getInt(_kTasksSinceDungeonKey) ?? 0;
     _weeklyBossId = prefs.getString(_kWeeklyBossId) ?? kWeeklyRaidBoss.id;
     _weeklyBossHp = prefs.getInt(_kWeeklyBossHp) ?? kWeeklyRaidBoss.maxHp;
     _weeklyBossDefeats = prefs.getInt(_kWeeklyBossDefeats) ?? 0;
+    final savedRaidWeek = prefs.getString(_kWeeklyRaidWeek);
+    if (savedRaidWeek != null && savedRaidWeek.isNotEmpty) {
+      _weeklyRaidWeek = savedRaidWeek;
+      _weeklyRaidAttempts = prefs.getInt(_kWeeklyRaidAttempts) ?? 0;
+      _weeklyRaidClears = prefs.getInt(_kWeeklyRaidClears) ?? 0;
+    } else {
+      _weeklyRaidWeek = _currentWeekKey;
+      _weeklyRaidAttempts = 0;
+      _weeklyRaidClears = 0;
+    }
+    _syncWeeklyRaidCycle();
     _heroJob = HeroJob.tryFromString(prefs.getString(_kHeroJob));
     _jobBranch = HeroJobBranch.tryFromString(prefs.getString(_kJobBranch));
     _jobTier = prefs.getInt(_kJobTier) ?? (_heroJob != null ? 1 : 0);
@@ -1160,6 +1366,14 @@ class RpgProvider extends ChangeNotifier {
     final leveledUp = _grantExp(bounty.rewardExp);
     _starShards += bounty.rewardShards;
 
+    var dungeonKeysGained = 0;
+    final isHardBounty = bounty.rewardExp >= 44;
+    if (_dungeonKeys < maxDungeonKeys &&
+        (isHardBounty || _random.nextDouble() < bountyDungeonKeyDropChance)) {
+      _dungeonKeys += 1;
+      dungeonKeysGained = 1;
+    }
+
     var morningMist = 0;
     var sunbeamBottles = 0;
     var starPrisms = 0;
@@ -1182,6 +1396,7 @@ class RpgProvider extends ChangeNotifier {
       claimed: true,
       expGained: bounty.rewardExp,
       shardsGained: bounty.rewardShards,
+      dungeonKeysGained: dungeonKeysGained,
       morningMistGained: morningMist,
       sunbeamBottlesGained: sunbeamBottles,
       starPrismsGained: starPrisms,
@@ -1219,11 +1434,15 @@ class RpgProvider extends ChangeNotifier {
     await prefs.setInt(_kDungeonKeys, _dungeonKeys);
     await prefs.setInt(_kRaidKeys, _raidKeys);
     await prefs.setInt(_kHighestStage, _highestStage);
-    await prefs.setInt(_kDailyDungeonStage, _dailyDungeonStage);
-    await prefs.setString(_kDailyDungeonDate, _dailyDungeonDate);
+    await prefs.setInt(_kWeeklyDungeonStage, _weeklyDungeonStage);
+    await prefs.setString(_kWeeklyDungeonWeek, _weeklyDungeonWeek);
+    await prefs.setInt(_kTasksSinceDungeonKey, _tasksSinceDungeonKey);
     await prefs.setString(_kWeeklyBossId, _weeklyBossId);
     await prefs.setInt(_kWeeklyBossHp, _weeklyBossHp);
     await prefs.setInt(_kWeeklyBossDefeats, _weeklyBossDefeats);
+    await prefs.setString(_kWeeklyRaidWeek, _weeklyRaidWeek);
+    await prefs.setInt(_kWeeklyRaidAttempts, _weeklyRaidAttempts);
+    await prefs.setInt(_kWeeklyRaidClears, _weeklyRaidClears);
     if (_heroJob != null) {
       await prefs.setString(_kHeroJob, _heroJob!.name);
     } else {
@@ -1367,10 +1586,16 @@ class RpgProvider extends ChangeNotifier {
     }
 
     var dungeonKeysGained = 0;
-    if (_random.nextDouble() < taskDungeonKeyDropChance &&
-        _dungeonKeys < maxDungeonKeys) {
-      _dungeonKeys += 1;
-      dungeonKeysGained = 1;
+    if (_dungeonKeys < maxDungeonKeys) {
+      final hitRoll = _random.nextDouble() < taskDungeonKeyDropChance;
+      final hitPity = _tasksSinceDungeonKey + 1 >= dungeonKeyPityThreshold;
+      if (hitRoll || hitPity) {
+        _dungeonKeys += 1;
+        dungeonKeysGained = 1;
+        _tasksSinceDungeonKey = 0;
+      } else {
+        _tasksSinceDungeonKey += 1;
+      }
     }
 
     var raidKeysGained = 0;
@@ -1428,9 +1653,18 @@ class RpgProvider extends ChangeNotifier {
     return pool[_random.nextInt(pool.length)];
   }
 
-  RpgGear _generateRandomGear({GearRarity? minRarity}) {
+  RpgGear _generateRandomGear({
+    GearRarity? minRarity,
+    List<GearSlot>? allowedSlots,
+  }) {
     final rarity = _rollRarity(minRarity: minRarity);
-    final template = _pickTemplateFromPool(kNormalGearTemplates);
+    final pool = (allowedSlots != null && allowedSlots.isNotEmpty)
+        ? kNormalGearTemplates
+            .where((t) => allowedSlots.contains(t.slot))
+            .toList()
+        : kNormalGearTemplates;
+    final effectivePool = pool.isNotEmpty ? pool : kNormalGearTemplates;
+    final template = _pickTemplateFromPool(effectivePool);
     return _instantiateTemplate(template, rarity);
   }
 
@@ -2796,9 +3030,12 @@ class RpgProvider extends ChangeNotifier {
 
   Future<BossBattleResult?> fightBoss(BossDefinition boss) async {
     if (boss.isWeeklyRaid) {
+      _syncWeeklyRaidCycle();
       if (_raidKeys <= 0) return null;
       _raidKeys -= 1;
+      _weeklyRaidAttempts += 1;
     } else {
+      _syncWeeklyDungeonCycle();
       if (_dungeonKeys <= 0) return null;
       _dungeonKeys -= 1;
     }
@@ -2822,6 +3059,10 @@ class RpgProvider extends ChangeNotifier {
     var morningMistGained = 0;
     var sunbeamBottlesGained = 0;
     var starPrismsGained = 0;
+    var jobScrollsGained = 0;
+    var dungeonKeysGained = 0;
+    var raidKeysGained = 0;
+    var flowerTreatsGained = 0;
     var leveledUp = false;
     RpgGear? dropped;
 
@@ -2832,39 +3073,68 @@ class RpgProvider extends ChangeNotifier {
         shardsGained = boss.rewardShards;
         fertilizerGained = 1;
         _weeklyBossDefeats += 1;
-        _weeklyBossHp = boss.maxHp; // Reset for next weekly raid
-        dropped = _generateRandomGear(minRarity: GearRarity.rare);
+        _weeklyRaidClears += 1;
+        _weeklyBossHp = boss.maxHp; // Reset HP for next raid challenge
+        dropped = _generateRandomGear(
+          minRarity: boss.dropMinRarity ?? GearRarity.rare,
+          allowedSlots: boss.dropSlots,
+        );
         await _insertGearItem(dropped);
-        if (_random.nextDouble() < 0.25) {
+        if (_random.nextDouble() < 0.35) {
           starPrismsGained = 1;
           _starPrisms += 1;
         }
+        if (_random.nextDouble() < 0.20) {
+          jobScrollsGained = 1;
+          _jobScrolls += 1;
+        }
       } else {
         _weeklyBossHp = bossHp;
-        expGained = 12;
-        shardsGained = 8;
+        expGained = 16;
+        shardsGained = 12;
       }
     } else if (victory) {
-      _syncDailyDungeonDate();
+      _syncWeeklyDungeonCycle();
       expGained = boss.rewardExp;
       shardsGained = boss.rewardShards;
       final isAllTimeFirstClear = boss.stage > _highestStage;
-      final isDailyFirstClear = boss.stage > _dailyDungeonStage;
-      if (isDailyFirstClear) {
-        _dailyDungeonStage = boss.stage;
+      final isWeeklyFirstClear = boss.stage > _weeklyDungeonStage;
+      if (isWeeklyFirstClear) {
+        _weeklyDungeonStage = boss.stage;
       }
+
+      // Unique boss key drops (e.g. Slime/Goblin -> dungeon key, Dragon/Seraph -> raid key)
+      if (boss.dungeonKeyDropChance > 0 &&
+          _dungeonKeys < maxDungeonKeys &&
+          _random.nextDouble() < boss.dungeonKeyDropChance) {
+        _dungeonKeys += 1;
+        dungeonKeysGained = 1;
+      }
+      if (boss.raidKeyDropChance > 0 &&
+          _raidKeys < maxRaidKeys &&
+          _random.nextDouble() < boss.raidKeyDropChance) {
+        _raidKeys += 1;
+        raidKeysGained = 1;
+      }
+
+      final minDropRarity = boss.dropMinRarity ??
+          (isAllTimeFirstClear ? GearRarity.uncommon : null);
+
       if (isAllTimeFirstClear) {
         _highestStage = boss.stage;
         fertilizerGained = 1;
-        dropped = _generateRandomGear(minRarity: GearRarity.uncommon);
+        dropped = _generateRandomGear(
+          minRarity: minDropRarity ?? GearRarity.uncommon,
+          allowedSlots: boss.dropSlots,
+        );
         await _insertGearItem(dropped);
         if (boss.stage >= 5) {
           starPrismsGained = 1;
           _starPrisms += 1;
         }
       } else {
-        final baseGearChance = isDailyFirstClear
-            ? dailyFirstClearGearDropChance
+        final baseGearChance = isWeeklyFirstClear
+            ? weeklyFirstClearGearDropChance
             : repeatBossGearDropChance;
         final rangerLuckMult =
             jobTier >= 2 && _jobBranch == HeroJobBranch.treasureHunter
@@ -2878,13 +3148,19 @@ class RpgProvider extends ChangeNotifier {
             ? (baseGearChance * rangerLuckMult).clamp(0.0, 0.90)
             : baseGearChance;
         if (_random.nextDouble() < gearChance) {
-          dropped = _generateRandomGear();
+          dropped = _generateRandomGear(
+            minRarity: boss.dropMinRarity,
+            allowedSlots: boss.dropSlots,
+          );
           await _insertGearItem(dropped);
         }
-        // Stage 5 Eclipse Seraph has higher Star Prism drop chance (20% vs 8%);
-        // Eclipse Trial weekly modifier doubles Star Prism drop rate!
-        final basePrismChance =
-            boss.stage >= 5 ? 0.20 : bossStarPrismDropChance;
+
+        // Boss-specific specialty bonus loot
+        final basePrismChance = switch (boss.stage) {
+          >= 5 => 0.24,
+          3 => 0.16,
+          _ => bossStarPrismDropChance,
+        };
         final prismChance =
             activeWeeklyModifier.type == WeeklyModifierType.eclipseTrial
                 ? (basePrismChance * 2.0).clamp(0.0, 0.85)
@@ -2893,16 +3169,28 @@ class RpgProvider extends ChangeNotifier {
           starPrismsGained = 1;
           _starPrisms += 1;
         } else if (_random.nextDouble() < repeatBossBonusItemChance) {
-          if (_random.nextInt(100) < 65) {
-            morningMistGained = 1;
-          } else {
-            sunbeamBottlesGained = 1;
+          switch (boss.stage) {
+            case 1:
+              morningMistGained = 1;
+            case 2:
+              fertilizerGained = 1;
+            case 3:
+              sunbeamBottlesGained = 1;
+            case 4:
+              flowerTreatsGained = 1;
+              _flowerTreats += 1;
+            default:
+              if (_random.nextInt(100) < 60) {
+                morningMistGained = 1;
+              } else {
+                sunbeamBottlesGained = 1;
+              }
           }
         }
       }
     } else {
-      expGained = 8;
-      shardsGained = 4;
+      expGained = 10;
+      shardsGained = 6;
     }
 
     if (_heroJob == HeroJob.cloverRanger && shardsGained > 0) {
@@ -2953,6 +3241,10 @@ class RpgProvider extends ChangeNotifier {
       morningMistGained: morningMistGained,
       sunbeamBottlesGained: sunbeamBottlesGained,
       starPrismsGained: starPrismsGained,
+      jobScrollsGained: jobScrollsGained,
+      dungeonKeysGained: dungeonKeysGained,
+      raidKeysGained: raidKeysGained,
+      flowerTreatsGained: flowerTreatsGained,
       droppedGear: dropped,
       leveledUp: leveledUp,
     );
