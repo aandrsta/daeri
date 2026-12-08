@@ -332,11 +332,11 @@ class DaetAlbumsScreen extends StatelessWidget {
             )
           : GridView.builder(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
-                childAspectRatio: 0.84,
+                childAspectRatio: context.adaptiveAspectRatio(0.84),
               ),
               itemCount: albums.length,
               itemBuilder: (ctx, i) {

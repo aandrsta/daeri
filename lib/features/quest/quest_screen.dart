@@ -863,7 +863,7 @@ class _QuestScreenState extends State<QuestScreen> {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 8,
               crossAxisSpacing: 8,
-              childAspectRatio: 2.6,
+              childAspectRatio: context.adaptiveAspectRatio(2.6),
               children: GearSlot.values.map((slot) {
                 final c = context.daeriColors;
                 final item = equipped[slot];

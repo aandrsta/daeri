@@ -382,9 +382,9 @@ class _MediaGrid extends StatelessWidget {
 
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 100),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
-        childAspectRatio: 2 / 3.55,
+        childAspectRatio: context.adaptiveAspectRatio(2 / 3.55),
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
       ),

@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'theme/theme.dart';
 
 import '../features/badges/badges_screen.dart';
 import '../features/codex/codex_screen.dart';
@@ -283,6 +284,7 @@ class _AppShellState extends State<AppShell> {
           border: Border(top: BorderSide(color: Color(0xFFF0E6F0), width: 1)),
         ),
         child: NavigationBar(
+          height: context.textScaledHeight(72),
           selectedIndex: currentIdx,
           onDestinationSelected: (i) => _onTabTap(i, context),
           destinations: _tabs

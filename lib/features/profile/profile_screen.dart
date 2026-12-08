@@ -260,7 +260,7 @@ class ProfileScreen extends StatelessWidget {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
-              childAspectRatio: 2.25,
+              childAspectRatio: context.adaptiveAspectRatio(2.25),
               children: [
                 _ProfileGridTile(
                   leading: SvgPicture.asset(

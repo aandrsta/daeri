@@ -476,11 +476,11 @@ class _PlantsCodexSection extends StatelessWidget {
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 3,
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: 0.78,
+            childAspectRatio: context.adaptiveAspectRatio(0.78),
           ),
           itemCount: kFlowerCatalog.length,
           itemBuilder: (ctx, i) {
@@ -721,11 +721,11 @@ class _GearTemplateGrid extends StatelessWidget {
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
-        childAspectRatio: 0.78,
+        childAspectRatio: context.adaptiveAspectRatio(0.78),
       ),
       itemCount: templates.length,
       itemBuilder: (ctx, i) {

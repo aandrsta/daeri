@@ -138,12 +138,12 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
             themeMode: settings.themeMode,
             routerConfig: appRouter,
             builder: (context, child) {
-              if (_isLocked && settings.appLockEnabled) {
-                return AppLockScreen(
-                  onUnlocked: () => setState(() => _isLocked = false),
-                );
-              }
-              return child ?? const SizedBox.shrink();
+              final content = (_isLocked && settings.appLockEnabled)
+                  ? AppLockScreen(
+                      onUnlocked: () => setState(() => _isLocked = false),
+                    )
+                  : (child ?? const SizedBox.shrink());
+              return ResponsiveViewport(child: content);
             },
           );
         },

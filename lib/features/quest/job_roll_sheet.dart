@@ -329,7 +329,7 @@ class _JobRollSheetState extends State<JobRollSheet> {
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 8,
                 crossAxisSpacing: 8,
-                childAspectRatio: 2.15,
+                childAspectRatio: context.adaptiveAspectRatio(2.15),
                 children: HeroJob.values.map((job) {
                   final idx = HeroJob.values.indexOf(job);
                   final isActive = rpg.heroJob == job;

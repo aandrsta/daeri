@@ -208,7 +208,7 @@ class _DaeriDigestSheetState extends State<DaeriDigestSheet> {
                       physics: const NeverScrollableScrollPhysics(),
                       mainAxisSpacing: 10,
                       crossAxisSpacing: 10,
-                      childAspectRatio: 1.65,
+                      childAspectRatio: context.adaptiveAspectRatio(1.65),
                       children: [
                         _DigestStatTile(
                           title: 'daets',

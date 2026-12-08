@@ -194,7 +194,7 @@ class _MoodScreenState extends State<MoodScreen> {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 12,
           crossAxisSpacing: 8,
-          childAspectRatio: 0.75,
+          childAspectRatio: context.adaptiveAspectRatio(0.75),
           children: _emotions
               .map(
                 (e) => MoodBubble(
