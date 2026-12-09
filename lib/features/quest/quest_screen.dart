@@ -1225,21 +1225,25 @@ class _QuestScreenState extends State<QuestScreen> {
               ...filteredGear.map((item) {
                 final c = context.daeriColors;
                 final rColor = _gearRarityColor(item.rarity);
-                final compatible = rpg.canEquipGear(item);
+                final onExpedition = rpg.isGearOnExpedition(item.id);
+                final jobCompatible = item.isCompatibleWith(rpg.heroJob);
+                final canEquip = rpg.canEquipGear(item);
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: PixelBox(
                     onTap: () => _openGearDetail(context, item),
-                    color: compatible ? c.cardBg : c.surfaceAlt,
+                    color: canEquip ? c.cardBg : c.surfaceAlt,
                     borderColor: item.isEquipped
                         ? AppColors.sageDark
-                        : (compatible ? c.pixelBorder : c.divider),
-                    shadowOffset: compatible ? 2 : 1,
+                        : (onExpedition
+                              ? AppColors.skyDark
+                              : (canEquip ? c.pixelBorder : c.divider)),
+                    shadowOffset: canEquip ? 2 : 1,
                     padding: const EdgeInsets.all(10),
                     child: Row(
                       children: [
                         Opacity(
-                          opacity: compatible ? 1.0 : 0.65,
+                          opacity: canEquip ? 1.0 : 0.65,
                           child: PixelBox(
                             color: rColor.withAlpha(45),
                             borderColor: rColor,
@@ -1272,7 +1276,7 @@ class _QuestScreenState extends State<QuestScreen> {
                                       '${item.name} +${item.level}',
                                       style: PixelText.style(
                                         fontSize: 11.5,
-                                        color: compatible
+                                        color: canEquip
                                             ? c.textPrimary
                                             : c.textSecondary,
                                       ),
@@ -1291,7 +1295,19 @@ class _QuestScreenState extends State<QuestScreen> {
                                   ],
                                 ],
                               ),
-                              if (!compatible) ...[
+                              if (onExpedition) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  'on expedition',
+                                  style: PixelText.style(
+                                    fontSize: 8.5,
+                                    color: c.skyText,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ] else if (!jobCompatible) ...[
                                 const SizedBox(height: 2),
                                 Text(
                                   'for ${item.allowedJobsLabel}',
@@ -1311,27 +1327,48 @@ class _QuestScreenState extends State<QuestScreen> {
                         PixelButton(
                           label: item.isEquipped
                               ? 'equipped'
-                              : (compatible ? 'equip' : 'locked'),
+                              : (onExpedition
+                                    ? 'exploring'
+                                    : (canEquip ? 'equip' : 'locked')),
                           backgroundColor: item.isEquipped
                               ? AppColors.sageDark
-                              : (compatible
-                                    ? AppColors.dustyRose.withAlpha(110)
-                                    : c.divider),
+                              : (onExpedition
+                                    ? AppColors.sky.withAlpha(
+                                        c.isDark ? 45 : 75,
+                                      )
+                                    : (canEquip
+                                          ? AppColors.dustyRose.withAlpha(110)
+                                          : c.divider)),
                           foregroundColor: item.isEquipped
                               ? Colors.white
-                              : (compatible
-                                    ? AppColors.roseDark
-                                    : c.textSecondary),
+                              : (onExpedition
+                                    ? c.skyText
+                                    : (canEquip
+                                          ? AppColors.roseDark
+                                          : c.textSecondary)),
                           borderColor: item.isEquipped
                               ? AppColors.sageDark
-                              : (compatible ? AppColors.roseDark : c.divider),
+                              : (onExpedition
+                                    ? AppColors.skyDark
+                                    : (canEquip
+                                          ? AppColors.roseDark
+                                          : c.divider)),
                           fontSize: 10,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
                             vertical: 6,
                           ),
                           onTap: () async {
-                            if (!item.isEquipped && !compatible) {
+                            if (!item.isEquipped && onExpedition) {
+                              DaeriToast.show(
+                                context,
+                                message:
+                                    'on expedition — claim or recall in expedition panel first',
+                                type: DaeriToastType.info,
+                              );
+                              return;
+                            }
+                            if (!item.isEquipped && !jobCompatible) {
                               DaeriToast.show(
                                 context,
                                 message:

@@ -31,7 +31,9 @@ class GearDetailSheet extends StatelessWidget {
     }
 
     final currentEquipped = rpg.equippedBySlot[item.slot];
-    final isCompatible = rpg.canEquipGear(item);
+    final onExpedition = rpg.isGearOnExpedition(item.id);
+    final isJobCompatible = item.isCompatibleWith(rpg.heroJob);
+    final canEquip = rpg.canEquipGear(item);
     final isMax = item.level >= RpgGear.maxLevel;
     final nextPreview = isMax ? null : rpg.previewNextUpgrade(item);
     final canAffordUpgrade = rpg.starShards >= item.upgradeCostShards;
@@ -173,13 +175,13 @@ class GearDetailSheet extends StatelessWidget {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: (isCompatible
+                                color: (isJobCompatible
                                         ? AppColors.lavender
                                         : AppColors.error)
                                     .withAlpha(c.isDark ? 45 : 65),
                                 borderRadius: BorderRadius.circular(2),
                                 border: Border.all(
-                                  color: isCompatible
+                                  color: isJobCompatible
                                       ? AppColors.lavenderDark
                                       : AppColors.error,
                                   width: 1.1,
@@ -189,12 +191,36 @@ class GearDetailSheet extends StatelessWidget {
                                 item.allowedJobsLabel,
                                 style: PixelText.style(
                                   fontSize: 9,
-                                  color: isCompatible
+                                  color: isJobCompatible
                                       ? c.lavenderText
                                       : AppColors.error,
                                 ),
                               ),
                             ),
+                            if (onExpedition)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.sky.withAlpha(
+                                    c.isDark ? 45 : 65,
+                                  ),
+                                  borderRadius: BorderRadius.circular(2),
+                                  border: Border.all(
+                                    color: AppColors.skyDark,
+                                    width: 1.1,
+                                  ),
+                                ),
+                                child: Text(
+                                  'on expedition',
+                                  style: PixelText.style(
+                                    fontSize: 9,
+                                    color: c.skyText,
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                         const SizedBox(height: 6),
@@ -270,6 +296,17 @@ class GearDetailSheet extends StatelessWidget {
                       color: item.isEquipped ? c.sageText : c.textSecondary,
                     ),
                   ),
+                  if (onExpedition) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'status: currently on expedition — claim or recall to equip',
+                      style: PixelText.style(
+                        fontSize: 9.5,
+                        color: c.skyText,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                   if (!item.isEquipped && diffs.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
@@ -421,16 +458,30 @@ class GearDetailSheet extends StatelessWidget {
                   child: PixelButton(
                     label: item.isEquipped
                         ? 'unequip'
-                        : (isCompatible ? 'equip' : 'job locked'),
+                        : (onExpedition
+                              ? 'on expedition'
+                              : (canEquip ? 'equip' : 'job locked')),
                     backgroundColor: item.isEquipped
                         ? AppColors.textSecondary
-                        : (isCompatible ? AppColors.sageDark : c.divider),
-                    foregroundColor: item.isEquipped || isCompatible
+                        : (onExpedition
+                              ? AppColors.sky.withAlpha(c.isDark ? 45 : 75)
+                              : (canEquip ? AppColors.sageDark : c.divider)),
+                    foregroundColor: item.isEquipped || canEquip
                         ? Colors.white
-                        : c.textSecondary,
+                        : (onExpedition ? c.skyText : c.textSecondary),
+                    borderColor: onExpedition ? AppColors.skyDark : null,
                     padding: const EdgeInsets.symmetric(vertical: 11),
                     onTap: () async {
-                      if (!item.isEquipped && !isCompatible) {
+                      if (!item.isEquipped && onExpedition) {
+                        DaeriToast.show(
+                          context,
+                          message:
+                              'currently on expedition — claim or recall first',
+                          type: DaeriToastType.info,
+                        );
+                        return;
+                      }
+                      if (!item.isEquipped && !isJobCompatible) {
                         DaeriToast.show(
                           context,
                           message:
@@ -565,8 +616,8 @@ class GearDetailSheet extends StatelessWidget {
               ),
             ],
 
-            // Separated Salvage action at bottom (hidden if equipped)
-            if (!item.isEquipped) ...[
+            // Separated Salvage action at bottom (hidden if equipped or on expedition)
+            if (!item.isEquipped && !onExpedition) ...[
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,

@@ -4,6 +4,7 @@ import 'package:daeri/core/database/database_helper.dart';
 import 'package:daeri/core/models/models.dart';
 import 'package:daeri/core/providers/providers.dart';
 import 'package:daeri/core/theme/theme.dart';
+import 'package:daeri/features/quest/gear_detail_sheet.dart';
 import 'package:daeri/features/quest/job_roll_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -156,6 +157,47 @@ void main() {
       expect(rpg.activeExpeditions, isEmpty);
       expect(rpg.companionBondExp('mochi_bunny'), 20);
       expect(rpg.isGearOnExpedition('pet_1'), isFalse);
+    });
+
+    testWidgets('GearDetailSheet shows on expedition instead of job locked for dispatched companion', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final pet = _companion('pet_1', 'mochi_bunny');
+      final store = <RpgGear>[pet];
+      final rpg = _buildRpg(store: store);
+      await rpg.load();
+      await rpg.startExpedition(
+        companionGearId: 'pet_1',
+        routeId: 'sakura_woods',
+      );
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<RpgProvider>.value(
+          value: rpg,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const Scaffold(
+              body: SingleChildScrollView(
+                child: GearDetailSheet(
+                  gearId: 'pet_1',
+                  rarityColor: AppColors.lavenderDark,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('on expedition'), findsAtLeastNWidgets(2));
+      expect(find.text('job locked'), findsNothing);
+      expect(find.textContaining('salvage'), findsNothing);
+
+      await rpg.recallExpedition(rpg.activeExpeditions.first.id);
+      await tester.pumpAndSettle();
+
+      expect(find.text('equip'), findsOneWidget);
+      expect(find.text('on expedition'), findsNothing);
+      expect(find.textContaining('salvage'), findsOneWidget);
     });
   });
 
