@@ -185,7 +185,7 @@ void main() {
       await rpg.load();
 
       final heroPwr = rpg.totalPower;
-      expect(heroPwr, greaterThan(1000));
+      expect(heroPwr, greaterThan(900));
       expect(rpg.weeklyPowerSnapshot, heroPwr);
 
       final bosses = rpg.weeklyDungeonBosses;

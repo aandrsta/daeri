@@ -1,44 +1,79 @@
+function Invoke-PreflightCheck {
+    Write-Host ""
+    Write-Host "[Pre-flight] Menjalankan flutter analyze..." -ForegroundColor Cyan
+    flutter analyze
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "GAGAL: flutter analyze menemukan masalah. Perbaiki dulu sebelum push/release." -ForegroundColor Red
+        exit 1
+    }
+
+    Write-Host "[Pre-flight] Menjalankan flutter test..." -ForegroundColor Cyan
+    flutter test
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "GAGAL: ada unit/widget test yang gagal. Perbaiki dulu sebelum push/release." -ForegroundColor Red
+        exit 1
+    }
+
+    Write-Host "[Pre-flight] Analyze & semua test LULUS!" -ForegroundColor Green
+    Write-Host ""
+}
+
+function Invoke-OptionalCommit {
+    $commitMsg = Read-Host "Masukkan pesan commit (tekan enter jika sudah commit)"
+    if ($commitMsg -ne "") {
+        git add .
+        git commit -m "$commitMsg"
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "GAGAL: git commit gagal atau tidak ada perubahan untuk di-commit." -ForegroundColor Red
+            exit 1
+        }
+    }
+}
+
 Write-Host "=== DAERI RELEASE & CI/CD LAUNCHER ===" -ForegroundColor Cyan
-Write-Host "[1] Push & Run CI Test (Analyze + Test)"
-Write-Host "[2] Deploy OTA Patch (Shorebird)"
-Write-Host "[3] Build Base Release APK (Git Tag + GitHub Releases)"
+Write-Host "[1] Verify Local + Push & Run CI (Analyze + Test)"
+Write-Host "[2] Verify Local + Deploy OTA Patch (Shorebird)"
+Write-Host "[3] Verify Local + Build Base Release APK (Git Tag + GitHub Releases)"
 
 $pilihan = Read-Host "Pilih aksi (1/2/3)"
 
 switch ($pilihan) {
     "1" {
+        Invoke-PreflightCheck
         Write-Host "Mengecek perubahan dan mengirim ke GitHub..." -ForegroundColor Yellow
+        Invoke-OptionalCommit
 
-        $commitMsg = Read-Host "Masukkan pesan commit (tekan enter jika sudah commit)"
-
-        if ($commitMsg -ne "") {
-            git add .
-            git commit -m "$commitMsg"
+        git push
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "GAGAL: git push gagal." -ForegroundColor Red
+            exit 1
         }
-        
-        git push # Trigger ci.yml (karena on push)
-        
-        Write-Host "Selesai! Cek tab Actions di GitHub untuk melihat hasil test." -ForegroundColor Green
+
+        Write-Host "Selesai! Cek tab Actions di GitHub untuk melihat hasil CI." -ForegroundColor Green
     }
     "2" {
+        Invoke-PreflightCheck
         Write-Host "Mengecek perubahan dan mengirim ke GitHub..." -ForegroundColor Yellow
+        Invoke-OptionalCommit
 
-        $commitMsg = Read-Host "Masukkan pesan commit (tekan enter jika sudah commit)"
-
-        if ($commitMsg -ne "") {
-            git add .
-            git commit -m "$commitMsg"
+        git push
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "GAGAL: git push gagal. OTA patch dibatalkan." -ForegroundColor Red
+            exit 1
         }
-        
-        git push # Trigger ci.yml (karena on push)
 
-        # Pastikan nama file di .github/workflows/ sama persis (ota_patch.yml atau ota-patch.yml)
-        gh workflow run ota_patch.yml 
+        gh workflow run ota_patch.yml
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "GAGAL: tidak bisa memicu workflow ota_patch.yml." -ForegroundColor Red
+            exit 1
+        }
 
-        Write-Host "Selesai! Update OTA sedang diproses oleh GitHub Actions." -ForegroundColor Green
+        Write-Host "Selesai! OTA Patch sedang diverifikasi & diproses oleh GitHub Actions." -ForegroundColor Green
     }
     "3" {
         Write-Host "=== PERSIAPAN BASE RELEASE BARU ===" -ForegroundColor Cyan
+        Invoke-PreflightCheck
+
         $pubspec = Get-Content "pubspec.yaml" -Raw
         if ($pubspec -match 'version:\s*(\d+)\.(\d+)\.(\d+)\+(\d+)') {
             $major = [int]$Matches[1]
@@ -57,18 +92,27 @@ switch ($pilihan) {
             $vers = "$newVer+$build"
             Write-Host "Versi baru akan menjadi: $vers" -ForegroundColor Yellow
 
-            # Timpa versi lama di pubspec.yaml menggunakan variabel $vers yang benar
             $newPubspec = $pubspec -replace 'version:\s*\d+\.\d+\.\d+\+\d+', "version: $vers"
             Set-Content "pubspec.yaml" $newPubspec -NoNewline
-            
+
             git add .
             git commit -m "chore: release ver v$newVer"
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host "GAGAL: git commit release gagal." -ForegroundColor Red
+                exit 1
+            }
+
             git tag -a "v$newVer" -m "Release v$newVer"
             git push origin HEAD --follow-tags
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host "GAGAL: git push tag gagal." -ForegroundColor Red
+                exit 1
+            }
 
-            Write-Host "Tag v$newVer terkirim! Cek tab Actions di GitHub untuk memantau build APK." -ForegroundColor Green
+            Write-Host "Tag v$newVer terkirim! Cek tab Actions di GitHub untuk memantau verify & build APK." -ForegroundColor Green
         } else {
             Write-Host "Format versi tidak ditemukan di pubspec.yaml!" -ForegroundColor Red
+            exit 1
         }
     }
     default {

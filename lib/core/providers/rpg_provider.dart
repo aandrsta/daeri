@@ -350,12 +350,23 @@ class RpgProvider extends ChangeNotifier {
 
   int get tasksSinceDungeonKey => _tasksSinceDungeonKey;
 
+  static int _seedForWeekKey(String weekKey) {
+    var hash = 0x811c9dc5;
+    for (var i = 0; i < weekKey.length; i++) {
+      hash ^= weekKey.codeUnitAt(i);
+      hash = (hash * 0x01000193) & 0x7fffffff;
+    }
+    return hash == 0 ? 1 : hash;
+  }
+
   void _ensureWeeklyRollInitialized() {
     if (_weeklyPowerSnapshot <= 0) {
       _weeklyPowerSnapshot = math.max(115, totalPower);
     }
     if (_weeklyRollSeed <= 0) {
-      _weeklyRollSeed = _random.nextInt(1 << 30) + 1;
+      final week =
+          _weeklyDungeonWeek.isEmpty ? _currentWeekKey : _weeklyDungeonWeek;
+      _weeklyRollSeed = _seedForWeekKey(week);
     }
   }
 
@@ -366,7 +377,7 @@ class RpgProvider extends ChangeNotifier {
       _weeklyDungeonStage = 0;
       _weeklyClearedStages = {};
       _weeklyPowerSnapshot = math.max(115, totalPower);
-      _weeklyRollSeed = _random.nextInt(1 << 30) + 1;
+      _weeklyRollSeed = _seedForWeekKey(week);
     }
   }
 
@@ -1148,7 +1159,8 @@ class RpgProvider extends ChangeNotifier {
     _weeklyRollSeed = prefs.getInt(_kWeeklyRollSeed) ?? 0;
     _tasksSinceDungeonKey = prefs.getInt(_kTasksSinceDungeonKey) ?? 0;
     _weeklyBossId = prefs.getString(_kWeeklyBossId) ?? kWeeklyRaidBoss.id;
-    _weeklyBossHp = prefs.getInt(_kWeeklyBossHp) ?? kWeeklyRaidBoss.maxHp;
+    final savedWeeklyBossHp = prefs.getInt(_kWeeklyBossHp);
+    _weeklyBossHp = savedWeeklyBossHp ?? kWeeklyRaidBoss.maxHp;
     _weeklyBossDefeats = prefs.getInt(_kWeeklyBossDefeats) ?? 0;
     final savedRaidWeek = prefs.getString(_kWeeklyRaidWeek);
     if (savedRaidWeek != null && savedRaidWeek.isNotEmpty) {
@@ -1234,7 +1246,9 @@ class RpgProvider extends ChangeNotifier {
     _syncWeeklyRaidCycle();
     _ensureWeeklyRollInitialized();
     final raidMaxHp = _buildWeeklyRaidBoss().maxHp;
-    if (_weeklyBossHp <= 0 || _weeklyBossHp > raidMaxHp) {
+    if (savedWeeklyBossHp == null ||
+        _weeklyBossHp <= 0 ||
+        _weeklyBossHp > raidMaxHp) {
       _weeklyBossHp = raidMaxHp;
     }
 

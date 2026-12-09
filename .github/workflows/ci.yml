@@ -2,13 +2,21 @@ name: test and analyze
 
 on:
   push:
-    branches: [ "main", "features"]
-    paths-ignore: 
+    branches: ["main", "features"]
+    paths-ignore:
       - '**.md'
+  pull_request:
+    branches: ["main", "features"]
+    paths-ignore:
+      - '**.md'
+  workflow_call:
 
 jobs:
-  build: 
+  verify:
     runs-on: ubuntu-latest
+    concurrency:
+      group: ci-verify-${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
     steps:
       - name: clone
         uses: actions/checkout@v4
@@ -21,7 +29,7 @@ jobs:
 
       - name: install dependencies
         run: flutter pub get
-        
+
       - name: analyze code
         run: flutter analyze
 
