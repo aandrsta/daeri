@@ -694,82 +694,6 @@ class CycleLog {
   };
 }
 
-/// Night Wind-Down & Sleep Log persisted in SQLite (`sleep_logs`).
-class SleepLog {
-  final String id;
-  final String date; // YYYY-MM-DD
-  final int bedTimeMinutes; // 0..1439
-  final int wakeTimeMinutes; // 0..1439
-  final int durationMinutes;
-  final int quality; // 1..5
-  final List<String> gratitude;
-  final String? note;
-  final DateTime createdAt;
-
-  const SleepLog({
-    required this.id,
-    required this.date,
-    required this.bedTimeMinutes,
-    required this.wakeTimeMinutes,
-    required this.durationMinutes,
-    this.quality = 3,
-    this.gratitude = const [],
-    this.note,
-    required this.createdAt,
-  });
-
-  /// Calculates sleep duration handling overnight wrap (e.g. 23:30 -> 07:00 = 450m).
-  static int computeDurationMinutes(int bedMinutes, int wakeMinutes) {
-    var diff = wakeMinutes - bedMinutes;
-    if (diff <= 0) diff += 24 * 60;
-    return diff;
-  }
-
-  static String formatMinutes(int minutes) {
-    final safe = minutes.clamp(0, 1439);
-    final h = (safe ~/ 60).toString().padLeft(2, '0');
-    final m = (safe % 60).toString().padLeft(2, '0');
-    return '$h:$m';
-  }
-
-  double get durationHours => durationMinutes / 60.0;
-
-  String get durationLabel {
-    final h = durationMinutes ~/ 60;
-    final m = durationMinutes % 60;
-    return m == 0 ? '${h}h' : '${h}h ${m}m';
-  }
-
-  String get bedTimeLabel => formatMinutes(bedTimeMinutes);
-  String get wakeTimeLabel => formatMinutes(wakeTimeMinutes);
-
-  factory SleepLog.fromMap(Map<String, dynamic> map) => SleepLog(
-    id: map['id'] as String,
-    date: map['date'] as String,
-    bedTimeMinutes: map['bed_time_minutes'] as int? ?? 1380,
-    wakeTimeMinutes: map['wake_time_minutes'] as int? ?? 420,
-    durationMinutes: map['duration_minutes'] as int? ?? 480,
-    quality: (map['quality'] as int? ?? 3).clamp(1, 5),
-    gratitude: _parseImagePaths(map['gratitude_json'] as String?),
-    note: map['note'] as String?,
-    createdAt: DateTime.fromMillisecondsSinceEpoch(
-      map['created_at'] as int? ?? 0,
-    ),
-  );
-
-  Map<String, dynamic> toMap() => {
-    'id': id,
-    'date': date,
-    'bed_time_minutes': bedTimeMinutes,
-    'wake_time_minutes': wakeTimeMinutes,
-    'duration_minutes': durationMinutes,
-    'quality': quality,
-    'gratitude_json': jsonEncode(gratitude),
-    'note': note,
-    'created_at': createdAt.millisecondsSinceEpoch,
-  };
-}
-
 /// Themed Daet Scrapbook Album persisted in SQLite (`daet_albums`).
 class DaetAlbum {
   final String id;
@@ -824,4 +748,25 @@ class DaetAlbum {
     'color': color,
     'created_at': createdAt.millisecondsSinceEpoch,
   };
+}
+
+/// Unified chronological item inside a Scrapbook Album (main Daet or Reply).
+class ScrapbookItem {
+  const ScrapbookItem.entry(this.entry)
+    : reply = null,
+      parentEntry = null;
+
+  const ScrapbookItem.reply(this.reply, {this.parentEntry}) : entry = null;
+
+  final EntryModel? entry;
+  final EntryReply? reply;
+  final EntryModel? parentEntry;
+
+  bool get isReply => reply != null;
+  String get id => isReply ? reply!.id : entry!.id;
+  String get parentEntryId => isReply ? reply!.entryId : entry!.id;
+  String get body => isReply ? reply!.body : entry!.body;
+  List<String> get imagePaths =>
+      isReply ? reply!.imagePaths : entry!.imagePaths;
+  DateTime get createdAt => isReply ? reply!.createdAt : entry!.createdAt;
 }

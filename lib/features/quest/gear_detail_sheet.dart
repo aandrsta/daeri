@@ -205,6 +205,31 @@ class GearDetailSheet extends StatelessWidget {
                             fontWeight: FontWeight.w800,
                           ),
                         ),
+                        if (item.perkSummary != null) ...[
+                          const SizedBox(height: 5),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: rarityColor.withAlpha(c.isDark ? 45 : 35),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(
+                                color: rarityColor,
+                                width: 1.1,
+                              ),
+                            ),
+                            child: Text(
+                              'perk: ${item.perkSummary}',
+                              style: PixelText.style(
+                                fontSize: 9.5,
+                                color: rarityColor,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
                         if (findGearSet(item.setId) case final setDef?) ...[
                           const SizedBox(height: 5),
                           Text(

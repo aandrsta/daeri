@@ -18,8 +18,6 @@ class RpgRewardResult {
     this.shardsGained = 0,
     this.dungeonKeysGained = 0,
     this.raidKeysGained = 0,
-    this.morningMistGained = 0,
-    this.sunbeamBottlesGained = 0,
     this.starPrismsGained = 0,
     this.leveledUp = false,
     this.droppedGear,
@@ -30,8 +28,6 @@ class RpgRewardResult {
   final int shardsGained;
   final int dungeonKeysGained;
   final int raidKeysGained;
-  final int morningMistGained;
-  final int sunbeamBottlesGained;
   final int starPrismsGained;
   final bool leveledUp;
   final RpgGear? droppedGear;
@@ -70,8 +66,6 @@ class BossBattleResult {
     required this.expGained,
     required this.shardsGained,
     required this.fertilizerTicketsGained,
-    this.morningMistGained = 0,
-    this.sunbeamBottlesGained = 0,
     this.starPrismsGained = 0,
     this.jobScrollsGained = 0,
     this.dungeonKeysGained = 0,
@@ -94,8 +88,6 @@ class BossBattleResult {
   final int expGained;
   final int shardsGained;
   final int fertilizerTicketsGained;
-  final int morningMistGained;
-  final int sunbeamBottlesGained;
   final int starPrismsGained;
   final int jobScrollsGained;
   final int dungeonKeysGained;
@@ -117,8 +109,6 @@ class ShopPurchaseResult {
     this.dungeonKeysGained = 0,
     this.raidKeysGained = 0,
     this.fertilizerTicketsGained = 0,
-    this.morningMistGained = 0,
-    this.sunbeamBottlesGained = 0,
     this.starPrismsGained = 0,
     this.jobScrollsGained = 0,
   });
@@ -131,8 +121,6 @@ class ShopPurchaseResult {
   final int dungeonKeysGained;
   final int raidKeysGained;
   final int fertilizerTicketsGained;
-  final int morningMistGained;
-  final int sunbeamBottlesGained;
   final int starPrismsGained;
   final int jobScrollsGained;
 }
@@ -220,8 +208,6 @@ class RpgProvider extends ChangeNotifier {
   static const double taskDungeonKeyDropChance = 0.45;
   static const int dungeonKeyPityThreshold = 3;
   static const double taskRaidKeyDropChance = 0.06;
-  static const double taskMorningMistDropChance = 0.08;
-  static const double taskSunbeamBottleDropChance = 0.04;
   static const double weeklyFirstClearGearDropChance = 0.45;
   static const double dailyFirstClearGearDropChance =
       weeklyFirstClearGearDropChance;
@@ -230,7 +216,7 @@ class RpgProvider extends ChangeNotifier {
   static const double bossStarPrismDropChance = 0.10;
   static const double bountyBonusItemChance = 0.18;
   static const double bountyDungeonKeyDropChance = 0.35;
-  static const int forgeFuseShardCost = 30;
+  static const int transferUpgradeShardCost = 35;
   static const int jobUnlockLevel = 5;
   static const int jobTier2UnlockLevel = 30;
   static const int jobTier3UnlockLevel = 60;
@@ -240,7 +226,6 @@ class RpgProvider extends ChangeNotifier {
   static const int reforgeJobPrismCost = 1;
   static const int maxDailyTowerAttempts = 3;
   static const int flowerTreatBondExp = 35;
-  static const int loadoutPresetCount = 3;
   static const int maxConcurrentExpeditions = 2;
 
   static const _kExp = 'rpg_exp';
@@ -274,7 +259,6 @@ class RpgProvider extends ChangeNotifier {
   static const _kTowerMonth = 'rpg_tower_month';
   static const _kTowerAttemptsUsed = 'rpg_tower_attempts_used';
   static const _kTowerAttemptsDate = 'rpg_tower_attempts_date';
-  static const _kLoadouts = 'rpg_loadouts';
   static const _kActiveExpeditions = 'rpg_active_expeditions';
 
   final math.Random _random;
@@ -317,16 +301,10 @@ class RpgProvider extends ChangeNotifier {
   String _towerMonth = '';
   int _towerAttemptsUsed = 0;
   String _towerAttemptsDate = '';
-  List<GearLoadoutPreset> _loadouts = List.generate(
-    loadoutPresetCount,
-    (i) => GearLoadoutPreset(slotIndex: i, name: 'build ${i + 1}'),
-  );
   List<ActiveExpedition> _activeExpeditions = [];
 
   int _unlockedSpeciesBonusCount = 0;
   int _unlockedBadgeBonusCount = 0;
-  int _bouquetCritBonus = 0;
-  int _bouquetExpBonusPercent = 0;
 
   List<RpgGear> _gear = [];
   String _bountyDate = '';
@@ -554,9 +532,6 @@ class RpgProvider extends ChangeNotifier {
     return null;
   }
 
-  // ── Gear Loadout Presets ──────────────────────────────────────────────────
-  List<GearLoadoutPreset> get loadouts => List.unmodifiable(_loadouts);
-
   int get passiveBonusCount =>
       _unlockedSpeciesBonusCount + _unlockedBadgeBonusCount;
 
@@ -709,7 +684,68 @@ class RpgProvider extends ChangeNotifier {
     return sum;
   }
 
-  int get totalDef {
+  // ── Equipped Gear Bonus Perks (Epic / Legendary) ──────────────────────────
+  int get equippedPerkCritBonus {
+    var sum = 0;
+    for (final g in _gear) {
+      if (g.isEquipped && g.perk != null) {
+        sum += g.perk!.critBonusFor(g.rarity);
+      }
+    }
+    return sum;
+  }
+
+  double get equippedPerkDefPct {
+    var sum = 0.0;
+    for (final g in _gear) {
+      if (g.isEquipped && g.perk != null) {
+        sum += g.perk!.defPctFor(g.rarity);
+      }
+    }
+    return sum;
+  }
+
+  double get equippedPerkBossDmgBonus {
+    var sum = 0.0;
+    for (final g in _gear) {
+      if (g.isEquipped && g.perk != null) {
+        sum += g.perk!.bossDmgBonusFor(g.rarity);
+      }
+    }
+    return sum;
+  }
+
+  double get equippedPerkLifesteal {
+    var sum = 0.0;
+    for (final g in _gear) {
+      if (g.isEquipped && g.perk != null) {
+        sum += g.perk!.lifestealFor(g.rarity);
+      }
+    }
+    return sum;
+  }
+
+  double get equippedPerkShardBonus {
+    var sum = 0.0;
+    for (final g in _gear) {
+      if (g.isEquipped && g.perk != null) {
+        sum += g.perk!.shardBonusFor(g.rarity);
+      }
+    }
+    return sum;
+  }
+
+  double get equippedPerkSkillDmgBonus {
+    var sum = 0.0;
+    for (final g in _gear) {
+      if (g.isEquipped && g.perk != null) {
+        sum += g.perk!.skillDmgBonusFor(g.rarity);
+      }
+    }
+    return sum;
+  }
+
+  int get _prePerkTotalDef {
     var sum = baseDef + passiveDefBonus + setDefBonus;
     for (final g in _gear) {
       if (g.isEquipped) {
@@ -723,20 +759,29 @@ class RpgProvider extends ChangeNotifier {
     return sum;
   }
 
+  int get equippedPerkDefBonus {
+    var sum = 0;
+    final preDef = _prePerkTotalDef;
+    for (final g in _gear) {
+      if (g.isEquipped && g.perk == GearPerk.ironPetal) {
+        sum += (preDef * g.perk!.defPctFor(g.rarity)).round();
+      }
+    }
+    return sum;
+  }
+
+  int get totalDef => _prePerkTotalDef + equippedPerkDefBonus;
+
   int get totalCrit {
-    var sum = baseCrit + setCritBonus;
+    var sum = baseCrit + setCritBonus + equippedPerkCritBonus;
     for (final g in _gear) {
       if (g.isEquipped) sum += g.crit;
     }
     if (activeCompanionSupport == CompanionSupportType.crit) {
       sum += 5;
     }
-    sum += _bouquetCritBonus;
     return sum.clamp(0, 85);
   }
-
-  int get bouquetCritBonus => _bouquetCritBonus;
-  int get bouquetExpBonusPercent => _bouquetExpBonusPercent;
 
   int get totalPower =>
       ((totalAtk * 2.5) + (totalHp * 0.35) + (totalDef * 2.0) + (totalCrit * 2.5))
@@ -789,10 +834,11 @@ class RpgProvider extends ChangeNotifier {
       final mult = hasBondBoost ? 1.08 : 1.0;
       final ratingPart = g.rating > 1 ? ' ${g.ratingLabel}' : '';
       final bondPart = hasBondBoost ? ' · bond lv.$bondLv (+8%)' : '';
+      final perkPart = g.perk != null ? ' · ${g.perkSummary}' : '';
       gearRows.add(
         StatContributionRow(
           label: '${g.name} +${g.level}$ratingPart',
-          subtitle: '${slot.label} · ${g.rarity.label}$bondPart',
+          subtitle: '${slot.label} · ${g.rarity.label}$bondPart$perkPart',
           atk: (g.atk * mult).round(),
           hp: (g.hp * mult).round(),
           def: (g.def * mult).round(),
@@ -842,27 +888,34 @@ class RpgProvider extends ChangeNotifier {
         ),
       );
     }
-    if (_bouquetCritBonus > 0 || _bouquetExpBonusPercent > 0) {
+    for (final g in _gear) {
+      if (!g.isEquipped || g.perk == null) continue;
+      final perk = g.perk!;
+      final critVal = perk.critBonusFor(g.rarity);
+      final defVal = perk == GearPerk.ironPetal
+          ? (_prePerkTotalDef * perk.defPctFor(g.rarity)).round()
+          : 0;
       passiveRows.add(
         StatContributionRow(
-          label: 'cozy flower bouquet',
-          crit: _bouquetCritBonus,
-          note: _bouquetExpBonusPercent > 0
-              ? '+$_bouquetExpBonusPercent% exp gain'
+          label: 'perk · ${perk.label}',
+          subtitle: g.name,
+          def: defVal,
+          crit: critVal,
+          note: (critVal == 0 && defVal == 0)
+              ? perk.effectLabelFor(g.rarity)
               : null,
-          spriteId: 'morning_mist',
+          spriteId: 'star_prism',
         ),
       );
     }
 
-    var rawCritTotal = baseCrit + setCritBonus;
+    var rawCritTotal = baseCrit + setCritBonus + equippedPerkCritBonus;
     for (final g in _gear) {
       if (g.isEquipped) rawCritTotal += g.crit;
     }
     if (activeCompanionSupport == CompanionSupportType.crit) {
       rawCritTotal += 5;
     }
-    rawCritTotal += _bouquetCritBonus;
 
     return HeroStatBreakdown(
       baseRow: baseRow,
@@ -882,21 +935,13 @@ class RpgProvider extends ChangeNotifier {
   void updatePassiveBonuses({
     required int unlockedSpeciesCount,
     required int unlockedBadgesCount,
-    int? bouquetCritBonus,
-    int? bouquetExpBonusPercent,
   }) {
-    final nextCrit = bouquetCritBonus ?? _bouquetCritBonus;
-    final nextExp = bouquetExpBonusPercent ?? _bouquetExpBonusPercent;
     if (_unlockedSpeciesBonusCount == unlockedSpeciesCount &&
-        _unlockedBadgeBonusCount == unlockedBadgesCount &&
-        _bouquetCritBonus == nextCrit &&
-        _bouquetExpBonusPercent == nextExp) {
+        _unlockedBadgeBonusCount == unlockedBadgesCount) {
       return;
     }
     _unlockedSpeciesBonusCount = unlockedSpeciesCount;
     _unlockedBadgeBonusCount = unlockedBadgesCount;
-    _bouquetCritBonus = nextCrit;
-    _bouquetExpBonusPercent = nextExp;
     notifyListeners();
   }
 
@@ -960,56 +1005,6 @@ class RpgProvider extends ChangeNotifier {
       leveledUp: leveled,
       newLevel: companionBondLevel(templateId),
     );
-  }
-
-  Future<void> saveLoadout(int slotIndex, {String? name}) async {
-    if (slotIndex < 0 || slotIndex >= loadoutPresetCount) return;
-    final current = _loadouts[slotIndex];
-    final ids = <GearSlot, String?>{
-      for (final slot in GearSlot.values) slot: equippedBySlot[slot]?.id,
-    };
-    _loadouts[slotIndex] = GearLoadoutPreset(
-      slotIndex: slotIndex,
-      name: name?.trim().isNotEmpty == true
-          ? name!.trim().toLowerCase()
-          : current.name,
-      gearIdsBySlot: ids,
-    );
-    await _savePrefs();
-    notifyListeners();
-  }
-
-  Future<({int equippedCount, int skippedCount})> applyLoadout(
-    int slotIndex,
-  ) async {
-    if (slotIndex < 0 || slotIndex >= loadoutPresetCount) {
-      return (equippedCount: 0, skippedCount: 0);
-    }
-    final preset = _loadouts[slotIndex];
-    if (preset.isEmpty) return (equippedCount: 0, skippedCount: 0);
-
-    var equippedCount = 0;
-    var skippedCount = 0;
-    for (final slot in GearSlot.values) {
-      final wantedId = preset.gearIdsBySlot[slot];
-      if (wantedId == null) continue;
-      final item = _gear.where((g) => g.id == wantedId).firstOrNull;
-      if (item == null || !canEquipGear(item)) {
-        skippedCount += 1;
-        continue;
-      }
-      if (!item.isEquipped) {
-        for (final existing in List<RpgGear>.from(_gear)) {
-          if (existing.isEquipped && existing.slot == slot) {
-            await _updateGearItem(existing.copyWith(isEquipped: false));
-          }
-        }
-        await _updateGearItem(item.copyWith(isEquipped: true));
-      }
-      equippedCount += 1;
-    }
-    notifyListeners();
-    return (equippedCount: equippedCount, skippedCount: skippedCount);
   }
 
   Future<bool> grantBonusExp(int amount) async {
@@ -1094,25 +1089,6 @@ class RpgProvider extends ChangeNotifier {
         _companionBondExp = expMap.map(
           (k, v) => MapEntry(k, (v as num).toInt()),
         );
-      } catch (_) {}
-    }
-
-    _loadouts = List.generate(
-      loadoutPresetCount,
-      (i) => GearLoadoutPreset(slotIndex: i, name: 'build ${i + 1}'),
-    );
-    final rawLoadouts = prefs.getString(_kLoadouts);
-    if (rawLoadouts != null && rawLoadouts.isNotEmpty) {
-      try {
-        final list = jsonDecode(rawLoadouts) as List<dynamic>;
-        for (final entry in list) {
-          final parsed = GearLoadoutPreset.fromJson(
-            Map<String, dynamic>.from(entry as Map),
-          );
-          if (parsed.slotIndex >= 0 && parsed.slotIndex < loadoutPresetCount) {
-            _loadouts[parsed.slotIndex] = parsed;
-          }
-        }
       } catch (_) {}
     }
 
@@ -1224,19 +1200,11 @@ class RpgProvider extends ChangeNotifier {
     ),
     (
       id: 'bounty_garden_item',
-      title: 'use 1 garden care item',
+      title: 'use 1 fertilizer ticket',
       type: BountyType.useGardenItem,
       target: 1,
       exp: 28,
       shards: 22,
-    ),
-    (
-      id: 'bounty_focus',
-      title: 'finish 1 focus timer (25m)',
-      type: BountyType.focusSession,
-      target: 1,
-      exp: 36,
-      shards: 28,
     ),
     (
       id: 'bounty_upgrade_gear',
@@ -1264,14 +1232,6 @@ class RpgProvider extends ChangeNotifier {
       target: 1,
       exp: 50,
       shards: 40,
-    ),
-    (
-      id: 'bounty_focus_double',
-      title: 'finish 2 focus timers today',
-      type: BountyType.focusDouble,
-      target: 2,
-      exp: 55,
-      shards: 42,
     ),
     (
       id: 'bounty_high_todo',
@@ -1383,19 +1343,10 @@ class RpgProvider extends ChangeNotifier {
       dungeonKeysGained = 1;
     }
 
-    var morningMist = 0;
-    var sunbeamBottles = 0;
     var starPrisms = 0;
     if (_random.nextDouble() < bountyBonusItemChance) {
-      final itemRoll = _random.nextInt(100);
-      if (itemRoll < 50) {
-        morningMist = 1;
-      } else if (itemRoll < 80) {
-        sunbeamBottles = 1;
-      } else {
-        starPrisms = 1;
-        _starPrisms += 1;
-      }
+      starPrisms = 1;
+      _starPrisms += 1;
     }
 
     await _savePrefs();
@@ -1406,30 +1357,7 @@ class RpgProvider extends ChangeNotifier {
       expGained: bounty.rewardExp,
       shardsGained: bounty.rewardShards,
       dungeonKeysGained: dungeonKeysGained,
-      morningMistGained: morningMist,
-      sunbeamBottlesGained: sunbeamBottles,
       starPrismsGained: starPrisms,
-      leveledUp: leveledUp,
-    );
-  }
-
-  /// Grants bonus EXP & Star Shards for completing a Pomodoro focus session.
-  Future<RpgRewardResult> claimFocusBonus({int minutes = 25}) async {
-    final expGain = (minutes * 0.85).round().clamp(10, 50);
-    final shardGain = (minutes * 0.45).round().clamp(5, 30);
-    final leveledUp = _grantExp(expGain);
-    _starShards += shardGain;
-    if (equippedCompanion != null) {
-      _grantCompanionBondExp(equippedCompanion!.templateId, 12);
-    }
-    await incrementBountyProgress(BountyType.focusSession);
-    await incrementBountyProgress(BountyType.focusDouble);
-    await _savePrefs();
-    notifyListeners();
-    return RpgRewardResult(
-      claimed: true,
-      expGained: expGain,
-      shardsGained: shardGain,
       leveledUp: leveledUp,
     );
   }
@@ -1479,23 +1407,13 @@ class RpgProvider extends ChangeNotifier {
     await prefs.setInt(_kTowerAttemptsUsed, _towerAttemptsUsed);
     await prefs.setString(_kTowerAttemptsDate, _towerAttemptsDate);
     await prefs.setString(
-      _kLoadouts,
-      jsonEncode(_loadouts.map((l) => l.toJson()).toList()),
-    );
-    await prefs.setString(
       _kActiveExpeditions,
       jsonEncode(_activeExpeditions.map((e) => e.toJson()).toList()),
     );
   }
 
   bool _grantExp(int amount) {
-    final boosted = _bouquetExpBonusPercent > 0 && amount > 0
-        ? math.max(
-            amount + 1,
-            (amount * (100 + _bouquetExpBonusPercent) / 100.0).round(),
-          )
-        : amount;
-    _exp += boosted;
+    _exp += amount;
     var leveledUp = false;
     while (_exp >= expToNextLevel) {
       _exp -= expToNextLevel;
@@ -1586,8 +1504,13 @@ class RpgProvider extends ChangeNotifier {
               }
             : 1.10)
         : 1.0;
-    final shardGain = shardMult > 1.0
-        ? math.max(taskRewardShards + 1, (taskRewardShards * shardMult).round())
+    final perkShardMult = 1.0 + equippedPerkShardBonus;
+    final totalShardMult = shardMult * perkShardMult;
+    final shardGain = totalShardMult > 1.0
+        ? math.max(
+            taskRewardShards + 1,
+            (taskRewardShards * totalShardMult).round(),
+          )
         : taskRewardShards;
     _starShards += shardGain;
     if (equippedCompanion != null) {
@@ -1614,16 +1537,6 @@ class RpgProvider extends ChangeNotifier {
       raidKeysGained = 1;
     }
 
-    var morningMistGained = 0;
-    var sunbeamBottlesGained = 0;
-    final gardenRoll = _random.nextDouble();
-    if (gardenRoll < taskMorningMistDropChance) {
-      morningMistGained = 1;
-    } else if (gardenRoll <
-        taskMorningMistDropChance + taskSunbeamBottleDropChance) {
-      sunbeamBottlesGained = 1;
-    }
-
     RpgGear? dropped;
     final gearDropChance = _heroJob == HeroJob.cloverRanger
         ? taskGearDropChance * shardMult
@@ -1642,8 +1555,6 @@ class RpgProvider extends ChangeNotifier {
       shardsGained: shardGain,
       dungeonKeysGained: dungeonKeysGained,
       raidKeysGained: raidKeysGained,
-      morningMistGained: morningMistGained,
-      sunbeamBottlesGained: sunbeamBottlesGained,
       leveledUp: leveledUp,
       droppedGear: dropped,
     );
@@ -1677,14 +1588,26 @@ class RpgProvider extends ChangeNotifier {
     return _instantiateTemplate(template, rarity);
   }
 
+  GearPerk _rollGearPerk({GearPerk? exclude}) {
+    final pool = exclude == null
+        ? GearPerk.values
+        : GearPerk.values.where((p) => p != exclude).toList();
+    return pool[_random.nextInt(pool.length)];
+  }
+
   RpgGear _instantiateTemplate(
     GearTemplate template,
     GearRarity rarity, {
     int level = 1,
     int rating = 1,
+    String? perkId,
     bool isEquipped = false,
   }) {
     final mult = rarity.statMultiplier;
+    final resolvedPerkId =
+        (rarity == GearRarity.epic || rarity == GearRarity.legendary)
+            ? (perkId ?? _rollGearPerk().name)
+            : null;
     var item = RpgGear(
       id: _uuid.v4(),
       templateId: template.templateId,
@@ -1697,6 +1620,7 @@ class RpgProvider extends ChangeNotifier {
       hp: (template.baseHp * mult).round(),
       def: (template.baseDef * mult).round(),
       crit: (template.baseCrit * (1 + (rarity.index * 0.35))).round(),
+      perkId: resolvedPerkId,
       isEquipped: isEquipped,
       obtainedAt: DateTime.now(),
     );
@@ -2001,7 +1925,6 @@ class RpgProvider extends ChangeNotifier {
       shards = (shards * 1.15).round();
     }
     final treats = route.flowerTreats;
-    final mist = route.morningMist;
     final prismChance = (route.starPrismChance + (bondLv >= 5 ? 0.05 : 0.0))
         .clamp(0.0, 0.85);
     final prisms = _random.nextDouble() < prismChance ? 1 : 0;
@@ -2022,7 +1945,6 @@ class RpgProvider extends ChangeNotifier {
           '${exp.companionName} returned with +$shards shards & +$treats treats!',
       shardsGained: shards,
       flowerTreatsGained: treats,
-      morningMistGained: mist,
       starPrismsGained: prisms,
       bondExpGained: route.bondExp,
       bondLeveledUp: leveledUp,
@@ -2122,6 +2044,7 @@ class RpgProvider extends ChangeNotifier {
       hp: rebuilt.hp,
       def: rebuilt.def,
       crit: rebuilt.crit,
+      perkId: item.perkId ?? rebuilt.perkId,
       isEquipped: false,
       obtainedAt: item.obtainedAt,
     );
@@ -2229,6 +2152,11 @@ class RpgProvider extends ChangeNotifier {
         nextRarity.statMultiplier / mainItem.rarity.statMultiplier;
     final totalMult = 1.15 * rarityScale;
 
+    final nextPerkId =
+        (nextRarity == GearRarity.epic || nextRarity == GearRarity.legendary)
+            ? (mainItem.perkId ?? sacrifice?.perkId ?? _rollGearPerk().name)
+            : mainItem.perkId;
+
     return mainItem.copyWith(
       rarity: nextRarity,
       rating: nextRating,
@@ -2242,6 +2170,7 @@ class RpgProvider extends ChangeNotifier {
           ? math.max(mainItem.def + 1, (mainItem.def * totalMult).round())
           : 0,
       crit: mainItem.crit + (nextRating.isEven ? 1 : 0),
+      perkId: nextPerkId,
     );
   }
 
@@ -2416,79 +2345,125 @@ class RpgProvider extends ChangeNotifier {
     );
   }
 
-  RpgGear previewForgeFuse(RpgGear base, RpgGear material) {
-    final levelGain = material.rarity.index >= GearRarity.rare.index ? 2 : 1;
-    final targetLevel = math.min(RpgGear.maxLevel, base.level + levelGain);
-    var result = base;
-    for (var lv = base.level; lv < targetLevel; lv++) {
+  /// Computes the resulting target gear when transferring `+Lv` from [source]
+  /// to [target]. Tradeoff: source gear is consumed, costs [transferUpgradeShardCost]
+  /// shards, and target inherits `(source.level - 1)` clamped to `[target.level + 1, maxLevel]`.
+  RpgGear previewTransferUpgrade(RpgGear source, RpgGear target) {
+    final desiredLevel =
+        (source.level - 1).clamp(target.level + 1, RpgGear.maxLevel);
+    var result = target;
+    for (var lv = target.level; lv < desiredLevel; lv++) {
       result = previewNextUpgrade(result);
     }
-
-    // Permanent +8% forge bonus on slot's dominant stat(s)
-    var nextAtk = result.atk;
-    var nextHp = result.hp;
-    var nextDef = result.def;
-    switch (base.slot) {
-      case GearSlot.weapon:
-        nextAtk = math.max(nextAtk + 1, (nextAtk * 1.08).round());
-      case GearSlot.armor:
-        nextHp = math.max(nextHp + 2, (nextHp * 1.08).round());
-        nextDef = math.max(nextDef + 1, (nextDef * 1.08).round());
-      case GearSlot.charm:
-      case GearSlot.companion:
-        nextAtk = math.max(nextAtk + 1, (nextAtk * 1.08).round());
-        nextHp = math.max(nextHp + 2, (nextHp * 1.08).round());
-    }
-    return result.copyWith(atk: nextAtk, hp: nextHp, def: nextDef);
+    return result;
   }
 
-  Future<FusionResult> forgeFuseGear({
-    required String baseGearId,
-    required String materialGearId,
+  Future<FusionResult> transferUpgradeLevel({
+    required String sourceGearId,
+    required String targetGearId,
   }) async {
-    if (baseGearId == materialGearId) {
+    if (sourceGearId == targetGearId) {
       return const FusionResult(
         success: false,
         message: 'choose two different items',
       );
     }
-    final base = _gear.where((g) => g.id == baseGearId).firstOrNull;
-    final material = _gear.where((g) => g.id == materialGearId).firstOrNull;
-    if (base == null || material == null) {
+    final source = _gear.where((g) => g.id == sourceGearId).firstOrNull;
+    final target = _gear.where((g) => g.id == targetGearId).firstOrNull;
+    if (source == null || target == null) {
       return const FusionResult(success: false, message: 'gear not found');
     }
-    if (base.slot != material.slot) {
+    if (source.slot != target.slot) {
       return const FusionResult(
         success: false,
         message: 'both items must share the same slot',
       );
     }
-    if (material.isEquipped || isGearOnExpedition(material.id)) {
+    if (source.isEquipped || isGearOnExpedition(source.id)) {
       return const FusionResult(
         success: false,
-        message: 'material gear is equipped or on expedition',
+        message: 'unequip source gear before transferring',
       );
     }
-    if (_starShards < forgeFuseShardCost) {
+    if (source.level <= target.level) {
       return const FusionResult(
         success: false,
-        message: 'need $forgeFuseShardCost star shards to forge',
+        message: 'source gear must have a higher +lv than target',
+      );
+    }
+    if (target.level >= RpgGear.maxLevel) {
+      return const FusionResult(
+        success: false,
+        message: 'target gear is already at max level',
+      );
+    }
+    if (_starShards < transferUpgradeShardCost) {
+      return const FusionResult(
+        success: false,
+        message: 'need $transferUpgradeShardCost star shards to transfer',
       );
     }
 
-    _starShards -= forgeFuseShardCost;
-    final forged = previewForgeFuse(base, material);
-    await _deleteGearItem(material.id);
-    await _updateGearItem(forged);
+    _starShards -= transferUpgradeShardCost;
+    final upgraded = previewTransferUpgrade(source, target);
+    await _deleteGearItem(source.id);
+    await _updateGearItem(upgraded);
     await incrementBountyProgress(BountyType.upgradeOrMergeGear);
     await _savePrefs();
     notifyListeners();
 
     return FusionResult(
       success: true,
-      message: 'forged ${forged.name} -> +${forged.level}!',
-      resultGear: forged,
-      shardsSpent: forgeFuseShardCost,
+      message: 'transferred +lv to ${upgraded.name} (+${upgraded.level})!',
+      resultGear: upgraded,
+      shardsSpent: transferUpgradeShardCost,
+    );
+  }
+
+  /// Rerolls the bonus perk on an Epic or Legendary gear (guaranteed different).
+  List<RpgGear> get perkRerollableGear => _gear
+      .where((g) => g.canHavePerk && !isGearOnExpedition(g.id))
+      .toList(growable: false);
+
+  Future<FusionResult> rerollGearPerk(String gearId) async {
+    final item = _gear.where((g) => g.id == gearId).firstOrNull;
+    if (item == null) {
+      return const FusionResult(success: false, message: 'gear not found');
+    }
+    if (!item.canHavePerk) {
+      return const FusionResult(
+        success: false,
+        message: 'only epic & legendary gear have bonus perks',
+      );
+    }
+    if (isGearOnExpedition(item.id)) {
+      return const FusionResult(
+        success: false,
+        message: 'companion is currently on expedition',
+      );
+    }
+    final cost = item.perkRerollCostShards;
+    if (_starShards < cost) {
+      return FusionResult(
+        success: false,
+        message: 'need $cost star shards to reroll perk',
+      );
+    }
+
+    final nextPerk = _rollGearPerk(exclude: item.perk);
+    final updated = item.copyWith(perkId: nextPerk.name);
+    _starShards -= cost;
+    await _updateGearItem(updated);
+    await incrementBountyProgress(BountyType.upgradeOrMergeGear);
+    await _savePrefs();
+    notifyListeners();
+
+    return FusionResult(
+      success: true,
+      message:
+          'rerolled perk: ${nextPerk.label} (${nextPerk.effectLabelFor(updated.rarity)})',
+      resultGear: updated,
+      shardsSpent: cost,
     );
   }
 
@@ -2735,22 +2710,6 @@ class RpgProvider extends ChangeNotifier {
           message: 'acquired +1 star prism',
           starPrismsGained: 1,
         );
-      case ShopItemType.morningMist:
-        await _savePrefs();
-        notifyListeners();
-        return const ShopPurchaseResult(
-          success: true,
-          message: 'acquired +1 morning mist',
-          morningMistGained: 1,
-        );
-      case ShopItemType.sunbeamBottle:
-        await _savePrefs();
-        notifyListeners();
-        return const ShopPurchaseResult(
-          success: true,
-          message: 'acquired +1 sunbeam bottle',
-          sunbeamBottlesGained: 1,
-        );
       case ShopItemType.dungeonKey:
         _dungeonKeys = (_dungeonKeys + 1).clamp(0, maxDungeonKeys);
         await _savePrefs();
@@ -2952,6 +2911,19 @@ class RpgProvider extends ChangeNotifier {
                 : 'you strike ${boss.name} for $heroDmg dmg.');
       }
 
+      // Epic/Legendary Gear Perks: boss slayer, arcane echo, vampiric sip
+      final bossDmgMult = 1.0 + equippedPerkBossDmgBonus;
+      final skillPerkMult =
+          isSkillTurn ? (1.0 + equippedPerkSkillDmgBonus) : 1.0;
+      if (bossDmgMult > 1.0 || skillPerkMult > 1.0) {
+        heroDmg = (heroDmg * bossDmgMult * skillPerkMult).round();
+      }
+      if (equippedPerkLifesteal > 0 && heroDmg > 0 && heroHp < heroMaxHp) {
+        final drain = math.max(3, (heroDmg * equippedPerkLifesteal).round());
+        heroHp = math.min(heroMaxHp, heroHp + drain);
+        heroMsg = '$heroMsg (+$drain drain)';
+      }
+
       // Bond Lv. 8 Companion Support: Mochi Heal (+6% HP every 2 turns)
       if (companionSupport == CompanionSupportType.heal &&
           turn.isEven &&
@@ -3065,8 +3037,6 @@ class RpgProvider extends ChangeNotifier {
     var expGained = 0;
     var shardsGained = 0;
     var fertilizerGained = 0;
-    var morningMistGained = 0;
-    var sunbeamBottlesGained = 0;
     var starPrismsGained = 0;
     var jobScrollsGained = 0;
     var dungeonKeysGained = 0;
@@ -3178,22 +3148,11 @@ class RpgProvider extends ChangeNotifier {
           starPrismsGained = 1;
           _starPrisms += 1;
         } else if (_random.nextDouble() < repeatBossBonusItemChance) {
-          switch (boss.stage) {
-            case 1:
-              morningMistGained = 1;
-            case 2:
-              fertilizerGained = 1;
-            case 3:
-              sunbeamBottlesGained = 1;
-            case 4:
-              flowerTreatsGained = 1;
-              _flowerTreats += 1;
-            default:
-              if (_random.nextInt(100) < 60) {
-                morningMistGained = 1;
-              } else {
-                sunbeamBottlesGained = 1;
-              }
+          if (boss.stage == 4) {
+            flowerTreatsGained = 1;
+            _flowerTreats += 1;
+          } else {
+            fertilizerGained = 1;
           }
         }
       }
@@ -3223,6 +3182,9 @@ class RpgProvider extends ChangeNotifier {
         shardsGained > 0) {
       shardsGained = (shardsGained * 1.15).round();
     }
+    if (equippedPerkShardBonus > 0 && shardsGained > 0) {
+      shardsGained = (shardsGained * (1.0 + equippedPerkShardBonus)).round();
+    }
     leveledUp = _grantExp(expGained);
     _starShards += shardsGained;
     if (victory && equippedCompanion != null) {
@@ -3247,8 +3209,6 @@ class RpgProvider extends ChangeNotifier {
       expGained: expGained,
       shardsGained: shardsGained,
       fertilizerTicketsGained: fertilizerGained,
-      morningMistGained: morningMistGained,
-      sunbeamBottlesGained: sunbeamBottlesGained,
       starPrismsGained: starPrismsGained,
       jobScrollsGained: jobScrollsGained,
       dungeonKeysGained: dungeonKeysGained,
@@ -3289,15 +3249,18 @@ class RpgProvider extends ChangeNotifier {
       }
       expGained = boss.rewardExp;
       shardsGained = boss.rewardShards;
-      if (floor % 5 == 0) {
+      if (floor % 10 == 0) {
+        starPrismsGained = 1;
+        _starPrisms += 1;
+        jobScrollsGained = 1;
+        _jobScrolls += 1;
+        dropped = _generateRandomGear(minRarity: GearRarity.epic);
+        await _insertGearItem(dropped);
+      } else if (floor % 5 == 0) {
         starPrismsGained = 1;
         _starPrisms += 1;
         dropped = _generateRandomGear(minRarity: GearRarity.rare);
         await _insertGearItem(dropped);
-      }
-      if (floor % 10 == 0) {
-        jobScrollsGained = 1;
-        _jobScrolls += 1;
       }
       if (equippedCompanion != null) {
         _grantCompanionBondExp(equippedCompanion!.templateId, 12);
@@ -3326,6 +3289,9 @@ class RpgProvider extends ChangeNotifier {
     if (activeCompanionSupport == CompanionSupportType.shards &&
         shardsGained > 0) {
       shardsGained = (shardsGained * 1.15).round();
+    }
+    if (equippedPerkShardBonus > 0 && shardsGained > 0) {
+      shardsGained = (shardsGained * (1.0 + equippedPerkShardBonus)).round();
     }
 
     final leveledUp = _grantExp(expGained);

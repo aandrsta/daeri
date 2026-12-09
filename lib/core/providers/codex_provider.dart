@@ -57,9 +57,14 @@ class CodexProvider extends ChangeNotifier {
   int get totalGearCount => gearCatalog.length;
   int get totalCompanionsCount => companionCatalog.length;
   int get totalItemsCount => kCodexItems.length;
+  int get totalBossesCount => kCodexBosses.length;
 
   int get totalCatalogCount =>
-      totalPlantsCount + totalGearCount + totalCompanionsCount + totalItemsCount;
+      totalPlantsCount +
+      totalGearCount +
+      totalCompanionsCount +
+      totalItemsCount +
+      totalBossesCount;
 
   int get discoveredPlantsCount => kFlowerCatalog
       .where((p) => isDiscovered(CodexEntryType.plant, p.id))
@@ -77,11 +82,16 @@ class CodexProvider extends ChangeNotifier {
       .where((i) => isDiscovered(CodexEntryType.item, i.id))
       .length;
 
+  int get discoveredBossesCount => kCodexBosses
+      .where((b) => isDiscovered(CodexEntryType.boss, b.id))
+      .length;
+
   int get discoveredCount =>
       discoveredPlantsCount +
       discoveredGearCount +
       discoveredCompanionsCount +
-      discoveredItemsCount;
+      discoveredItemsCount +
+      discoveredBossesCount;
 
   double get discoveryProgress => totalCatalogCount == 0
       ? 0.0
@@ -188,6 +198,12 @@ class CodexProvider extends ChangeNotifier {
         amount: amount,
       );
 
+  Future<bool> recordBossDefeat(String bossId) => recordDiscovery(
+        type: CodexEntryType.boss,
+        entryId: bossId,
+        amount: 1,
+      );
+
   /// Backfills any already-owned plants, gear, or inventory items that aren't
   /// yet in `codex_discoveries` (safe to run at startup / restore).
   Future<void> syncFromExistingData({
@@ -197,8 +213,6 @@ class CodexProvider extends ChangeNotifier {
     int dungeonKeys = 0,
     int raidKeys = 0,
     int fertilizerTickets = 0,
-    int morningMist = 0,
-    int sunbeamBottles = 0,
     int starPrisms = 0,
   }) async {
     var changed = false;
@@ -256,8 +270,6 @@ class CodexProvider extends ChangeNotifier {
       if (dungeonKeys > 0) 'dungeon_key': dungeonKeys,
       if (raidKeys > 0) 'raid_key': raidKeys,
       if (fertilizerTickets > 0) 'fertilizer': fertilizerTickets,
-      if (morningMist > 0) 'morning_mist': morningMist,
-      if (sunbeamBottles > 0) 'sunbeam_bottle': sunbeamBottles,
       if (starPrisms > 0) 'star_prism': starPrisms,
     };
     for (final entry in initialItems.entries) {

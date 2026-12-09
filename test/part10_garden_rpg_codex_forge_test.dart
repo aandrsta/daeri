@@ -9,7 +9,6 @@ import 'package:daeri/features/codex/codex_screen.dart';
 import 'package:daeri/features/plant/plant_screen.dart';
 import 'package:daeri/features/quest/quest_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -157,41 +156,11 @@ void main() {
       expect(plant.canHarvest, isTrue);
     });
 
-    test('morning mist revives wilted plant while restoring streak and +1 growth', () async {
-      final threeDaysAgo = DateFormat('yyyy-MM-dd').format(
-        DateTime.now().subtract(const Duration(days: 3)),
-      );
-      SharedPreferences.setMockInitialValues({
-        'plant_water_points': 8,
-        'plant_last_watered_date': threeDaysAgo,
-        'plant_streak': 9,
-        'plant_morning_mist_count': 1,
-      });
-      final plant = PlantProvider(
-        loadHarvests: () async => const [],
-        insertHarvest: (_) async {},
-      );
-      await plant.load();
-
-      expect(plant.isWilted, isTrue);
-      expect(plant.streak, 0); // reset on load, saved in pre-wilt streak
-
-      final res = await plant.useMorningMist();
-      expect(res.used, isTrue);
-      expect(res.revived, isTrue);
-      expect(plant.isWilted, isFalse);
-      expect(plant.wateredToday, isFalse);
-      expect(plant.streak, 9);
-      expect(plant.waterPoints, 9);
-      expect(plant.morningMistCount, 0);
-    });
-
-    test('sunbeam bottle grants +2 growth and fertilizer earns every 15 waters', () async {
+    test('fertilizer earns automatically every 15 waters and boosts growth by +3', () async {
       SharedPreferences.setMockInitialValues({
         'plant_water_points': 14,
         'plant_total_waters_all_time': 14,
         'plant_fertilizer_tickets': 0,
-        'plant_sunbeam_bottle_count': 1,
       });
       final plant = PlantProvider(
         loadHarvests: () async => const [],
@@ -205,10 +174,10 @@ void main() {
       expect(plant.fertilizerTickets, 1);
       expect(plant.waterPoints, 15);
 
-      final usedSun = await plant.useSunbeamBottle();
-      expect(usedSun, isTrue);
-      expect(plant.waterPoints, 17);
-      expect(plant.sunbeamBottleCount, 0);
+      final boosted = await plant.useFertilizerToBoost();
+      expect(boosted, isTrue);
+      expect(plant.waterPoints, 18);
+      expect(plant.fertilizerTickets, 0);
     });
 
     test('hard mode plant gacha pity guarantees Rare+ on 4th pull and Epic/Secret on 8th', () async {
@@ -281,17 +250,17 @@ void main() {
       expect(RpgProvider.expNeededForLevel(1), 120);
       expect(RpgProvider.expNeededForLevel(2), 260);
       expect(RpgProvider.expNeededForLevel(3), 440);
-      expect(RpgProvider.totalBountyPoolCount, 15);
+      expect(RpgProvider.totalBountyPoolCount, 13);
       expect(kDungeonBosses.length, 5);
       expect(kDungeonBosses.last.id, 'eclipse_seraph');
 
       SharedPreferences.setMockInitialValues({});
       final store = <RpgGear>[];
-      // Doubles: dKey(0.10<0.35), rKey(0.01<0.05), garden(0.05<0.08 -> mist), gear(0.05<0.10)
+      // Doubles: dKey(0.10<0.45), rKey(0.01<0.06), gear(0.05<0.12)
       final rpg = buildRpg(
         store: store,
         random: _SeqRandom(
-          doubles: [0.10, 0.01, 0.05, 0.05],
+          doubles: [0.10, 0.01, 0.05],
           ints: [900, 0], // Rare rarity (<960)
         ),
       );
@@ -303,7 +272,6 @@ void main() {
       expect(res.shardsGained, 7);
       expect(res.dungeonKeysGained, 1);
       expect(res.raidKeysGained, 1);
-      expect(res.morningMistGained, 1);
       expect(res.droppedGear, isNotNull);
       expect(res.droppedGear!.isFusionExclusive, isFalse);
     });
@@ -417,26 +385,26 @@ void main() {
       expect(rpg.gear.length, 1);
     });
 
-    test('general forge fuse upgrades level & applies +8% dominant stat bonus', () async {
+    test('upgrade transfer moves +lv with -1 lv tradeoff & consumes source', () async {
       SharedPreferences.setMockInitialValues({'rpg_star_shards': 60});
       final now = DateTime(2026, 12, 7);
       final store = <RpgGear>[
         RpgGear(
-          id: 'base_w',
+          id: 'src_w',
           templateId: 'matcha_wand',
           name: 'matcha wand',
           slot: GearSlot.weapon,
           rarity: GearRarity.uncommon,
-          level: 2,
-          atk: 20,
-          hp: 10,
-          def: 2,
-          crit: 4,
-          isEquipped: true,
+          level: 5,
+          atk: 30,
+          hp: 15,
+          def: 4,
+          crit: 6,
+          isEquipped: false,
           obtainedAt: now,
         ),
         RpgGear(
-          id: 'mat_w',
+          id: 'dst_w',
           templateId: 'honey_dipper_mace',
           name: 'honey dipper mace',
           slot: GearSlot.weapon,
@@ -446,25 +414,25 @@ void main() {
           hp: 25,
           def: 7,
           crit: 3,
-          isEquipped: false,
+          isEquipped: true,
           obtainedAt: now,
         ),
       ];
       final rpg = buildRpg(store: store);
       await rpg.load();
 
-      final res = await rpg.forgeFuseGear(
-        baseGearId: 'base_w',
-        materialGearId: 'mat_w',
+      final res = await rpg.transferUpgradeLevel(
+        sourceGearId: 'src_w',
+        targetGearId: 'dst_w',
       );
       expect(res.success, isTrue);
-      expect(res.resultGear!.level, 4); // +2 levels because material is Rare
-      expect(res.resultGear!.atk, greaterThan(28));
-      expect(rpg.starShards, 30);
+      expect(res.resultGear!.level, 4); // source 5 - 1 tradeoff
+      expect(res.resultGear!.atk, greaterThan(18));
+      expect(rpg.starShards, 25); // 60 - 35
       expect(rpg.gear.length, 1);
     });
 
-    test('new shop items (charm/companion crates, prism, mist, sunbeam) work', () async {
+    test('new shop items (charm/companion crates, prism, fertilizer) work', () async {
       SharedPreferences.setMockInitialValues({'rpg_star_shards': 400});
       final store = <RpgGear>[];
       final rpg = buildRpg(store: store);
@@ -482,13 +450,9 @@ void main() {
       expect(prismRes.success, isTrue);
       expect(rpg.starPrisms, 1);
 
-      final mistRes = await rpg.buyShopItem(ShopItemType.morningMist);
-      expect(mistRes.success, isTrue);
-      expect(mistRes.morningMistGained, 1);
-
-      final sunRes = await rpg.buyShopItem(ShopItemType.sunbeamBottle);
-      expect(sunRes.success, isTrue);
-      expect(sunRes.sunbeamBottlesGained, 1);
+      final fertRes = await rpg.buyShopItem(ShopItemType.fertilizerTicket);
+      expect(fertRes.success, isTrue);
+      expect(fertRes.fertilizerTicketsGained, 1);
     });
   });
 
@@ -670,7 +634,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('world book'), findsOneWidget);
+      expect(find.text('codex'), findsOneWidget);
       expect(find.text('starlight lily'), findsOneWidget);
       expect(find.text('???'), findsWidgets);
 
@@ -678,13 +642,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('includes fusion gear'), findsOneWidget);
 
-      await tester.tap(find.text('companions'));
+      await tester.tap(find.text('pets'));
       await tester.pumpAndSettle();
       expect(find.textContaining('normal + fusion'), findsOneWidget);
 
       await tester.tap(find.text('items'));
       await tester.pumpAndSettle();
       expect(find.textContaining('items & materials'), findsOneWidget);
+
+      await tester.tap(find.text('bosses'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('boss bestiary'), findsOneWidget);
 
       // Verify QuestScreen renders codex button + forge tab
       await tester.pumpWidget(
@@ -715,9 +683,9 @@ void main() {
       await tester.tap(find.text('forge'));
       await tester.pumpAndSettle();
       expect(find.text('star prisms: 2'), findsOneWidget);
-      expect(find.text('special fusion recipes'), findsOneWidget);
+      expect(find.text('craft mutation (fusion)'), findsOneWidget);
 
-      // Verify PlantScreen shows care items & world book herbarium card
+      // Verify PlantScreen shows clean water + fertilizer care & codex herbarium card
       await tester.pumpWidget(
         MultiProvider(
           providers: [
@@ -735,14 +703,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('morning mist'), findsOneWidget);
-      expect(find.text('sunbeam'), findsOneWidget);
+      expect(find.text('morning mist'), findsNothing);
+      expect(find.text('sunbeam'), findsNothing);
+      expect(find.text('fertilizer (+3 growth)'), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text('world book · herbarium (0/15)'),
+        find.text('codex · herbarium (0/15)'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('world book · herbarium (0/15)'), findsOneWidget);
+      expect(find.text('codex · herbarium (0/15)'), findsOneWidget);
     });
   });
 

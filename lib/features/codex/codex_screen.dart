@@ -13,13 +13,15 @@ enum CodexTab {
   plants,
   gear,
   companions,
-  items;
+  items,
+  bosses;
 
   static CodexTab fromQuery(String? raw) => switch (raw) {
         'plants' => CodexTab.plants,
         'gear' => CodexTab.gear,
         'companions' => CodexTab.companions,
         'items' => CodexTab.items,
+        'bosses' => CodexTab.bosses,
         _ => CodexTab.plants,
       };
 }
@@ -57,7 +59,7 @@ class _CodexScreenState extends State<CodexScreen> {
           onPressed: () => context.pop(),
         ),
         title: Text(
-          'world book',
+          'codex',
           style: PixelText.style(fontSize: 16, fontWeight: FontWeight.w800),
         ),
       ),
@@ -119,20 +121,21 @@ class _CodexScreenState extends State<CodexScreen> {
 
           const SizedBox(height: 14),
 
-          // ── 4 Sub-Tab Pills (plants | gear | companions | items) ───────
+          // ── 5 Sub-Tab Pills (plants | gear | companions | items | bosses) ─
           DaeriSegmentBar<CodexTab>(
             options: const [
               DaeriSegmentOption(value: CodexTab.plants, label: 'plants'),
               DaeriSegmentOption(value: CodexTab.gear, label: 'gear'),
               DaeriSegmentOption(
                 value: CodexTab.companions,
-                label: 'companions',
+                label: 'pets',
               ),
               DaeriSegmentOption(value: CodexTab.items, label: 'items'),
+              DaeriSegmentOption(value: CodexTab.bosses, label: 'bosses'),
             ],
             selected: _tab,
             activeColor: AppColors.lavender.withAlpha(135),
-            labelStyle: PixelText.style(fontSize: 10),
+            labelStyle: PixelText.style(fontSize: 9.5),
             onChanged: (v) => setState(() => _tab = v),
           ),
 
@@ -173,6 +176,7 @@ class _CodexScreenState extends State<CodexScreen> {
                 ),
               ),
             CodexTab.items => _ItemsCodexSection(codex: codex),
+            CodexTab.bosses => _BossesCodexSection(codex: codex),
           },
         ],
       ),
@@ -275,7 +279,7 @@ class _CodexScreenState extends State<CodexScreen> {
                 ],
               ] else
                 Text(
-                  'harvest blooming flowers to unlock this species in your world book',
+                  'harvest blooming flowers to unlock this species in your codex',
                   style: PixelText.style(
                     fontSize: 10,
                     color: c.textSecondary,
@@ -879,6 +883,117 @@ class _ItemsCodexSection extends StatelessWidget {
                             color: c.textSecondary,
                             fontWeight: FontWeight.w500,
                             height: 1.35,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+}
+
+class _BossesCodexSection extends StatelessWidget {
+  const _BossesCodexSection({required this.codex});
+
+  final CodexProvider codex;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.daeriColors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'boss bestiary · ${codex.discoveredBossesCount}/${kCodexBosses.length}',
+          style: PixelText.style(fontSize: 12),
+        ),
+        const SizedBox(height: 10),
+        ...kCodexBosses.map((boss) {
+          final discovery = codex.discoveryFor(CodexEntryType.boss, boss.id);
+          final unlocked = discovery != null;
+          final isTower = boss.id.startsWith('tower_');
+          final accent = isTower ? AppColors.roseDark : AppColors.lavenderDark;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: PixelBox(
+              color: unlocked ? c.cardBg : c.surfaceAlt,
+              borderColor: unlocked ? accent : c.divider,
+              shadowOffset: 2,
+              padding: const EdgeInsets.all(10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PixelBox(
+                    color: unlocked
+                        ? accent.withAlpha(c.isDark ? 45 : 65)
+                        : c.scaffoldBg,
+                    borderColor: unlocked ? accent : c.divider,
+                    shadowOffset: 2,
+                    padding: const EdgeInsets.all(7),
+                    child: PixelSprite(
+                      spriteId: boss.spriteId,
+                      size: 32,
+                      flashColor: unlocked ? null : c.textHint.withAlpha(130),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                unlocked ? boss.name : '???',
+                                style: PixelText.style(
+                                  fontSize: 11,
+                                  color: unlocked ? c.textPrimary : c.textHint,
+                                ),
+                              ),
+                            ),
+                            if (unlocked)
+                              Text(
+                                'defeated ×${discovery.timesObtained}',
+                                style: PixelText.style(
+                                  fontSize: 9.5,
+                                  color: isTower ? c.roseText : c.lavenderText,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          boss.modeLabel,
+                          style: PixelText.style(
+                            fontSize: 9,
+                            color: accent,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          unlocked ? boss.description : 'defeat this boss to unlock lore',
+                          style: PixelText.style(
+                            fontSize: 9.5,
+                            color: c.textSecondary,
+                            fontWeight: FontWeight.w500,
+                            height: 1.35,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'drops: ${boss.dropsSummary}',
+                          style: PixelText.style(
+                            fontSize: 9,
+                            color: c.textHint,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],

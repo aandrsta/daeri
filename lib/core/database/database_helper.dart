@@ -19,7 +19,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 15,
+      version: 16,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -235,6 +235,30 @@ class DatabaseHelper {
     }
     if (oldVersion < 15) {
       await runV15Migration(db);
+    }
+    if (oldVersion < 16) {
+      await runV16Migration(db);
+    }
+  }
+
+  /// Migrates a v15 database to v16: adds `daet_album_replies` for Scrapbook
+  /// Daet Replies and `rpg_gear.perk_id` for Epic/Legendary Gear Bonus Perks.
+  static Future<void> runV16Migration(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS daet_album_replies (
+        album_id TEXT NOT NULL,
+        reply_id TEXT NOT NULL,
+        added_at INTEGER NOT NULL,
+        PRIMARY KEY (album_id, reply_id),
+        FOREIGN KEY (album_id) REFERENCES daet_albums(id) ON DELETE CASCADE,
+        FOREIGN KEY (reply_id) REFERENCES entry_replies(id) ON DELETE CASCADE
+      )
+    ''');
+
+    final gearCols = await db.rawQuery('PRAGMA table_info(rpg_gear)');
+    final hasPerkId = gearCols.any((c) => c['name'] == 'perk_id');
+    if (!hasPerkId) {
+      await db.execute('ALTER TABLE rpg_gear ADD COLUMN perk_id TEXT');
     }
   }
 
@@ -720,6 +744,17 @@ class DatabaseHelper {
       )
     ''');
 
+    await db.execute('''
+      CREATE TABLE daet_album_replies (
+        album_id TEXT NOT NULL,
+        reply_id TEXT NOT NULL,
+        added_at INTEGER NOT NULL,
+        PRIMARY KEY (album_id, reply_id),
+        FOREIGN KEY (album_id) REFERENCES daet_albums(id) ON DELETE CASCADE,
+        FOREIGN KEY (reply_id) REFERENCES entry_replies(id) ON DELETE CASCADE
+      )
+    ''');
+
     // ── Harvested Plants (Herbarium) ─────────────────────────────
     await db.execute('''
       CREATE TABLE harvested_plants (
@@ -755,6 +790,7 @@ class DatabaseHelper {
         hp          INTEGER NOT NULL DEFAULT 0,
         def         INTEGER NOT NULL DEFAULT 0,
         crit        INTEGER NOT NULL DEFAULT 0,
+        perk_id     TEXT,
         is_equipped INTEGER NOT NULL DEFAULT 0,
         obtained_at INTEGER NOT NULL
       )
@@ -767,7 +803,7 @@ class DatabaseHelper {
       )
     ''');
 
-    // ── World Book / Codex Discoveries ───────────────────────────
+    // ── Codex Discoveries ────────────────────────────────────────
     await db.execute('''
       CREATE TABLE codex_discoveries (
         entry_type        TEXT NOT NULL,

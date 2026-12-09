@@ -11,6 +11,7 @@ import '../../core/theme/theme.dart';
 import '../../core/utils/update_checker.dart';
 import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
+import 'day_recap_sheet.dart';
 
 enum _FeedFilter { all, saved }
 
@@ -108,7 +109,13 @@ class _HomeScreenState extends State<HomeScreen> {
       lastDate: now,
     );
     if (picked != null && mounted) {
-      setState(() => _jumpDate = picked);
+      await DayRecapSheet.show(
+        context,
+        date: picked,
+        onFilterFeedToDate: () {
+          if (mounted) setState(() => _jumpDate = picked);
+        },
+      );
     }
   }
 
@@ -165,10 +172,21 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
-        leading: IconButton(
-          onPressed: () => context.push('/albums'),
-          tooltip: 'scrapbook albums',
-          icon: const Icon(CupertinoIcons.book_fill, size: 21),
+        leadingWidth: 96,
+        leading: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              onPressed: () => context.push('/albums'),
+              tooltip: 'scrapbook albums',
+              icon: const Icon(CupertinoIcons.book_fill, size: 21),
+            ),
+            IconButton(
+              onPressed: () => ThrowbackMemorySheet.show(context),
+              tooltip: 'random throwback',
+              icon: const Icon(CupertinoIcons.sparkles, size: 20),
+            ),
+          ],
         ),
         title: Text(
           'daeri',
@@ -292,11 +310,18 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                         if (_jumpDate != null) ...[
                           DaeriFilterChip(
-                            label: DateFormat('d MMM yyyy')
-                                .format(_jumpDate!)
-                                .toLowerCase(),
+                            label: '${DateFormat('d MMM yyyy').format(_jumpDate!).toLowerCase()} ×',
                             selected: true,
                             onTap: () => setState(() => _jumpDate = null),
+                          ),
+                          const SizedBox(width: 6),
+                          DaeriFilterChip(
+                            label: 'day recap',
+                            selected: false,
+                            onTap: () => DayRecapSheet.show(
+                              context,
+                              date: _jumpDate!,
+                            ),
                           ),
                           const SizedBox(width: 6),
                         ],

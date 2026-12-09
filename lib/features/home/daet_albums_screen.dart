@@ -12,8 +12,13 @@ import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/widgets/widgets.dart';
 
-/// Opens a quick bottom sheet to add/remove [entryId] across Scrapbook Albums.
-Future<void> showAlbumPickerSheet(BuildContext context, String entryId) async {
+/// Opens a quick bottom sheet to add/remove an entry or reply across Scrapbook Albums.
+Future<void> showAlbumPickerSheet(
+  BuildContext context,
+  String? entryId, {
+  String? replyId,
+}) async {
+  if (entryId == null && replyId == null) return;
   await showDaeriBottomSheet<void>(
     context,
     builder: (ctx) {
@@ -32,7 +37,9 @@ Future<void> showAlbumPickerSheet(BuildContext context, String entryId) async {
               Row(
                 children: [
                   Text(
-                    'add to scrapbook album',
+                    replyId != null
+                        ? 'add reply to scrapbook'
+                        : 'add to scrapbook album',
                     style: AppTextStyles.titleLarge.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -41,7 +48,11 @@ Future<void> showAlbumPickerSheet(BuildContext context, String entryId) async {
                   TextButton(
                     onPressed: () {
                       Navigator.pop(ctx);
-                      _openCreateAlbumSheet(context, initialEntryId: entryId);
+                      _openCreateAlbumSheet(
+                        context,
+                        initialEntryId: entryId,
+                        initialReplyId: replyId,
+                      );
                     },
                     child: const Text('+ new'),
                   ),
@@ -58,17 +69,33 @@ Future<void> showAlbumPickerSheet(BuildContext context, String entryId) async {
                 )
               else
                 ...albums.map((album) {
-                  final included = journal.isEntryInAlbum(album.id, entryId);
+                  final included = replyId != null
+                      ? journal.isReplyInAlbum(album.id, replyId)
+                      : journal.isEntryInAlbum(album.id, entryId!);
                   final accent = Color(album.color);
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(14),
                       onTap: () async {
-                        if (included) {
-                          await journal.removeEntryFromAlbum(album.id, entryId);
-                        } else {
-                          await journal.addEntryToAlbum(album.id, entryId);
+                        if (replyId != null) {
+                          if (included) {
+                            await journal.removeReplyFromAlbum(
+                              album.id,
+                              replyId,
+                            );
+                          } else {
+                            await journal.addReplyToAlbum(album.id, replyId);
+                          }
+                        } else if (entryId != null) {
+                          if (included) {
+                            await journal.removeEntryFromAlbum(
+                              album.id,
+                              entryId,
+                            );
+                          } else {
+                            await journal.addEntryToAlbum(album.id, entryId);
+                          }
                         }
                       },
                       child: Container(
@@ -128,6 +155,7 @@ Future<void> showAlbumPickerSheet(BuildContext context, String entryId) async {
 Future<void> _openCreateAlbumSheet(
   BuildContext context, {
   String? initialEntryId,
+  String? initialReplyId,
 }) async {
   final titleCtrl = TextEditingController();
   final descCtrl = TextEditingController();
@@ -263,6 +291,12 @@ Future<void> _openCreateAlbumSheet(
                           initialEntryId,
                         );
                       }
+                      if (created != null && initialReplyId != null) {
+                        await journal.addReplyToAlbum(
+                          created.id,
+                          initialReplyId,
+                        );
+                      }
                       if (ctx.mounted) {
                         Navigator.pop(ctx);
                         DaeriToast.show(ctx, message: 'scrapbook album created');
@@ -341,10 +375,10 @@ class DaetAlbumsScreen extends StatelessWidget {
               itemCount: albums.length,
               itemBuilder: (ctx, i) {
                 final album = albums[i];
-                final entries = journal.entriesForAlbum(album.id);
+                final items = journal.itemsForAlbum(album.id);
                 final accent = Color(album.color);
                 final autoCover = album.coverImagePath ??
-                    entries
+                    items
                         .expand((e) => e.imagePaths)
                         .where((p) => p.isNotEmpty && File(p).existsSync())
                         .firstOrNull;
@@ -405,7 +439,7 @@ class DaetAlbumsScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '${entries.length} ${entries.length == 1 ? 'memory' : 'memories'}',
+                                '${items.length} ${items.length == 1 ? 'memory' : 'memories'}',
                                 style: AppTextStyles.caption,
                               ),
                             ],
@@ -421,6 +455,8 @@ class DaetAlbumsScreen extends StatelessWidget {
   }
 }
 
+enum _ScrapbookPickerFilter { all, daets, replies }
+
 /// Sequential scrapbook reader for a single [DaetAlbum].
 class DaetAlbumDetailScreen extends StatelessWidget {
   const DaetAlbumDetailScreen({super.key, required this.albumId});
@@ -431,113 +467,209 @@ class DaetAlbumDetailScreen extends StatelessWidget {
     BuildContext context,
     DaetAlbum album,
   ) async {
+    var pickerFilter = _ScrapbookPickerFilter.all;
     await showDaeriBottomSheet<void>(
       context,
-      builder: (ctx) {
-        final journal = ctx.watch<JournalProvider>();
-        final c = ctx.daeriColors;
-        final allEntries = journal.entries
-            .where((e) => !e.isLockedCapsule)
-            .toList(growable: false);
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-          child: SizedBox(
-            height: MediaQuery.of(ctx).size.height * 0.62,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Center(child: DaeriSheetHandle()),
-                const SizedBox(height: 12),
-                Text(
-                  'pick daets for "${album.title}"',
-                  style: AppTextStyles.titleLarge.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                if (allEntries.isEmpty)
-                  Text('no daets available yet', style: AppTextStyles.caption)
-                else
-                  Expanded(
-                    child: ListView.separated(
-                      itemCount: allEntries.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (_, i) {
-                        final entry = allEntries[i];
-                        final selected =
-                            journal.isEntryInAlbum(album.id, entry.id);
-                        final dateStr = DateFormat(
-                          'd MMM yyyy',
-                        ).format(entry.createdAt).toLowerCase();
-                        return InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () async {
-                            if (selected) {
-                              await journal.removeEntryFromAlbum(
-                                album.id,
-                                entry.id,
-                              );
-                            } else {
-                              await journal.addEntryToAlbum(album.id, entry.id);
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(11),
-                            decoration: BoxDecoration(
-                              color: selected
-                                  ? Color(album.color).withAlpha(
-                                      c.isDark ? 55 : 75,
-                                    )
-                                  : c.surfaceAlt,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: selected
-                                    ? Color(album.color)
-                                    : c.divider,
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        entry.body,
-                                        style: AppTextStyles.bodyMedium,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        dateStr,
-                                        style: AppTextStyles.caption,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  selected ? 'added' : '+ add',
-                                  style: AppTextStyles.caption.copyWith(
-                                    color:
-                                        selected ? c.textPrimary : c.roseText,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final journal = ctx.watch<JournalProvider>();
+          final c = ctx.daeriColors;
+          final allDaets = journal.entries
+              .where((e) => !e.isLockedCapsule)
+              .map(ScrapbookItem.entry);
+          final allReplies = journal.allPickableReplies.map(
+            (r) => ScrapbookItem.reply(
+              r,
+              parentEntry: journal.getEntryById(r.entryId),
+            ),
+          );
+          final pickable = switch (pickerFilter) {
+            _ScrapbookPickerFilter.all => [
+              ...allDaets,
+              ...allReplies,
+            ]..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
+            _ScrapbookPickerFilter.daets => allDaets.toList(growable: false),
+            _ScrapbookPickerFilter.replies =>
+              allReplies.toList(growable: false),
+          };
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            child: SizedBox(
+              height: MediaQuery.of(ctx).size.height * 0.66,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Center(child: DaeriSheetHandle()),
+                  const SizedBox(height: 12),
+                  Text(
+                    'pick memories for "${album.title}"',
+                    style: AppTextStyles.titleLarge.copyWith(
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-              ],
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final f in _ScrapbookPickerFilter.values) ...[
+                          DaeriFilterChip(
+                            label: f.name,
+                            selected: pickerFilter == f,
+                            activeColor: AppColors.dustyRose.withAlpha(
+                              c.isDark ? 120 : 150,
+                            ),
+                            activeTextColor: c.textPrimary,
+                            unselectedColor: c.surfaceAlt,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            onTap: () =>
+                                setSheetState(() => pickerFilter = f),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  if (pickable.isEmpty)
+                    Text(
+                      pickerFilter == _ScrapbookPickerFilter.replies
+                          ? 'no daet replies available yet'
+                          : 'no daets available yet',
+                      style: AppTextStyles.caption,
+                    )
+                  else
+                    Expanded(
+                      child: ListView.separated(
+                        itemCount: pickable.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (_, i) {
+                          final item = pickable[i];
+                          final selected = item.isReply
+                              ? journal.isReplyInAlbum(album.id, item.id)
+                              : journal.isEntryInAlbum(album.id, item.id);
+                          final dateStr = DateFormat(
+                            'd MMM yyyy',
+                          ).format(item.createdAt).toLowerCase();
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () async {
+                              if (item.isReply) {
+                                if (selected) {
+                                  await journal.removeReplyFromAlbum(
+                                    album.id,
+                                    item.id,
+                                  );
+                                } else {
+                                  await journal.addReplyToAlbum(
+                                    album.id,
+                                    item.id,
+                                  );
+                                }
+                              } else {
+                                if (selected) {
+                                  await journal.removeEntryFromAlbum(
+                                    album.id,
+                                    item.id,
+                                  );
+                                } else {
+                                  await journal.addEntryToAlbum(
+                                    album.id,
+                                    item.id,
+                                  );
+                                }
+                              }
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.all(11),
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? Color(album.color).withAlpha(
+                                        c.isDark ? 55 : 75,
+                                      )
+                                    : c.surfaceAlt,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: selected
+                                      ? Color(album.color)
+                                      : c.divider,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        if (item.isReply) ...[
+                                          Row(
+                                            children: [
+                                              DaeriChip(
+                                                label: 'reply',
+                                                color: AppColors.lavender
+                                                    .withAlpha(
+                                                      c.isDark ? 70 : 120,
+                                                    ),
+                                                textColor: c.textPrimary,
+                                              ),
+                                              if (item.parentEntry != null) ...[
+                                                const SizedBox(width: 6),
+                                                Expanded(
+                                                  child: Text(
+                                                    'to: ${item.parentEntry!.body}',
+                                                    style: AppTextStyles.caption,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                          const SizedBox(height: 4),
+                                        ],
+                                        Text(
+                                          item.body.isEmpty
+                                              ? '(media attachment)'
+                                              : item.body,
+                                          style: AppTextStyles.bodyMedium,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          dateStr,
+                                          style: AppTextStyles.caption,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    selected ? 'added' : '+ add',
+                                    style: AppTextStyles.caption.copyWith(
+                                      color:
+                                          selected ? c.textPrimary : c.roseText,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
@@ -552,7 +684,7 @@ class DaetAlbumDetailScreen extends StatelessWidget {
       );
     }
 
-    final entries = journal.entriesForAlbum(album.id);
+    final items = journal.itemsForAlbum(album.id);
     final c = context.daeriColors;
     final accent = Color(album.color);
     final hasCover = album.coverImagePath != null &&
@@ -634,7 +766,7 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                       ],
                       const SizedBox(height: 6),
                       Text(
-                        '${entries.length} ${entries.length == 1 ? 'page' : 'pages'} · chronological scrapbook order',
+                        '${items.length} ${items.length == 1 ? 'page' : 'pages'} · chronological scrapbook order',
                         style: AppTextStyles.caption,
                       ),
                     ],
@@ -645,7 +777,7 @@ class DaetAlbumDetailScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          if (entries.isEmpty)
+          if (items.isEmpty)
             DaeriCard(
               child: Column(
                 children: [
@@ -655,33 +787,33 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'tap the + button above to add daets to "${album.title}"',
+                    'tap the + button above to add daets or replies to "${album.title}"',
                     style: AppTextStyles.caption,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
                   ElevatedButton(
                     onPressed: () => _openAddEntriesPicker(context, album),
-                    child: const Text('+ add daets'),
+                    child: const Text('+ add memories'),
                   ),
                 ],
               ),
             )
           else
-            ...entries.asMap().entries.map((indexed) {
+            ...items.asMap().entries.map((indexed) {
               final pageNum = indexed.key + 1;
-              final entry = indexed.value;
+              final item = indexed.value;
               final dateLabel = DateFormat(
                 'EEE, d MMM yyyy · HH:mm',
-              ).format(entry.createdAt).toLowerCase();
-              final validImages = entry.imagePaths
+              ).format(item.createdAt).toLowerCase();
+              final validImages = item.imagePaths
                   .where((p) => p.isNotEmpty && File(p).existsSync())
                   .toList();
 
               return Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: DaeriCard(
-                  onTap: () => context.push('/tweet/${entry.id}'),
+                  onTap: () => context.push('/tweet/${item.parentEntryId}'),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -692,15 +824,30 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                             color: accent.withAlpha(c.isDark ? 55 : 95),
                             textColor: c.textPrimary,
                           ),
+                          if (item.isReply) ...[
+                            const SizedBox(width: 6),
+                            DaeriChip(
+                              label: 'reply',
+                              color: AppColors.lavender.withAlpha(
+                                c.isDark ? 65 : 110,
+                              ),
+                              textColor: c.textPrimary,
+                            ),
+                          ],
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(dateLabel, style: AppTextStyles.caption),
                           ),
                           GestureDetector(
-                            onTap: () => journal.removeEntryFromAlbum(
-                              album.id,
-                              entry.id,
-                            ),
+                            onTap: () => item.isReply
+                                ? journal.removeReplyFromAlbum(
+                                    album.id,
+                                    item.id,
+                                  )
+                                : journal.removeEntryFromAlbum(
+                                    album.id,
+                                    item.id,
+                                  ),
                             child: Icon(
                               CupertinoIcons.xmark_circle,
                               size: 16,
@@ -709,9 +856,18 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (item.isReply && item.parentEntry != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'replying to: ${item.parentEntry!.body}',
+                          style: AppTextStyles.caption,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                       const SizedBox(height: 10),
                       Text(
-                        entry.body,
+                        item.body.isEmpty ? '(media attachment)' : item.body,
                         style: AppTextStyles.bodyMedium.copyWith(height: 1.5),
                       ),
                       if (validImages.isNotEmpty) ...[

@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -71,9 +70,6 @@ class PlantProvider extends ChangeNotifier {
   static const int bloomingThreshold = 20;
   static const int watersPerFertilizer = 15;
   static const int fertilizerBoostWaters = 3;
-  static const int morningMistBoostWaters = 1;
-  static const int sunbeamBottleBoostWaters = 2;
-  static const int sunbeamBottleBonusExp = 10;
   static const int rarePityThreshold = 4; // guarantees Rare+ on 4th pull
   static const int epicPityThreshold = 8; // guarantees Epic/Secret on 8th pull
 
@@ -81,19 +77,14 @@ class PlantProvider extends ChangeNotifier {
   static const _kLastWatered = 'plant_last_watered_date';
   static const _kStreak = 'plant_streak';
   static const _kBestStreak = 'plant_best_streak';
-  static const _kPreWiltStreak = 'plant_pre_wilt_streak';
   static const _kCurrentSpeciesId = 'plant_current_species_id';
   static const _kTotalWatersAllTime = 'plant_total_waters_all_time';
   static const _kTotalHarvests = 'plant_total_harvests';
   static const _kGachaPity = 'plant_gacha_pity';
   static const _kGachaEpicPity = 'plant_gacha_epic_pity';
   static const _kFertilizerTickets = 'plant_fertilizer_tickets';
-  static const _kMorningMistCount = 'plant_morning_mist_count';
-  static const _kSunbeamBottleCount = 'plant_sunbeam_bottle_count';
   static const _kPotSkinId = 'plant_pot_skin_id';
   static const _kShelfStyleId = 'plant_shelf_style_id';
-  static const _kBouquetSpecies = 'plant_bouquet_species';
-  static const _kBouquetBuff = 'plant_bouquet_buff';
 
   final math.Random _random;
   final DatabaseHelper _db;
@@ -105,7 +96,6 @@ class PlantProvider extends ChangeNotifier {
   String? _lastWateredDate; // YYYY-MM-DD
   int _streak = 0;
   int _bestStreak = 0;
-  int _preWiltStreak = 0;
 
   String _currentSpeciesId = kFlowerCatalog.first.id;
   int _totalWatersAllTime = 0;
@@ -113,12 +103,8 @@ class PlantProvider extends ChangeNotifier {
   int _gachaPity = 0; // consecutive common pulls without rare+
   int _gachaEpicPity = 0; // consecutive pulls without epic/secret
   int _fertilizerTickets = 0;
-  int _morningMistCount = 0;
-  int _sunbeamBottleCount = 0;
   String _selectedPotSkinId = kPotSkins.first.id;
   String _selectedShelfStyleId = kShelfStyles.first.id;
-  List<String> _bouquetSpeciesIds = [];
-  BouquetBuffType _bouquetBuff = BouquetBuffType.crit;
   List<HarvestedPlant> _harvests = [];
 
   int get waterPoints => _waterPoints;
@@ -133,17 +119,10 @@ class PlantProvider extends ChangeNotifier {
   int get gachaPity => _gachaPity;
   int get gachaEpicPity => _gachaEpicPity;
   int get fertilizerTickets => _fertilizerTickets;
-  int get morningMistCount => _morningMistCount;
-  int get sunbeamBottleCount => _sunbeamBottleCount;
   String get selectedPotSkinId => _selectedPotSkinId;
   String get selectedShelfStyleId => _selectedShelfStyleId;
   PotSkin get selectedPotSkin => findPotSkin(_selectedPotSkinId);
   ShelfStyle get selectedShelfStyle => findShelfStyle(_selectedShelfStyleId);
-  FlowerBouquet get bouquet => FlowerBouquet(
-        speciesIds: List.unmodifiable(_bouquetSpeciesIds),
-        buff: _bouquetBuff,
-      );
-  bool get hasActiveBouquet => _bouquetSpeciesIds.length == 3;
   List<FlowerSpecies> get unlockedSpecies => kFlowerCatalog
       .where((s) => isSpeciesUnlocked(s.id))
       .toList(growable: false);
@@ -263,21 +242,9 @@ class PlantProvider extends ChangeNotifier {
     _gachaPity = prefs.getInt(_kGachaPity) ?? 0;
     _gachaEpicPity = prefs.getInt(_kGachaEpicPity) ?? 0;
     _fertilizerTickets = prefs.getInt(_kFertilizerTickets) ?? 0;
-    _morningMistCount = prefs.getInt(_kMorningMistCount) ?? 0;
-    _sunbeamBottleCount = prefs.getInt(_kSunbeamBottleCount) ?? 0;
-    _preWiltStreak = prefs.getInt(_kPreWiltStreak) ?? 0;
     _selectedPotSkinId = prefs.getString(_kPotSkinId) ?? kPotSkins.first.id;
     _selectedShelfStyleId =
         prefs.getString(_kShelfStyleId) ?? kShelfStyles.first.id;
-    _bouquetBuff = BouquetBuffType.fromString(prefs.getString(_kBouquetBuff));
-    _bouquetSpeciesIds = [];
-    final rawBouquet = prefs.getString(_kBouquetSpecies);
-    if (rawBouquet != null && rawBouquet.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(rawBouquet) as List<dynamic>;
-        _bouquetSpeciesIds = decoded.map((e) => e.toString()).take(3).toList();
-      } catch (_) {}
-    }
 
     // Persist initialized species/all-time waters on first v2 load
     if (!prefs.containsKey(_kCurrentSpeciesId)) {
@@ -287,16 +254,14 @@ class PlantProvider extends ChangeNotifier {
       await prefs.setInt(_kTotalWatersAllTime, _totalWatersAllTime);
     }
 
-    // Reset streak if missed > 1 day (preserve pre-wilt streak for Morning Mist revive)
+    // Reset streak if missed > 1 day
     if (_lastWateredDate != null) {
       final last = DateTime.tryParse(_lastWateredDate!);
       if (last != null) {
         final now = DateTime.now();
         final today = DateTime(now.year, now.month, now.day);
         if (today.difference(last).inDays > 1 && _streak > 0) {
-          _preWiltStreak = _streak;
           _streak = 0;
-          await prefs.setInt(_kPreWiltStreak, _preWiltStreak);
           await prefs.setInt(_kStreak, 0);
         }
       }
@@ -458,22 +423,6 @@ class PlantProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> grantMorningMist(int count) async {
-    if (count <= 0) return;
-    _morningMistCount += count;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_kMorningMistCount, _morningMistCount);
-    notifyListeners();
-  }
-
-  Future<void> grantSunbeamBottle(int count) async {
-    if (count <= 0) return;
-    _sunbeamBottleCount += count;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_kSunbeamBottleCount, _sunbeamBottleCount);
-    notifyListeners();
-  }
-
   Future<bool> selectPotSkin(String skinId) async {
     final skin = findPotSkin(skinId);
     if (_totalHarvests < skin.requiredHarvests) return false;
@@ -490,77 +439,6 @@ class PlantProvider extends ChangeNotifier {
     _selectedShelfStyleId = style.id;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kShelfStyleId, _selectedShelfStyleId);
-    notifyListeners();
-    return true;
-  }
-
-  /// Consumable item: Morning Mist (+1 growth and revives wilted plant without
-  /// resetting plant streak).
-  Future<({bool used, bool revived})> useMorningMist() async {
-    if (_morningMistCount <= 0) return (used: false, revived: false);
-    final wasWilted = isWilted;
-    if (!wasWilted && canHarvest) return (used: false, revived: false);
-
-    _morningMistCount -= 1;
-    if (!canHarvest) {
-      _waterPoints += morningMistBoostWaters;
-    }
-
-    final prefs = await SharedPreferences.getInstance();
-    if (wasWilted) {
-      final now = DateTime.now();
-      final yesterday = DateTime(now.year, now.month, now.day)
-          .subtract(const Duration(days: 1));
-      _lastWateredDate = DateFormat('yyyy-MM-dd').format(yesterday);
-      if (_streak == 0 && _preWiltStreak > 0) {
-        _streak = _preWiltStreak;
-      }
-      _preWiltStreak = 0;
-      await prefs.setString(_kLastWatered, _lastWateredDate!);
-      await prefs.setInt(_kStreak, _streak);
-      await prefs.setInt(_kPreWiltStreak, 0);
-    }
-
-    await prefs.setInt(_kMorningMistCount, _morningMistCount);
-    await prefs.setInt(_kWaterPoints, _waterPoints);
-    notifyListeners();
-    return (used: true, revived: wasWilted);
-  }
-
-  /// Arranges 3 harvested flower species into the Cozy Flower Bouquet Shelf
-  /// and selects its passive buff (`+2% crit` or `+5% exp`).
-  Future<bool> setBouquet(
-    List<String> speciesIds,
-    BouquetBuffType buff,
-  ) async {
-    if (speciesIds.length != 3) return false;
-    for (final id in speciesIds) {
-      if (!isSpeciesUnlocked(id)) return false;
-    }
-    _bouquetSpeciesIds = List<String>.from(speciesIds);
-    _bouquetBuff = buff;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kBouquetSpecies, jsonEncode(_bouquetSpeciesIds));
-    await prefs.setString(_kBouquetBuff, _bouquetBuff.name);
-    notifyListeners();
-    return true;
-  }
-
-  Future<void> clearBouquet() async {
-    _bouquetSpeciesIds = [];
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_kBouquetSpecies);
-    notifyListeners();
-  }
-
-  /// Consumable item: Sunbeam Bottle (+2 growth; caller also awards +10 hero exp).
-  Future<bool> useSunbeamBottle() async {
-    if (_sunbeamBottleCount <= 0 || canHarvest) return false;
-    _sunbeamBottleCount -= 1;
-    _waterPoints += sunbeamBottleBoostWaters;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_kSunbeamBottleCount, _sunbeamBottleCount);
-    await prefs.setInt(_kWaterPoints, _waterPoints);
     notifyListeners();
     return true;
   }

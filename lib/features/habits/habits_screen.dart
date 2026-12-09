@@ -332,45 +332,18 @@ class _HabitsScreenState extends State<HabitsScreen> {
                                 ),
                               ),
                             ),
+                            if (healthTags.tags.isNotEmpty) ...[
+                              const SizedBox(width: 6),
+                              HealthTagFilterPill(
+                                tags: healthTags.tags,
+                                selectedTagId: _selectedTagId,
+                                onChanged: (id) =>
+                                    setState(() => _selectedTagId = id),
+                              ),
+                            ],
                           ],
                         ),
                       ),
-                      if (healthTags.tags.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: ChoiceChip(
-                                  label: const Text('all tags'),
-                                  selected: _selectedTagId == null,
-                                  onSelected: (_) =>
-                                      setState(() => _selectedTagId = null),
-                                ),
-                              ),
-                              ...healthTags.tags.map(
-                                (tag) => Padding(
-                                  padding: const EdgeInsets.only(right: 6),
-                                  child: ChoiceChip(
-                                    label: Text('#${tag.name}'),
-                                    selected: _selectedTagId == tag.id,
-                                    selectedColor:
-                                        Color(tag.color).withAlpha(110),
-                                    onSelected: (_) => setState(
-                                      () => _selectedTagId =
-                                          _selectedTagId == tag.id
-                                              ? null
-                                              : tag.id,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
                       const SizedBox(height: 12),
                       ListView.separated(
                         shrinkWrap: true,

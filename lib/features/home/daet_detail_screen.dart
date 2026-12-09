@@ -28,7 +28,6 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
   final _replyCtrl = TextEditingController();
   MediaAttachmentDraft _replyMedia = const MediaAttachmentDraft();
   bool _showReplyTools = false;
-  bool _showReplyMarkdown = false;
 
   @override
   void dispose() {
@@ -81,7 +80,6 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
       setState(() {
         _replyMedia = const MediaAttachmentDraft();
         _showReplyTools = false;
-        _showReplyMarkdown = false;
       });
       DaeriToast.show(context, message: 'reply posted');
     }
@@ -443,6 +441,23 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                                       ),
                                       const Spacer(),
                                       InkWell(
+                                        onTap: () => showAlbumPickerSheet(
+                                          context,
+                                          null,
+                                          replyId: reply.id,
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(
+                                            right: 8,
+                                          ),
+                                          child: Icon(
+                                            CupertinoIcons.book,
+                                            size: 15,
+                                            color: c.textHint,
+                                          ),
+                                        ),
+                                      ),
+                                      InkWell(
                                         onTap: () async {
                                           final confirmed =
                                               await showDaeriConfirmDialog(
@@ -566,44 +581,6 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (_showReplyTools && _showReplyMarkdown) ...[
-                  Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'bold',
-                        icon: const Icon(CupertinoIcons.bold, size: 18),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () =>
-                            _wrapReplySelection('**', '**', 'bold'),
-                      ),
-                      IconButton(
-                        tooltip: 'italic',
-                        icon: const Icon(CupertinoIcons.italic, size: 18),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () =>
-                            _wrapReplySelection('*', '*', 'italic'),
-                      ),
-                      IconButton(
-                        tooltip: 'underline',
-                        icon: const Icon(CupertinoIcons.underline, size: 18),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () =>
-                            _wrapReplySelection('__', '__', 'underline'),
-                      ),
-                      IconButton(
-                        tooltip: 'strikethrough',
-                        icon: const Icon(
-                          CupertinoIcons.strikethrough,
-                          size: 18,
-                        ),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () =>
-                            _wrapReplySelection('~~', '~~', 'strike'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                ],
                 if (_replyMedia.hasAny) ...[
                   MediaAttachmentPreviewList(
                     draft: _replyMedia,
@@ -611,40 +588,20 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                   ),
                 ],
                 if (_showReplyTools) ...[
-                  Row(
-                    children: [
-                      MediaAttachmentToolbar(
-                        draft: _replyMedia,
-                        compact: true,
-                        onChanged: (next) => setState(() => _replyMedia = next),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        tooltip: 'markdown',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => setState(
-                          () => _showReplyMarkdown = !_showReplyMarkdown,
-                        ),
-                        icon: Icon(
-                          CupertinoIcons.bold,
-                          size: 18,
-                          color: _showReplyMarkdown
-                              ? AppColors.roseDark
-                              : c.textSecondary,
-                        ),
-                      ),
-                    ],
+                  MediaAttachmentToolbar(
+                    draft: _replyMedia,
+                    compact: true,
+                    onChanged: (next) => setState(() => _replyMedia = next),
+                    onWrapMarkdown: _wrapReplySelection,
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 8),
                 ],
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     IconButton(
-                      onPressed: () => setState(() {
-                        _showReplyTools = !_showReplyTools;
-                        if (!_showReplyTools) _showReplyMarkdown = false;
-                      }),
+                      onPressed: () =>
+                          setState(() => _showReplyTools = !_showReplyTools),
                       tooltip: _showReplyTools ? 'hide tools' : 'attach media',
                       style: IconButton.styleFrom(
                         backgroundColor: _showReplyTools

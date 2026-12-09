@@ -97,25 +97,8 @@ class _QuestScreenState extends State<QuestScreen> {
         );
       }
     }
-    if (result.morningMistGained > 0) {
-      await plant.grantMorningMist(result.morningMistGained);
-      if (context.mounted) {
-        await recordCodexItem(
-          context,
-          'morning_mist',
-          amount: result.morningMistGained,
-        );
-      }
-    }
-    if (result.sunbeamBottlesGained > 0) {
-      await plant.grantSunbeamBottle(result.sunbeamBottlesGained);
-      if (context.mounted) {
-        await recordCodexItem(
-          context,
-          'sunbeam_bottle',
-          amount: result.sunbeamBottlesGained,
-        );
-      }
+    if (result.victory && context.mounted) {
+      await recordCodexBoss(context, boss.effectiveCodexId);
     }
     if (result.starPrismsGained > 0 && context.mounted) {
       await recordCodexItem(
@@ -181,6 +164,9 @@ class _QuestScreenState extends State<QuestScreen> {
     final result = await rpg.fightTowerFloor();
     if (result == null || !context.mounted) return;
 
+    if (result.victory && result.boss.isTowerBoss && context.mounted) {
+      await recordCodexBoss(context, result.boss.effectiveCodexId);
+    }
     if (result.starPrismsGained > 0 && context.mounted) {
       await recordCodexItem(
         context,
@@ -770,31 +756,6 @@ class _QuestScreenState extends State<QuestScreen> {
                               ? () async {
                                   final res = await rpg.claimBounty(b.id);
                                   if (res.claimed && context.mounted) {
-                                    final plant = context.read<PlantProvider>();
-                                    if (res.morningMistGained > 0) {
-                                      await plant.grantMorningMist(
-                                        res.morningMistGained,
-                                      );
-                                      if (context.mounted) {
-                                        await recordCodexItem(
-                                          context,
-                                          'morning_mist',
-                                          amount: res.morningMistGained,
-                                        );
-                                      }
-                                    }
-                                    if (res.sunbeamBottlesGained > 0) {
-                                      await plant.grantSunbeamBottle(
-                                        res.sunbeamBottlesGained,
-                                      );
-                                      if (context.mounted) {
-                                        await recordCodexItem(
-                                          context,
-                                          'sunbeam_bottle',
-                                          amount: res.sunbeamBottlesGained,
-                                        );
-                                      }
-                                    }
                                     if (res.starPrismsGained > 0 &&
                                         context.mounted) {
                                       await recordCodexItem(
@@ -809,10 +770,6 @@ class _QuestScreenState extends State<QuestScreen> {
                                       '+${res.shardsGained} shards',
                                       if (res.dungeonKeysGained > 0)
                                         '+${res.dungeonKeysGained} dungeon key',
-                                      if (res.morningMistGained > 0)
-                                        '+1 morning mist',
-                                      if (res.sunbeamBottlesGained > 0)
-                                        '+1 sunbeam bottle',
                                       if (res.starPrismsGained > 0)
                                         '+1 star prism',
                                       if (res.leveledUp) 'level up!',
@@ -1101,111 +1058,6 @@ class _QuestScreenState extends State<QuestScreen> {
                         ),
                       ),
                     ],
-                  ),
-                );
-              }).toList(),
-            ),
-
-            // ── Gear Loadout Presets (3 Quick Build Slots) ─────────────────
-            const SizedBox(height: 10),
-            Row(
-              children: rpg.loadouts.map((preset) {
-                final c = context.daeriColors;
-                final isLast = preset.slotIndex == rpg.loadouts.length - 1;
-                return Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(right: isLast ? 0 : 6),
-                    child: PixelBox(
-                      color: c.cardBg,
-                      borderColor: preset.isEmpty
-                          ? c.divider
-                          : AppColors.lavenderDark,
-                      shadowOffset: 1,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 6,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () async {
-                                if (preset.isEmpty) {
-                                  await rpg.saveLoadout(preset.slotIndex);
-                                  if (context.mounted) {
-                                    DaeriToast.show(
-                                      context,
-                                      message:
-                                          'saved current gear to ${preset.name}',
-                                    );
-                                  }
-                                  return;
-                                }
-                                final res = await rpg.applyLoadout(
-                                  preset.slotIndex,
-                                );
-                                if (!context.mounted) return;
-                                await syncAndEvaluateBadges(
-                                  context,
-                                  showToast: false,
-                                );
-                                if (!context.mounted) return;
-                                DaeriToast.show(
-                                  context,
-                                  message: res.skippedCount > 0
-                                      ? 'loaded ${preset.name} (${res.equippedCount} equipped, ${res.skippedCount} skipped)'
-                                      : 'loaded ${preset.name} (${res.equippedCount} slots)',
-                                );
-                              },
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    preset.name,
-                                    style: PixelText.style(
-                                      fontSize: 9.5,
-                                      color: preset.isEmpty
-                                          ? c.textHint
-                                          : c.textPrimary,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  Text(
-                                    preset.isEmpty
-                                        ? 'tap to save'
-                                        : '${preset.savedCount}/4 gear',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: PixelText.style(
-                                      fontSize: 8,
-                                      color: c.textSecondary,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          GestureDetector(
-                            onTap: () async {
-                              await rpg.saveLoadout(preset.slotIndex);
-                              if (context.mounted) {
-                                DaeriToast.show(
-                                  context,
-                                  message: 'updated ${preset.name}',
-                                );
-                              }
-                            },
-                            child: Icon(
-                              Icons.bookmark_add_outlined,
-                              size: 14,
-                              color: c.lavenderText,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   ),
                 );
               }).toList(),

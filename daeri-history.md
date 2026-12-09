@@ -332,3 +332,148 @@ flowchart TD
 - Melengkapi `android/app/src/main/AndroidManifest.xml` dengan `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `SCHEDULE_EXACT_ALARM`, `VIBRATE`, serta `ScheduledNotificationReceiver` dan `ScheduledNotificationBootReceiver`.
 - Memperbaiki `NotificationService` (`lib/core/utils/notification_service.dart`): resolusi `tz.local` offline dari offset device (`resolveLocalLocation`), channel baru `daeri_reminders_v2` (`Importance.high`), request runtime permission + exact/inexact fallback, `syncAllReminders()` saat startup di `lib/main.dart`, dan tombol `send test notification` di `lib/features/settings/settings_screen.dart`.
 - Diverifikasi lewat `test/part15_quest_rebalance_notifications_test.dart` dan full test suite (`83/83 passed`, `flutter analyze` 0 issues).
+
+---
+
+## Part 16 — Quest Long-Press Encounter Detail Sheet & Pixel Hero Status Breakdown [SELESAI]
+
+### 1. Hapus Teks `drops:` di Kartu Quest + Tambah Long-Press Encounter Detail Bottom Sheet
+- **Kenapa diubah:** Teks `drops:` di dalam setiap kartu boss membuat halaman Daeri Quest terasa terlalu ramai. Informasi loot dan statistik monster lebih enak dan lega bila ditampilkan di detail bottom sheet saat user **menekan lama (`onLongPress`)** kartu.
+- **Mekanik & UI:**
+  - Tambahkan dukungan `onLongPress` pada `PixelBox` (`lib/core/widgets/pixel_ui.dart`) dengan haptic feedback ringan.
+  - Hapus baris teks `drops: ...` dari `_BossCard` di `lib/features/quest/quest_screen.dart` agar kartu **Weekly Raid**, **Starlight Tower**, dan **Dungeon Stages** kembali bersih & ringkas.
+  - Buat **`BossDetailSheet`** (`lib/features/quest/boss_detail_sheet.dart`) bergaya retro pixel bottom sheet (konsisten dengan `HeroStatsBreakdownSheet`):
+    - **Pixel Boss Showcase:** `PixelSprite(spriteId: boss.id, size: 64)` di dalam bingkai `PixelBox`, judul encounter, badge tipe (`weekly raid` / `starlight tower · floor X` / `dungeon stage X`), dan indikator kesiapan power (`ready` vs `risky` dibanding `heroPower`).
+    - **Combat Metadata Grid:** `hp` (termasuk bar sisa HP untuk weekly raid & status `raided Xx this week`), `atk`, `def`, `rec pwr`, serta reward dasar (`+exp`, `+shards`).
+    - **Loot & Unique Drops Table (dengan Pixel Sprite):** Menampilkan setiap drop monster lengkap dengan `PixelSprite` ikon masing-masing (`star_shard`, `dungeon_key`, `raid_key`, `star_prism`, `job_scroll`, `morning_mist`, `fertilizer`, `sunbeam_bottle`, `flower_treat`, serta kategori slot gear unik memakai `weapon_crate` / `armor_crate` / `charm_crate` / `companion_crate` / `royal_chest`) dan keterangan peluang/sumbernya.
+    - **Info Khusus Mode:** Untuk Starlight Tower tampilkan progres lantai terbaik, sisa daily tries, serta bonus milestone setiap 5 lantai; untuk Weekly Raid tampilkan jumlah raid & clear minggu ini; untuk Dungeon Stages tampilkan status weekly clear / rematch.
+    - **Quick Action:** Tombol aksi langsung (`raid` / `climb` / `fight` / `rematch`) bila tersedia + tombol `close`.
+
+### 2. Perbaikan Asset Pixel & Redesign Layout `HeroStatsBreakdownSheet`
+- **Masalah yang dilaporkan:** Di `HeroStatsBreakdownSheet`, asset pixel hero dan item gear tidak ditampilkan (hanya teks polos) dan layout masih terasa kurang keren sebagai character sheet RPG.
+- **Perbaikan yang dilakukan:**
+  - Tambahkan metadata visual `spriteId` & `rarity` pada `StatContributionRow` (`lib/core/models/rpg_models.dart`) dan isi otomatis dari `RpgProvider.statBreakdown` (`lib/core/providers/rpg_provider.dart`) untuk setiap equipped gear (`g.templateId` + `g.rarity`), companion bond (`equippedCompanion.templateId`), serta ikon buff (`star_prism` / `job_scroll` / `morning_mist`).
+  - Redesign `HeroStatsBreakdownSheet` (`lib/features/quest/hero_stats_breakdown_sheet.dart`) menjadi **16-bit Pixel Character Sheet**:
+    - **Hero Showcase Card:** Menampilkan `DynamicHeroPixelSprite(size: 56)` lengkap dengan gear/job/aura aktif, level, job tier badge, total `pwr`, dan 4 mini stat boxes (`atk`, `hp`, `def`, `crit`) dalam grid rapi berbingkai pixel.
+    - **Equipped Gear Cards dengan Pixel Sprite:** Setiap slot (`weapon`, `armor`, `charm`, `companion`) menampilkan `PixelSprite(spriteId: row.spriteId, size: 28)` dalam kotak berwarna sesuai rarity gear, nama + level + bintang, dan pill kontribusi stat berwarna kontras. Slot kosong juga ditampilkan rapi sebagai slot `empty` agar langsung terlihat mana yang belum terisi.
+    - **Set Bonuses & Passive/Cozy Buffs:** Kartu berikon pixel (`star_prism`, sprite companion, `morning_mist` / `flower_treat`) dengan tata letak pill stat yang rapi, kontras di light & dark mode, dan 100% bebas overflow di layar sempit.
+
+---
+
+## Part 17 — Scrapbook Daet Replies & Compact Health Tag Filter [SELESAI]
+
+### 1. Scrapbook: Pilihan Tambah Replies Daets (dengan Filter Pill)
+- **Kenapa diubah:** Saat ini Scrapbook Album hanya mendukung penambahan daet utama (`entries`), belum bisa menambahkan reply dari daet (`entry_replies`). User ingin bisa menyimpan reply daet tertentu ke dalam Scrapbook dengan filter pill seperti biasa saat memilih item.
+- **Database & Model (`version: 15 -> 16`):**
+  - Tambahkan migrasi `runV16Migration` pada `DatabaseHelper` (`lib/core/database/database_helper.dart`) untuk membuat tabel baru `daet_album_replies (album_id TEXT NOT NULL, reply_id TEXT NOT NULL, added_at INTEGER NOT NULL, PRIMARY KEY (album_id, reply_id))` dengan `FOREIGN KEY (album_id) REFERENCES daet_albums(id) ON DELETE CASCADE` dan `FOREIGN KEY (reply_id) REFERENCES entry_replies(id) ON DELETE CASCADE` (tabel `daet_album_entries` tetap utuh agar data lama aman).
+  - Tambahkan model unified **`ScrapbookItem`** di `lib/core/models/models.dart` yang membungkus `EntryModel` (daet) atau `EntryReply` (reply beserta referensi `parentEntryId` & cuplikan singkat parent daet) untuk diurutkan secara kronologis (`createdAt ASC`).
+- **Provider (`lib/core/providers/providers.dart` — `JournalProvider`):**
+  - Muat relasi `daet_album_replies` di `loadEntries()`.
+  - Tambahkan helper & mutator: `addReplyToAlbum(albumId, replyId)`, `removeReplyFromAlbum(albumId, replyId)`, `isReplyInAlbum(albumId, replyId)`, `allPickableReplies` (seluruh reply yang parent daet-nya bukan locked time capsule, urut terbaru), serta `itemsForAlbum(albumId)` yang menggabungkan daets + replies secara kronologis.
+  - Perbarui penghitungan jumlah memory dan fallback auto-cover foto di `DaetAlbumsScreen` agar ikut memperhitungkan item & foto dari reply.
+- **UI & Mekanik (`lib/features/home/daet_albums_screen.dart` & `lib/features/home/daet_detail_screen.dart`):**
+  - Di bottom sheet picker **`_openAddEntriesPicker`** (`DaetAlbumDetailScreen`), tambahkan **filter pill** horizontal seperti biasa (`all`, `daets`, `replies`) agar user bisa memfilter apakah ingin menampilkan semua, hanya daets utama, atau hanya replies daets saat menambah halaman ke scrapbook.
+  - Pada item reply di list picker maupun di reader `DaetAlbumDetailScreen`, tampilkan badge kecil `reply` (dan cuplikan singkat parent daet agar konteks tetap jelas). Mengetuk halaman reply di reader membuka thread parent-nya (`/tweet/${parentEntryId}`).
+  - Perluas **`showAlbumPickerSheet`** agar menerima target daet maupun reply, dan tambahkan aksi cepat simpan ke scrapbook pada tiap kartu reply di `TweetDetailScreen` (`lib/features/home/daet_detail_screen.dart`).
+  - Seluruh label & badge tetap `lowercase` tanpa campuran emoji+teks.
+
+### 2. Health Screen: Hapus Baris Filter Pill Tags & Pindahkan ke Samping Pill `sort:`
+- **Kenapa diubah:** Baris filter pill tags terpisah (`all tags`, `#tag1`, `#tag2`, ...) di bawah baris filter pada Health Screen terlalu banyak dan memakan ruang saat tag user bertambah.
+- **Mekanik & UI (`lib/features/health/todo_tab.dart` & `lib/features/habits/habits_screen.dart`):**
+  - **Hapus baris horizontal filter pill tags** terpisah di tab **To-Do** (`TodoTab`) dan tab **Habits** (`HabitsScreen`).
+  - Buat widget reusable ringan (misal `HealthTagFilterPill` agar tidak duplikasi di `TodoTab` dan `HabitsScreen`) menggunakan mekanisme **`PopupMenuButton<String?>`** yang sama persis dengan tombol `sort:`.
+  - Posisikan pill filter tag tepat **di samping kanan pill `sort:`** pada baris filter utama (hanya tampil bila `HealthTagProvider.tags` tidak kosong).
+  - Tampilan pill: menampilkan `tag: all` saat belum ada tag dipilih, dan berubah menjadi `tag: #nama` dengan tint lembut sesuai warna tag saat filter aktif.
+  - Saat pill ditekan, muncul dropdown menu berisi opsi `all tags` (reset filter) dan daftar semua `#tag` (dengan dot indikator warna tag serta penanda item yang sedang aktif).
+
+---
+
+## Part 18 — Lightweight App Updates (Shorebird OTA Patch + Split-ABI APK) [SELESAI — SHOREBIRD CLI PENDING USER SETUP]
+
+### 1. Shorebird Code Push (OTA Patch Kecil untuk Update Kode Dart)
+- **Kenapa ditambahkan:** Distribusi lewat APK utuh di GitHub Releases memaksa user mengunduh ulang seluruh aplikasi (termasuk Flutter engine & `DaeriEmoji.ttf` ~8.25 MB) setiap kali ada perbaikan UI/fitur kecil, serta harus klik install manual.
+- **Rencana Implementasi:**
+  - Siapkan **release signing keystore** tetap (bukan debug key di `android/app/build.gradle.kts`) agar update APK maupun patch Shorebird konsisten dan aman tanpa konflik signature.
+  - Inisialisasi **Shorebird** (`shorebird init`, konfigurasi `shorebird.yaml`) pada project Daeri.
+  - Integrasikan status pengecekan patch (opsional memakai `shorebird_code_push`) di `SettingsScreen` (`check for updates`):
+    - Saat ada **patch Dart** baru → otomatis terunduh ringan di background (~ratusan KB – 3 MB) dan menampilkan toast/banner lembut `'update ready — restart app to apply'` tanpa perlu mengunduh atau menginstall APK ulang.
+    - Saat ada **rilis native / versi major** baru (tambah plugin native di `pubspec.yaml`, ubah config Android, atau ubah aset besar) → fallback ke alur GitHub Releases APK seperti biasa (`UpdateChecker`).
+
+### 2. Split-ABI APK Release (`--split-per-abi`) untuk Rilis APK Besar
+- **Kenapa ditambahkan:** Build universal APK (`flutter build apk --release`) menggabungkan seluruh arsitektur (`arm64-v8a`, `armeabi-v7a`, `x86_64`) sehingga ukuran file 2–3× lebih besar dari yang dibutuhkan perangkat Android modern.
+- **Rencana Implementasi:**
+  - Ubah alur build rilis ke `flutter build apk --release --split-per-abi` (atau `shorebird release android --artifact apk`) dan upload varian ABI ke GitHub Releases (terutama `arm64-v8a`).
+  - Perbarui `UpdateChecker._findApkUrl` (`lib/core/utils/update_checker.dart`) agar memprioritaskan APK yang sesuai arsitektur perangkat (default `arm64-v8a` untuk Android 64-bit, dengan fallback ke universal `.apk` jika tidak tersedia).
+  - Samakan seluruh teks UI di `UpdateChecker` (`_UpdateSheet`) agar mematuhi aturan `lowercase` (saat ini masih ada teks berbahasa Indonesia berhuruf kapital seperti `'Update tersedia'`, `'Nanti'`, `'Download & Install'`).
+
+---
+
+## Part 19 — Feature Declutter, Forge `+Lv` Transfer, Tower Boss Floor x10, Codex Naming & Reply Toolbar Parity [SELESAI]
+
+### 1. Dead Code & Redundant Cleanup
+- Hapus file legacy yang sudah tidak terpakai: `lib/features/journal/journal_screen.dart`.
+- Gabungkan kartu `hobbies` dan `interests` di `ProfileScreen` (`lib/features/profile/profile_screen.dart`) & `EditProfileScreen` (`lib/features/profile/edit_profile_screen.dart`) menjadi **1 kartu** (`interests`) agar halaman Profile lebih ringkas (data hobbies lama otomatis digabung aman ke interests agar tidak ada data user yang hilang).
+- Hapus duplikat `export cycle summary` dari `SettingsScreen` (`lib/features/settings/settings_screen.dart`) — tetap tersedia rapi di `CycleTab`.
+
+### 2. Feature Pruning (Hapus Fitur Tidak Terpakai agar App Tetap Clean)
+- **Daeri Quest — Hapus Gear Loadout Presets:** Hapus strip `build 1 | build 2 | build 3` di tab `gear` (`quest_screen.dart`) beserta state/method loadout di `RpgProvider`. *(Pertahankan: Weekly Dungeon Modifiers, Job-Locked Gear, Companion Expeditions, 3 mode battle, Achievements, Codex).*
+- **Garden — Sederhanakan Consumables & Hapus Bouquet:**
+  - Hapus `morning mist` dan `sunbeam bottle` dari `PlantScreen`, `PlantProvider`, `QuestShopSheet`, Boss/Expedition drops, dan `Codex` — perawatan Garden cukup **Water + Fertilizer** (`flower_treat` tetap untuk Companion Bond).
+  - Hapus **Cozy Flower Bouquet Shelf** (`lib/features/plant/bouquet_sheet.dart`, kartu Bouquet di `ProfileScreen` & `PlantScreen`, serta buff/state bouquet).
+- **Health (Mood & To-Do) — Hapus Night Wind-Down/Sleep Log & Pomodoro:**
+  - Hapus `lib/features/mood/wind_down_sheet.dart`, kartu `wind-down`, grafik `sleep-energy insight` di `MoodScreen`, serta helper/provider sleep log.
+  - Hapus `lib/features/health/pomodoro_sheet.dart` dan tombol ikon timer di kartu To-Do (`TodoTab`).
+- **Expense Tracker — Hapus Recurring Bills & Wishlist Jar:**
+  - Hapus `lib/features/expenses/savings_jar_sheet.dart` serta seksi **Recurring Bills** dan **Wishlist Jar** dari `ExpenseScreen` (`lib/features/expenses/expense_screen.dart`) agar Expense kembali fokus & ringan (harian + budget + quick templates + custom categories).
+
+### 3. Daeri Quest Upgrades & Codex Naming Consistency
+- **Seragamkan Penamaan `codex`:** Ganti seluruh label/judul/tooltip `world book` → `codex` di seluruh file (`quest_screen.dart`, `plant_screen.dart`, `codex_screen.dart`, `quest_shop_sheet.dart`, dll.) agar konsisten 100%.
+- **Forge Redesign (`lib/features/quest/fusion_sheet.dart` & `rpg_provider.dart`):**
+  - Pertahankan **Craft Mutation / Named Fusion**, **Duplicate Star Merge (`★1–★5`)**, dan **Class Reforge** (untuk Job-Locked Gear).
+  - Ganti `General Forge Fuse` menjadi **Upgrade Transfer (`+Lv` Transfer)** antar gear (slot sama atau sesuai aturan) dengan **tradeoff jelas**: memindahkan `+Lv` dari gear sumber ke gear target dengan biaya Star Shards + gear sumber hancur + penalti ringan (misal transfer `80%` level atau `-1 lv`, minimal `+1`), sehingga gear lama yang sudah di-upgrade tidak sia-sia saat mendapat gear baru yang lebih bagus.
+- **Starlight Tower Boss Floor (Kelipatan 10):**
+  - Setiap lantai **kelipatan 10** (`Floor 10, 20, 30, ...`) di Starlight Tower (`rpg_models.dart`, `rpg_provider.dart`, `quest_screen.dart`, `boss_detail_sheet.dart`) hadir sebagai **Tower Boss Floor** spesial (penanda boss floor + skala encounter boss) dengan **jaminan drop minimal gear `Epic`** (`Epic` atau `Legendary`) saat berhasil dikalahkan.
+
+### 4. Reply Composer (`+`) Layout Parity dengan Daets Compose
+- Samakan tampilan panel tools saat tombol `+` ditekan di reply bar `TweetDetailScreen` (`lib/features/home/daet_detail_screen.dart`) agar identik dengan layout **attach media & markdown** di `ComposeScreen` (`lib/features/compose/compose_screen.dart`):
+  - Satu baris horizontal pastel pill buttons (Camera, Video, Photo, Voice Note, Song + divider vertikal + tombol Markdown `B / I / U / S` dalam satu baris yang rapi & konsisten, tanpa baris tombol polos bertumpuk).
+  - Ekstrak/rapikan komponen bersama (misal di `lib/core/widgets/media_attachment_composer.dart`) supaya Compose Daet dan Reply berbagi gaya & perilaku yang seragam.
+
+---
+
+## Part 20 — Random Throwback, Calendar Day Recap, Boss Codex & Epic/Legendary Gear Perks [SELESAI]
+
+### 1. Random Memory / Throwback Button (`lib/features/home/home_screen.dart`)
+- **Kenapa ditambahkan:** Menghidupkan kembali kenangan lama di arsip Daets kapan saja tanpa menunggu tanggal *On This Day*, dengan 0 clutter di UI utama.
+- **Mekanik & UI:**
+  - Tambahkan 1 tombol ikon kecil pada action bar `HomeScreen` (misal ikon `sparkles` / `shuffle` bergaya pink Daeri).
+  - Saat ditekan, memilih secara acak 1 Daet yang sudah terbuka (mengecualikan Time Capsule yang masih terkunci dan menghindari pengulangan item yang sama berturut-turut bila Daet > 1).
+  - Menampilkan bottom sheet **`throwback`** (`showDaeriBottomSheet`) berisi tanggal & selisih waktu (`X days/months ago`), isi Daet, preview foto/media, serta tombol aksi cepat **`shuffle again`** dan **`open daet`** (`/tweet/:id`).
+
+### 2. Calendar Day View — "That Day in Daeri" (`lib/features/home/home_screen.dart`, `lib/features/home/day_recap_sheet.dart`)
+- **Kenapa ditambahkan:** Menjadikan Calendar Jump di Home terasa seperti membuka 1 halaman diary fisik utuh untuk tanggal tertentu, tanpa perlu menambah tab baru.
+- **Mekanik & UI:**
+  - Saat user memilih tanggal di Calendar Jump `HomeScreen`, sediakan akses langsung ke **`DayRecapSheet`** (plus opsi tetap memfilter feed Home ke tanggal tersebut).
+  - Sheet merangkum data tanggal `yyyy-MM-dd` secara bersih dan **hanya menampilkan seksi yang memiliki data**:
+    - **Daets:** daftar singkat Daet di tanggal tersebut (aman dari Time Capsule terkunci; tap untuk buka `/tweet/:id`).
+    - **Mood:** check-in mood hari itu (standalone emoji, label mood, activity pills, note).
+    - **Health:** ringkasan Habit & To-Do yang selesai pada tanggal tersebut.
+    - **Expenses:** total pengeluaran & item transaksi hari itu.
+    - **Cycle:** indikator fase / hari periode jika tanggal tersebut tercatat di Cycle Tracker.
+
+### 3. Codex: Tab `bosses` — Bestiary & Rekor Pertarungan (`lib/core/models/codex_models.dart`, `lib/core/providers/codex_provider.dart`, `lib/core/providers/rpg_provider.dart`, `lib/features/codex/codex_screen.dart`)
+- **Kenapa ditambahkan:** Melengkapi `Codex` agar progres melawan boss di 3 mode battle (Dungeon Stages, Weekly Raid, dan Starlight Tower Boss kelipatan 10) tercatat rapi dan memuaskan untuk dilengkapi.
+- **Mekanik & UI:**
+  - Perluas `CodexTab` menjadi `plants | gear | companions | items | bosses` (konsisten 100% memakai `DepartureMono`).
+  - Daftarkan seluruh katalog boss (Dungeon Stages 1–5, Weekly Raid Boss, serta Tower Boss kelipatan 10).
+  - Catat ke `codex_discoveries` (`entry_type = 'boss'`, `times_obtained` = jumlah `defeated`) setiap kali boss dikalahkan.
+  - Tampilkan kartu & detail boss dengan `PixelSprite` (atau siluet `???` bila belum pernah dikalahkan), tipe encounter (`dungeon` / `weekly raid` / `tower boss`), jumlah `defeated`, dan daftar drop uniknya.
+
+### 4. Epic & Legendary Gear Bonus Perk + Perk Reroll di Forge (`lib/core/database/database_helper.dart`, `lib/core/models/rpg_models.dart`, `lib/core/providers/rpg_provider.dart`, `lib/features/quest/gear_detail_sheet.dart`, `lib/features/quest/fusion_sheet.dart`, `lib/features/quest/hero_stats_breakdown_sheet.dart`)
+- **Kenapa ditambahkan:** Membuat gear rarity tinggi (`Epic` & `Legendary`, termasuk jaminan drop minimal `Epic` dari Starlight Tower Boss Floor kelipatan 10) terasa unik dan memberi kedalaman seru di Forge tanpa menambah sub-sistem rumit.
+- **Database (`version: 15 -> 16`, digabung di `runV16Migration`):**
+  - Tambahkan kolom nullable `perk_id TEXT` pada tabel `rpg_gear`.
+- **Mekanik & UI:**
+  - Setiap gear `Epic` atau `Legendary` yang diperoleh (drop boss, Tower Floor x10, crate, atau Craft Mutation) otomatis mendapat **1 bonus perk acak** dari pool perk (`keen edge` +crit, `boss slayer` +boss dmg, `vampiric sip` lifesteal, `shard magnet` +shards, `iron petal` +def, `arcane echo` +skill dmg — dengan skala sedikit lebih tinggi untuk `Legendary`).
+  - Efek perk aktif otomatis di simulasi combat `RpgProvider`, tampil di `GearDetailSheet` sebagai badge perk khusus, serta tercatat di `HeroStatsBreakdownSheet`.
+  - Tambahkan opsi **`perk reroll`** di tab **Forge** (`fusion_sheet.dart`) khusus gear `Epic` / `Legendary` dengan biaya Star Shards (`35 shards` untuk `Epic`, `55 shards` untuk `Legendary`), dijamin menghasilkan perk berbeda dari perk saat ini.

@@ -59,8 +59,7 @@ class MediaAttachmentDraft {
       );
 }
 
-/// Reusable media attachment toolbar (Camera Photo/Video, Gallery Photo/Video,
-/// Voice Note, and Song with dynamic range trimmer).
+/// Reusable media attachment + markdown pill toolbar shared by Compose & Replies.
 class MediaAttachmentToolbar extends StatefulWidget {
   const MediaAttachmentToolbar({
     super.key,
@@ -68,12 +67,15 @@ class MediaAttachmentToolbar extends StatefulWidget {
     required this.onChanged,
     this.maxPhotos = 4,
     this.compact = false,
+    this.onWrapMarkdown,
   });
 
   final MediaAttachmentDraft draft;
   final ValueChanged<MediaAttachmentDraft> onChanged;
   final int maxPhotos;
   final bool compact;
+  final void Function(String prefix, String suffix, String placeholder)?
+      onWrapMarkdown;
 
   @override
   State<MediaAttachmentToolbar> createState() => _MediaAttachmentToolbarState();
@@ -251,75 +253,187 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
     }
   }
 
+  Widget _pillButton({
+    required String tooltip,
+    required IconData icon,
+    required bool enabled,
+    required bool highlighted,
+    bool isDanger = false,
+    String? badge,
+    VoidCallback? onTap,
+  }) {
+    final c = context.daeriColors;
+    final bgColor = isDanger
+        ? AppColors.error.withAlpha(35)
+        : !enabled
+            ? c.scaffoldBg
+            : highlighted
+                ? AppColors.dustyRose.withAlpha(90)
+                : AppColors.dustyRose.withAlpha(60);
+    final borderColor = isDanger
+        ? AppColors.error
+        : enabled
+            ? AppColors.dustyRose
+            : c.divider;
+    final fgColor = isDanger
+        ? AppColors.error
+        : enabled
+            ? AppColors.roseDark
+            : c.textHint;
+
+    return Tooltip(
+      message: tooltip,
+      child: GestureDetector(
+        onTap: enabled ? onTap : null,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: borderColor),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: fgColor),
+              if (badge != null) ...[
+                const SizedBox(width: 5),
+                Text(
+                  badge,
+                  style: AppTextStyles.labelSmall.copyWith(
+                    color: fgColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _mdButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+          child: Icon(
+            icon,
+            size: 16,
+            color: context.daeriColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.daeriColors;
-    final iconSize = widget.compact ? 19.0 : 21.0;
+    final canAddPhoto = widget.draft.imagePaths.length < widget.maxPhotos;
+    final canAddVideo = widget.draft.videoPaths.isEmpty;
+
     return Row(
-      mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
-          onPressed: _openCameraOptions,
-          icon: Icon(
-            CupertinoIcons.camera,
-            size: iconSize,
-            color: c.textSecondary,
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _pillButton(
+                  tooltip: 'camera',
+                  icon: CupertinoIcons.camera,
+                  enabled: canAddPhoto || canAddVideo,
+                  highlighted: false,
+                  onTap: _openCameraOptions,
+                ),
+                const SizedBox(width: 6),
+                _pillButton(
+                  tooltip: 'add video',
+                  icon: CupertinoIcons.videocam_fill,
+                  enabled: canAddVideo,
+                  highlighted: !canAddVideo,
+                  onTap: _pickGalleryVideo,
+                ),
+                const SizedBox(width: 6),
+                _pillButton(
+                  tooltip: 'add photo',
+                  icon: CupertinoIcons.photo_on_rectangle,
+                  enabled: canAddPhoto,
+                  highlighted: widget.draft.imagePaths.isNotEmpty,
+                  badge: widget.draft.imagePaths.isNotEmpty
+                      ? '${widget.draft.imagePaths.length}/${widget.maxPhotos}'
+                      : null,
+                  onTap: _pickGalleryPhotos,
+                ),
+                const SizedBox(width: 6),
+                _pillButton(
+                  tooltip: _isRecording ? 'stop recording' : 'voice note',
+                  icon: _isRecording
+                      ? CupertinoIcons.stop_fill
+                      : CupertinoIcons.mic,
+                  enabled: true,
+                  highlighted: widget.draft.voiceNotePath != null,
+                  isDanger: _isRecording,
+                  onTap: _toggleVoiceRecord,
+                ),
+                const SizedBox(width: 6),
+                _pillButton(
+                  tooltip: 'add song',
+                  icon: CupertinoIcons.music_note_2,
+                  enabled: true,
+                  highlighted: widget.draft.song != null,
+                  onTap: _pickSong,
+                ),
+              ],
+            ),
           ),
-          tooltip: 'camera',
-          visualDensity: VisualDensity.compact,
         ),
-        IconButton(
-          onPressed: widget.draft.imagePaths.length < widget.maxPhotos
-              ? _pickGalleryPhotos
-              : null,
-          icon: Icon(
-            CupertinoIcons.photo,
-            size: iconSize,
-            color: widget.draft.imagePaths.isNotEmpty
-                ? AppColors.roseDark
-                : c.textSecondary,
+        if (widget.onWrapMarkdown != null) ...[
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            decoration: BoxDecoration(
+              color: c.surfaceAlt,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: c.divider),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _mdButton(
+                  icon: CupertinoIcons.bold,
+                  tooltip: 'bold (**text**)',
+                  onTap: () => widget.onWrapMarkdown!('**', '**', 'bold'),
+                ),
+                _mdButton(
+                  icon: CupertinoIcons.italic,
+                  tooltip: 'italic (*text*)',
+                  onTap: () => widget.onWrapMarkdown!('*', '*', 'italic'),
+                ),
+                _mdButton(
+                  icon: CupertinoIcons.underline,
+                  tooltip: 'underline (__text__)',
+                  onTap: () => widget.onWrapMarkdown!('__', '__', 'underline'),
+                ),
+                _mdButton(
+                  icon: CupertinoIcons.strikethrough,
+                  tooltip: 'strikethrough (~~text~~)',
+                  onTap: () => widget.onWrapMarkdown!('~~', '~~', 'strike'),
+                ),
+              ],
+            ),
           ),
-          tooltip: 'photo',
-          visualDensity: VisualDensity.compact,
-        ),
-        IconButton(
-          onPressed: _pickGalleryVideo,
-          icon: Icon(
-            CupertinoIcons.videocam_fill,
-            size: iconSize,
-            color: widget.draft.videoPaths.isNotEmpty
-                ? AppColors.roseDark
-                : c.textSecondary,
-          ),
-          tooltip: 'video',
-          visualDensity: VisualDensity.compact,
-        ),
-        IconButton(
-          onPressed: _toggleVoiceRecord,
-          icon: Icon(
-            _isRecording ? CupertinoIcons.stop_circle_fill : CupertinoIcons.mic,
-            size: iconSize,
-            color: _isRecording
-                ? AppColors.error
-                : (widget.draft.voiceNotePath != null
-                    ? AppColors.roseDark
-                    : c.textSecondary),
-          ),
-          tooltip: _isRecording ? 'stop recording' : 'voice note',
-          visualDensity: VisualDensity.compact,
-        ),
-        IconButton(
-          onPressed: _pickSong,
-          icon: Icon(
-            CupertinoIcons.music_note_2,
-            size: iconSize,
-            color: widget.draft.song != null
-                ? AppColors.roseDark
-                : c.textSecondary,
-          ),
-          tooltip: 'song',
-          visualDensity: VisualDensity.compact,
-        ),
+        ],
       ],
     );
   }

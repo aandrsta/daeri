@@ -1,0 +1,29 @@
+name: Daeri Workflow
+
+on:
+  push:
+    branches: [ "main", "features"]
+    paths-ignore: 
+      - '**.md'
+
+jobs:
+  build: 
+    runs-on: ubuntu-latest
+    steps:
+      - name: clone
+        uses: actions/checkout@44
+
+      - name: setup flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: install dependencies
+        run: flutter pub get
+        
+      - name: analyze code
+        run: flutter analyze
+
+      - name: test code
+        run: flutter test

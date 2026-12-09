@@ -204,7 +204,6 @@ void main() {
       rpg.updatePassiveBonuses(
         unlockedSpeciesCount: 4,
         unlockedBadgesCount: 3,
-        bouquetCritBonus: 2,
       );
 
       final bd = rpg.statBreakdown;
@@ -236,7 +235,7 @@ void main() {
       expect(bd.totalPower, rpg.totalPower);
       expect(bd.setBonusRows, isNotEmpty);
       expect(bd.gearRows.length, 2);
-      expect(bd.passiveRows.length, 2);
+      expect(bd.passiveRows.length, 1);
     });
 
     testWidgets('HeroStatsBreakdownSheet renders without overflow on 320dp screen', (tester) async {

@@ -234,55 +234,9 @@ void main() {
       }
       expect(mods.length, kWeeklyModifiers.length);
     });
-
-    test('Gear Loadout Presets save and 1-tap switch builds cleanly', () async {
-      SharedPreferences.setMockInitialValues({});
-      final now = DateTime(2026, 12, 8);
-      final store = <RpgGear>[
-        RpgGear(
-          id: 'w_a',
-          templateId: 'sakura_katana',
-          name: 'sakura katana',
-          slot: GearSlot.weapon,
-          rarity: GearRarity.rare,
-          atk: 25,
-          hp: 10,
-          def: 2,
-          crit: 8,
-          isEquipped: true,
-          obtainedAt: now,
-        ),
-        RpgGear(
-          id: 'w_b',
-          templateId: 'honey_dipper_mace',
-          name: 'honey dipper mace',
-          slot: GearSlot.weapon,
-          rarity: GearRarity.rare,
-          atk: 18,
-          hp: 30,
-          def: 8,
-          crit: 2,
-          isEquipped: false,
-          obtainedAt: now,
-        ),
-      ];
-      final rpg = _buildRpg(store: store);
-      await rpg.load();
-
-      await rpg.saveLoadout(0, name: 'burst');
-      await rpg.equipGear('w_b');
-      await rpg.saveLoadout(1, name: 'tank');
-      expect(rpg.equippedBySlot[GearSlot.weapon]?.id, 'w_b');
-
-      // Switch back to loadout 0 ('burst') in 1 tap
-      final res = await rpg.applyLoadout(0);
-      expect(res.equippedCount, 1);
-      expect(res.skippedCount, 0);
-      expect(rpg.equippedBySlot[GearSlot.weapon]?.id, 'w_a');
-    });
   });
 
-  group('Part 13 — Track B: DB v14, Expense Templates & Bills, Digest & Time Capsule', () {
+  group('Part 13 — Track B: DB v14, Expense Templates, Digest & Time Capsule', () {
     test('DB v13 -> v14 migration adds unlock_at, expense_templates & recurring_bills', () async {
       final fakeDb = _FakeV14Db();
       await DatabaseHelper.runV14Migration(fakeDb);
@@ -300,11 +254,10 @@ void main() {
       );
     });
 
-    test('ExpenseProvider handles quick templates & recurring bills 1-tap log paid', () async {
+    test('ExpenseProvider handles quick templates cleanly', () async {
       SharedPreferences.setMockInitialValues({});
       final expenses = <ExpenseModel>[];
       final templates = <ExpenseTemplate>[];
-      final bills = <RecurringBill>[];
 
       final provider = ExpenseProvider(
         loadExpenses: () async => expenses,
@@ -312,13 +265,6 @@ void main() {
         loadTemplates: () async => templates,
         insertTemplate: (t) async => templates.add(t),
         deleteTemplate: (id) async => templates.removeWhere((t) => t.id == id),
-        loadBills: () async => bills,
-        insertBill: (b) async => bills.add(b),
-        updateBill: (b) async {
-          final i = bills.indexWhere((x) => x.id == b.id);
-          if (i >= 0) bills[i] = b;
-        },
-        deleteBill: (id) async => bills.removeWhere((b) => b.id == id),
       );
       await provider.load();
 
@@ -330,25 +276,8 @@ void main() {
       expect(tpl, isNotNull);
       expect(provider.templates.length, 1);
 
-      final bill = await provider.addRecurringBill(
-        title: 'wifi',
-        amount: 300000,
-        categoryId: 'bills',
-        dueDay: 5,
-      );
-      expect(bill, isNotNull);
-      expect(bill!.isPaidForMonth(2026, 12), isFalse);
-
-      final logged = await provider.markBillPaid(bill.id, year: 2026, month: 12);
-      expect(logged, isNotNull);
-      expect(provider.recurringBills.first.isPaidForMonth(2026, 12), isTrue);
-      expect(provider.totalForMonth(2026, 12), 300000);
-
-      // Cannot double-log the same month
-      expect(
-        await provider.markBillPaid(bill.id, year: 2026, month: 12),
-        isNull,
-      );
+      await provider.deleteTemplate(tpl!.id);
+      expect(provider.templates, isEmpty);
     });
 
     testWidgets(

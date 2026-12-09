@@ -339,8 +339,6 @@ class _BossBattleSheetState extends State<BossBattleSheet>
                             '${res.raidKeysGained > 0 ? ' · +${res.raidKeysGained} raid key' : ''}'
                             '${res.flowerTreatsGained > 0 ? ' · +${res.flowerTreatsGained} flower treat' : ''}'
                             '${res.fertilizerTicketsGained > 0 ? ' · +${res.fertilizerTicketsGained} fertilizer' : ''}'
-                            '${res.morningMistGained > 0 ? ' · +${res.morningMistGained} morning mist' : ''}'
-                            '${res.sunbeamBottlesGained > 0 ? ' · +${res.sunbeamBottlesGained} sunbeam bottle' : ''}'
                             '${res.starPrismsGained > 0 ? ' · +${res.starPrismsGained} star prism' : ''}'
                             '${res.jobScrollsGained > 0 ? ' · +${res.jobScrollsGained} job scroll' : ''}',
                             style: PixelText.style(

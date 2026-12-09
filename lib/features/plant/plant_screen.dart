@@ -9,7 +9,6 @@ import '../../core/theme/theme.dart';
 import '../../core/utils/achievement_hooks.dart';
 import '../../core/widgets/widgets.dart';
 import '../quest/quest_shop_sheet.dart';
-import 'bouquet_sheet.dart';
 
 class PlantScreen extends StatelessWidget {
   const PlantScreen({super.key});
@@ -59,73 +58,6 @@ class PlantScreen extends StatelessWidget {
       message: result.earnedFertilizer
           ? 'plant watered! +1 fertilizer ticket earned'
           : 'plant watered! streak ${plant.streak}d',
-    );
-  }
-
-  Future<void> _handleMorningMist(
-    BuildContext context,
-    PlantProvider plant,
-  ) async {
-    if (plant.morningMistCount <= 0) {
-      _openShopSheet(context);
-      return;
-    }
-    final res = await plant.useMorningMist();
-    if (!res.used || !context.mounted) {
-      if (context.mounted && plant.canHarvest) {
-        DaeriToast.show(
-          context,
-          message: 'plant is already ready to harvest',
-          type: DaeriToastType.info,
-        );
-      }
-      return;
-    }
-    await trackBounty(context, BountyType.useGardenItem);
-    if (!context.mounted) return;
-    DaeriToast.show(
-      context,
-      message: res.revived
-          ? 'morning mist used! revived plant & +1 growth'
-          : 'morning mist used! +1 growth',
-    );
-  }
-
-  Future<void> _handleSunbeamBottle(
-    BuildContext context,
-    PlantProvider plant,
-  ) async {
-    if (plant.sunbeamBottleCount <= 0) {
-      _openShopSheet(context);
-      return;
-    }
-    final ok = await plant.useSunbeamBottle();
-    if (!ok || !context.mounted) {
-      if (context.mounted && plant.canHarvest) {
-        DaeriToast.show(
-          context,
-          message: 'plant is already ready to harvest',
-          type: DaeriToastType.info,
-        );
-      }
-      return;
-    }
-    var leveledUp = false;
-    try {
-      leveledUp = await context.read<RpgProvider>().grantBonusExp(
-            PlantProvider.sunbeamBottleBonusExp,
-          );
-    } on ProviderNotFoundException {
-      // RPG provider optional in isolated widget tests
-    }
-    if (!context.mounted) return;
-    await trackBounty(context, BountyType.useGardenItem);
-    if (!context.mounted) return;
-    DaeriToast.show(
-      context,
-      message: leveledUp
-          ? 'sunbeam bottle used! +2 growth · +10 exp · level up!'
-          : 'sunbeam bottle used! +2 growth · +10 exp',
     );
   }
 
@@ -436,9 +368,9 @@ class PlantScreen extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   plant.isWilted
-                      ? 'water today or use morning mist to revive without losing streak'
+                      ? 'water today to help your plant perk back up'
                       : plant.canHarvest
-                      ? 'ready to harvest and add to your world book'
+                      ? 'ready to harvest and add to your codex'
                       : 'watered ${plant.waterPoints} time${plant.waterPoints == 1 ? '' : 's'} for this bloom',
                   style: AppTextStyles.bodyMedium.copyWith(
                     color: context.daeriColors.textSecondary,
@@ -553,34 +485,14 @@ class PlantScreen extends StatelessWidget {
                   ),
                 ],
 
-                // Consumable Care Items Row (morning mist, sunbeam bottle, fertilizer)
+                // Fertilizer Action Row
                 const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
                       child: _CareItemButton(
-                        spriteId: 'morning_mist',
-                        label: 'morning mist',
-                        count: plant.morningMistCount,
-                        accentColor: AppColors.skyDark,
-                        onTap: () => _handleMorningMist(context, plant),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _CareItemButton(
-                        spriteId: 'sunbeam_bottle',
-                        label: 'sunbeam',
-                        count: plant.sunbeamBottleCount,
-                        accentColor: AppColors.starGoldDark,
-                        onTap: () => _handleSunbeamBottle(context, plant),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _CareItemButton(
                         spriteId: 'fertilizer',
-                        label: 'fertilizer',
+                        label: 'fertilizer (+3 growth)',
                         count: plant.fertilizerTickets,
                         accentColor: AppColors.sageDark,
                         onTap: () => _handleBoost(context, plant),
@@ -589,40 +501,34 @@ class PlantScreen extends StatelessWidget {
                   ],
                 ),
 
-                if (plant.fertilizerTickets > 0 ||
-                    (plant.morningMistCount == 0 &&
-                        plant.sunbeamBottleCount == 0 &&
-                        plant.fertilizerTickets == 0)) ...[
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.center,
-                    children: [
-                      if (plant.fertilizerTickets > 0)
-                        _MiniActionPill(
-                          icon: CupertinoIcons.arrow_2_circlepath,
-                          label: 'reroll seed (1 ticket)',
-                          bgColor: context.isDark
-                              ? context.daeriColors.cardBg.withAlpha(210)
-                              : Colors.white.withAlpha(190),
-                          fgColor: context.daeriColors.textPrimary,
-                          onTap: () => _handleReroll(context, plant),
-                        ),
-                      if (plant.morningMistCount == 0 ||
-                          plant.sunbeamBottleCount == 0)
-                        _MiniActionPill(
-                          icon: CupertinoIcons.bag_fill,
-                          label: 'get care items in shop',
-                          bgColor: context.isDark
-                              ? context.daeriColors.cardBg.withAlpha(210)
-                              : rarityBg.withAlpha(140),
-                          fgColor: context.daeriColors.textPrimary,
-                          onTap: () => _openShopSheet(context),
-                        ),
-                    ],
-                  ),
-                ],
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    if (plant.fertilizerTickets > 0)
+                      _MiniActionPill(
+                        icon: CupertinoIcons.arrow_2_circlepath,
+                        label: 'reroll seed (1 ticket)',
+                        bgColor: context.isDark
+                            ? context.daeriColors.cardBg.withAlpha(210)
+                            : Colors.white.withAlpha(190),
+                        fgColor: context.daeriColors.textPrimary,
+                        onTap: () => _handleReroll(context, plant),
+                      ),
+                    if (plant.fertilizerTickets == 0)
+                      _MiniActionPill(
+                        icon: CupertinoIcons.bag_fill,
+                        label: 'get fertilizer in shop',
+                        bgColor: context.isDark
+                            ? context.daeriColors.cardBg.withAlpha(210)
+                            : rarityBg.withAlpha(140),
+                        fgColor: context.daeriColors.textPrimary,
+                        onTap: () => _openShopSheet(context),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -691,7 +597,7 @@ class PlantScreen extends StatelessWidget {
 
           const SizedBox(height: 18),
 
-          // ── World Book · Herbarium Shortcut Card ─────────────────────────
+          // ── Codex · Herbarium Shortcut Card ──────────────────────────────
           DaeriCard(
             onTap: () => context.push('/codex?tab=plants'),
             child: Row(
@@ -709,7 +615,7 @@ class PlantScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'world book · herbarium (${plant.unlockedSpeciesCount}/${kFlowerCatalog.length})',
+                        'codex · herbarium (${plant.unlockedSpeciesCount}/${kFlowerCatalog.length})',
                         style: AppTextStyles.labelLarge.copyWith(
                           fontWeight: FontWeight.w800,
                         ),
@@ -730,11 +636,6 @@ class PlantScreen extends StatelessWidget {
               ],
             ),
           ),
-
-          const SizedBox(height: 18),
-
-          // ── Cozy Flower Bouquet Shelf ───────────────────────────────────
-          const CozyBouquetShelfCard(),
 
           const SizedBox(height: 18),
 

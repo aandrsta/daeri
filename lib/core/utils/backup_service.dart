@@ -504,8 +504,6 @@ class BackupService {
         dungeonKeys: rpg.dungeonKeys,
         raidKeys: rpg.raidKeys,
         fertilizerTickets: plant.fertilizerTickets,
-        morningMist: plant.morningMistCount,
-        sunbeamBottles: plant.sunbeamBottleCount,
         starPrisms: rpg.starPrisms,
       );
     }

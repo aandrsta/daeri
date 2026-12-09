@@ -201,7 +201,7 @@ class _ExpeditionDispatchSheetState extends State<ExpeditionDispatchSheet> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '${route.minShards}-${route.maxShards} shards · +${route.flowerTreats} treats · +${route.morningMist} mist · ${(route.starPrismChance * 100).round()}% prism',
+                          '${route.minShards}-${route.maxShards} shards · +${route.flowerTreats} treats · ${(route.starPrismChance * 100).round()}% prism',
                           style: PixelText.style(
                             fontSize: 8.5,
                             color: c.textSecondary,
@@ -266,19 +266,8 @@ class CompanionExpeditionsSection extends StatelessWidget {
 
   Future<void> _claim(BuildContext context, ActiveExpedition exp) async {
     final rpg = context.read<RpgProvider>();
-    final plant = context.read<PlantProvider>();
     final res = await rpg.claimExpedition(exp.id);
     if (!context.mounted) return;
-    if (res.success && res.morningMistGained > 0) {
-      await plant.grantMorningMist(res.morningMistGained);
-      if (context.mounted) {
-        await recordCodexItem(
-          context,
-          'morning_mist',
-          amount: res.morningMistGained,
-        );
-      }
-    }
     if (res.success && res.starPrismsGained > 0 && context.mounted) {
       await recordCodexItem(
         context,
@@ -288,7 +277,6 @@ class CompanionExpeditionsSection extends StatelessWidget {
     }
     if (!context.mounted) return;
     final extra = [
-      if (res.morningMistGained > 0) '+${res.morningMistGained} mist',
       if (res.starPrismsGained > 0) '+${res.starPrismsGained} prism',
       if (res.bondLeveledUp) 'bond lv.${res.newBondLevel}!',
     ].join(' · ');

@@ -34,10 +34,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     'pisces ♓',
   ];
 
-  static const _hobbyPresets = [
+  static const _interestPresets = [
     'journaling',
     'reading',
     'matcha hunting',
+    'skincare',
+    'stationery',
+    'lo-fi playlists',
     'gaming',
     'photography',
     'cooking',
@@ -47,13 +50,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     'pilates',
     'watching movies',
     'crochet',
-  ];
-
-  static const _interestPresets = [
-    'skincare',
-    'stationery',
-    'lo-fi playlists',
-    'pharmacy notes',
     'fashion',
     'travel',
     'coffee',
@@ -67,7 +63,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _daetagCtrl;
   late final TextEditingController _bioCtrl;
-  final _customHobbyCtrl = TextEditingController();
   final _customInterestCtrl = TextEditingController();
   final _musicCtrl = TextEditingController();
 
@@ -76,7 +71,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late String _avatarEmoji;
   late int _avatarEmojiColorValue;
   late String _photoPath;
-  late List<String> _hobbies;
   late List<String> _interests;
   late List<String> _musicInterests;
 
@@ -95,7 +89,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _avatarEmoji = s.avatarEmoji;
     _avatarEmojiColorValue = s.avatarEmojiColorValue;
     _photoPath = s.avatarImagePath;
-    _hobbies = List<String>.from(s.hobbies);
     _interests = List<String>.from(s.interests);
     _musicInterests = List<String>.from(s.musicInterests);
   }
@@ -105,7 +98,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _nameCtrl.dispose();
     _daetagCtrl.dispose();
     _bioCtrl.dispose();
-    _customHobbyCtrl.dispose();
     _customInterestCtrl.dispose();
     _musicCtrl.dispose();
     super.dispose();
@@ -201,7 +193,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       birthday: _birthday,
       zodiac: _zodiac,
       bio: _bioCtrl.text.trim(),
-      hobbies: _hobbies,
       interests: _interests,
       musicInterests: _musicInterests,
     );
@@ -214,7 +205,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final hasPhoto = _photoPath.isNotEmpty && File(_photoPath).existsSync();
-    final allHobbies = {..._hobbyPresets, ..._hobbies}.toList();
     final allInterests = {..._interestPresets, ..._interests}.toList();
 
     return Scaffold(
@@ -520,66 +510,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
             const SizedBox(height: 16),
 
-            // Hobbies (Selectable Pills)
-            DaeriCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('🌷 hobbies', style: AppTextStyles.titleMedium),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Tap pills to select or add your own.',
-                    style: AppTextStyles.caption,
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: allHobbies.map((item) {
-                      final selected = _hobbies.contains(item);
-                      return DaeriFilterChip(
-                        label: item,
-                        selected: selected,
-                        activeColor: AppColors.dustyRose.withAlpha(170),
-                        activeTextColor: context.daeriColors.textPrimary,
-                        unselectedColor: context.daeriColors.surfaceAlt,
-                        showCheckmark: true,
-                        onTap: () => _toggleItem(_hobbies, item),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _customHobbyCtrl,
-                          onSubmitted: (_) =>
-                              _addCustom(_customHobbyCtrl, _hobbies),
-                          decoration: const InputDecoration(
-                            hintText: 'add custom hobby...',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      ElevatedButton(
-                        onPressed: () => _addCustom(_customHobbyCtrl, _hobbies),
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 14,
-                          ),
-                        ),
-                        child: const Text('add'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
             // Interests (Selectable Pills)
             DaeriCard(
               child: Column(
@@ -646,7 +576,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('🎵 music interest', style: AppTextStyles.titleMedium),
+                  Text('music interest', style: AppTextStyles.titleMedium),
                   const SizedBox(height: 4),
                   Text(
                     'type your favorite artists, songs, or genres.',

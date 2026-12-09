@@ -890,6 +890,76 @@ GearTemplate? findGearTemplate(String templateId) {
   return null;
 }
 
+/// Bonus perk rolled on Epic & Legendary gear (rerollable in Forge).
+enum GearPerk {
+  keenEdge,
+  bossSlayer,
+  vampiricSip,
+  shardMagnet,
+  ironPetal,
+  arcaneEcho;
+
+  String get label => switch (this) {
+        GearPerk.keenEdge => 'keen edge',
+        GearPerk.bossSlayer => 'boss slayer',
+        GearPerk.vampiricSip => 'vampiric sip',
+        GearPerk.shardMagnet => 'shard magnet',
+        GearPerk.ironPetal => 'iron petal',
+        GearPerk.arcaneEcho => 'arcane echo',
+      };
+
+  int critBonusFor(GearRarity rarity) =>
+      this == GearPerk.keenEdge
+          ? (rarity == GearRarity.legendary ? 7 : 5)
+          : 0;
+
+  double bossDmgBonusFor(GearRarity rarity) =>
+      this == GearPerk.bossSlayer
+          ? (rarity == GearRarity.legendary ? 0.12 : 0.08)
+          : 0.0;
+
+  double lifestealFor(GearRarity rarity) =>
+      this == GearPerk.vampiricSip
+          ? (rarity == GearRarity.legendary ? 0.05 : 0.03)
+          : 0.0;
+
+  double shardBonusFor(GearRarity rarity) =>
+      this == GearPerk.shardMagnet
+          ? (rarity == GearRarity.legendary ? 0.18 : 0.12)
+          : 0.0;
+
+  double defPctFor(GearRarity rarity) =>
+      this == GearPerk.ironPetal
+          ? (rarity == GearRarity.legendary ? 0.12 : 0.08)
+          : 0.0;
+
+  double skillDmgBonusFor(GearRarity rarity) =>
+      this == GearPerk.arcaneEcho
+          ? (rarity == GearRarity.legendary ? 0.15 : 0.10)
+          : 0.0;
+
+  String effectLabelFor(GearRarity rarity) => switch (this) {
+        GearPerk.keenEdge => '+${critBonusFor(rarity)}% crit',
+        GearPerk.bossSlayer =>
+          '+${(bossDmgBonusFor(rarity) * 100).round()}% boss dmg',
+        GearPerk.vampiricSip =>
+          '${(lifestealFor(rarity) * 100).round()}% lifesteal',
+        GearPerk.shardMagnet =>
+          '+${(shardBonusFor(rarity) * 100).round()}% shards',
+        GearPerk.ironPetal => '+${(defPctFor(rarity) * 100).round()}% def',
+        GearPerk.arcaneEcho =>
+          '+${(skillDmgBonusFor(rarity) * 100).round()}% skill dmg',
+      };
+
+  static GearPerk? tryFromString(String? value) {
+    if (value == null || value.isEmpty) return null;
+    for (final p in GearPerk.values) {
+      if (p.name == value) return p;
+    }
+    return null;
+  }
+}
+
 class RpgGear {
   const RpgGear({
     required this.id,
@@ -903,6 +973,7 @@ class RpgGear {
     required this.hp,
     required this.def,
     required this.crit,
+    this.perkId,
     this.isEquipped = false,
     required this.obtainedAt,
   });
@@ -921,8 +992,23 @@ class RpgGear {
   final int hp;
   final int def;
   final int crit;
+  final String? perkId;
   final bool isEquipped;
   final DateTime obtainedAt;
+
+  GearPerk? get perk => GearPerk.tryFromString(perkId);
+
+  bool get canHavePerk =>
+      rarity == GearRarity.epic || rarity == GearRarity.legendary;
+
+  int get perkRerollCostShards =>
+      rarity == GearRarity.legendary ? 55 : 35;
+
+  String? get perkSummary {
+    final p = perk;
+    if (p == null) return null;
+    return '${p.label} (${p.effectLabelFor(rarity)})';
+  }
 
   String get emoji => findGearTemplate(templateId)?.emoji ?? slot.emoji;
 
@@ -970,6 +1056,8 @@ class RpgGear {
     int? hp,
     int? def,
     int? crit,
+    String? perkId,
+    bool clearPerk = false,
     bool? isEquipped,
   }) =>
       RpgGear(
@@ -984,6 +1072,7 @@ class RpgGear {
         hp: hp ?? this.hp,
         def: def ?? this.def,
         crit: crit ?? this.crit,
+        perkId: clearPerk ? null : (perkId ?? this.perkId),
         isEquipped: isEquipped ?? this.isEquipped,
         obtainedAt: obtainedAt,
       );
@@ -1000,6 +1089,7 @@ class RpgGear {
         hp: map['hp'] as int? ?? 0,
         def: map['def'] as int? ?? 0,
         crit: map['crit'] as int? ?? 0,
+        perkId: map['perk_id'] as String?,
         isEquipped: (map['is_equipped'] as int? ?? 0) == 1,
         obtainedAt: DateTime.fromMillisecondsSinceEpoch(
           map['obtained_at'] as int,
@@ -1018,6 +1108,7 @@ class RpgGear {
         'hp': hp,
         'def': def,
         'crit': crit,
+        'perk_id': perkId,
         'is_equipped': isEquipped ? 1 : 0,
         'obtained_at': obtainedAt.millisecondsSinceEpoch,
       };
@@ -1036,6 +1127,8 @@ class BossDefinition {
     required this.rewardExp,
     required this.rewardShards,
     this.isWeeklyRaid = false,
+    this.isTowerBoss = false,
+    this.codexId,
     this.dropSlots = const [],
     this.dropMinRarity,
     this.dungeonKeyDropChance = 0.0,
@@ -1054,6 +1147,10 @@ class BossDefinition {
   final int rewardExp;
   final int rewardShards;
   final bool isWeeklyRaid;
+  final bool isTowerBoss;
+  final String? codexId;
+
+  String get effectiveCodexId => codexId ?? id;
 
   /// Restricts gear drops from this boss to specific slots. Empty means any slot.
   final List<GearSlot> dropSlots;
@@ -1173,8 +1270,6 @@ enum ShopItemType {
   charmCrate,
   companionCrate,
   starPrism,
-  morningMist,
-  sunbeamBottle,
   fertilizerTicket,
   dungeonKey,
   raidKey,
@@ -1247,20 +1342,6 @@ const List<ShopItemDefinition> kShopItems = [
     description: 'catalyst required for named gear & companion fusion',
     costShards: 50,
     emoji: '💎',
-  ),
-  ShopItemDefinition(
-    type: ShopItemType.morningMist,
-    name: 'morning mist',
-    description: '+1 plant growth & revives wilted plant without losing streak',
-    costShards: 20,
-    emoji: '💧',
-  ),
-  ShopItemDefinition(
-    type: ShopItemType.sunbeamBottle,
-    name: 'sunbeam bottle',
-    description: '+2 plant growth & +10 hero exp in garden',
-    costShards: 35,
-    emoji: '☀️',
   ),
   ShopItemDefinition(
     type: ShopItemType.fertilizerTicket,
@@ -1451,8 +1532,6 @@ enum BountyType {
   useGardenItem,
   winBattle,
   challengeRaid,
-  focusSession,
-  focusDouble,
   logExpense,
   logMediaReview,
   upgradeOrMergeGear,
@@ -1606,18 +1685,53 @@ WeeklyModifierDefinition weeklyModifierForDate(DateTime date) {
 }
 
 /// Generates a scaling boss definition for Endless Starlight Tower floor `1..∞`.
+/// Every 10th floor (10, 20, 30, ...) is a special Tower Boss Floor with
+/// guaranteed minimum Epic gear drop and dedicated Codex tracking.
 BossDefinition towerBossForFloor(int floor) {
   final safeFloor = floor < 1 ? 1 : floor;
-  final base = kDungeonBosses[(safeFloor - 1) % kDungeonBosses.length];
+  final isTowerBoss = safeFloor % 10 == 0;
+  final isMilestone = safeFloor % 5 == 0;
   final tier = (safeFloor - 1) ~/ kDungeonBosses.length;
   final scale = 1.0 + ((safeFloor - 1) * 0.24) + (tier * 0.45);
-  final isMilestone = safeFloor % 5 == 0;
-  final bossBoost = isMilestone ? 1.15 : 1.0;
+  final bossBoost = isTowerBoss ? 1.28 : (isMilestone ? 1.15 : 1.0);
 
+  if (isTowerBoss) {
+    final cycle = ((safeFloor ~/ 10) - 1) % 3;
+    final (spriteId, codexId, title, emoji) = switch (cycle) {
+      0 => ('eclipse_seraph', 'tower_starlight_seraph', 'starlight seraph', '🪽'),
+      1 => ('burnout_dragon', 'tower_astral_dragon', 'astral dragon', '🐉'),
+      _ => (
+          'weekly_chaos_insomnia',
+          'tower_eclipse_sovereign',
+          'eclipse sovereign',
+          '🌙',
+        ),
+    };
+    return BossDefinition(
+      id: spriteId,
+      codexId: codexId,
+      stage: safeFloor,
+      name: 'f$safeFloor boss $title',
+      emoji: emoji,
+      recommendedPower: (115 * scale * bossBoost).round(),
+      maxHp: (160 * scale * bossBoost).round(),
+      atk: (11 * (1.0 + (safeFloor - 1) * 0.20) * bossBoost).round(),
+      def: (3 + (safeFloor * 1.9)).round(),
+      rewardExp: 45 + (safeFloor * 12) + 55,
+      rewardShards: 35 + (safeFloor * 9) + 50,
+      isTowerBoss: true,
+      dropMinRarity: GearRarity.epic,
+      dropPreview: 'shards · prism · scroll · guaranteed epic+ gear',
+    );
+  }
+
+  final base = kDungeonBosses[(safeFloor - 1) % kDungeonBosses.length];
   return BossDefinition(
     id: base.id,
     stage: safeFloor,
-    name: isMilestone ? 'f$safeFloor warden ${base.name}' : 'f$safeFloor ${base.name}',
+    name: isMilestone
+        ? 'f$safeFloor warden ${base.name}'
+        : 'f$safeFloor ${base.name}',
     emoji: base.emoji,
     recommendedPower: (110 * scale * bossBoost).round(),
     maxHp: (150 * scale * bossBoost).round(),
@@ -1626,53 +1740,6 @@ BossDefinition towerBossForFloor(int floor) {
     rewardExp: (30 + (safeFloor * 10) + (isMilestone ? 35 : 0)),
     rewardShards: (22 + (safeFloor * 7) + (isMilestone ? 30 : 0)),
   );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Gear Loadout Presets (3 Quick Build Slots)
-// ─────────────────────────────────────────────────────────────────────────────
-class GearLoadoutPreset {
-  const GearLoadoutPreset({
-    required this.slotIndex,
-    required this.name,
-    this.gearIdsBySlot = const {},
-  });
-
-  final int slotIndex;
-  final String name;
-  final Map<GearSlot, String?> gearIdsBySlot;
-
-  bool get isEmpty => gearIdsBySlot.values.every((v) => v == null);
-
-  int get savedCount => gearIdsBySlot.values.where((v) => v != null).length;
-
-  Map<String, dynamic> toJson() => {
-        'slotIndex': slotIndex,
-        'name': name,
-        'gearIds': {
-          for (final e in gearIdsBySlot.entries)
-            if (e.value != null) e.key.name: e.value,
-        },
-      };
-
-  factory GearLoadoutPreset.fromJson(Map<String, dynamic> map) {
-    final rawIds = map['gearIds'] as Map<String, dynamic>? ?? const {};
-    final parsed = <GearSlot, String?>{};
-    for (final slot in GearSlot.values) {
-      final v = rawIds[slot.name];
-      if (v is String && v.isNotEmpty) {
-        parsed[slot] = v;
-      }
-    }
-    final idx = (map['slotIndex'] as num?)?.toInt() ?? 0;
-    return GearLoadoutPreset(
-      slotIndex: idx,
-      name: (map['name'] as String?)?.trim().isNotEmpty == true
-          ? (map['name'] as String).trim().toLowerCase()
-          : 'build ${idx + 1}',
-      gearIdsBySlot: parsed,
-    );
-  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1686,7 +1753,6 @@ class ExpeditionRoute {
     required this.minShards,
     required this.maxShards,
     required this.flowerTreats,
-    required this.morningMist,
     required this.starPrismChance,
     required this.bondExp,
     required this.description,
@@ -1698,7 +1764,6 @@ class ExpeditionRoute {
   final int minShards;
   final int maxShards;
   final int flowerTreats;
-  final int morningMist;
   final double starPrismChance;
   final int bondExp;
   final String description;
@@ -1712,10 +1777,9 @@ const List<ExpeditionRoute> kExpeditionRoutes = [
     minShards: 18,
     maxShards: 28,
     flowerTreats: 1,
-    morningMist: 1,
     starPrismChance: 0.08,
     bondExp: 20,
-    description: 'short petal stroll · shards, treats & mist',
+    description: 'short petal stroll · shards & flower treats',
   ),
   ExpeditionRoute(
     id: 'honey_meadow',
@@ -1724,7 +1788,6 @@ const List<ExpeditionRoute> kExpeditionRoutes = [
     minShards: 30,
     maxShards: 44,
     flowerTreats: 2,
-    morningMist: 1,
     starPrismChance: 0.16,
     bondExp: 30,
     description: 'golden trail · rich shards & higher bond exp',
@@ -1736,7 +1799,6 @@ const List<ExpeditionRoute> kExpeditionRoutes = [
     minShards: 46,
     maxShards: 66,
     flowerTreats: 3,
-    morningMist: 2,
     starPrismChance: 0.28,
     bondExp: 42,
     description: 'highland trek · best star prism chance & loot',
@@ -1816,7 +1878,6 @@ class ExpeditionClaimResult {
     required this.message,
     this.shardsGained = 0,
     this.flowerTreatsGained = 0,
-    this.morningMistGained = 0,
     this.starPrismsGained = 0,
     this.bondExpGained = 0,
     this.bondLeveledUp = false,
@@ -1827,7 +1888,6 @@ class ExpeditionClaimResult {
   final String message;
   final int shardsGained;
   final int flowerTreatsGained;
-  final int morningMistGained;
   final int starPrismsGained;
   final int bondExpGained;
   final bool bondLeveledUp;

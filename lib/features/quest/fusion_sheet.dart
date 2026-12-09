@@ -60,8 +60,8 @@ class ForgeLabPanel extends StatefulWidget {
 }
 
 class _ForgeLabPanelState extends State<ForgeLabPanel> {
-  String? _forgeBaseId;
-  String? _forgeMaterialId;
+  String? _transferSourceId;
+  String? _transferTargetId;
 
   Color _rarityColor(GearRarity rarity) => switch (rarity) {
         GearRarity.common => AppColors.sageDark,
@@ -189,31 +189,34 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
     );
   }
 
-  Future<void> _handleForgeFuse(
+  Future<void> _handleTransferUpgrade(
     BuildContext context,
     RpgProvider rpg,
-    RpgGear base,
-    RpgGear material,
+    RpgGear source,
+    RpgGear target,
   ) async {
-    final preview = rpg.previewForgeFuse(base, material);
+    final preview = rpg.previewTransferUpgrade(source, target);
     final ok = await showDaeriConfirmDialog(
       context,
-      title: 'forge ${base.name}?',
+      title: 'transfer +lv to ${target.name}?',
       message:
-          'consume ${material.name} (${material.rarity.label}) + ${RpgProvider.forgeFuseShardCost} shards -> +${preview.level} (${preview.summaryBonus})?',
-      confirmLabel: 'forge',
+          'consume ${source.name} (+${source.level}) + ${RpgProvider.transferUpgradeShardCost} shards -> ${target.name} becomes +${preview.level} (${preview.summaryBonus})?',
+      confirmLabel: 'transfer',
       isDestructive: false,
       usePixelFont: true,
     );
     if (!ok || !context.mounted) return;
 
-    final res = await rpg.forgeFuseGear(
-      baseGearId: base.id,
-      materialGearId: material.id,
+    final res = await rpg.transferUpgradeLevel(
+      sourceGearId: source.id,
+      targetGearId: target.id,
     );
     if (!context.mounted) return;
     if (res.success && res.resultGear != null) {
-      setState(() => _forgeMaterialId = null);
+      setState(() {
+        _transferSourceId = null;
+        _transferTargetId = null;
+      });
       await recordCodexGear(context, res.resultGear!);
       if (!context.mounted) return;
       await syncAndEvaluateBadges(context, showToast: false);
@@ -226,6 +229,31 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
         type: DaeriToastType.info,
       );
     }
+  }
+
+  Future<void> _handlePerkReroll(
+    BuildContext context,
+    RpgProvider rpg,
+    RpgGear item,
+  ) async {
+    final ok = await showDaeriConfirmDialog(
+      context,
+      title: 'reroll perk on ${item.name}?',
+      message:
+          'spend ${item.perkRerollCostShards} star shards to roll a new bonus perk (guaranteed different)?',
+      confirmLabel: 'reroll',
+      isDestructive: false,
+      usePixelFont: true,
+    );
+    if (!ok || !context.mounted) return;
+
+    final res = await rpg.rerollGearPerk(item.id);
+    if (!context.mounted) return;
+    DaeriToast.show(
+      context,
+      message: res.message,
+      type: res.success ? DaeriToastType.success : DaeriToastType.info,
+    );
   }
 
   Future<void> _handleClassReforge(
@@ -275,25 +303,35 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
     final c = context.daeriColors;
     final mergeGroups = rpg.mergeableGroups;
 
-    final selectedBase = rpg.gear
-        .where((g) => g.id == _forgeBaseId)
+    final transferSources = rpg.gear
+        .where(
+          (g) =>
+              !g.isEquipped &&
+              !rpg.isGearOnExpedition(g.id) &&
+              g.level >= 2,
+        )
+        .toList();
+    final selectedSource = transferSources
+        .where((g) => g.id == _transferSourceId)
         .firstOrNull;
-    final materialCandidates = selectedBase == null
+    final transferTargets = selectedSource == null
         ? const <RpgGear>[]
         : rpg.gear
             .where(
               (g) =>
-                  g.id != selectedBase.id &&
-                  !g.isEquipped &&
-                  g.slot == selectedBase.slot,
+                  g.id != selectedSource.id &&
+                  g.slot == selectedSource.slot &&
+                  g.level < selectedSource.level &&
+                  g.level < RpgGear.maxLevel,
             )
             .toList();
-    final selectedMaterial = materialCandidates
-        .where((g) => g.id == _forgeMaterialId)
+    final selectedTarget = transferTargets
+        .where((g) => g.id == _transferTargetId)
         .firstOrNull;
-    final forgePreview = (selectedBase != null && selectedMaterial != null)
-        ? rpg.previewForgeFuse(selectedBase, selectedMaterial)
+    final transferPreview = (selectedSource != null && selectedTarget != null)
+        ? rpg.previewTransferUpgrade(selectedSource, selectedTarget)
         : null;
+    final perkGear = rpg.perkRerollableGear;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -435,14 +473,14 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
 
         const SizedBox(height: 18),
 
-        // ── Section 2: Named Fusion Recipes (A + B = C) ──────────────────
+        // ── Section 2: Craft Mutation (Named Fusion Recipes) ─────────────
         Text(
-          'special fusion recipes',
+          'craft mutation (fusion)',
           style: PixelText.style(fontSize: 13),
         ),
         const SizedBox(height: 4),
         Text(
-          'evolve specific pairs into exclusive world book gear & companions',
+          'evolve specific pairs into exclusive codex gear & companions',
           style: PixelText.style(
             fontSize: 9.5,
             color: c.textSecondary,
@@ -594,14 +632,14 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
 
         const SizedBox(height: 16),
 
-        // ── Section 3: General Forge Fuse (Base A + Material B) ──────────
+        // ── Section 3: Upgrade Transfer (+Lv Transfer with Tradeoff) ─────
         Text(
-          'forge fuse (level + bonus)',
+          'upgrade transfer (+lv)',
           style: PixelText.style(fontSize: 13),
         ),
         const SizedBox(height: 4),
         Text(
-          'infuse any same-slot material gear into base gear for +1/+2 lv & +8% dominant stat (${RpgProvider.forgeFuseShardCost} shards)',
+          'move +lv from an unequipped higher-level gear to a same-slot target (tradeoff: -1 lv, source consumed, ${RpgProvider.transferUpgradeShardCost} shards)',
           style: PixelText.style(
             fontSize: 9.5,
             color: c.textSecondary,
@@ -619,13 +657,13 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '1. select base gear',
+                '1. select unequipped source gear (+2 or higher)',
                 style: PixelText.style(fontSize: 10.5, color: c.textSecondary),
               ),
               const SizedBox(height: 6),
-              if (rpg.gear.isEmpty)
+              if (transferSources.isEmpty)
                 Text(
-                  'no gear in bag',
+                  'no unequipped +2 or higher gear available to transfer from',
                   style: PixelText.style(
                     fontSize: 10,
                     color: c.textSecondary,
@@ -636,17 +674,17 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
-                    children: rpg.gear.map((g) {
-                      final isSel = g.id == selectedBase?.id;
+                    children: transferSources.map((g) {
+                      final isSel = g.id == selectedSource?.id;
                       return Padding(
                         padding: const EdgeInsets.only(right: 6),
                         child: DaeriFilterChip(
-                          label: '${g.name} +${g.level} ${g.ratingLabel}',
+                          label: '${g.name} +${g.level} [${g.rarity.label}]',
                           selected: isSel,
                           labelStyle: PixelText.style(fontSize: 10),
                           onTap: () => setState(() {
-                            _forgeBaseId = g.id;
-                            _forgeMaterialId = null;
+                            _transferSourceId = g.id;
+                            _transferTargetId = null;
                           }),
                         ),
                       );
@@ -654,19 +692,19 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
                   ),
                 ),
 
-              if (selectedBase != null) ...[
+              if (selectedSource != null) ...[
                 const SizedBox(height: 12),
                 Text(
-                  '2. select unequipped ${selectedBase.slot.label} material',
+                  '2. select target ${selectedSource.slot.label} (lower than +${selectedSource.level})',
                   style: PixelText.style(
                     fontSize: 10.5,
                     color: c.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 6),
-                if (materialCandidates.isEmpty)
+                if (transferTargets.isEmpty)
                   Text(
-                    'no other unequipped ${selectedBase.slot.label} available',
+                    'no lower-level ${selectedSource.slot.label} available as target',
                     style: PixelText.style(
                       fontSize: 10,
                       color: c.textSecondary,
@@ -677,15 +715,16 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
-                      children: materialCandidates.map((m) {
-                        final isSel = m.id == selectedMaterial?.id;
+                      children: transferTargets.map((t) {
+                        final isSel = t.id == selectedTarget?.id;
                         return Padding(
                           padding: const EdgeInsets.only(right: 6),
                           child: DaeriFilterChip(
-                            label: '${m.name} [${m.rarity.label}]',
+                            label: '${t.name} +${t.level} [${t.rarity.label}]',
                             selected: isSel,
                             labelStyle: PixelText.style(fontSize: 10),
-                            onTap: () => setState(() => _forgeMaterialId = m.id),
+                            onTap: () =>
+                                setState(() => _transferTargetId = t.id),
                           ),
                         );
                       }).toList(),
@@ -693,9 +732,9 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
                   ),
               ],
 
-              if (selectedBase != null &&
-                  selectedMaterial != null &&
-                  forgePreview != null) ...[
+              if (selectedSource != null &&
+                  selectedTarget != null &&
+                  transferPreview != null) ...[
                 const SizedBox(height: 12),
                 Container(
                   width: double.infinity,
@@ -709,7 +748,7 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'preview: ${forgePreview.name} +${forgePreview.level}',
+                        'result: ${transferPreview.name} +${selectedTarget.level} -> +${transferPreview.level}',
                         style: PixelText.style(
                           fontSize: 11,
                           color: c.lavenderText,
@@ -717,7 +756,7 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        forgePreview.summaryBonus,
+                        transferPreview.summaryBonus,
                         style: PixelText.style(
                           fontSize: 10,
                           color: c.textPrimary,
@@ -732,19 +771,20 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
                   width: double.infinity,
                   child: PixelButton(
                     label:
-                        'forge fuse (${RpgProvider.forgeFuseShardCost} shards)',
+                        'transfer +lv (${RpgProvider.transferUpgradeShardCost} shards)',
                     backgroundColor:
-                        rpg.starShards >= RpgProvider.forgeFuseShardCost
+                        rpg.starShards >= RpgProvider.transferUpgradeShardCost
                             ? AppColors.sageDark
                             : c.divider,
-                    enabled: rpg.starShards >= RpgProvider.forgeFuseShardCost,
+                    enabled:
+                        rpg.starShards >= RpgProvider.transferUpgradeShardCost,
                     padding: const EdgeInsets.symmetric(vertical: 10),
-                    onTap: rpg.starShards >= RpgProvider.forgeFuseShardCost
-                        ? () => _handleForgeFuse(
+                    onTap: rpg.starShards >= RpgProvider.transferUpgradeShardCost
+                        ? () => _handleTransferUpgrade(
                               context,
                               rpg,
-                              selectedBase,
-                              selectedMaterial,
+                              selectedSource,
+                              selectedTarget,
                             )
                         : null,
                   ),
@@ -753,6 +793,110 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
             ],
           ),
         ),
+
+        const SizedBox(height: 18),
+
+        // ── Section 4: Perk Reroll (Epic & Legendary Gear) ───────────────
+        Text(
+          'perk reroll (epic & legendary)',
+          style: PixelText.style(fontSize: 13),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'reroll bonus perk on epic (35 shards) & legendary (55 shards) gear',
+          style: PixelText.style(
+            fontSize: 9.5,
+            color: c.textSecondary,
+            fontWeight: FontWeight.w500,
+            height: 1.4,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (perkGear.isEmpty)
+          PixelBox(
+            color: c.cardBg,
+            shadowOffset: 2,
+            padding: const EdgeInsets.all(14),
+            child: Center(
+              child: Text(
+                'no epic or legendary gear in bag yet (clear tower f10+ for guaranteed epic+)',
+                style: PixelText.style(
+                  fontSize: 10,
+                  color: c.textSecondary,
+                  fontWeight: FontWeight.w500,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          )
+        else
+          ...perkGear.map((item) {
+            final rColor = _rarityColor(item.rarity);
+            final cost = item.perkRerollCostShards;
+            final canAfford = rpg.starShards >= cost;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: PixelBox(
+                color: c.cardBg,
+                borderColor: rColor,
+                shadowOffset: 2,
+                padding: const EdgeInsets.all(10),
+                child: Row(
+                  children: [
+                    PixelBox(
+                      color: rColor.withAlpha(40),
+                      borderColor: rColor,
+                      shadowOffset: 2,
+                      padding: const EdgeInsets.all(6),
+                      child: PixelSprite(spriteId: item.templateId, size: 26),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${item.name} +${item.level}',
+                            style: PixelText.style(fontSize: 10.5),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            item.perkSummary ?? 'no perk yet',
+                            style: PixelText.style(
+                              fontSize: 9.5,
+                              color: rColor,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    PixelButton(
+                      label: 'reroll ($cost)',
+                      backgroundColor:
+                          canAfford ? AppColors.amberDark : c.divider,
+                      foregroundColor:
+                          canAfford ? Colors.white : c.textSecondary,
+                      fontSize: 10,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      enabled: canAfford,
+                      onTap: canAfford
+                          ? () => _handlePerkReroll(context, rpg, item)
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
 
         // ── Section 4: Gear Class Reforge (Off-Class -> Active Job) ──────
         if (rpg.heroJob != null) ...[

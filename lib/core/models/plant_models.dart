@@ -328,39 +328,3 @@ ShelfStyle findShelfStyle(String? id) {
   }
   return kShelfStyles.first;
 }
-
-/// Tiny cozy passive buff granted by displaying a complete 3-flower bouquet.
-enum BouquetBuffType {
-  crit,
-  exp;
-
-  String get label => switch (this) {
-        BouquetBuffType.crit => '+2% crit chance',
-        BouquetBuffType.exp => '+5% bonus exp',
-      };
-
-  String get shortLabel => switch (this) {
-        BouquetBuffType.crit => '+2% crit',
-        BouquetBuffType.exp => '+5% exp',
-      };
-
-  static BouquetBuffType fromString(String? value) {
-    if (value == 'exp') return BouquetBuffType.exp;
-    return BouquetBuffType.crit;
-  }
-}
-
-class FlowerBouquet {
-  const FlowerBouquet({
-    this.speciesIds = const [],
-    this.buff = BouquetBuffType.crit,
-  });
-
-  final List<String> speciesIds;
-  final BouquetBuffType buff;
-
-  bool get isComplete => speciesIds.length == 3;
-
-  List<FlowerSpecies> get flowers =>
-      speciesIds.map(findFlowerSpecies).toList(growable: false);
-}

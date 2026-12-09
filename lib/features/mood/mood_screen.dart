@@ -8,13 +8,41 @@ import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/achievement_hooks.dart';
 import '../../core/widgets/widgets.dart';
-import 'wind_down_sheet.dart';
 
 enum _MoodView { checkin, pixels, insights }
 
 class MoodScreen extends StatefulWidget {
   const MoodScreen({super.key, this.embedded = false});
   final bool embedded;
+
+  static const emotions = [
+    ('🫶', 'cozy', AppColors.moodCozy),
+    ('🌸', 'soft', AppColors.moodSoft),
+    ('😊', 'happy', AppColors.moodHappy),
+    ('🌀', 'anxious', AppColors.moodAnxious),
+    ('🔥', 'burnt out', AppColors.moodBurntOut),
+    ('🎯', 'focused', AppColors.moodFocused),
+    ('🌊', 'overwhelmed', AppColors.moodOverwhelm),
+    ('🥺', 'sad', AppColors.moodSad),
+  ];
+
+  static Color colorForEmotion(String emotion) {
+    final lower = emotion.toLowerCase();
+    for (final e in emotions) {
+      if (e.$2 == lower) return e.$3;
+    }
+    if (lower.contains('focus')) return AppColors.moodFocused;
+    return AppColors.lavender;
+  }
+
+  static String emojiForEmotion(String emotion) {
+    final lower = emotion.toLowerCase();
+    for (final e in emotions) {
+      if (e.$2 == lower) return e.$1;
+    }
+    if (lower.contains('focus')) return '🎯';
+    return '🌙';
+  }
 
   @override
   State<MoodScreen> createState() => _MoodScreenState();
@@ -29,16 +57,7 @@ class _MoodScreenState extends State<MoodScreen> {
   late DateTime _gridMonth;
   late int _pixelYear;
 
-  static const _emotions = [
-    ('🫶', 'cozy', AppColors.moodCozy),
-    ('🌸', 'soft', AppColors.moodSoft),
-    ('😊', 'happy', AppColors.moodHappy),
-    ('🌀', 'anxious', AppColors.moodAnxious),
-    ('🔥', 'burnt out', AppColors.moodBurntOut),
-    ('🎯', 'focused', AppColors.moodFocused),
-    ('🌊', 'overwhelmed', AppColors.moodOverwhelm),
-    ('🥺', 'sad', AppColors.moodSad),
-  ];
+  static const _emotions = MoodScreen.emotions;
 
   static const _activities = [
     'work',
@@ -71,23 +90,11 @@ class _MoodScreenState extends State<MoodScreen> {
     super.dispose();
   }
 
-  static Color colorForEmotion(String emotion) {
-    final lower = emotion.toLowerCase();
-    for (final e in _emotions) {
-      if (e.$2 == lower) return e.$3;
-    }
-    if (lower.contains('focus')) return AppColors.moodFocused;
-    return AppColors.lavender;
-  }
+  static Color colorForEmotion(String emotion) =>
+      MoodScreen.colorForEmotion(emotion);
 
-  static String emojiForEmotion(String emotion) {
-    final lower = emotion.toLowerCase();
-    for (final e in _emotions) {
-      if (e.$2 == lower) return e.$1;
-    }
-    if (lower.contains('focus')) return '🎯';
-    return '🌙';
-  }
+  static String emojiForEmotion(String emotion) =>
+      MoodScreen.emojiForEmotion(emotion);
 
   Future<void> _addCustomActivity(MoodProvider mood) async {
     final val = _customActivityCtrl.text.trim().toLowerCase();
@@ -162,8 +169,6 @@ class _MoodScreenState extends State<MoodScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const NightWindDownCard(),
-        const SizedBox(height: 14),
         if (todayLogs.isNotEmpty) ...[
           DaeriSectionHeader(
             title: 'today\'s check-ins (${todayLogs.length})',
@@ -750,8 +755,6 @@ class _MoodScreenState extends State<MoodScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        const SleepEnergyInsightCard(),
         const SizedBox(height: 14),
         DaeriCard(
           child: Column(

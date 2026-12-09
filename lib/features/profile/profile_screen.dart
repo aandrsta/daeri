@@ -10,7 +10,6 @@ import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/time_formatter.dart';
 import '../../core/widgets/widgets.dart';
-import '../plant/bouquet_sheet.dart';
 import 'daeri_digest_sheet.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -244,15 +243,6 @@ class ProfileScreen extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // ── Cozy Flower Bouquet Display (when complete) ────────────────
-            if (plant.hasActiveBouquet) ...[
-              CozyBouquetShelfCard(
-                compact: true,
-                onTapArrange: () => context.push('/plant'),
-              ),
-              const SizedBox(height: 14),
-            ],
-
             // ── 2x2 Cute Pastel Grid (1-tap shortcuts) ─────────────────────
             GridView.count(
               crossAxisCount: 2,
@@ -350,39 +340,6 @@ class ProfileScreen extends StatelessWidget {
                         ),
                     ],
                   ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 14),
-
-            // ── Hobbies Card ──────────────────────────────────────────────
-            DaeriCard(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('hobbies', style: AppTextStyles.titleMedium),
-                  const SizedBox(height: 12),
-                  if (settings.hobbies.isEmpty)
-                    Text(
-                      'no hobbies selected yet.',
-                      style: AppTextStyles.caption,
-                    )
-                  else
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: settings.hobbies
-                          .map(
-                            (h) => _PastelPill(
-                              label: h,
-                              bgColor: AppColors.dustyRose.withAlpha(85),
-                              iconColor: AppColors.roseDark,
-                            ),
-                          )
-                          .toList(),
-                    ),
                 ],
               ),
             ),

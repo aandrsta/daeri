@@ -8,7 +8,6 @@ import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/achievement_hooks.dart';
 import '../../core/widgets/widgets.dart';
-import 'pomodoro_sheet.dart';
 
 class TodoTab extends StatefulWidget {
   const TodoTab({super.key});
@@ -492,42 +491,18 @@ class _TodoTabState extends State<TodoTab> {
                           ),
                         ),
                       ),
+                      if (allHealthTags.isNotEmpty) ...[
+                        const SizedBox(width: 6),
+                        HealthTagFilterPill(
+                          tags: allHealthTags,
+                          selectedTagId: _selectedTagId,
+                          onChanged: (id) =>
+                              setState(() => _selectedTagId = id),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-                if (allHealthTags.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: ChoiceChip(
-                            label: const Text('all tags'),
-                            selected: _selectedTagId == null,
-                            onSelected: (_) =>
-                                setState(() => _selectedTagId = null),
-                          ),
-                        ),
-                        ...allHealthTags.map(
-                          (tag) => Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
-                              label: Text('#${tag.name}'),
-                              selected: _selectedTagId == tag.id,
-                              selectedColor: Color(tag.color).withAlpha(110),
-                              onSelected: (_) => setState(
-                                () => _selectedTagId =
-                                    _selectedTagId == tag.id ? null : tag.id,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 12),
 
                 if (pending.isEmpty && completed.isEmpty)
@@ -548,7 +523,6 @@ class _TodoTabState extends State<TodoTab> {
                   (todo) => _TodoCard(
                     todo: todo,
                     onEdit: () => _openAddTodoSheet(existing: todo),
-                    onFocus: () => PomodoroSheet.show(context, todo),
                     onToggleSubtask: (stId) =>
                         todos.toggleSubtask(todo.id, stId),
                     onToggle: () async {
@@ -657,7 +631,6 @@ class _TodoCard extends StatelessWidget {
     required this.onToggle,
     required this.onTogglePriority,
     required this.onDelete,
-    this.onFocus,
     this.onToggleSubtask,
   });
 
@@ -666,7 +639,6 @@ class _TodoCard extends StatelessWidget {
   final VoidCallback onToggle;
   final VoidCallback onTogglePriority;
   final VoidCallback onDelete;
-  final VoidCallback? onFocus;
   final ValueChanged<String>? onToggleSubtask;
 
   @override
@@ -737,24 +709,6 @@ class _TodoCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 4),
-                if (onFocus != null && !todo.isDone)
-                  IconButton(
-                    onPressed: onFocus,
-                    tooltip: 'focus timer',
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 30,
-                      height: 30,
-                    ),
-                    style: IconButton.styleFrom(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    icon: const Icon(
-                      CupertinoIcons.timer,
-                      size: 16,
-                      color: AppColors.lavenderDark,
-                    ),
-                  ),
                 IconButton(
                   onPressed: onTogglePriority,
                   padding: EdgeInsets.zero,

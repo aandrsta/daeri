@@ -373,8 +373,8 @@ class HeroStatsBreakdownSheet extends StatelessWidget {
                 const SizedBox(height: 6),
                 if (bd.passiveRows.isEmpty)
                   const _EmptyBreakdownBox(
-                    spriteId: 'morning_mist',
-                    message: 'unlock flowers, badges, bouquets, or bond lv.8+',
+                    spriteId: 'fertilizer',
+                    message: 'unlock flowers, badges, gear perks, or bond lv.8+',
                   )
                 else
                   PixelBox(

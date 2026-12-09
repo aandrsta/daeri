@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -217,85 +216,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } finally {
       if (mounted) setState(() => _cleaningOrphans = false);
     }
-  }
-
-  Future<void> _handleExportCycle() async {
-    final cycle = context.read<CycleProvider>();
-    if (cycle.logs.isEmpty) {
-      DaeriToast.show(
-        context,
-        message: 'no cycle logs to export yet',
-        type: DaeriToastType.info,
-      );
-      return;
-    }
-
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: context.daeriColors.cardBg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'export cycle summary',
-                style: AppTextStyles.titleMedium.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                leading: const Icon(CupertinoIcons.doc_text),
-                title: const Text('share as markdown (.md)'),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  await BackupService.shareCycleSummary(
-                    logs: cycle.logs,
-                    avgCycleLength: cycle.averageCycleLength.toDouble(),
-                    nextPredicted: cycle.predictedNextPeriod,
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(CupertinoIcons.doc_chart),
-                title: const Text('share as json (.json)'),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  await BackupService.shareCycleSummary(
-                    logs: cycle.logs,
-                    avgCycleLength: cycle.averageCycleLength.toDouble(),
-                    nextPredicted: cycle.predictedNextPeriod,
-                    asJson: true,
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(CupertinoIcons.doc_on_clipboard),
-                title: const Text('copy summary text'),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  final md = BackupService.buildCycleSummaryMarkdown(
-                    cycle.logs,
-                    avgCycleLength: cycle.averageCycleLength.toDouble(),
-                    nextPredicted: cycle.predictedNextPeriod,
-                  );
-                  await Clipboard.setData(ClipboardData(text: md));
-                  if (mounted) {
-                    DaeriToast.show(context, message: 'cycle summary copied');
-                  }
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   @override
@@ -668,13 +588,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                             )),
                 onTap: _scanningOrphans ? null : _handleScanOrphans,
-              ),
-              _SettingsGroupTile(
-                icon: CupertinoIcons.heart_fill,
-                iconBg: AppColors.dustyRose.withAlpha(80),
-                iconColor: AppColors.roseDark,
-                title: 'export cycle summary',
-                onTap: _handleExportCycle,
               ),
             ],
           ),

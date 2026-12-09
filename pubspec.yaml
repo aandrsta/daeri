@@ -69,6 +69,7 @@ flutter:
     - assets/images/
     - assets/images/plants/
     - assets/icons/
+    - shorebird.yaml
   fonts:
     - family: Nunito
       fonts:

@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import '../models/models.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 
@@ -531,4 +532,104 @@ Future<T?> showDaeriBottomSheet<T>(
     ),
     builder: builder,
   );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// HealthTagFilterPill — Compact popup tag selector matching the `sort:` pill
+// ─────────────────────────────────────────────────────────────────────────────
+class HealthTagFilterPill extends StatelessWidget {
+  const HealthTagFilterPill({
+    super.key,
+    required this.tags,
+    required this.selectedTagId,
+    required this.onChanged,
+  });
+
+  static const _allSentinel = '__all_health_tags__';
+
+  final List<HealthTag> tags;
+  final String? selectedTagId;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    if (tags.isEmpty) return const SizedBox.shrink();
+    final c = context.daeriColors;
+    final activeTag = selectedTagId == null
+        ? null
+        : tags.where((t) => t.id == selectedTagId).firstOrNull;
+    final activeColor = activeTag != null ? Color(activeTag.color) : null;
+
+    return PopupMenuButton<String>(
+      onSelected: (val) => onChanged(val == _allSentinel ? null : val),
+      itemBuilder: (_) => [
+        PopupMenuItem<String>(
+          value: _allSentinel,
+          child: Row(
+            children: [
+              Icon(
+                selectedTagId == null
+                    ? CupertinoIcons.checkmark_alt
+                    : CupertinoIcons.tag,
+                size: 14,
+                color: selectedTagId == null ? AppColors.roseDark : c.textHint,
+              ),
+              const SizedBox(width: 8),
+              const Text('all tags'),
+            ],
+          ),
+        ),
+        ...tags.map((tag) {
+          final isSelected = tag.id == selectedTagId;
+          return PopupMenuItem<String>(
+            value: tag.id,
+            child: Row(
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: Color(tag.color),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '#${tag.name}',
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+                if (isSelected)
+                  const Icon(
+                    CupertinoIcons.checkmark_alt,
+                    size: 14,
+                    color: AppColors.roseDark,
+                  ),
+              ],
+            ),
+          );
+        }),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: activeColor != null
+              ? activeColor.withAlpha(c.isDark ? 65 : 95)
+              : c.cardBg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: activeColor ?? c.divider),
+        ),
+        child: Text(
+          activeTag != null ? 'tag: #${activeTag.name}' : 'tag: all',
+          style: AppTextStyles.labelSmall.copyWith(
+            color: activeTag != null ? c.textPrimary : null,
+            fontWeight: activeTag != null ? FontWeight.w700 : null,
+          ),
+        ),
+      ),
+    );
+  }
 }

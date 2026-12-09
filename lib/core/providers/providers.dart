@@ -28,17 +28,29 @@ class JournalProvider extends ChangeNotifier {
   JournalProvider({
     this.inMemoryOnly = false,
     List<EntryModel>? initialEntries,
+    Map<String, List<EntryReply>>? initialReplies,
     List<DaetAlbum>? initialAlbums,
     Map<String, List<String>>? initialAlbumEntryIds,
+    Map<String, List<String>>? initialAlbumReplyIds,
   }) {
     if (initialEntries != null) {
       _entries = List<EntryModel>.from(initialEntries);
+    }
+    if (initialReplies != null) {
+      _replies = initialReplies.map(
+        (k, v) => MapEntry(k, List<EntryReply>.from(v)),
+      );
     }
     if (initialAlbums != null) {
       _albums = List<DaetAlbum>.from(initialAlbums);
     }
     if (initialAlbumEntryIds != null) {
       _albumEntryIds = initialAlbumEntryIds.map(
+        (k, v) => MapEntry(k, List<String>.from(v)),
+      );
+    }
+    if (initialAlbumReplyIds != null) {
+      _albumReplyIds = initialAlbumReplyIds.map(
         (k, v) => MapEntry(k, List<String>.from(v)),
       );
     }
@@ -50,11 +62,30 @@ class JournalProvider extends ChangeNotifier {
   Map<String, List<EntryReply>> _replies = {};
   List<DaetAlbum> _albums = [];
   Map<String, List<String>> _albumEntryIds = {};
+  Map<String, List<String>> _albumReplyIds = {};
   bool _isLoading = false;
 
   List<EntryModel> get entries => _entries;
   List<DaetAlbum> get albums => List.unmodifiable(_albums);
   bool get isLoading => _isLoading;
+
+  /// All replies whose parent daet is unlocked, sorted newest-first.
+  List<EntryReply> get allPickableReplies {
+    final lockedIds = {
+      for (final e in _entries)
+        if (e.isLockedCapsule) e.id,
+    };
+    final out = <EntryReply>[];
+    for (final list in _replies.values) {
+      for (final r in list) {
+        if (!lockedIds.contains(r.entryId)) {
+          out.add(r);
+        }
+      }
+    }
+    out.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return out;
+  }
 
   List<EntryModel> entriesForAlbum(String albumId) {
     final ids = _albumEntryIds[albumId];
@@ -65,10 +96,37 @@ class JournalProvider extends ChangeNotifier {
     return matched;
   }
 
-  int entryCountForAlbum(String albumId) => entriesForAlbum(albumId).length;
+  List<EntryReply> repliesForAlbum(String albumId) {
+    final ids = _albumReplyIds[albumId];
+    if (ids == null || ids.isEmpty) return const [];
+    final idSet = ids.toSet();
+    final matched = <EntryReply>[];
+    for (final list in _replies.values) {
+      for (final r in list) {
+        if (idSet.contains(r.id)) matched.add(r);
+      }
+    }
+    matched.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return matched;
+  }
+
+  /// Combined chronological pages (main daets + replies) for a Scrapbook Album.
+  List<ScrapbookItem> itemsForAlbum(String albumId) {
+    final items = <ScrapbookItem>[
+      for (final e in entriesForAlbum(albumId)) ScrapbookItem.entry(e),
+      for (final r in repliesForAlbum(albumId))
+        ScrapbookItem.reply(r, parentEntry: getEntryById(r.entryId)),
+    ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return items;
+  }
+
+  int entryCountForAlbum(String albumId) => itemsForAlbum(albumId).length;
 
   bool isEntryInAlbum(String albumId, String entryId) =>
       _albumEntryIds[albumId]?.contains(entryId) ?? false;
+
+  bool isReplyInAlbum(String albumId, String replyId) =>
+      _albumReplyIds[albumId]?.contains(replyId) ?? false;
 
   List<DaetAlbum> albumsForEntry(String entryId) => _albums
       .where((a) => isEntryInAlbum(a.id, entryId))
@@ -144,6 +202,18 @@ class JournalProvider extends ChangeNotifier {
       albumLinks.putIfAbsent(albumId, () => []).add(entryId);
     }
     _albumEntryIds = albumLinks;
+
+    final replyLinkMaps = await db.query(
+      'daet_album_replies',
+      orderBy: 'added_at ASC',
+    );
+    final albumReplyLinks = <String, List<String>>{};
+    for (final row in replyLinkMaps) {
+      final albumId = row['album_id'] as String;
+      final replyId = row['reply_id'] as String;
+      albumReplyLinks.putIfAbsent(albumId, () => []).add(replyId);
+    }
+    _albumReplyIds = albumReplyLinks;
 
     _isLoading = false;
     notifyListeners();
@@ -379,6 +449,7 @@ class JournalProvider extends ChangeNotifier {
     }
     _albums.removeWhere((a) => a.id == albumId);
     _albumEntryIds.remove(albumId);
+    _albumReplyIds.remove(albumId);
     notifyListeners();
   }
 
@@ -415,6 +486,40 @@ class JournalProvider extends ChangeNotifier {
     list.remove(entryId);
     notifyListeners();
   }
+
+  Future<void> addReplyToAlbum(String albumId, String replyId) async {
+    final list = _albumReplyIds.putIfAbsent(albumId, () => []);
+    if (list.contains(replyId)) return;
+    if (!inMemoryOnly) {
+      final db = await _db.database;
+      await db.insert(
+        'daet_album_replies',
+        {
+          'album_id': albumId,
+          'reply_id': replyId,
+          'added_at': DateTime.now().millisecondsSinceEpoch,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+    list.add(replyId);
+    notifyListeners();
+  }
+
+  Future<void> removeReplyFromAlbum(String albumId, String replyId) async {
+    final list = _albumReplyIds[albumId];
+    if (list == null || !list.contains(replyId)) return;
+    if (!inMemoryOnly) {
+      final db = await _db.database;
+      await db.delete(
+        'daet_album_replies',
+        where: 'album_id = ? AND reply_id = ?',
+        whereArgs: [albumId, replyId],
+      );
+    }
+    list.remove(replyId);
+    notifyListeners();
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -424,81 +529,22 @@ class MoodProvider extends ChangeNotifier {
   MoodProvider({
     this.inMemoryOnly = false,
     List<MoodLog>? initialLogs,
-    List<SleepLog>? initialSleepLogs,
   }) {
     if (initialLogs != null) _logs = List<MoodLog>.from(initialLogs);
-    if (initialSleepLogs != null) {
-      _sleepLogs = List<SleepLog>.from(initialSleepLogs);
-    }
   }
 
   static const _kCustomActivitiesKey = 'mood_custom_activities';
-  static const int windDownBonusExp = 15;
 
   final bool inMemoryOnly;
   final _db = DatabaseHelper();
   List<MoodLog> _logs = [];
-  List<SleepLog> _sleepLogs = [];
   MoodLog? _todayLog;
   List<String> _customActivities = [];
 
   List<MoodLog> get logs => _logs;
-  List<SleepLog> get sleepLogs => List.unmodifiable(_sleepLogs);
   MoodLog? get todayLog => _todayLog;
   bool get hasCheckedInToday => _todayLog != null;
   List<String> get customActivities => List.unmodifiable(_customActivities);
-
-  SleepLog? get todaySleepLog {
-    final today = _todayKey();
-    for (final s in _sleepLogs) {
-      if (s.date == today) return s;
-    }
-    return null;
-  }
-
-  bool get hasWindDownToday => todaySleepLog != null;
-
-  double get avgSleepHoursLast7Days {
-    if (_sleepLogs.isEmpty) return 0;
-    final cutoff = DateTime.now().subtract(const Duration(days: 7));
-    final recent = _sleepLogs.where((s) => s.createdAt.isAfter(cutoff)).toList();
-    final sample = recent.isNotEmpty ? recent : _sleepLogs.take(7).toList();
-    if (sample.isEmpty) return 0;
-    final totalMin = sample.fold<int>(0, (sum, s) => sum + s.durationMinutes);
-    return totalMin / sample.length / 60.0;
-  }
-
-  /// Correlates sleep duration (`>= 7h` vs `< 7h`) with same-day mood energy.
-  ({double? avgEnergyGoodSleep, double? avgEnergyShortSleep, int pairedDays})
-      get sleepEnergyCorrelation {
-    final energyByDate = <String, List<int>>{};
-    for (final m in _logs) {
-      energyByDate.putIfAbsent(_keyOf(m.date), () => []).add(m.energy);
-    }
-    final goodEnergies = <double>[];
-    final shortEnergies = <double>[];
-    final seenDates = <String>{};
-    for (final s in _sleepLogs) {
-      if (!seenDates.add(s.date)) continue;
-      final energies = energyByDate[s.date];
-      if (energies == null || energies.isEmpty) continue;
-      final avg = energies.reduce((a, b) => a + b) / energies.length;
-      if (s.durationMinutes >= 420) {
-        goodEnergies.add(avg);
-      } else {
-        shortEnergies.add(avg);
-      }
-    }
-    return (
-      avgEnergyGoodSleep: goodEnergies.isEmpty
-          ? null
-          : goodEnergies.reduce((a, b) => a + b) / goodEnergies.length,
-      avgEnergyShortSleep: shortEnergies.isEmpty
-          ? null
-          : shortEnergies.reduce((a, b) => a + b) / shortEnergies.length,
-      pairedDays: goodEnergies.length + shortEnergies.length,
-    );
-  }
 
   List<MoodLog> get todayLogs {
     final today = _todayKey();
@@ -526,11 +572,6 @@ class MoodProvider extends ChangeNotifier {
       orderBy: 'date DESC, created_at DESC',
     );
     _logs = maps.map(MoodLog.fromMap).toList();
-    final sleepMaps = await db.query(
-      'sleep_logs',
-      orderBy: 'date DESC, created_at DESC',
-    );
-    _sleepLogs = sleepMaps.map(SleepLog.fromMap).toList();
     final settingRows = await db.query(
       'settings',
       where: 'key = ?',
@@ -615,55 +656,6 @@ class MoodProvider extends ChangeNotifier {
       {'key': _kCustomActivitiesKey, 'value': jsonEncode(_customActivities)},
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
-    notifyListeners();
-  }
-
-  // ── Night Wind-Down & Sleep Log ───────────────────────────────────────────
-  Future<({SleepLog log, bool isFirstToday})> logSleepWindDown({
-    required int bedTimeMinutes,
-    required int wakeTimeMinutes,
-    required int quality,
-    List<String> gratitude = const [],
-    String? note,
-    DateTime? date,
-  }) async {
-    final targetDate = date ?? DateTime.now();
-    final dateKey = _keyOf(targetDate);
-    final isFirstToday = !_sleepLogs.any((s) => s.date == dateKey);
-    final cleanGratitude = gratitude
-        .map((g) => g.trim().toLowerCase())
-        .where((g) => g.isNotEmpty)
-        .take(3)
-        .toList();
-    final log = SleepLog(
-      id: _uuid.v4(),
-      date: dateKey,
-      bedTimeMinutes: bedTimeMinutes.clamp(0, 1439),
-      wakeTimeMinutes: wakeTimeMinutes.clamp(0, 1439),
-      durationMinutes: SleepLog.computeDurationMinutes(
-        bedTimeMinutes,
-        wakeTimeMinutes,
-      ),
-      quality: quality.clamp(1, 5),
-      gratitude: cleanGratitude,
-      note: note?.trim().isEmpty == true ? null : note?.trim().toLowerCase(),
-      createdAt: targetDate,
-    );
-    if (!inMemoryOnly) {
-      final db = await _db.database;
-      await db.insert('sleep_logs', log.toMap());
-    }
-    _sleepLogs = [log, ..._sleepLogs];
-    notifyListeners();
-    return (log: log, isFirstToday: isFirstToday);
-  }
-
-  Future<void> deleteSleepLog(String id) async {
-    if (!inMemoryOnly) {
-      final db = await _db.database;
-      await db.delete('sleep_logs', where: 'id = ?', whereArgs: [id]);
-    }
-    _sleepLogs.removeWhere((s) => s.id == id);
     notifyListeners();
   }
 
@@ -1024,8 +1016,14 @@ class SettingsProvider extends ChangeNotifier {
   String _birthday = '2002-05-14';
   String _zodiac = 'taurus ♉';
   String _bio = 'soft days, warm matcha, and little thoughts kept safe here 🌸';
-  List<String> _hobbies = ['journaling', 'reading', 'matcha hunting'];
-  List<String> _interests = ['skincare', 'stationery', 'lo-fi playlists'];
+  List<String> _interests = [
+    'journaling',
+    'reading',
+    'matcha hunting',
+    'skincare',
+    'stationery',
+    'lo-fi playlists',
+  ];
   List<String> _musicInterests = ['conan gray', 'niki', 'cozy lo-fi'];
   int _avatarEmojiColorValue = 0xFFF2C4CE; // default dustyRose
   String _themeModeStr = 'light'; // 'light' | 'dark' | 'system'
@@ -1042,7 +1040,6 @@ class SettingsProvider extends ChangeNotifier {
   String get birthday => _birthday;
   String get zodiac => _zodiac;
   String get bio => _bio;
-  List<String> get hobbies => _hobbies;
   List<String> get interests => _interests;
   List<String> get musicInterests => _musicInterests;
   String get themeModeKey => _themeModeStr;
@@ -1070,11 +1067,20 @@ class SettingsProvider extends ChangeNotifier {
     _bio =
         map['bio'] ??
         'soft days, warm matcha, and little thoughts kept safe here 🌸';
-    if (map['hobbies'] != null) {
-      _hobbies = List<String>.from(jsonDecode(map['hobbies']!));
-    }
+    final loadedInterests = <String>[];
     if (map['interests'] != null) {
-      _interests = List<String>.from(jsonDecode(map['interests']!));
+      loadedInterests.addAll(List<String>.from(jsonDecode(map['interests']!)));
+    }
+    // Seamlessly merge legacy hobbies into interests once so user data is kept.
+    if (map['hobbies'] != null && map['hobbies_merged'] != 'true') {
+      for (final h in List<String>.from(jsonDecode(map['hobbies']!))) {
+        if (!loadedInterests.contains(h)) loadedInterests.add(h);
+      }
+      await _setSetting('interests', jsonEncode(loadedInterests));
+      await _setSetting('hobbies_merged', 'true');
+    }
+    if (loadedInterests.isNotEmpty || map['interests'] != null) {
+      _interests = loadedInterests;
     }
     if (map['music_interests'] != null) {
       _musicInterests = List<String>.from(jsonDecode(map['music_interests']!));
@@ -1132,7 +1138,6 @@ class SettingsProvider extends ChangeNotifier {
     required String birthday,
     required String zodiac,
     required String bio,
-    required List<String> hobbies,
     required List<String> interests,
     required List<String> musicInterests,
   }) async {
@@ -1150,7 +1155,6 @@ class SettingsProvider extends ChangeNotifier {
     _birthday = birthday;
     _zodiac = zodiac;
     _bio = bio;
-    _hobbies = hobbies;
     _interests = interests;
     _musicInterests = musicInterests;
     notifyListeners();
@@ -1163,8 +1167,8 @@ class SettingsProvider extends ChangeNotifier {
     await _setSetting('birthday', _birthday);
     await _setSetting('zodiac', _zodiac);
     await _setSetting('bio', _bio);
-    await _setSetting('hobbies', jsonEncode(_hobbies));
     await _setSetting('interests', jsonEncode(_interests));
+    await _setSetting('hobbies_merged', 'true');
     await _setSetting('music_interests', jsonEncode(_musicInterests));
   }
 

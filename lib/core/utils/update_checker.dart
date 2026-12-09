@@ -99,15 +99,40 @@ class UpdateChecker {
     }
   }
 
-  static String? _findApkUrl(List? assets) {
+  static String? _findApkUrl(List? assets) => findBestApkUrl(assets);
+
+  /// Selects the best APK asset from a GitHub Release, prioritizing split-ABI
+  /// builds (default `arm64-v8a` for modern 64-bit Android) with graceful
+  /// fallback to universal `.apk` when split artifacts are unavailable.
+  @visibleForTesting
+  static String? findBestApkUrl(
+    List? assets, {
+    String preferredAbi = 'arm64-v8a',
+  }) {
     if (assets == null) return null;
+    final apkAssets = <({String name, String url})>[];
     for (final asset in assets) {
+      if (asset is! Map) continue;
       final name = (asset['name'] as String?) ?? '';
-      if (name.endsWith('.apk')) {
-        return asset['browser_download_url'] as String?;
+      final url = asset['browser_download_url'] as String?;
+      if (name.toLowerCase().endsWith('.apk') && url != null && url.isNotEmpty) {
+        apkAssets.add((name: name.toLowerCase(), url: url));
       }
     }
-    return null;
+    if (apkAssets.isEmpty) return null;
+
+    // 1. Exact ABI match (e.g. app-arm64-v8a-release.apk)
+    final abiLower = preferredAbi.toLowerCase();
+    for (final a in apkAssets) {
+      if (a.name.contains(abiLower)) return a.url;
+    }
+    // 2. Universal APK (no architecture tag in filename)
+    const knownAbis = ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86'];
+    for (final a in apkAssets) {
+      if (!knownAbis.any(a.name.contains)) return a.url;
+    }
+    // 3. Fallback to first available APK
+    return apkAssets.first.url;
   }
 
   static bool _isNewer(String latest, String current) {
@@ -187,7 +212,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
   Future<void> _downloadAndInstall() async {
     setState(() {
       _isDownloading = true;
-      _statusText = 'Mempersiapkan...';
+      _statusText = 'preparing download...';
       _progress = 0;
     });
 
@@ -195,7 +220,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
       if (Platform.isAndroid) {
         final status = await Permission.requestInstallPackages.request();
         if (!status.isGranted) {
-          _showError('Izin instalasi diperlukan. Aktifkan di Pengaturan.');
+          _showError('install permission needed — enable it in settings');
           return;
         }
       }
@@ -214,19 +239,19 @@ class _UpdateSheetState extends State<_UpdateSheet> {
             final pct = received / total;
             setState(() {
               _progress = pct;
-              _statusText = 'Mengunduh ${(pct * 100).toStringAsFixed(0)}%';
+              _statusText = 'downloading ${(pct * 100).toStringAsFixed(0)}%';
             });
           }
         },
       );
 
       if (!mounted) return;
-      setState(() => _statusText = 'Membuka installer...');
+      setState(() => _statusText = 'opening installer...');
       await OpenFile.open(savePath);
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
-      _showError('Gagal mengunduh pembaruan');
+      _showError('failed to download update');
     }
   }
 
@@ -279,7 +304,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
           ),
           const SizedBox(height: 16),
           Text(
-            'Update tersedia — v${widget.version}',
+            'update available — v${widget.version.toLowerCase()}',
             style: AppTextStyles.titleLarge,
           ),
           const SizedBox(height: 8),
@@ -320,7 +345,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
                         borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-                    child: const Text('Nanti'),
+                    child: const Text('later'),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -337,7 +362,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
                   ),
                   icon: const Icon(CupertinoIcons.cloud_download, size: 18),
                   label: Text(
-                    _isDownloading ? 'Mengunduh...' : 'Download & Install',
+                    _isDownloading ? 'downloading...' : 'download & install',
                   ),
                 ),
               ),

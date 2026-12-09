@@ -272,13 +272,13 @@ void main() {
       expect(find.text('harvest flower'), findsOneWidget);
 
       await tester.scrollUntilVisible(
-        find.text('world book · herbarium (1/15)'),
+        find.text('codex · herbarium (1/15)'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('world book · herbarium (1/15)'), findsOneWidget);
+      expect(find.text('codex · herbarium (1/15)'), findsOneWidget);
 
       // Scroll back to top and tap harvest to verify Gacha Seed Reveal modal appears
       await tester.scrollUntilVisible(

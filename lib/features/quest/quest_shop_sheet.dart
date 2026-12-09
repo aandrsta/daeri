@@ -24,8 +24,6 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
         ShopItemType.charmCrate => 'charm_crate',
         ShopItemType.companionCrate => 'companion_crate',
         ShopItemType.starPrism => 'star_prism',
-        ShopItemType.morningMist => 'morning_mist',
-        ShopItemType.sunbeamBottle => 'sunbeam_bottle',
         ShopItemType.dungeonKey => 'dungeon_key',
         ShopItemType.raidKey => 'raid_key',
         ShopItemType.fertilizerTicket => 'fertilizer',
@@ -50,12 +48,6 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
 
     if (res.fertilizerTicketsGained > 0) {
       await plant.grantFertilizerTickets(res.fertilizerTicketsGained);
-    }
-    if (res.morningMistGained > 0) {
-      await plant.grantMorningMist(res.morningMistGained);
-    }
-    if (res.sunbeamBottlesGained > 0) {
-      await plant.grantSunbeamBottle(res.sunbeamBottlesGained);
     }
     if (context.mounted) {
       await recordCodexItem(context, _spriteForItem(item.type));

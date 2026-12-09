@@ -5,7 +5,8 @@ enum CodexEntryType {
   plant,
   gear,
   companion,
-  item;
+  item,
+  boss;
 
   String get label => name;
 
@@ -117,20 +118,6 @@ const List<CodexItemDefinition> kCodexItems = [
     obtainHint: 'drop: dungeon/raid bosses, bounties, or star shard shop',
   ),
   CodexItemDefinition(
-    id: 'morning_mist',
-    name: 'morning mist',
-    spriteId: 'morning_mist',
-    description: '+1 plant growth and revives a wilted plant without losing streak.',
-    obtainHint: 'drop: to-dos/habits (8%), bosses, bounties, or shop',
-  ),
-  CodexItemDefinition(
-    id: 'sunbeam_bottle',
-    name: 'sunbeam bottle',
-    spriteId: 'sunbeam_bottle',
-    description: 'bottled morning sun giving +2 plant growth and +10 hero exp.',
-    obtainHint: 'drop: to-dos/habits (4%), bosses, bounties, or shop',
-  ),
-  CodexItemDefinition(
     id: 'fertilizer',
     name: 'fertilizer ticket',
     spriteId: 'fertilizer',
@@ -213,3 +200,96 @@ String obtainHintForGear(GearTemplate template) {
   final setPart = template.setId != null ? ' · ${template.setId} set' : '';
   return 'drop: tasks, dungeon, raid, or shop crates$setPart';
 }
+
+class CodexBossDefinition {
+  const CodexBossDefinition({
+    required this.id,
+    required this.name,
+    required this.spriteId,
+    required this.modeLabel,
+    required this.description,
+    required this.dropsSummary,
+  });
+
+  final String id;
+  final String name;
+  final String spriteId;
+  final String modeLabel;
+  final String description;
+  final String dropsSummary;
+}
+
+const List<CodexBossDefinition> kCodexBosses = [
+  CodexBossDefinition(
+    id: 'sleepy_slime',
+    name: 'sleepy slime',
+    spriteId: 'sleepy_slime',
+    modeLabel: 'dungeon stage 1',
+    description: 'drowsy jelly guardian guarding the first dungeon gate.',
+    dropsSummary: 'shards · dungeon key · armor · fertilizer',
+  ),
+  CodexBossDefinition(
+    id: 'deadline_goblin',
+    name: 'deadline goblin',
+    spriteId: 'deadline_goblin',
+    modeLabel: 'dungeon stage 2',
+    description: 'frantic clock-chasing trickster hoarding sharp blades.',
+    dropsSummary: 'shards · dungeon key · weapon · fertilizer',
+  ),
+  CodexBossDefinition(
+    id: 'midnight_overthinker',
+    name: 'midnight overthinker',
+    spriteId: 'midnight_overthinker',
+    modeLabel: 'dungeon stage 3',
+    description: 'swirling 2am phantom woven from tangled thoughts.',
+    dropsSummary: 'shards · star prism · charm · fertilizer',
+  ),
+  CodexBossDefinition(
+    id: 'burnout_dragon',
+    name: 'burnout dragon',
+    spriteId: 'burnout_dragon',
+    modeLabel: 'dungeon stage 4',
+    description: 'fiery drake awakened by long streaks without rest.',
+    dropsSummary: 'shards · raid key · companion · fertilizer',
+  ),
+  CodexBossDefinition(
+    id: 'eclipse_seraph',
+    name: 'eclipse seraph',
+    spriteId: 'eclipse_seraph',
+    modeLabel: 'dungeon stage 5',
+    description: 'radiant celestial warden at the summit of the weekly dungeon.',
+    dropsSummary: 'shards · star prism · raid key · rare+ weapon/armor',
+  ),
+  CodexBossDefinition(
+    id: 'weekly_chaos_insomnia',
+    name: 'chaos insomnia lord',
+    spriteId: 'weekly_chaos_insomnia',
+    modeLabel: 'weekly raid boss',
+    description: 'persistent moonlit titan whose hp carries across raids each week.',
+    dropsSummary: 'shards · prism · job scroll · rare+ gear · fertilizer',
+  ),
+  CodexBossDefinition(
+    id: 'tower_starlight_seraph',
+    name: 'starlight seraph',
+    spriteId: 'eclipse_seraph',
+    modeLabel: 'tower boss · f10 / f40+',
+    description: 'crowned guardian of the starlight tower tenth-floor sanctum.',
+    dropsSummary: 'guaranteed epic+ gear · star prism · job scroll · shards',
+  ),
+  CodexBossDefinition(
+    id: 'tower_astral_dragon',
+    name: 'astral dragon',
+    spriteId: 'burnout_dragon',
+    modeLabel: 'tower boss · f20 / f50+',
+    description: 'constellation wyrm roaring across the upper tower clouds.',
+    dropsSummary: 'guaranteed epic+ gear · star prism · job scroll · shards',
+  ),
+  CodexBossDefinition(
+    id: 'tower_eclipse_sovereign',
+    name: 'eclipse sovereign',
+    spriteId: 'weekly_chaos_insomnia',
+    modeLabel: 'tower boss · f30 / f60+',
+    description: 'ancient ruler of the endless starlight pinnacle.',
+    dropsSummary: 'guaranteed epic+ gear · star prism · job scroll · shards',
+  ),
+];

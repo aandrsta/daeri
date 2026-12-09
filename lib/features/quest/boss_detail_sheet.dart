@@ -162,14 +162,19 @@ class BossDetailSheet extends StatelessWidget {
     }
 
     if (kind == BossEncounterKind.starlightTower) {
+      final isTowerBoss = boss.isTowerBoss || boss.stage % 10 == 0;
       final isMilestone = boss.stage % 5 == 0;
       entries.addAll([
         _LootPreviewEntry(
-          spriteId: 'mystery_box',
-          label: isMilestone ? 'rare+ milestone gear' : 'tower gear drop',
-          detail: isMilestone
-              ? 'guaranteed on floor ${boss.stage} clear'
-              : 'bonus chance on floor clear',
+          spriteId: isTowerBoss ? 'royal_chest' : 'mystery_box',
+          label: isTowerBoss
+              ? 'epic+ boss gear (guaranteed)'
+              : (isMilestone ? 'rare+ milestone gear' : 'tower gear drop'),
+          detail: isTowerBoss
+              ? 'guaranteed min. epic gear on f${boss.stage} boss clear'
+              : (isMilestone
+                    ? 'guaranteed on floor ${boss.stage} clear'
+                    : 'milestone gear every 5 floors · epic+ boss every 10'),
           accent: AppColors.roseDark,
         ),
         const _LootPreviewEntry(
@@ -181,7 +186,7 @@ class BossDetailSheet extends StatelessWidget {
         const _LootPreviewEntry(
           spriteId: 'job_scroll',
           label: 'job awakening scroll',
-          detail: 'milestone reward every 10 floors',
+          detail: 'guaranteed on every 10th-floor tower boss',
           accent: AppColors.amberDark,
         ),
       ]);
@@ -252,36 +257,20 @@ class BossDetailSheet extends StatelessWidget {
       ),
     );
 
-    final specialty = switch (boss.stage) {
-      1 => const _LootPreviewEntry(
-          spriteId: 'morning_mist',
-          label: 'morning mist',
-          detail: '20% specialty bonus drop',
-          accent: AppColors.skyDark,
-        ),
-      2 => const _LootPreviewEntry(
-          spriteId: 'fertilizer',
-          label: 'garden fertilizer',
-          detail: '20% specialty bonus drop',
-          accent: AppColors.sageDark,
-        ),
-      3 => const _LootPreviewEntry(
-          spriteId: 'sunbeam_bottle',
-          label: 'sunbeam bottle',
-          detail: '20% specialty bonus drop',
-          accent: AppColors.amberDark,
-        ),
-      4 => const _LootPreviewEntry(
-          spriteId: 'flower_treat',
-          label: 'flower treat',
-          detail: '20% specialty bonus drop',
-          accent: AppColors.roseDark,
-        ),
-      _ => null,
-    };
-    if (specialty != null) {
-      entries.add(specialty);
-    }
+    final specialty = boss.stage == 4
+        ? const _LootPreviewEntry(
+            spriteId: 'flower_treat',
+            label: 'flower treat',
+            detail: '20% specialty bonus drop',
+            accent: AppColors.roseDark,
+          )
+        : const _LootPreviewEntry(
+            spriteId: 'fertilizer',
+            label: 'garden fertilizer',
+            detail: '20% specialty bonus drop',
+            accent: AppColors.sageDark,
+          );
+    entries.add(specialty);
 
     return entries;
   }
