@@ -477,3 +477,39 @@ flowchart TD
   - Setiap gear `Epic` atau `Legendary` yang diperoleh (drop boss, Tower Floor x10, crate, atau Craft Mutation) otomatis mendapat **1 bonus perk acak** dari pool perk (`keen edge` +crit, `boss slayer` +boss dmg, `vampiric sip` lifesteal, `shard magnet` +shards, `iron petal` +def, `arcane echo` +skill dmg — dengan skala sedikit lebih tinggi untuk `Legendary`).
   - Efek perk aktif otomatis di simulasi combat `RpgProvider`, tampil di `GearDetailSheet` sebagai badge perk khusus, serta tercatat di `HeroStatsBreakdownSheet`.
   - Tambahkan opsi **`perk reroll`** di tab **Forge** (`fusion_sheet.dart`) khusus gear `Epic` / `Legendary` dengan biaya Star Shards (`35 shards` untuk `Epic`, `55 shards` untuk `Legendary`), dijamin menghasilkan perk berbeda dari perk saat ini.
+
+
+---
+
+## Part 21 — `plan` Calendar (Month/Day/Tasks + Reminders + Cycle Overlay) & Dynamic Weekly Dungeon/Raid Boss Power [SELESAI]
+
+### 1. Database Migration (`version: 16 -> 17`, `lib/core/database/database_helper.dart`)
+- Tambahkan migrasi idempoten `runV17Migration(Database db)` dan samakan skema `_onCreate`:
+  - **`todos` (ALTER TABLE):** tambah kolom nullable `due_time TEXT` (`HH:mm`) dan `reminder_minutes_before INTEGER` (`0`, `10`, `30`, `60`, `1440`).
+  - **`plan_events` (CREATE TABLE):** menyimpan jadwal event kalender (`id`, `title`, `notes`, `location`, `start_date`, `end_date`, `start_time`, `end_time`, `is_all_day`, `color`, `tags`, `recurrence`, `reminder_minutes_before`, `created_at`).
+
+### 2. Models, Providers & Local Notifications
+- **Models (`lib/core/models/models.dart`):**
+  - Perluas `TodoModel` dengan `dueTime`, `reminderMinutesBefore`, dan helper `dueTimeMinutes` (100% backward-compatible).
+  - Tambahkan `PlanEventModel` lengkap dengan `occursOn(DateTime)` (single-day, multi-day, serta recurrence `daily`/`weekly`/`monthly`/`yearly`), `startMinutes`/`endMinutes`, dan `nextOccurrenceAfter(DateTime)`.
+- **Per-Item Local Notifications (`lib/core/utils/notification_service.dart`):**
+  - Tambahkan `scheduleTodoReminder`, `cancelTodoReminder`, `schedulePlanEventReminder`, `cancelPlanEventReminder`, dan `syncPlanReminders` dengan ID deterministik (`20000..999999`) agar tidak bentrok dengan pengingat harian.
+- **Providers & App Bootstrap (`lib/core/providers/plan_event_provider.dart`, `todo_provider.dart`, `providers.dart`, `lib/main.dart`):**
+  - Buat `PlanEventProvider` untuk CRUD event, query `eventsForDate`, dan sinkronisasi notifikasi.
+  - Perluas `TodoProvider` dengan dukungan `dueTime`, `reminderMinutesBefore`, query `todosForDate` / `unscheduledTodos`, serta auto-schedule/cancel notifikasi saat tambah/ubah/centang/hapus.
+  - Daftarkan `PlanEventProvider` di `DaeriApp` (`main.dart`) dan sinkronkan seluruh reminder aktif saat startup.
+
+### 3. `plan` Tab UI & Day Recap Integration (`lib/features/health/health_screen.dart`, `plan_tab.dart`, `plan_day_grid.dart`, `plan_item_sheet.dart`, `lib/features/home/day_recap_sheet.dart`)
+- Ganti segmen `to-do` → `plan` di `HealthScreen` (`plan | habits | mood | cycle`) sambil mempertahankan `TodoTab` tetap kompatibel.
+- Bangun `PlanTab` dengan 3 mode tampilan cepat:
+  - **`month`:** Kalender bulanan dengan dot warna event & task, toggle indikator `cycle` tipis opsional (period/ovulation/fertile/pms), daftar agenda tanggal terpilih, serta seksi collapsible `anytime · no date` untuk task tanpa deadline.
+  - **`day` (`PlanDayGrid`):** Week strip 7 hari, bar `all-day & tasks`, dan timeline vertikal `00:00 – 23:00` dengan blok jadwal proporsional (mendukung overlap side-by-side), garis waktu saat ini, serta tap slot jam kosong untuk langsung menambah jadwal di jam tersebut.
+  - **`tasks`:** Daftar to-do lengkap termasuk filter `no date`, `today`, `overdue`, `important`, sort, shared health tags, subtasks, dan reward Daeri Quest.
+- Bangun `PlanItemSheet` (1 tombol `+` dengan switch `task | event`) mendukung tanggal opsional/wajib, multi-day, `all-day`, pemilih jam, warna pastel, lokasi, recurrence, subtasks, tag, dan reminder notifikasi.
+- Integrasikan daftar `events` ke `DayRecapSheet` (*"that day in daeri"*).
+
+### 4. Dynamic Weekly Dungeon & Raid Boss Power (`lib/core/models/rpg_models.dart`, `lib/core/providers/rpg_provider.dart`, `lib/features/quest/quest_screen.dart`, `lib/features/quest/boss_detail_sheet.dart`)
+- Tambahkan `BossThreatTier` internal (`easy`, `fair`, `hard`, `deadly`, `impossible` — tersembunyi di UI agar tampilan kartu tetap bersih) dan `BossDefinition.scaleToPower(...)` untuk penskalaan HP, ATK, DEF, serta bonus EXP/Star Shards secara otomatis.
+- Simpan snapshot Hero Power awal minggu (`rpg_weekly_power_snapshot`) dan seed acak mingguan (`rpg_weekly_roll_seed`) yang di-reset tiap Senin sehingga tantangan tetap konsisten sepanjang minggu dan upgrade gear terasa berdampak.
+- Roll dinamis progresif untuk 5 Weekly Dungeon Boss (`rpg.weeklyDungeonBosses`) yang makin naik stage makin berat — dari Stage 1 (`0.60x–0.80x` hero power) bertahap naik hingga Stage 5 (`1.70x–2.55x`, bisa sangat ketat hingga tak terkalahkan di minggu tertentu) dengan progresi stage berurutan.
+- Roll dinamis Weekly Raid Boss (`rpg.weeklyRaidBoss`) berbasis snapshot Hero Power minggu tersebut dengan variasi acak mingguan, plus unit test baru di `test/part21_plan_and_dynamic_bosses_test.dart`.

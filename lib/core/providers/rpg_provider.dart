@@ -238,6 +238,9 @@ class RpgProvider extends ChangeNotifier {
   static const _kDailyDungeonStage = 'rpg_daily_dungeon_stage';
   static const _kWeeklyDungeonStage = 'rpg_weekly_dungeon_stage';
   static const _kWeeklyDungeonWeek = 'rpg_weekly_dungeon_week';
+  static const _kWeeklyClearedStages = 'rpg_weekly_cleared_stages';
+  static const _kWeeklyPowerSnapshot = 'rpg_weekly_power_snapshot';
+  static const _kWeeklyRollSeed = 'rpg_weekly_roll_seed';
   static const _kTasksSinceDungeonKey = 'rpg_tasks_since_dungeon_key';
   static const _kWeeklyBossId = 'rpg_weekly_boss_id';
   static const _kWeeklyBossHp = 'rpg_weekly_boss_hp';
@@ -281,6 +284,9 @@ class RpgProvider extends ChangeNotifier {
   int _highestStage = 0;
   int _weeklyDungeonStage = 0;
   String _weeklyDungeonWeek = '';
+  Set<int> _weeklyClearedStages = {};
+  int _weeklyPowerSnapshot = 0;
+  int _weeklyRollSeed = 0;
   int _tasksSinceDungeonKey = 0;
   String _weeklyBossId = kWeeklyRaidBoss.id;
   int _weeklyBossHp = kWeeklyRaidBoss.maxHp;
@@ -344,22 +350,114 @@ class RpgProvider extends ChangeNotifier {
 
   int get tasksSinceDungeonKey => _tasksSinceDungeonKey;
 
+  void _ensureWeeklyRollInitialized() {
+    if (_weeklyPowerSnapshot <= 0) {
+      _weeklyPowerSnapshot = math.max(115, totalPower);
+    }
+    if (_weeklyRollSeed <= 0) {
+      _weeklyRollSeed = _random.nextInt(1 << 30) + 1;
+    }
+  }
+
   void _syncWeeklyDungeonCycle() {
     final week = _currentWeekKey;
     if (_weeklyDungeonWeek != week) {
       _weeklyDungeonWeek = week;
       _weeklyDungeonStage = 0;
+      _weeklyClearedStages = {};
+      _weeklyPowerSnapshot = math.max(115, totalPower);
+      _weeklyRollSeed = _random.nextInt(1 << 30) + 1;
     }
+  }
+
+  BossDefinition _buildWeeklyRaidBoss() {
+    _ensureWeeklyRollInitialized();
+    final rng = math.Random(_weeklyRollSeed ^ 0x5A17D29);
+    final roll = rng.nextDouble();
+    final double mult;
+    if (roll < 0.20) {
+      mult = 0.95 + rng.nextDouble() * 0.19; // fair
+    } else if (roll < 0.55) {
+      mult = 1.18 + rng.nextDouble() * 0.30; // hard
+    } else if (roll < 0.85) {
+      mult = 1.55 + rng.nextDouble() * 0.40; // deadly
+    } else {
+      mult = 2.15 + rng.nextDouble() * 0.60; // impossible
+    }
+    final tier = BossThreatTier.fromMultiplier(mult);
+    final targetPower = math.max(220, (_weeklyPowerSnapshot * mult).round());
+    return kWeeklyRaidBoss.scaleToPower(
+      targetPower: targetPower,
+      tier: tier,
+      multiplier: mult,
+    );
   }
 
   void _syncWeeklyRaidCycle() {
     final week = _currentWeekKey;
     if (_weeklyRaidWeek != week) {
+      _syncWeeklyDungeonCycle();
       _weeklyRaidWeek = week;
       _weeklyRaidAttempts = 0;
       _weeklyRaidClears = 0;
-      _weeklyBossHp = kWeeklyRaidBoss.maxHp;
+      _weeklyBossHp = _buildWeeklyRaidBoss().maxHp;
     }
+  }
+
+  int get weeklyPowerSnapshot {
+    _syncWeeklyDungeonCycle();
+    _ensureWeeklyRollInitialized();
+    return _weeklyPowerSnapshot;
+  }
+
+  Set<int> get weeklyClearedStages {
+    _syncWeeklyDungeonCycle();
+    return Set.unmodifiable(_weeklyClearedStages);
+  }
+
+  bool isWeeklyStageCleared(int stage) {
+    _syncWeeklyDungeonCycle();
+    return _weeklyClearedStages.contains(stage);
+  }
+
+  /// Dynamically rolled 5 weekly dungeon bosses anchored to this week's hero
+  /// power snapshot. Scales progressively from Stage 1 (below hero power) up
+  /// to Stage 5 (tough or occasionally unbeatable) with weekly random variance.
+  List<BossDefinition> get weeklyDungeonBosses {
+    _syncWeeklyDungeonCycle();
+    _ensureWeeklyRollInitialized();
+    final rng = math.Random(_weeklyRollSeed);
+    final multipliers = <double>[
+      // Stage 1: below hero power (0.60x - 0.80x)
+      0.60 + rng.nextDouble() * 0.20,
+      // Stage 2: slightly below to matched (0.82x - 1.02x)
+      0.82 + rng.nextDouble() * 0.20,
+      // Stage 3: matched to challenging (1.04x - 1.28x)
+      1.04 + rng.nextDouble() * 0.24,
+      // Stage 4: above hero power (1.30x - 1.65x)
+      1.30 + rng.nextDouble() * 0.35,
+      // Stage 5: severe to occasionally unbeatable (1.70x - 2.55x)
+      1.70 + rng.nextDouble() * 0.85,
+    ];
+
+    return [
+      for (var i = 0; i < kDungeonBosses.length; i++)
+        kDungeonBosses[i].scaleToPower(
+          targetPower: math.max(
+            75,
+            (_weeklyPowerSnapshot * multipliers[i]).round(),
+          ),
+          tier: BossThreatTier.fromMultiplier(multipliers[i]),
+          multiplier: multipliers[i],
+        ),
+    ];
+  }
+
+  /// Dynamically rolled weekly raid boss anchored to this week's hero power snapshot.
+  BossDefinition get weeklyRaidBoss {
+    _syncWeeklyDungeonCycle();
+    _syncWeeklyRaidCycle();
+    return _buildWeeklyRaidBoss();
   }
 
   String get weeklyBossId => _weeklyBossId;
@@ -1033,7 +1131,21 @@ class RpgProvider extends ChangeNotifier {
       _weeklyDungeonWeek = _currentWeekKey;
       _weeklyDungeonStage = prefs.getInt(_kDailyDungeonStage) ?? 0;
     }
-    _syncWeeklyDungeonCycle();
+    _weeklyClearedStages = {};
+    final rawCleared = prefs.getString(_kWeeklyClearedStages);
+    if (rawCleared != null && rawCleared.isNotEmpty) {
+      try {
+        final list = jsonDecode(rawCleared) as List<dynamic>;
+        _weeklyClearedStages =
+            list.map((e) => (e as num).toInt()).where((s) => s > 0).toSet();
+      } catch (_) {}
+    } else if (_weeklyDungeonStage > 0) {
+      _weeklyClearedStages = {
+        for (var s = 1; s <= _weeklyDungeonStage; s++) s,
+      };
+    }
+    _weeklyPowerSnapshot = prefs.getInt(_kWeeklyPowerSnapshot) ?? 0;
+    _weeklyRollSeed = prefs.getInt(_kWeeklyRollSeed) ?? 0;
     _tasksSinceDungeonKey = prefs.getInt(_kTasksSinceDungeonKey) ?? 0;
     _weeklyBossId = prefs.getString(_kWeeklyBossId) ?? kWeeklyRaidBoss.id;
     _weeklyBossHp = prefs.getInt(_kWeeklyBossHp) ?? kWeeklyRaidBoss.maxHp;
@@ -1048,7 +1160,6 @@ class RpgProvider extends ChangeNotifier {
       _weeklyRaidAttempts = 0;
       _weeklyRaidClears = 0;
     }
-    _syncWeeklyRaidCycle();
     _heroJob = HeroJob.tryFromString(prefs.getString(_kHeroJob));
     _jobBranch = HeroJobBranch.tryFromString(prefs.getString(_kJobBranch));
     _jobTier = prefs.getInt(_kJobTier) ?? (_heroJob != null ? 1 : 0);
@@ -1108,10 +1219,6 @@ class RpgProvider extends ChangeNotifier {
       } catch (_) {}
     }
 
-    if (_weeklyBossHp <= 0 || _weeklyBossHp > kWeeklyRaidBoss.maxHp) {
-      _weeklyBossHp = kWeeklyRaidBoss.maxHp;
-    }
-
     _gear = _loadGearOverride != null
         ? List<RpgGear>.from(await _loadGearOverride())
         : (await (await _db.database).query(
@@ -1120,6 +1227,16 @@ class RpgProvider extends ChangeNotifier {
           ))
             .map(RpgGear.fromMap)
             .toList();
+
+    // Sync weekly cycles after gear & job are loaded so the weekly hero power
+    // snapshot accurately reflects totalPower on week rollover or first run.
+    _syncWeeklyDungeonCycle();
+    _syncWeeklyRaidCycle();
+    _ensureWeeklyRollInitialized();
+    final raidMaxHp = _buildWeeklyRaidBoss().maxHp;
+    if (_weeklyBossHp <= 0 || _weeklyBossHp > raidMaxHp) {
+      _weeklyBossHp = raidMaxHp;
+    }
 
     _loadDailyBountiesFromPrefs(prefs);
     notifyListeners();
@@ -1373,6 +1490,12 @@ class RpgProvider extends ChangeNotifier {
     await prefs.setInt(_kHighestStage, _highestStage);
     await prefs.setInt(_kWeeklyDungeonStage, _weeklyDungeonStage);
     await prefs.setString(_kWeeklyDungeonWeek, _weeklyDungeonWeek);
+    await prefs.setString(
+      _kWeeklyClearedStages,
+      jsonEncode(_weeklyClearedStages.toList()),
+    );
+    await prefs.setInt(_kWeeklyPowerSnapshot, _weeklyPowerSnapshot);
+    await prefs.setInt(_kWeeklyRollSeed, _weeklyRollSeed);
     await prefs.setInt(_kTasksSinceDungeonKey, _tasksSinceDungeonKey);
     await prefs.setString(_kWeeklyBossId, _weeklyBossId);
     await prefs.setInt(_kWeeklyBossHp, _weeklyBossHp);
@@ -3023,7 +3146,9 @@ class RpgProvider extends ChangeNotifier {
 
     final sim = _simulateCombat(
       boss,
-      bossInitialHp: boss.isWeeklyRaid ? _weeklyBossHp : boss.maxHp,
+      bossInitialHp: boss.isWeeklyRaid
+          ? math.min(_weeklyBossHp, boss.maxHp)
+          : boss.maxHp,
       applyWeeklyModifier: !boss.isWeeklyRaid,
     );
     final victory = sim.victory;
@@ -3077,9 +3202,10 @@ class RpgProvider extends ChangeNotifier {
       expGained = boss.rewardExp;
       shardsGained = boss.rewardShards;
       final isAllTimeFirstClear = boss.stage > _highestStage;
-      final isWeeklyFirstClear = boss.stage > _weeklyDungeonStage;
+      final isWeeklyFirstClear = !_weeklyClearedStages.contains(boss.stage);
       if (isWeeklyFirstClear) {
-        _weeklyDungeonStage = boss.stage;
+        _weeklyClearedStages.add(boss.stage);
+        _weeklyDungeonStage = _weeklyClearedStages.length;
       }
 
       // Unique boss key drops (e.g. Slime/Goblin -> dungeon key, Dragon/Seraph -> raid key)

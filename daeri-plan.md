@@ -8,7 +8,8 @@
 > - **Part 18** (Lightweight Updates: `--split-per-abi` ABI-Aware Updater, Lowercase Copy & Release Signing Config): **SELESAI (Kode)** · *Shorebird CLI (`shorebird login` & `shorebird init`) menunggu setup akun & keystore oleh user*.
 > - **Part 19** (Feature Declutter, Forge `+Lv` Transfer, Tower Boss Floor x10, Codex Naming & Reply Toolbar Parity): **SELESAI**.
 > - **Part 20** (Random Throwback, Calendar Day Recap, Boss Codex & Epic/Legendary Gear Perks): **SELESAI**.
-> - Database saat ini berada di `version: 16` *(mencakup `daet_album_replies` di Part 17 & `rpg_gear.perk_id` di Part 20)*.
+> - **Part 21** (`plan` Calendar — Month/Day/Tasks + Reminders + Cycle Overlay & Dynamic Weekly Dungeon/Raid Boss Power): **SELESAI** *(detail lengkap diarsipkan di [daeri-history.md](daeri-history.md))*.
+> - Database saat ini berada di `version: 17` *(mencakup `plan_events` serta `todos.due_time` & `todos.reminder_minutes_before` di Part 21)*.
 
 > [!IMPORTANT]
 > **UI Copy & Typography Rules (Wajib untuk Seluruh Fitur Baru & Refactor):**

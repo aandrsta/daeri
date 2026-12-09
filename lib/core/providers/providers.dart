@@ -13,6 +13,7 @@ export 'badge_provider.dart';
 export 'codex_provider.dart';
 export 'cycle_provider.dart';
 export 'expense_provider.dart';
+export 'plan_event_provider.dart';
 export 'plant_provider.dart';
 export 'rpg_provider.dart';
 export 'todo_provider.dart';

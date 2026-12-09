@@ -59,6 +59,7 @@ class DayRecapSheet extends StatelessWidget {
     final journal = _maybeWatch<JournalProvider>(context);
     final mood = _maybeWatch<MoodProvider>(context);
     final todos = _maybeWatch<TodoProvider>(context);
+    final planEvents = _maybeWatch<PlanEventProvider>(context);
     final habits = _maybeWatch<HabitProvider>(context);
     final expenses = _maybeWatch<ExpenseProvider>(context);
     final cycle = _maybeWatch<CycleProvider>(context);
@@ -67,6 +68,7 @@ class DayRecapSheet extends StatelessWidget {
         .where((e) => _sameDay(e.createdAt, date))
         .toList();
     final dayMoods = mood?.logsForDate(date) ?? const <MoodLog>[];
+    final dayEvents = planEvents?.eventsForDate(date) ?? const <PlanEventModel>[];
     final dayTodos = (todos?.todos ?? const <TodoModel>[])
         .where(
           (t) =>
@@ -87,6 +89,7 @@ class DayRecapSheet extends StatelessWidget {
     final hasAnything =
         dayEntries.isNotEmpty ||
         dayMoods.isNotEmpty ||
+        dayEvents.isNotEmpty ||
         dayTodos.isNotEmpty ||
         dayHabits.isNotEmpty ||
         dayExpenses.isNotEmpty ||
@@ -240,6 +243,45 @@ class DayRecapSheet extends StatelessWidget {
                   }).toList(),
                 ),
                 const SizedBox(height: 12),
+              ],
+
+              // ── Planned Events ────────────────────────────────────────────
+              if (dayEvents.isNotEmpty) ...[
+                _RecapSectionTitle('events (${dayEvents.length})'),
+                const SizedBox(height: 6),
+                ...dayEvents.map((ev) {
+                  final timeText = ev.isAllDay
+                      ? 'all-day'
+                      : '${ev.startTime ?? ''}${ev.endTime != null ? ' – ${ev.endTime}' : ''}';
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 4,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: Color(ev.color),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            ev.title.toLowerCase(),
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        Text(timeText, style: AppTextStyles.caption),
+                      ],
+                    ),
+                  );
+                }),
+                const SizedBox(height: 10),
               ],
 
               // ── Health: Habits & To-Dos ───────────────────────────────────

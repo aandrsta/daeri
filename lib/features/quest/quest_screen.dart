@@ -822,28 +822,33 @@ class _QuestScreenState extends State<QuestScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            _BossCard(
-              boss: kWeeklyRaidBoss,
-              heroPower: rpg.totalPower,
-              currentHp: rpg.weeklyBossHp,
-              isLocked: false,
-              buttonLabel: 'raid',
-              weeklyRaidAttempts: rpg.weeklyRaidAttempts,
-              weeklyRaidClears: rpg.weeklyRaidClears,
-              onFight: () => _startBossBattle(context, rpg, kWeeklyRaidBoss),
-              onLongPress: () {
-                HapticFeedback.mediumImpact();
-                BossDetailSheet.show(
-                  context,
-                  boss: kWeeklyRaidBoss,
-                  kind: BossEncounterKind.weeklyRaid,
+            Builder(
+              builder: (_) {
+                final raidBoss = rpg.weeklyRaidBoss;
+                return _BossCard(
+                  boss: raidBoss,
                   heroPower: rpg.totalPower,
                   currentHp: rpg.weeklyBossHp,
                   isLocked: false,
                   buttonLabel: 'raid',
                   weeklyRaidAttempts: rpg.weeklyRaidAttempts,
                   weeklyRaidClears: rpg.weeklyRaidClears,
-                  onFight: () => _startBossBattle(context, rpg, kWeeklyRaidBoss),
+                  onFight: () => _startBossBattle(context, rpg, raidBoss),
+                  onLongPress: () {
+                    HapticFeedback.mediumImpact();
+                    BossDetailSheet.show(
+                      context,
+                      boss: raidBoss,
+                      kind: BossEncounterKind.weeklyRaid,
+                      heroPower: rpg.totalPower,
+                      currentHp: rpg.weeklyBossHp,
+                      isLocked: false,
+                      buttonLabel: 'raid',
+                      weeklyRaidAttempts: rpg.weeklyRaidAttempts,
+                      weeklyRaidClears: rpg.weeklyRaidClears,
+                      onFight: () => _startBossBattle(context, rpg, raidBoss),
+                    );
+                  },
                 );
               },
             ),
@@ -970,9 +975,10 @@ class _QuestScreenState extends State<QuestScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            ...kDungeonBosses.map((boss) {
-              final isClearedThisWeek = rpg.weeklyDungeonStage >= boss.stage;
-              final isLocked = boss.stage > rpg.weeklyDungeonStage + 1;
+            ...rpg.weeklyDungeonBosses.map((boss) {
+              final isClearedThisWeek = rpg.isWeeklyStageCleared(boss.stage);
+              final isLocked = boss.stage > 1 &&
+                  !rpg.isWeeklyStageCleared(boss.stage - 1);
               final label = isLocked
                   ? 'locked'
                   : (isClearedThisWeek ? 'rematch' : 'fight');

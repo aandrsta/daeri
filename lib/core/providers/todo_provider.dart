@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 
 import '../database/database_helper.dart';
 import '../models/models.dart';
+import '../utils/notification_service.dart';
 
 class TodoProvider extends ChangeNotifier {
   final _db = DatabaseHelper();
@@ -29,6 +30,27 @@ class TodoProvider extends ChangeNotifier {
               .compareTo(a.completedAt ?? a.createdAt),
         );
 
+  List<TodoModel> get unscheduledTodos =>
+      pendingTodos.where((t) => t.dueDate == null).toList();
+
+  List<TodoModel> todosForDate(DateTime date) {
+    final key =
+        '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    final matched = _todos.where((t) => t.dueDate == key).toList();
+    matched.sort((a, b) {
+      if (a.isDone != b.isDone) return a.isDone ? 1 : -1;
+      final at = a.dueTimeMinutes;
+      final bt = b.dueTimeMinutes;
+      if (at != null && bt != null && at != bt) return at.compareTo(bt);
+      if (at != null && bt == null) return -1;
+      if (at == null && bt != null) return 1;
+      final pCmp = b.priority.compareTo(a.priority);
+      if (pCmp != 0) return pCmp;
+      return b.createdAt.compareTo(a.createdAt);
+    });
+    return matched;
+  }
+
   Future<void> loadTodos() async {
     _isLoading = true;
     notifyListeners();
@@ -44,18 +66,23 @@ class TodoProvider extends ChangeNotifier {
     String? notes,
     int priority = 0,
     String? dueDate,
+    String? dueTime,
+    int? reminderMinutesBefore,
     List<String> tags = const [],
     List<TodoSubtask> subtasks = const [],
     String? recurrence,
   }) async {
     final trimmed = title.trim();
     if (trimmed.isEmpty) return;
+    final hasDate = dueDate != null && dueDate.isNotEmpty;
     final todo = TodoModel(
       id: _uuid.v4(),
       title: trimmed,
       notes: notes?.trim().isEmpty == true ? null : notes?.trim(),
       priority: priority,
-      dueDate: dueDate,
+      dueDate: hasDate ? dueDate : null,
+      dueTime: hasDate ? dueTime : null,
+      reminderMinutesBefore: hasDate ? reminderMinutesBefore : null,
       tags: tags,
       subtasks: subtasks,
       recurrence: recurrence,
@@ -65,20 +92,35 @@ class TodoProvider extends ChangeNotifier {
     await db.insert('todos', todo.toMap());
     _todos.insert(0, todo);
     notifyListeners();
+    if (todo.reminderMinutesBefore != null) {
+      await NotificationService.scheduleTodoReminder(
+        todo,
+        requestPermissionIfNeeded: true,
+      );
+    }
   }
 
   Future<void> updateTodo(TodoModel updated) async {
     final idx = _todos.indexWhere((t) => t.id == updated.id);
     if (idx < 0) return;
+    final hasDate = updated.dueDate != null && updated.dueDate!.isNotEmpty;
+    final sanitized = updated.copyWith(
+      clearDueTime: !hasDate,
+      clearReminderMinutesBefore: !hasDate,
+    );
     final db = await _db.database;
     await db.update(
       'todos',
-      updated.toMap(),
+      sanitized.toMap(),
       where: 'id = ?',
-      whereArgs: [updated.id],
+      whereArgs: [sanitized.id],
     );
-    _todos[idx] = updated;
+    _todos[idx] = sanitized;
     notifyListeners();
+    await NotificationService.scheduleTodoReminder(
+      sanitized,
+      requestPermissionIfNeeded: sanitized.reminderMinutesBefore != null,
+    );
   }
 
   Future<void> toggleTodo(String id) async {
@@ -117,6 +159,8 @@ class TodoProvider extends ChangeNotifier {
         notes: current.notes,
         priority: current.priority,
         dueDate: nextDue,
+        dueTime: current.dueTime,
+        reminderMinutesBefore: current.reminderMinutesBefore,
         tags: current.tags,
         subtasks: resetSubtasks,
         recurrence: current.recurrence,
@@ -124,8 +168,12 @@ class TodoProvider extends ChangeNotifier {
       );
       await db.insert('todos', nextTodo.toMap());
       _todos.insert(0, nextTodo);
+      if (nextTodo.reminderMinutesBefore != null) {
+        await NotificationService.scheduleTodoReminder(nextTodo);
+      }
     }
 
+    await NotificationService.scheduleTodoReminder(updated);
     notifyListeners();
   }
 
@@ -186,5 +234,6 @@ class TodoProvider extends ChangeNotifier {
     await db.delete('todos', where: 'id = ?', whereArgs: [id]);
     _todos.removeWhere((t) => t.id == id);
     notifyListeners();
+    await NotificationService.cancelTodoReminder(id);
   }
 }

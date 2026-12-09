@@ -19,7 +19,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 16,
+      version: 17,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -239,6 +239,46 @@ class DatabaseHelper {
     if (oldVersion < 16) {
       await runV16Migration(db);
     }
+    if (oldVersion < 17) {
+      await runV17Migration(db);
+    }
+  }
+
+  /// Migrates a v16 database to v17: adds `todos.due_time` &
+  /// `todos.reminder_minutes_before` and creates `plan_events` for the
+  /// Google Calendar-style Plan tab.
+  static Future<void> runV17Migration(Database db) async {
+    final todoCols = await db.rawQuery('PRAGMA table_info(todos)');
+    final hasDueTime = todoCols.any((c) => c['name'] == 'due_time');
+    if (!hasDueTime) {
+      await db.execute('ALTER TABLE todos ADD COLUMN due_time TEXT');
+    }
+    final hasReminder =
+        todoCols.any((c) => c['name'] == 'reminder_minutes_before');
+    if (!hasReminder) {
+      await db.execute(
+        'ALTER TABLE todos ADD COLUMN reminder_minutes_before INTEGER',
+      );
+    }
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS plan_events (
+        id                      TEXT PRIMARY KEY,
+        title                   TEXT NOT NULL,
+        notes                   TEXT,
+        location                TEXT,
+        start_date              TEXT NOT NULL,
+        end_date                TEXT,
+        start_time              TEXT,
+        end_time                TEXT,
+        is_all_day              INTEGER NOT NULL DEFAULT 1,
+        color                   INTEGER NOT NULL,
+        tags                    TEXT NOT NULL DEFAULT '[]',
+        recurrence              TEXT,
+        reminder_minutes_before INTEGER,
+        created_at              INTEGER NOT NULL
+      )
+    ''');
   }
 
   /// Migrates a v15 database to v16: adds `daet_album_replies` for Scrapbook
@@ -614,17 +654,39 @@ class DatabaseHelper {
     // ── To-Dos ────────────────────────────────────────────────────
     await db.execute('''
       CREATE TABLE todos (
-        id           TEXT PRIMARY KEY,
-        title        TEXT NOT NULL,
-        notes        TEXT,
-        is_done      INTEGER NOT NULL DEFAULT 0,
-        priority     INTEGER NOT NULL DEFAULT 0,
-        due_date     TEXT,
-        tags         TEXT NOT NULL DEFAULT '[]',
-        subtasks     TEXT NOT NULL DEFAULT '[]',
-        recurrence   TEXT,
-        created_at   INTEGER NOT NULL,
-        completed_at INTEGER
+        id                      TEXT PRIMARY KEY,
+        title                   TEXT NOT NULL,
+        notes                   TEXT,
+        is_done                 INTEGER NOT NULL DEFAULT 0,
+        priority                INTEGER NOT NULL DEFAULT 0,
+        due_date                TEXT,
+        due_time                TEXT,
+        reminder_minutes_before INTEGER,
+        tags                    TEXT NOT NULL DEFAULT '[]',
+        subtasks                TEXT NOT NULL DEFAULT '[]',
+        recurrence              TEXT,
+        created_at              INTEGER NOT NULL,
+        completed_at            INTEGER
+      )
+    ''');
+
+    // ── Plan Events (Calendar Schedule) ──────────────────────────
+    await db.execute('''
+      CREATE TABLE plan_events (
+        id                      TEXT PRIMARY KEY,
+        title                   TEXT NOT NULL,
+        notes                   TEXT,
+        location                TEXT,
+        start_date              TEXT NOT NULL,
+        end_date                TEXT,
+        start_time              TEXT,
+        end_time                TEXT,
+        is_all_day              INTEGER NOT NULL DEFAULT 1,
+        color                   INTEGER NOT NULL,
+        tags                    TEXT NOT NULL DEFAULT '[]',
+        recurrence              TEXT,
+        reminder_minutes_before INTEGER,
+        created_at              INTEGER NOT NULL
       )
     ''');
 

@@ -37,6 +37,7 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
   final _habits = HabitProvider();
   final _media = MediaProvider();
   final _todos = TodoProvider();
+  final _planEvents = PlanEventProvider();
   final _cycle = CycleProvider();
   final _plant = PlantProvider();
   final _badges = BadgeProvider();
@@ -75,6 +76,7 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
       _habits.loadHabits(),
       _media.loadMedia(),
       _todos.loadTodos(),
+      _planEvents.loadEvents(),
       _cycle.loadLogs(),
       _plant.load(),
       _badges.load(),
@@ -102,6 +104,10 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
     await NotificationService.syncAllReminders(
       predictedCycleStart: _cycle.predictedNextPeriod,
     );
+    await NotificationService.syncPlanReminders(
+      todos: _todos.todos,
+      events: _planEvents.events,
+    );
   }
 
   @override
@@ -114,6 +120,7 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
         ChangeNotifierProvider.value(value: _habits),
         ChangeNotifierProvider.value(value: _media),
         ChangeNotifierProvider.value(value: _todos),
+        ChangeNotifierProvider.value(value: _planEvents),
         ChangeNotifierProvider.value(value: _cycle),
         ChangeNotifierProvider.value(value: _plant),
         ChangeNotifierProvider.value(value: _badges),

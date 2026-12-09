@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 enum HeroJob {
   petalBlade,
   starlightMage,
@@ -1114,6 +1116,32 @@ class RpgGear {
       };
 }
 
+enum BossThreatTier {
+  easy,
+  fair,
+  hard,
+  deadly,
+  impossible;
+
+  String get label => name;
+
+  double get rewardMultiplier => switch (this) {
+        BossThreatTier.easy => 0.90,
+        BossThreatTier.fair => 1.05,
+        BossThreatTier.hard => 1.30,
+        BossThreatTier.deadly => 1.65,
+        BossThreatTier.impossible => 2.25,
+      };
+
+  static BossThreatTier fromMultiplier(double mult) {
+    if (mult < 0.88) return BossThreatTier.easy;
+    if (mult < 1.15) return BossThreatTier.fair;
+    if (mult < 1.52) return BossThreatTier.hard;
+    if (mult < 2.05) return BossThreatTier.deadly;
+    return BossThreatTier.impossible;
+  }
+}
+
 class BossDefinition {
   const BossDefinition({
     required this.id,
@@ -1134,6 +1162,8 @@ class BossDefinition {
     this.dungeonKeyDropChance = 0.0,
     this.raidKeyDropChance = 0.0,
     this.dropPreview = '',
+    this.threatTier,
+    this.powerMultiplier = 1.0,
   });
 
   final String id;
@@ -1166,6 +1196,71 @@ class BossDefinition {
 
   /// Short lowercase loot summary shown on boss cards.
   final String dropPreview;
+
+  /// Optional weekly dynamic threat tier relative to the weekly hero power snapshot.
+  final BossThreatTier? threatTier;
+
+  /// Multiplier rolled against the weekly hero power snapshot (`1.0` when static).
+  final double powerMultiplier;
+
+  /// Returns a dynamically scaled copy of this boss calibrated to [targetPower].
+  BossDefinition scaleToPower({
+    required int targetPower,
+    required BossThreatTier tier,
+    required double multiplier,
+  }) {
+    final safeTarget = math.max(isWeeklyRaid ? 220 : 75, targetPower);
+    final baseRec = math.max(1, recommendedPower);
+
+    final int scaledHp;
+    final int scaledAtk;
+    final int scaledDef;
+
+    if (isWeeklyRaid) {
+      scaledHp = math.max(800, (safeTarget * 3.45).round());
+      scaledAtk = math.max(24, (safeTarget * 0.084).round());
+      scaledDef = math.max(6, (safeTarget * 0.023).round());
+    } else {
+      final hpRatio = (maxHp / baseRec).clamp(1.22, 1.58);
+      final atkRatio = (atk / baseRec).clamp(0.076, 0.098);
+      final defRatio = (def / baseRec).clamp(0.017, 0.028);
+      scaledHp = math.max(95, (safeTarget * hpRatio).round());
+      scaledAtk = math.max(8, (safeTarget * atkRatio).round());
+      scaledDef = math.max(2, (safeTarget * defRatio).round());
+    }
+
+    final powerScale =
+        math.max(0.85, math.pow(safeTarget / baseRec, 0.45).toDouble());
+    final scaledExp =
+        math.max(25, (rewardExp * powerScale * tier.rewardMultiplier).round());
+    final scaledShards = math.max(
+      20,
+      (rewardShards * powerScale * tier.rewardMultiplier).round(),
+    );
+
+    return BossDefinition(
+      id: id,
+      stage: stage,
+      name: name,
+      emoji: emoji,
+      recommendedPower: safeTarget,
+      maxHp: scaledHp,
+      atk: scaledAtk,
+      def: scaledDef,
+      rewardExp: scaledExp,
+      rewardShards: scaledShards,
+      isWeeklyRaid: isWeeklyRaid,
+      isTowerBoss: isTowerBoss,
+      codexId: codexId,
+      dropSlots: dropSlots,
+      dropMinRarity: dropMinRarity,
+      dungeonKeyDropChance: dungeonKeyDropChance,
+      raidKeyDropChance: raidKeyDropChance,
+      dropPreview: dropPreview,
+      threatTier: tier,
+      powerMultiplier: multiplier,
+    );
+  }
 }
 
 const List<BossDefinition> kDungeonBosses = [

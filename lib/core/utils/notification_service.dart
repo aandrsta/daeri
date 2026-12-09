@@ -4,6 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../models/models.dart';
+
 class ReminderConfig {
   const ReminderConfig({
     required this.enabled,
@@ -391,6 +393,161 @@ class NotificationService {
       );
     } catch (e) {
       debugPrint('NotificationService._applyDaily error: $e');
+    }
+  }
+
+  // ── Per-item Plan (Tasks & Events) Reminders ──────────────────────────────
+
+  static const List<int?> reminderOffsetOptions = [null, 0, 10, 30, 60, 1440];
+
+  static String reminderOffsetLabel(int? minutesBefore) => switch (minutesBefore) {
+        null => 'off',
+        0 => 'on time',
+        10 => '10m before',
+        30 => '30m before',
+        60 => '1h before',
+        1440 => '1d before',
+        final m => '${m}m before',
+      };
+
+  static int _stablePlanId(String prefix, String itemId) {
+    var hash = 0x811c9dc5;
+    final input = '$prefix:$itemId';
+    for (var i = 0; i < input.length; i++) {
+      hash ^= input.codeUnitAt(i);
+      hash = (hash * 0x01000193) & 0x7fffffff;
+    }
+    return 20000 + (hash % 900000);
+  }
+
+  static Future<void> cancelTodoReminder(String todoId) async {
+    await init();
+    if (!_initialized) return;
+    try {
+      await _plugin.cancel(_stablePlanId('todo', todoId));
+    } catch (e) {
+      debugPrint('NotificationService.cancelTodoReminder error: $e');
+    }
+  }
+
+  static Future<void> scheduleTodoReminder(
+    TodoModel todo, {
+    bool requestPermissionIfNeeded = false,
+  }) async {
+    await init();
+    if (!_initialized) return;
+    final id = _stablePlanId('todo', todo.id);
+    try {
+      await _plugin.cancel(id);
+      if (todo.isDone ||
+          todo.dueDate == null ||
+          todo.reminderMinutesBefore == null) {
+        return;
+      }
+      final parsedDate = DateTime.tryParse(todo.dueDate!);
+      if (parsedDate == null) return;
+      final dueMins = todo.dueTimeMinutes ?? (9 * 60);
+      final targetLocal = DateTime(
+        parsedDate.year,
+        parsedDate.month,
+        parsedDate.day,
+        dueMins ~/ 60,
+        dueMins % 60,
+      ).subtract(Duration(minutes: todo.reminderMinutesBefore!));
+      final scheduled = tz.TZDateTime.from(targetLocal, tz.local);
+      if (!scheduled.isAfter(tz.TZDateTime.now(tz.local))) return;
+
+      if (requestPermissionIfNeeded) {
+        final granted = await requestPermissions();
+        if (!granted) return;
+      }
+      final mode = await _bestAndroidScheduleMode();
+      final timeSuffix = todo.dueTime != null ? ' · ${todo.dueTime}' : '';
+      await _plugin.zonedSchedule(
+        id,
+        'daeri task',
+        '${todo.title.toLowerCase()}$timeSuffix',
+        scheduled,
+        _details,
+        androidScheduleMode: mode,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    } catch (e) {
+      debugPrint('NotificationService.scheduleTodoReminder error: $e');
+    }
+  }
+
+  static Future<void> cancelPlanEventReminder(String eventId) async {
+    await init();
+    if (!_initialized) return;
+    try {
+      await _plugin.cancel(_stablePlanId('event', eventId));
+    } catch (e) {
+      debugPrint('NotificationService.cancelPlanEventReminder error: $e');
+    }
+  }
+
+  static Future<void> schedulePlanEventReminder(
+    PlanEventModel event, {
+    bool requestPermissionIfNeeded = false,
+  }) async {
+    await init();
+    if (!_initialized) return;
+    final id = _stablePlanId('event', event.id);
+    try {
+      await _plugin.cancel(id);
+      if (event.reminderMinutesBefore == null) return;
+      final now = DateTime.now();
+      final nextOcc = event.nextOccurrenceAfter(now);
+      if (nextOcc == null) return;
+      final trigger = nextOcc.subtract(
+        Duration(minutes: event.reminderMinutesBefore!),
+      );
+      final scheduled = tz.TZDateTime.from(trigger, tz.local);
+      if (!scheduled.isAfter(tz.TZDateTime.now(tz.local))) return;
+
+      if (requestPermissionIfNeeded) {
+        final granted = await requestPermissions();
+        if (!granted) return;
+      }
+      final mode = await _bestAndroidScheduleMode();
+      final locSuffix =
+          event.location != null && event.location!.trim().isNotEmpty
+              ? ' · ${event.location!.trim().toLowerCase()}'
+              : '';
+      await _plugin.zonedSchedule(
+        id,
+        'daeri event',
+        '${event.title.toLowerCase()}$locSuffix',
+        scheduled,
+        _details,
+        androidScheduleMode: mode,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    } catch (e) {
+      debugPrint('NotificationService.schedulePlanEventReminder error: $e');
+    }
+  }
+
+  static Future<void> syncPlanReminders({
+    required List<TodoModel> todos,
+    required List<PlanEventModel> events,
+  }) async {
+    await init();
+    if (!_initialized) return;
+    for (final todo in todos) {
+      if (!todo.isDone &&
+          todo.dueDate != null &&
+          todo.reminderMinutesBefore != null) {
+        await scheduleTodoReminder(todo);
+      }
+    }
+    for (final event in events) {
+      if (event.reminderMinutesBefore != null) {
+        await schedulePlanEventReminder(event);
+      }
     }
   }
 }

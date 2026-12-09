@@ -5,9 +5,9 @@ import '../../core/widgets/widgets.dart';
 import '../habits/habits_screen.dart';
 import '../mood/mood_screen.dart';
 import 'cycle_tab.dart';
-import 'todo_tab.dart';
+import 'plan_tab.dart';
 
-enum _HealthSection { todo, habits, mood, cycle }
+enum _HealthSection { plan, habits, mood, cycle }
 
 class HealthScreen extends StatefulWidget {
   const HealthScreen({super.key});
@@ -17,7 +17,7 @@ class HealthScreen extends StatefulWidget {
 }
 
 class _HealthScreenState extends State<HealthScreen> {
-  _HealthSection _section = _HealthSection.todo;
+  _HealthSection _section = _HealthSection.plan;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +40,7 @@ class _HealthScreenState extends State<HealthScreen> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
             child: DaeriSegmentBar<_HealthSection>(
               options: const [
-                DaeriSegmentOption(value: _HealthSection.todo, label: 'to-do'),
+                DaeriSegmentOption(value: _HealthSection.plan, label: 'plan'),
                 DaeriSegmentOption(
                   value: _HealthSection.habits,
                   label: 'habits',
@@ -65,7 +65,7 @@ class _HealthScreenState extends State<HealthScreen> {
                 );
               },
               child: switch (_section) {
-                _HealthSection.todo => const TodoTab(key: ValueKey('todo')),
+                _HealthSection.plan => const PlanTab(key: ValueKey('plan')),
                 _HealthSection.habits => const HabitsScreen(
                   key: ValueKey('habits'),
                   embedded: true,

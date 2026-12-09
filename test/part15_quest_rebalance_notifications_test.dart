@@ -154,7 +154,7 @@ void main() {
       now = DateTime(2026, 12, 14, 9, 0);
       expect(rpg.weeklyRaidAttempts, 0);
       expect(rpg.weeklyRaidClears, 0);
-      expect(rpg.weeklyBossHp, kWeeklyRaidBoss.maxHp);
+      expect(rpg.weeklyBossHp, rpg.weeklyRaidBoss.maxHp);
     });
 
     test('statBreakdown sums match RpgProvider totals 1:1', () async {
