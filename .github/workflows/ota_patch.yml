@@ -23,4 +23,4 @@ jobs:
         env:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
         run: | 
-          shorebird patch android
+          shorebird patch android --track=stable --release-version=latest
