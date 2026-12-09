@@ -64,7 +64,7 @@ switch ($pilihan) {
             git add .
             git commit -m "chore: release ver v$newVer"
             git tag -a "v$newVer" -m "Release v$newVer"
-            git push --follow-tags
+            git push origin HEAD --follow-tags
 
             Write-Host "Tag v$newVer terkirim! Cek tab Actions di GitHub untuk memantau build APK." -ForegroundColor Green
         } else {

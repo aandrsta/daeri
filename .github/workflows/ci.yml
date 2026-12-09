@@ -1,4 +1,4 @@
-name: Daeri Workflow
+name: test and analyze
 
 on:
   push:
