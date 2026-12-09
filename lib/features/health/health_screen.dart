@@ -18,6 +18,15 @@ class HealthScreen extends StatefulWidget {
 
 class _HealthScreenState extends State<HealthScreen> {
   _HealthSection _section = _HealthSection.plan;
+  final Set<_HealthSection> _visitedSections = {_HealthSection.plan};
+
+  void _selectSection(_HealthSection section) {
+    if (_section == section) return;
+    setState(() {
+      _section = section;
+      _visitedSections.add(section);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,33 +58,33 @@ class _HealthScreenState extends State<HealthScreen> {
                 DaeriSegmentOption(value: _HealthSection.cycle, label: 'cycle'),
               ],
               selected: _section,
-              onChanged: (v) => setState(() => _section = v),
+              onChanged: _selectSection,
             ),
           ),
           Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              layoutBuilder: (currentChild, previousChildren) {
-                return Stack(
-                  alignment: Alignment.topCenter,
-                  children: [
-                    ...previousChildren,
-                    ?currentChild,
-                  ],
-                );
-              },
-              child: switch (_section) {
-                _HealthSection.plan => const PlanTab(key: ValueKey('plan')),
-                _HealthSection.habits => const HabitsScreen(
-                  key: ValueKey('habits'),
-                  embedded: true,
-                ),
-                _HealthSection.mood => const MoodScreen(
-                  key: ValueKey('mood'),
-                  embedded: true,
-                ),
-                _HealthSection.cycle => const CycleTab(key: ValueKey('cycle')),
-              },
+            child: IndexedStack(
+              index: _section.index,
+              children: [
+                const PlanTab(key: PageStorageKey('health_tab_plan')),
+                if (_visitedSections.contains(_HealthSection.habits))
+                  const HabitsScreen(
+                    key: PageStorageKey('health_tab_habits'),
+                    embedded: true,
+                  )
+                else
+                  const SizedBox.shrink(),
+                if (_visitedSections.contains(_HealthSection.mood))
+                  const MoodScreen(
+                    key: PageStorageKey('health_tab_mood'),
+                    embedded: true,
+                  )
+                else
+                  const SizedBox.shrink(),
+                if (_visitedSections.contains(_HealthSection.cycle))
+                  const CycleTab(key: PageStorageKey('health_tab_cycle'))
+                else
+                  const SizedBox.shrink(),
+              ],
             ),
           ),
         ],

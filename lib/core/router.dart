@@ -47,141 +47,199 @@ CustomTransitionPage<void> _slideFadePage(GoRouterState state, Widget child) {
   );
 }
 
-final GoRouter appRouter = GoRouter(
-  initialLocation: '/',
-  routes: [
-    ShellRoute(
-      builder: (context, state, child) => AppShell(child: child),
-      routes: [
-        GoRoute(
-          path: '/',
-          pageBuilder: (_, state) =>
-              const NoTransitionPage(child: HomeScreen()),
-        ),
-        GoRoute(
-          path: '/health',
-          pageBuilder: (_, state) =>
-              const NoTransitionPage(child: HealthScreen()),
-        ),
-        GoRoute(
-          path: '/quest',
-          pageBuilder: (_, state) =>
-              const NoTransitionPage(child: QuestScreen()),
-        ),
-        GoRoute(
-          path: '/media',
-          pageBuilder: (_, state) =>
-              const NoTransitionPage(child: AnimeScreen()),
-        ),
-        GoRoute(
-          path: '/profile',
-          pageBuilder: (_, state) =>
-              const NoTransitionPage(child: ProfileScreen()),
-        ),
-      ],
-    ),
-    // Full-page compose route (outside ShellRoute so bottom bar is hidden)
-    GoRoute(
-      path: '/compose',
-      pageBuilder: (_, state) => _slideFadePage(
-        state,
-        ComposeScreen(quotedEntryId: state.uri.queryParameters['quoteId']),
-      ),
-    ),
-    GoRoute(
-      path: '/tweet/:id',
-      pageBuilder: (_, state) => _slideFadePage(
-        state,
-        TweetDetailScreen(entryId: state.pathParameters['id']!),
-      ),
-    ),
-    GoRoute(
-      path: '/albums',
-      pageBuilder: (_, state) =>
-          _slideFadePage(state, const DaetAlbumsScreen()),
-    ),
-    GoRoute(
-      path: '/profile/edit',
-      pageBuilder: (_, state) =>
-          _slideFadePage(state, const EditProfileScreen()),
-    ),
-    GoRoute(
-      path: '/profile/media',
-      pageBuilder: (_, state) =>
-          _slideFadePage(state, const UploadedMediaScreen()),
-    ),
-    GoRoute(
-      path: '/expenses',
-      pageBuilder: (_, state) =>
-          _slideFadePage(state, const ExpenseScreen()),
-    ),
-    GoRoute(
-      path: '/plant',
-      pageBuilder: (_, state) => _slideFadePage(state, const PlantScreen()),
-    ),
-    GoRoute(
-      path: '/codex',
-      pageBuilder: (_, state) => _slideFadePage(
-        state,
-        CodexScreen(
-          initialTab: CodexTab.fromQuery(state.uri.queryParameters['tab']),
-        ),
-      ),
-    ),
-    GoRoute(
-      path: '/badges',
-      pageBuilder: (_, state) => _slideFadePage(state, const BadgesScreen()),
-    ),
-    GoRoute(
-      path: '/achievements',
-      pageBuilder: (_, state) => _slideFadePage(state, const BadgesScreen()),
-    ),
-    GoRoute(
-      path: '/settings',
-      pageBuilder: (_, state) => _slideFadePage(state, const SettingsScreen()),
-    ),
-    GoRoute(
-      path: '/media/add',
-      pageBuilder: (_, state) => _slideFadePage(
-        state,
-        AddMediaReviewScreen(
-          isScreens: state.uri.queryParameters['screens'] != '0',
-          initialQuery: state.uri.queryParameters['q'] ?? '',
-        ),
-      ),
-    ),
-    GoRoute(
-      path: '/media/detail',
-      pageBuilder: (_, state) {
-        final extra = state.extra;
-        if (extra is Map<String, dynamic>) {
-          return _slideFadePage(
-            state,
-            MediaDetailScreen(
-              entry: extra['entry'],
-              catalogItem: extra['catalogItem'] as Map<String, dynamic>?,
-              mediaType: extra['mediaType'] as String?,
-            ),
-          );
-        }
-        return _slideFadePage(state, const AnimeScreen());
-      },
-    ),
-  ],
-);
+final GoRouter appRouter = createAppRouter();
 
-// ─────────────────────────────────────────────────────────────────────────────
-// App Shell with swipe PageView + synced Bottom Navigation
-// ─────────────────────────────────────────────────────────────────────────────
-class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.child});
-  final Widget child;
+GoRouter createAppRouter({
+  ValueNotifier<int>? homeScrollTopTrigger,
+  String initialLocation = '/',
+}) {
+  final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+  final scrollTopTrigger = homeScrollTopTrigger ?? ValueNotifier<int>(0);
 
-  @override
-  State<AppShell> createState() => _AppShellState();
+  return GoRouter(
+    navigatorKey: rootNavigatorKey,
+    initialLocation: initialLocation,
+    routes: [
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) => AppShell(
+          navigationShell: navigationShell,
+          onReselectHome: () => scrollTopTrigger.value++,
+        ),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/',
+                pageBuilder: (_, state) => NoTransitionPage(
+                  child: HomeScreen(
+                    key: const PageStorageKey('tab_home'),
+                    scrollTopTrigger: scrollTopTrigger,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/health',
+                pageBuilder: (_, state) => const NoTransitionPage(
+                  child: HealthScreen(key: PageStorageKey('tab_health')),
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/quest',
+                pageBuilder: (_, state) => const NoTransitionPage(
+                  child: QuestScreen(key: PageStorageKey('tab_quest')),
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/media',
+                pageBuilder: (_, state) => const NoTransitionPage(
+                  child: AnimeScreen(key: PageStorageKey('tab_media')),
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/profile',
+                pageBuilder: (_, state) => const NoTransitionPage(
+                  child: ProfileScreen(key: PageStorageKey('tab_profile')),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      // Full-page routes (outside StatefulShellRoute so bottom bar is hidden
+      // while all shell tab branches remain mounted and preserved underneath)
+      GoRoute(
+        path: '/compose',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (_, state) => _slideFadePage(
+          state,
+          ComposeScreen(quotedEntryId: state.uri.queryParameters['quoteId']),
+        ),
+      ),
+      GoRoute(
+        path: '/tweet/:id',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (_, state) => _slideFadePage(
+          state,
+          TweetDetailScreen(entryId: state.pathParameters['id']!),
+        ),
+      ),
+      GoRoute(
+        path: '/albums',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (_, state) =>
+            _slideFadePage(state, const DaetAlbumsScreen()),
+      ),
+      GoRoute(
+        path: '/profile/edit',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (_, state) =>
+            _slideFadePage(state, const EditProfileScreen()),
+      ),
+      GoRoute(
+        path: '/profile/media',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (_, state) =>
+            _slideFadePage(state, const UploadedMediaScreen()),
+      ),
+      GoRoute(
+        path: '/expenses',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (_, state) =>
+            _slideFadePage(state, const ExpenseScreen()),
+      ),
+      GoRoute(
+        path: '/plant',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (_, state) => _slideFadePage(state, const PlantScreen()),
+      ),
+      GoRoute(
+        path: '/codex',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (_, state) => _slideFadePage(
+          state,
+          CodexScreen(
+            initialTab: CodexTab.fromQuery(state.uri.queryParameters['tab']),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/badges',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (_, state) => _slideFadePage(state, const BadgesScreen()),
+      ),
+      GoRoute(
+        path: '/achievements',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (_, state) => _slideFadePage(state, const BadgesScreen()),
+      ),
+      GoRoute(
+        path: '/settings',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (_, state) =>
+            _slideFadePage(state, const SettingsScreen()),
+      ),
+      GoRoute(
+        path: '/media/add',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (_, state) => _slideFadePage(
+          state,
+          AddMediaReviewScreen(
+            isScreens: state.uri.queryParameters['screens'] != '0',
+            initialQuery: state.uri.queryParameters['q'] ?? '',
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/media/detail',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (_, state) {
+          final extra = state.extra;
+          if (extra is Map<String, dynamic>) {
+            return _slideFadePage(
+              state,
+              MediaDetailScreen(
+                entry: extra['entry'],
+                catalogItem: extra['catalogItem'] as Map<String, dynamic>?,
+                mediaType: extra['mediaType'] as String?,
+              ),
+            );
+          }
+          return _slideFadePage(state, const AnimeScreen());
+        },
+      ),
+    ],
+  );
 }
 
-class _AppShellState extends State<AppShell> {
+// ─────────────────────────────────────────────────────────────────────────────
+// App Shell with StatefulNavigationShell (IndexedStack) + Bottom Navigation
+// ─────────────────────────────────────────────────────────────────────────────
+class AppShell extends StatelessWidget {
+  const AppShell({
+    super.key,
+    required this.navigationShell,
+    this.onReselectHome,
+  });
+
+  final StatefulNavigationShell navigationShell;
+  final VoidCallback? onReselectHome;
+
   static const _tabs = [
     _NavTab(path: '/', icon: CupertinoIcons.house_fill, label: 'home'),
     _NavTab(
@@ -202,91 +260,26 @@ class _AppShellState extends State<AppShell> {
     ),
   ];
 
-  late final PageController _pageCtrl;
-  final ValueNotifier<int> _homeScrollTopTrigger = ValueNotifier<int>(0);
-  bool _isAnimatingTab = false;
-
-  int _selectedIndex(BuildContext context) {
-    final location = GoRouterState.of(context).uri.path;
-    final idx = _tabs.indexWhere((t) => t.path == location);
-    return idx < 0 ? 0 : idx;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _pageCtrl = PageController();
-  }
-
-  @override
-  void dispose() {
-    _homeScrollTopTrigger.dispose();
-    _pageCtrl.dispose();
-    super.dispose();
-  }
-
-  void _onSwipe(int page, BuildContext context) {
-    if (_isAnimatingTab) return;
-    context.go(_tabs[page].path);
-  }
-
-  Future<void> _onTabTap(int i, BuildContext context) async {
-    if (_isAnimatingTab) return;
-    final currentIdx = _selectedIndex(context);
-    if (i == 0 && currentIdx == 0) {
-      _homeScrollTopTrigger.value++;
-      return;
+  void _onTabTap(int index) {
+    final isCurrent = index == navigationShell.currentIndex;
+    if (index == 0 && isCurrent) {
+      onReselectHome?.call();
     }
-    _isAnimatingTab = true;
-    context.go(_tabs[i].path);
-    if (_pageCtrl.hasClients) {
-      await _pageCtrl.animateToPage(
-        i,
-        duration: const Duration(milliseconds: 280),
-        curve: Curves.easeOutCubic,
-      );
-    }
-    _isAnimatingTab = false;
+    navigationShell.goBranch(index, initialLocation: isCurrent);
   }
 
   @override
   Widget build(BuildContext context) {
-    final currentIdx = _selectedIndex(context);
-
-    // Keep PageView in sync with router on external deep-links without
-    // interrupting active tap animations.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_isAnimatingTab &&
-          _pageCtrl.hasClients &&
-          _pageCtrl.page?.round() != currentIdx) {
-        _pageCtrl.jumpToPage(currentIdx);
-      }
-    });
-
     return Scaffold(
-      body: PageView(
-        controller: _pageCtrl,
-        physics: const BouncingScrollPhysics(),
-        onPageChanged: (i) => _onSwipe(i, context),
-        children: [
-          HomeScreen(
-            key: const PageStorageKey('tab_home'),
-            scrollTopTrigger: _homeScrollTopTrigger,
-          ),
-          const HealthScreen(key: PageStorageKey('tab_health')),
-          const QuestScreen(key: PageStorageKey('tab_quest')),
-          const AnimeScreen(key: PageStorageKey('tab_media')),
-          const ProfileScreen(key: PageStorageKey('tab_profile')),
-        ],
-      ),
+      body: navigationShell,
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           border: Border(top: BorderSide(color: Color(0xFFF0E6F0), width: 1)),
         ),
         child: NavigationBar(
           height: context.textScaledHeight(72),
-          selectedIndex: currentIdx,
-          onDestinationSelected: (i) => _onTabTap(i, context),
+          selectedIndex: navigationShell.currentIndex,
+          onDestinationSelected: _onTabTap,
           destinations: _tabs
               .map(
                 (t) =>

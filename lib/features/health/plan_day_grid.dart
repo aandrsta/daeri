@@ -417,6 +417,7 @@ class _PlanDayGridState extends State<PlanDayGrid> {
         // ── 24-hour vertical timeline ──────────────────────────────────────
         Expanded(
           child: SingleChildScrollView(
+            key: const PageStorageKey('plan_day_timeline'),
             controller: _scrollCtrl,
             padding: const EdgeInsets.fromLTRB(12, 4, 16, 100),
             child: SizedBox(

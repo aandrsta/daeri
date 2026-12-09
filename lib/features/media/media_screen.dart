@@ -25,6 +25,7 @@ class AnimeScreen extends StatefulWidget {
 class _AnimeScreenState extends State<AnimeScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tab;
+  final Set<int> _visitedTabs = {0};
   bool _isSearching = false;
   final _searchCtrl = TextEditingController();
   String _searchQuery = '';
@@ -35,7 +36,12 @@ class _AnimeScreenState extends State<AnimeScreen>
   void initState() {
     super.initState();
     _tab = TabController(length: 2, vsync: this);
-    _tab.addListener(() => setState(() {}));
+    _tab.addListener(() {
+      if (!_tab.indexIsChanging) {
+        _visitedTabs.add(_tab.index);
+      }
+      setState(() {});
+    });
   }
 
   @override
@@ -133,7 +139,10 @@ class _AnimeScreenState extends State<AnimeScreen>
                 DaeriSegmentOption(value: 1, label: 'reads'),
               ],
               selected: _tab.index,
-              onChanged: (i) => _tab.animateTo(i),
+              onChanged: (i) {
+                _visitedTabs.add(i);
+                _tab.animateTo(i);
+              },
             ),
           ),
 
@@ -237,67 +246,17 @@ class _AnimeScreenState extends State<AnimeScreen>
             ),
           ),
 
-          // Content (AnimatedSwitcher without horizontal swipe so AppShell swipe works)
+          // Content (IndexedStack preserves scroll & state across watchs/reads tabs)
           Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: Builder(
-                key: ValueKey('${_tab.index}-$_statusFilter-${_sort.name}'),
-                builder: (_) {
-                  final tabIdx = _tab.index;
-                  final types = tabIdx == 0
-                      ? ['anime', 'film']
-                      : ['manga', 'book'];
-                  final items = allItems.where((m) {
-                    if (!types.contains(m.type)) return false;
-                    if (_statusFilter != 'all' && m.status != _statusFilter) {
-                      return false;
-                    }
-                    if (_searchQuery.isNotEmpty) {
-                      final q = _searchQuery.toLowerCase();
-                      return m.title.toLowerCase().contains(q) ||
-                          (m.review ?? '').toLowerCase().contains(q) ||
-                          m.tags.any((t) => t.toLowerCase().contains(q));
-                    }
-                    return true;
-                  }).toList();
-
-                  switch (_sort) {
-                    case _MediaSort.newest:
-                      items.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-                    case _MediaSort.watchedAt:
-                      items.sort((a, b) {
-                        final da = a.finishedAt ?? a.updatedAt;
-                        final db = b.finishedAt ?? b.updatedAt;
-                        return db.compareTo(da);
-                      });
-                    case _MediaSort.highestRated:
-                      items.sort(
-                        (a, b) => (b.rating ?? 0).compareTo(a.rating ?? 0),
-                      );
-                    case _MediaSort.title:
-                      items.sort(
-                        (a, b) => a.title.toLowerCase().compareTo(
-                          b.title.toLowerCase(),
-                        ),
-                      );
-                  }
-
-                  return _MediaGrid(
-                    items: items,
-                    searchQuery: _searchQuery,
-                    isScreens: tabIdx == 0,
-                    onAddReview: () => _openAddReview(
-                      context,
-                      tabIdx == 0,
-                      initialQuery: _searchQuery,
-                    ),
-                    onTap: (e) => _openDetailSheet(context, e),
-                    onQuickPlusOne: (e) =>
-                        context.read<MediaProvider>().stepProgress(e.id, 1),
-                  );
-                },
-              ),
+            child: IndexedStack(
+              index: _tab.index,
+              children: [
+                _buildTabGrid(context, tabIdx: 0, allItems: allItems),
+                if (_visitedTabs.contains(1))
+                  _buildTabGrid(context, tabIdx: 1, allItems: allItems)
+                else
+                  const SizedBox.shrink(),
+              ],
             ),
           ),
         ],
@@ -306,6 +265,60 @@ class _AnimeScreenState extends State<AnimeScreen>
         tooltip: 'write a review',
         onPressed: () => _openAddReview(context, _tab.index == 0),
       ),
+    );
+  }
+
+  Widget _buildTabGrid(
+    BuildContext context, {
+    required int tabIdx,
+    required List<MediaEntry> allItems,
+  }) {
+    final types = tabIdx == 0 ? ['anime', 'film'] : ['manga', 'book'];
+    final items = allItems.where((m) {
+      if (!types.contains(m.type)) return false;
+      if (_statusFilter != 'all' && m.status != _statusFilter) {
+        return false;
+      }
+      if (_searchQuery.isNotEmpty) {
+        final q = _searchQuery.toLowerCase();
+        return m.title.toLowerCase().contains(q) ||
+            (m.review ?? '').toLowerCase().contains(q) ||
+            m.tags.any((t) => t.toLowerCase().contains(q));
+      }
+      return true;
+    }).toList();
+
+    switch (_sort) {
+      case _MediaSort.newest:
+        items.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      case _MediaSort.watchedAt:
+        items.sort((a, b) {
+          final da = a.finishedAt ?? a.updatedAt;
+          final db = b.finishedAt ?? b.updatedAt;
+          return db.compareTo(da);
+        });
+      case _MediaSort.highestRated:
+        items.sort(
+          (a, b) => (b.rating ?? 0).compareTo(a.rating ?? 0),
+        );
+      case _MediaSort.title:
+        items.sort(
+          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+        );
+    }
+
+    return _MediaGrid(
+      items: items,
+      searchQuery: _searchQuery,
+      isScreens: tabIdx == 0,
+      onAddReview: () => _openAddReview(
+        context,
+        tabIdx == 0,
+        initialQuery: _searchQuery,
+      ),
+      onTap: (e) => _openDetailSheet(context, e),
+      onQuickPlusOne: (e) =>
+          context.read<MediaProvider>().stepProgress(e.id, 1),
     );
   }
 
@@ -381,6 +394,7 @@ class _MediaGrid extends StatelessWidget {
     }
 
     return GridView.builder(
+      key: PageStorageKey('media_grid_${isScreens ? 'watchs' : 'reads'}'),
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 100),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,

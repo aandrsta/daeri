@@ -35,6 +35,7 @@ class PlanTab extends StatefulWidget {
 
 class _PlanTabState extends State<PlanTab> {
   _PlanViewMode _mode = _PlanViewMode.month;
+  final Set<_PlanViewMode> _visitedModes = {_PlanViewMode.month};
   late DateTime _selectedDate;
   late DateTime _focusedMonth;
   bool _showCycleOverlay = true;
@@ -45,6 +46,14 @@ class _PlanTabState extends State<PlanTab> {
   _PlanTaskFilter _filter = _PlanTaskFilter.all;
   _PlanTaskSort _sort = _PlanTaskSort.priority;
   String? _selectedTagId;
+
+  void _selectMode(_PlanViewMode mode) {
+    if (_mode == mode) return;
+    setState(() {
+      _mode = mode;
+      _visitedModes.add(mode);
+    });
+  }
 
   @override
   void initState() {
@@ -151,19 +160,19 @@ class _PlanTabState extends State<PlanTab> {
                 _ModeChip(
                   label: 'month',
                   selected: _mode == _PlanViewMode.month,
-                  onTap: () => setState(() => _mode = _PlanViewMode.month),
+                  onTap: () => _selectMode(_PlanViewMode.month),
                 ),
                 const SizedBox(width: 6),
                 _ModeChip(
                   label: 'day',
                   selected: _mode == _PlanViewMode.day,
-                  onTap: () => setState(() => _mode = _PlanViewMode.day),
+                  onTap: () => _selectMode(_PlanViewMode.day),
                 ),
                 const SizedBox(width: 6),
                 _ModeChip(
                   label: 'tasks',
                   selected: _mode == _PlanViewMode.tasks,
-                  onTap: () => setState(() => _mode = _PlanViewMode.tasks),
+                  onTap: () => _selectMode(_PlanViewMode.tasks),
                 ),
                 const Spacer(),
                 if (_mode != _PlanViewMode.tasks && !isTodaySelected) ...[
@@ -246,8 +255,10 @@ class _PlanTabState extends State<PlanTab> {
 
           // ── Active Mode Body ─────────────────────────────────────────────
           Expanded(
-            child: switch (_mode) {
-              _PlanViewMode.month => _buildMonthView(
+            child: IndexedStack(
+              index: _mode.index,
+              children: [
+                _buildMonthView(
                   context: context,
                   today: today,
                   todos: todos,
@@ -257,42 +268,50 @@ class _PlanTabState extends State<PlanTab> {
                   dayTasks: dayTasks,
                   unscheduled: unscheduled,
                 ),
-              _PlanViewMode.day => PlanDayGrid(
-                  selectedDate: _selectedDate,
-                  events: dayEvents,
-                  tasks: dayTasks,
-                  showCycleOverlay: _showCycleOverlay && cycle != null,
-                  cyclePhaseForDate: (d) =>
-                      cycle?.phaseForDate(d) ?? CyclePhase.unknown,
-                  hasItemsOnDate: (d) {
-                    final hasE =
-                        (planEvents?.eventsForDate(d).isNotEmpty ?? false);
-                    final hasT = todos.todosForDate(d).isNotEmpty;
-                    return hasE || hasT;
-                  },
-                  onSelectDate: _selectDate,
-                  onTapEmptyHour: (hour) => showPlanItemSheet(
-                    context,
-                    initialType: PlanItemType.event,
-                    initialDate: _selectedDate,
-                    initialStartTime: TimeOfDay(hour: hour, minute: 0),
-                  ),
-                  onEditEvent: (e) => showPlanItemSheet(
-                    context,
-                    existingEvent: e,
-                  ),
-                  onEditTask: (t) => showPlanItemSheet(
-                    context,
-                    existingTodo: t,
-                  ),
-                  onToggleTask: _toggleTaskWithReward,
-                ),
-              _PlanViewMode.tasks => _buildTasksListView(
-                  context: context,
-                  todos: todos,
-                  allHealthTags: healthTags?.tags ?? const <HealthTag>[],
-                ),
-            },
+                if (_visitedModes.contains(_PlanViewMode.day))
+                  PlanDayGrid(
+                    key: const PageStorageKey('plan_day_grid'),
+                    selectedDate: _selectedDate,
+                    events: dayEvents,
+                    tasks: dayTasks,
+                    showCycleOverlay: _showCycleOverlay && cycle != null,
+                    cyclePhaseForDate: (d) =>
+                        cycle?.phaseForDate(d) ?? CyclePhase.unknown,
+                    hasItemsOnDate: (d) {
+                      final hasE =
+                          (planEvents?.eventsForDate(d).isNotEmpty ?? false);
+                      final hasT = todos.todosForDate(d).isNotEmpty;
+                      return hasE || hasT;
+                    },
+                    onSelectDate: _selectDate,
+                    onTapEmptyHour: (hour) => showPlanItemSheet(
+                      context,
+                      initialType: PlanItemType.event,
+                      initialDate: _selectedDate,
+                      initialStartTime: TimeOfDay(hour: hour, minute: 0),
+                    ),
+                    onEditEvent: (e) => showPlanItemSheet(
+                      context,
+                      existingEvent: e,
+                    ),
+                    onEditTask: (t) => showPlanItemSheet(
+                      context,
+                      existingTodo: t,
+                    ),
+                    onToggleTask: _toggleTaskWithReward,
+                  )
+                else
+                  const SizedBox.shrink(),
+                if (_visitedModes.contains(_PlanViewMode.tasks))
+                  _buildTasksListView(
+                    context: context,
+                    todos: todos,
+                    allHealthTags: healthTags?.tags ?? const <HealthTag>[],
+                  )
+                else
+                  const SizedBox.shrink(),
+              ],
+            ),
           ),
         ],
       ),
@@ -331,6 +350,7 @@ class _PlanTabState extends State<PlanTab> {
         : CyclePhase.unknown;
 
     return ListView(
+      key: const PageStorageKey('plan_month_list'),
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 100),
       children: [
         // ── Monthly Calendar Card ──────────────────────────────────────────
@@ -570,7 +590,7 @@ class _PlanTabState extends State<PlanTab> {
               ),
             ),
             TextButton(
-              onPressed: () => setState(() => _mode = _PlanViewMode.day),
+              onPressed: () => _selectMode(_PlanViewMode.day),
               style: TextButton.styleFrom(
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -744,6 +764,7 @@ class _PlanTabState extends State<PlanTab> {
     }
 
     return ListView(
+      key: const PageStorageKey('plan_tasks_list'),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
       children: [
         Container(

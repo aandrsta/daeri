@@ -372,6 +372,7 @@ class _CycleTabState extends State<CycleTab> {
       body: cycle.isLoading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
+              key: const PageStorageKey('cycle_list'),
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
               children: [
                 // Phase Hero Card

@@ -332,6 +332,7 @@ class _QuestScreenState extends State<QuestScreen> {
         ],
       ),
       body: ListView(
+        key: const PageStorageKey('quest_list'),
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 44),
         children: [
           // ── Compact Visual-First Hero Header ─────────────────────────────

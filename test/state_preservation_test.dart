@@ -1,0 +1,366 @@
+import 'package:daeri/core/models/models.dart';
+import 'package:daeri/core/providers/providers.dart';
+import 'package:daeri/core/router.dart';
+import 'package:daeri/core/theme/theme.dart';
+import 'package:daeri/core/utils/update_checker.dart';
+import 'package:daeri/features/health/health_screen.dart';
+import 'package:daeri/features/health/plan_tab.dart';
+import 'package:daeri/features/home/home_screen.dart';
+import 'package:daeri/features/media/media_screen.dart';
+import 'package:daeri/features/profile/profile_screen.dart';
+import 'package:daeri/features/quest/quest_screen.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+class _FakeHabitProvider extends HabitProvider {
+  @override
+  Future<void> loadHabits() async {}
+}
+
+class _FakeMoodProvider extends MoodProvider {
+  @override
+  Future<void> loadLogs() async {}
+}
+
+class _FakeMediaProvider extends MediaProvider {
+  @override
+  Future<void> loadMedia() async {}
+}
+
+class _FakeTodoProvider extends TodoProvider {
+  _FakeTodoProvider(this._seeded);
+  final List<TodoModel> _seeded;
+
+  @override
+  List<TodoModel> get todos => _seeded;
+
+  @override
+  List<TodoModel> get pendingTodos =>
+      _seeded.where((t) => !t.isDone).toList();
+
+  @override
+  List<TodoModel> get completedTodos =>
+      _seeded.where((t) => t.isDone).toList();
+
+  @override
+  List<TodoModel> get unscheduledTodos =>
+      pendingTodos.where((t) => t.dueDate == null).toList();
+
+  @override
+  List<TodoModel> todosForDate(DateTime date) => const [];
+
+  @override
+  Future<void> loadTodos() async {}
+}
+
+Widget _buildTestApp({
+  required GoRouter router,
+  JournalProvider? journal,
+  TodoProvider? todos,
+}) {
+  final defaultEntries = List.generate(
+    25,
+    (i) {
+      final ts = DateTime(2026, 12, 9).subtract(Duration(hours: i));
+      return EntryModel(
+        id: 'entry_$i',
+        body: 'journal entry number $i with enough text to scroll smoothly',
+        createdAt: ts,
+        updatedAt: ts,
+      );
+    },
+  );
+  final defaultTodos = List.generate(
+    25,
+    (i) => TodoModel(
+      id: 'todo_$i',
+      title: 'task item ${String.fromCharCode(65 + (i % 26))} $i',
+      priority: i.isEven ? 1 : 0,
+      createdAt: DateTime(2026, 12, 9).subtract(Duration(minutes: i)),
+    ),
+  );
+
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider(create: (_) => SettingsProvider()),
+      ChangeNotifierProvider<JournalProvider>(
+        create: (_) =>
+            journal ??
+            JournalProvider(
+              inMemoryOnly: true,
+              initialEntries: defaultEntries,
+            ),
+      ),
+      ChangeNotifierProvider<MoodProvider>(create: (_) => _FakeMoodProvider()),
+      ChangeNotifierProvider<HabitProvider>(
+        create: (_) => _FakeHabitProvider(),
+      ),
+      ChangeNotifierProvider<MediaProvider>(
+        create: (_) => _FakeMediaProvider(),
+      ),
+      ChangeNotifierProvider<TodoProvider>(
+        create: (_) => todos ?? _FakeTodoProvider(defaultTodos),
+      ),
+      ChangeNotifierProvider(create: (_) => PlanEventProvider()),
+      ChangeNotifierProvider(create: (_) => CycleProvider()),
+      ChangeNotifierProvider(create: (_) => PlantProvider()),
+      ChangeNotifierProvider(
+        create: (_) => BadgeProvider(
+          loadBadges: () async => const [],
+          insertBadge: (_) async {},
+          updatePin: (_, _) async {},
+        ),
+      ),
+      ChangeNotifierProvider(create: (_) => RpgProvider()),
+      ChangeNotifierProvider(create: (_) => CodexProvider()),
+      ChangeNotifierProvider(create: (_) => ExpenseProvider()),
+      ChangeNotifierProvider(create: (_) => HealthTagProvider()),
+    ],
+    child: MaterialApp.router(
+      theme: AppTheme.light,
+      routerConfig: router,
+    ),
+  );
+}
+
+void main() {
+  setUp(() {
+    UpdateChecker.disableAutoCheckForTest = true;
+  });
+
+  group('Navigation & Tab State Preservation', () {
+    testWidgets(
+      'switching bottom tabs preserves widget State instances, dropdown selections, and scroll offsets',
+      (tester) async {
+        tester.view.physicalSize = const Size(1236, 2600);
+        tester.view.devicePixelRatio = 3.0;
+        addTearDown(tester.view.reset);
+
+        final router = createAppRouter();
+        await tester.pumpWidget(_buildTestApp(router: router));
+        await tester.pumpAndSettle();
+
+        // 1. Capture HomeScreen State & scroll down on Home feed
+        final homeStateBefore = tester.state(find.byType(HomeScreen));
+        final homeScrollable = find.descendant(
+          of: find.byKey(const PageStorageKey('home_feed_all')),
+          matching: find.byType(Scrollable),
+        );
+        final homeScrollState = tester.state<ScrollableState>(homeScrollable);
+        homeScrollState.position.jumpTo(420.0);
+        await tester.pumpAndSettle();
+        expect(homeScrollState.position.pixels, closeTo(420.0, 1.0));
+
+        // 2. Navigate to Health tab via bottom NavigationBar
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text('health'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final healthStateBefore = tester.state(find.byType(HealthScreen));
+        final planStateBefore = tester.state(find.byType(PlanTab));
+
+        // Switch PlanTab to 'tasks' mode and change sort dropdown to 'a-z'
+        await tester.tap(find.text('tasks'));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('sort: priority'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('sort: priority'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('sort: a-z').last);
+        await tester.pumpAndSettle();
+        expect(find.text('sort: az'), findsOneWidget);
+
+        // Scroll Plan tasks list down (the vertical ListView is the first Scrollable)
+        final planTasksScrollable = find
+            .descendant(
+              of: find.byKey(const PageStorageKey('plan_tasks_list')),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        final planTasksScrollState = tester.state<ScrollableState>(
+          planTasksScrollable,
+        );
+        expect(planTasksScrollState.widget.axisDirection, AxisDirection.down);
+        planTasksScrollState.position.jumpTo(350.0);
+        await tester.pumpAndSettle();
+        expect(planTasksScrollState.position.pixels, closeTo(350.0, 1.0));
+
+        // 3. Switch Health Hub sub-tab to 'habits', then back to 'plan'
+        await tester.tap(find.text('habits'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('plan'));
+        await tester.pumpAndSettle();
+
+        // PlanTab was NOT disposed; scroll offset is still 350.0 (top bar scrolled off)
+        expect(identical(tester.state(find.byType(PlanTab)), planStateBefore), isTrue);
+        expect(
+          tester
+              .state<ScrollableState>(planTasksScrollable)
+              .position
+              .pixels,
+          closeTo(350.0, 1.0),
+        );
+        // Scroll back to top to confirm sort dropdown remained 'az', then scroll down again
+        tester.state<ScrollableState>(planTasksScrollable).position.jumpTo(0.0);
+        await tester.pumpAndSettle();
+        expect(find.text('sort: az'), findsOneWidget);
+        tester.state<ScrollableState>(planTasksScrollable).position.jumpTo(350.0);
+        await tester.pumpAndSettle();
+
+        // 4. Switch across Quest -> Media -> Profile tabs
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text('quest'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final questStateBefore = tester.state(find.byType(QuestScreen));
+        await tester.tap(find.text('forge'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text('media'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final mediaStateBefore = tester.state(find.byType(AnimeScreen));
+        await tester.tap(find.text('reads'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text('profile'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfileScreen), findsOneWidget);
+
+        // 5. Return to Health tab: State, mode, dropdown, and scroll preserved
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text('health'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          identical(tester.state(find.byType(HealthScreen)), healthStateBefore),
+          isTrue,
+        );
+        expect(
+          identical(tester.state(find.byType(PlanTab)), planStateBefore),
+          isTrue,
+        );
+        expect(
+          tester
+              .state<ScrollableState>(planTasksScrollable)
+              .position
+              .pixels,
+          closeTo(350.0, 1.0),
+        );
+        tester.state<ScrollableState>(planTasksScrollable).position.jumpTo(0.0);
+        await tester.pumpAndSettle();
+        expect(find.text('sort: az'), findsOneWidget);
+
+        // 6. Verify Quest & Media kept their State instances too (skipOffstage: false)
+        expect(
+          identical(
+            tester.state(find.byType(QuestScreen, skipOffstage: false)),
+            questStateBefore,
+          ),
+          isTrue,
+        );
+        expect(
+          identical(
+            tester.state(find.byType(AnimeScreen, skipOffstage: false)),
+            mediaStateBefore,
+          ),
+          isTrue,
+        );
+
+        // 7. Return to Home tab: State and scroll offset preserved
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text('home'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          identical(tester.state(find.byType(HomeScreen)), homeStateBefore),
+          isTrue,
+        );
+        expect(
+          tester.state<ScrollableState>(homeScrollable).position.pixels,
+          closeTo(420.0, 1.0),
+        );
+
+        // 8. Re-tapping active Home tab scrolls smoothly back to top
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text('home'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.state<ScrollableState>(homeScrollable).position.pixels,
+          closeTo(0.0, 1.0),
+        );
+      },
+    );
+
+    testWidgets(
+      'pushing full-page routes and popping back preserves shell tab state, and go("/quest") switches branch',
+      (tester) async {
+        tester.view.physicalSize = const Size(1236, 2600);
+        tester.view.devicePixelRatio = 3.0;
+        addTearDown(tester.view.reset);
+
+        final router = createAppRouter();
+        await tester.pumpWidget(_buildTestApp(router: router));
+        await tester.pumpAndSettle();
+
+        // Scroll Home feed
+        final homeScrollable = find.descendant(
+          of: find.byKey(const PageStorageKey('home_feed_all')),
+          matching: find.byType(Scrollable),
+        );
+        tester.state<ScrollableState>(homeScrollable).position.jumpTo(300.0);
+        await tester.pumpAndSettle();
+
+        // Push full-page /compose route (outside shell)
+        router.push('/compose');
+        await tester.pumpAndSettle();
+        expect(find.byType(NavigationBar), findsNothing);
+
+        // Pop back -> Home scroll position is still preserved
+        router.pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(NavigationBar), findsOneWidget);
+        expect(
+          tester.state<ScrollableState>(homeScrollable).position.pixels,
+          closeTo(300.0, 1.0),
+        );
+
+        // Deep-link via router.go('/quest') switches StatefulShellRoute branch
+        router.go('/quest');
+        await tester.pumpAndSettle();
+        final navBar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+        expect(navBar.selectedIndex, 2);
+        expect(find.byType(QuestScreen), findsOneWidget);
+      },
+    );
+  });
+}

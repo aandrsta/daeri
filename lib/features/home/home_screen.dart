@@ -35,8 +35,12 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isSearching = false;
   bool _showFilters = false;
   final _searchCtrl = TextEditingController();
-  final _scrollCtrl = ScrollController();
+  final _allScrollCtrl = ScrollController();
+  final _savedScrollCtrl = ScrollController();
   String _searchQuery = '';
+
+  ScrollController get _activeScrollCtrl =>
+      _filter == _FeedFilter.all ? _allScrollCtrl : _savedScrollCtrl;
 
   @override
   void initState() {
@@ -57,9 +61,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _handleScrollTopTrigger() {
-    if (!mounted || !_scrollCtrl.hasClients) return;
-    if (_scrollCtrl.offset > 0) {
-      _scrollCtrl.animateTo(
+    final ctrl = _activeScrollCtrl;
+    if (!mounted || !ctrl.hasClients) return;
+    if (ctrl.offset > 0) {
+      ctrl.animateTo(
         0.0,
         duration: const Duration(milliseconds: 320),
         curve: Curves.easeOutCubic,
@@ -72,7 +77,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     widget.scrollTopTrigger?.removeListener(_handleScrollTopTrigger);
-    _scrollCtrl.dispose();
+    _allScrollCtrl.dispose();
+    _savedScrollCtrl.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -415,10 +421,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 220),
                       child: ListView.separated(
-                        controller: _scrollCtrl,
-                        key: ValueKey(
-                          '${_filter.name}-${_searchQuery.hashCode}-${filtered.length}',
-                        ),
+                        controller: _activeScrollCtrl,
+                        key: PageStorageKey('home_feed_${_filter.name}'),
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
                         itemCount: filtered.length,

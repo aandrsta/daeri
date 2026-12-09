@@ -81,6 +81,7 @@ class ProfileScreen extends StatelessWidget {
         ],
       ),
       body: SingleChildScrollView(
+        key: const PageStorageKey('profile_scroll'),
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 100),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

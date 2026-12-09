@@ -133,6 +133,7 @@ class _MoodScreenState extends State<MoodScreen> {
     final mood = context.watch<MoodProvider>();
 
     final content = SingleChildScrollView(
+      key: const PageStorageKey('mood_scroll'),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
