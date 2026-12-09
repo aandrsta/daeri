@@ -2,6 +2,12 @@ name: shorebird ota patch
 
 on:
   workflow_dispatch:
+    inputs:
+      allow_native_diffs:
+        description: 'Allow patching if R8/native diffs are detected (use only when no native/plugin changes were made)'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   patch:
@@ -16,11 +22,32 @@ jobs:
           channel: stable
           cache: true
 
+      - name: setup gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
       - name: setup shorebird
         uses: shorebirdtech/setup-shorebird@v1
-        
+
+      - name: decode keystore and create key.properties
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/daeri-release.keystore
+          cat <<EOF > android/key.properties
+          storePassword=android
+          keyPassword=android
+          keyAlias=androiddebugkey
+          storeFile=daeri-release.keystore
+          EOF
+
       - name: run shorebird patch
         env:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
-        run: | 
-          shorebird patch android --track=stable --release-version=latest
+        run: |
+          EXTRA_FLAGS=""
+          if [ "${{ inputs.allow_native_diffs }}" = "true" ]; then
+            EXTRA_FLAGS="--allow-native-diffs"
+          fi
+          shorebird patch android --track=stable --release-version=latest $EXTRA_FLAGS

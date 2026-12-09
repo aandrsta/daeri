@@ -20,6 +20,11 @@ jobs:
         with:
           channel: stable
           cache: true
+
+      - name: setup gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       
       - name: setup shorebird
         uses: shorebirdtech/setup-shorebird@v1
