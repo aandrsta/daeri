@@ -1,0 +1,50 @@
+name: base release 
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps: 
+      - name: checkout code
+        uses: actions/checkout@v4
+      
+      - name: setup flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      
+      - name: setup shorebird
+        uses: shorebirdtech/setup-shorebird@v1
+
+      - name: decode keystore and create key.properties
+        env: 
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/daeri-release.keystore
+          cat <<EOF > android/key.properties
+          storePassword=android
+          keyPassword=android
+          keyAlias=androiddebugkey
+          storeFile=daeri-release.keystore
+          EOF
+      
+      - name: build shorebird base apk
+        env: 
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: |
+          shorebird release android --artifact apk --target-platform android-arm64
+          mv build/app/outputs/flutter-apk/app-release.apk daeri-${GITHUB_REF_NAME}-arm64-v8a.apk
+
+      - name: publish to gh releases
+        uses: softprops/action-gh-release@v2
+        with:
+          files: daeri-${{ github.ref_name }}-arm64-v8a.apk
+          generate_release_notes: true
