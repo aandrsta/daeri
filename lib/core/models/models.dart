@@ -18,6 +18,116 @@ List<String> _parseImagePaths(String? raw) {
   return [raw];
 }
 
+/// Structured place attachment shared by Daets, Replies, and Compose drafts.
+class LocationAttachment {
+  final String name;
+  final String? address;
+  final double? lat;
+  final double? lng;
+
+  const LocationAttachment({
+    required this.name,
+    this.address,
+    this.lat,
+    this.lng,
+  });
+
+  bool get hasCoordinates => lat != null && lng != null;
+
+  String get shortLabel {
+    final cleanName = name.trim();
+    final cleanAddr = address?.trim() ?? '';
+    if (cleanAddr.isEmpty) return cleanName;
+    if (cleanAddr.toLowerCase().startsWith(cleanName.toLowerCase())) {
+      return cleanName;
+    }
+    final firstPart = cleanAddr.split(',').first.trim();
+    if (firstPart.isEmpty ||
+        firstPart.toLowerCase() == cleanName.toLowerCase()) {
+      return cleanName;
+    }
+    return '$cleanName · $firstPart';
+  }
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'address': address,
+    'lat': lat,
+    'lng': lng,
+  };
+
+  factory LocationAttachment.fromJson(Map<String, dynamic> json) =>
+      LocationAttachment(
+        name: (json['name'] ?? '').toString().trim(),
+        address: (json['address'] as String?)?.trim().isEmpty == true
+            ? null
+            : json['address'] as String?,
+        lat: (json['lat'] as num?)?.toDouble(),
+        lng: (json['lng'] as num?)?.toDouble(),
+      );
+
+  String toJsonString() => jsonEncode(toJson());
+
+  static LocationAttachment? tryFromJsonString(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        final loc = LocationAttachment.fromJson(decoded);
+        return loc.name.isEmpty ? null : loc;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  static LocationAttachment? fromFields({
+    String? name,
+    String? address,
+    double? lat,
+    double? lng,
+  }) {
+    final clean = name?.trim() ?? '';
+    if (clean.isEmpty) return null;
+    return LocationAttachment(
+      name: clean,
+      address: address?.trim().isEmpty == true ? null : address?.trim(),
+      lat: lat,
+      lng: lng,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LocationAttachment &&
+          name == other.name &&
+          address == other.address &&
+          lat == other.lat &&
+          lng == other.lng;
+
+  @override
+  int get hashCode => Object.hash(name, address, lat, lng);
+}
+
+enum ScrapbookPaperTheme {
+  cream('cream', 'cream paper'),
+  blushGrid('blush_grid', 'blush grid'),
+  lavenderDot('lavender_dot', 'lavender dot'),
+  sageLined('sage_lined', 'sage lined');
+
+  const ScrapbookPaperTheme(this.storageKey, this.label);
+
+  final String storageKey;
+  final String label;
+
+  static ScrapbookPaperTheme fromKey(String? raw) {
+    for (final t in ScrapbookPaperTheme.values) {
+      if (t.storageKey == raw) return t;
+    }
+    return ScrapbookPaperTheme.cream;
+  }
+}
+
 class EntryReply {
   final String id;
   final String entryId;
@@ -32,7 +142,19 @@ class EntryReply {
   final String? songPreviewUrl;
   final int songStartMs;
   final int? songEndMs;
+  final String? locationName;
+  final String? locationAddress;
+  final double? locationLat;
+  final double? locationLng;
+  final String? weatherId;
   final DateTime createdAt;
+
+  LocationAttachment? get location => LocationAttachment.fromFields(
+    name: locationName,
+    address: locationAddress,
+    lat: locationLat,
+    lng: locationLng,
+  );
 
   const EntryReply({
     required this.id,
@@ -48,6 +170,11 @@ class EntryReply {
     this.songPreviewUrl,
     this.songStartMs = 0,
     this.songEndMs,
+    this.locationName,
+    this.locationAddress,
+    this.locationLat,
+    this.locationLng,
+    this.weatherId,
     required this.createdAt,
   });
 
@@ -65,6 +192,11 @@ class EntryReply {
     songPreviewUrl: map['song_preview_url'] as String?,
     songStartMs: (map['song_start_ms'] as int?) ?? 0,
     songEndMs: map['song_end_ms'] as int?,
+    locationName: map['location_name'] as String?,
+    locationAddress: map['location_address'] as String?,
+    locationLat: (map['location_lat'] as num?)?.toDouble(),
+    locationLng: (map['location_lng'] as num?)?.toDouble(),
+    weatherId: map['weather_id'] as String?,
     createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
   );
 
@@ -82,6 +214,11 @@ class EntryReply {
     'song_preview_url': songPreviewUrl,
     'song_start_ms': songStartMs,
     'song_end_ms': songEndMs,
+    'location_name': locationName,
+    'location_address': locationAddress,
+    'location_lat': locationLat,
+    'location_lng': locationLng,
+    'weather_id': weatherId,
     'created_at': createdAt.millisecondsSinceEpoch,
   };
 }
@@ -109,8 +246,20 @@ class EntryModel {
   final int songStartMs;
   final int? songEndMs;
   final DateTime? unlockAt;
+  final String? locationName;
+  final String? locationAddress;
+  final double? locationLat;
+  final double? locationLng;
+  final String? weatherId;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  LocationAttachment? get location => LocationAttachment.fromFields(
+    name: locationName,
+    address: locationAddress,
+    lat: locationLat,
+    lng: locationLng,
+  );
 
   bool get isTimeCapsule => unlockAt != null;
 
@@ -142,6 +291,11 @@ class EntryModel {
     this.songStartMs = 0,
     this.songEndMs,
     this.unlockAt,
+    this.locationName,
+    this.locationAddress,
+    this.locationLat,
+    this.locationLng,
+    this.weatherId,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -175,6 +329,11 @@ class EntryModel {
     unlockAt: map['unlock_at'] != null
         ? DateTime.fromMillisecondsSinceEpoch(map['unlock_at'] as int)
         : null,
+    locationName: map['location_name'] as String?,
+    locationAddress: map['location_address'] as String?,
+    locationLat: (map['location_lat'] as num?)?.toDouble(),
+    locationLng: (map['location_lng'] as num?)?.toDouble(),
+    weatherId: map['weather_id'] as String?,
     createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
     updatedAt: DateTime.fromMillisecondsSinceEpoch(map['updated_at'] as int),
   );
@@ -202,6 +361,11 @@ class EntryModel {
     'song_start_ms': songStartMs,
     'song_end_ms': songEndMs,
     'unlock_at': unlockAt?.millisecondsSinceEpoch,
+    'location_name': locationName,
+    'location_address': locationAddress,
+    'location_lat': locationLat,
+    'location_lng': locationLng,
+    'weather_id': weatherId,
     'created_at': createdAt.millisecondsSinceEpoch,
     'updated_at': updatedAt.millisecondsSinceEpoch,
   };
@@ -229,6 +393,13 @@ class EntryModel {
     int? songStartMs,
     int? songEndMs,
     DateTime? unlockAt,
+    String? locationName,
+    String? locationAddress,
+    double? locationLat,
+    double? locationLng,
+    bool clearLocation = false,
+    String? weatherId,
+    bool clearWeatherId = false,
   }) => EntryModel(
     id: id,
     body: body ?? this.body,
@@ -252,6 +423,12 @@ class EntryModel {
     songStartMs: songStartMs ?? this.songStartMs,
     songEndMs: songEndMs ?? this.songEndMs,
     unlockAt: unlockAt ?? this.unlockAt,
+    locationName: clearLocation ? null : (locationName ?? this.locationName),
+    locationAddress:
+        clearLocation ? null : (locationAddress ?? this.locationAddress),
+    locationLat: clearLocation ? null : (locationLat ?? this.locationLat),
+    locationLng: clearLocation ? null : (locationLng ?? this.locationLng),
+    weatherId: clearWeatherId ? null : (weatherId ?? this.weatherId),
     createdAt: createdAt,
     updatedAt: DateTime.now(),
   );
@@ -731,7 +908,10 @@ class DaetAlbum {
   final String? description;
   final String? coverImagePath;
   final int color;
+  final String paperTheme;
   final DateTime createdAt;
+
+  ScrapbookPaperTheme get theme => ScrapbookPaperTheme.fromKey(paperTheme);
 
   const DaetAlbum({
     required this.id,
@@ -739,6 +919,7 @@ class DaetAlbum {
     this.description,
     this.coverImagePath,
     required this.color,
+    this.paperTheme = 'cream',
     required this.createdAt,
   });
 
@@ -749,6 +930,7 @@ class DaetAlbum {
     String? coverImagePath,
     bool clearCoverImage = false,
     int? color,
+    String? paperTheme,
   }) => DaetAlbum(
     id: id,
     title: title ?? this.title,
@@ -756,6 +938,7 @@ class DaetAlbum {
     coverImagePath:
         clearCoverImage ? null : (coverImagePath ?? this.coverImagePath),
     color: color ?? this.color,
+    paperTheme: paperTheme ?? this.paperTheme,
     createdAt: createdAt,
   );
 
@@ -765,6 +948,7 @@ class DaetAlbum {
     description: map['description'] as String?,
     coverImagePath: map['cover_image_path'] as String?,
     color: map['color'] as int? ?? 0xFFF3B5C8,
+    paperTheme: (map['paper_theme'] as String?) ?? 'cream',
     createdAt: DateTime.fromMillisecondsSinceEpoch(
       map['created_at'] as int? ?? 0,
     ),
@@ -776,11 +960,12 @@ class DaetAlbum {
     'description': description,
     'cover_image_path': coverImagePath,
     'color': color,
+    'paper_theme': paperTheme,
     'created_at': createdAt.millisecondsSinceEpoch,
   };
 }
 
-/// Unified chronological item inside a Scrapbook Album (main Daet or Reply).
+/// Unified chronological item inside a Scrapbook Album or Place Pinboard.
 class ScrapbookItem {
   const ScrapbookItem.entry(this.entry)
     : reply = null,
@@ -798,7 +983,66 @@ class ScrapbookItem {
   String get body => isReply ? reply!.body : entry!.body;
   List<String> get imagePaths =>
       isReply ? reply!.imagePaths : entry!.imagePaths;
+  LocationAttachment? get location =>
+      isReply ? reply!.location : entry!.location;
+  String? get weatherId => isReply ? reply!.weatherId : entry!.weatherId;
   DateTime get createdAt => isReply ? reply!.createdAt : entry!.createdAt;
+}
+
+/// Aggregated memories grouped by a single visited place for Memory Pinboard.
+class PlaceMemoryGroup {
+  const PlaceMemoryGroup({
+    required this.key,
+    required this.location,
+    required this.items,
+    required this.photoPaths,
+    required this.lastVisitedAt,
+  });
+
+  final String key;
+  final LocationAttachment location;
+  final List<ScrapbookItem> items;
+  final List<String> photoPaths;
+  final DateTime lastVisitedAt;
+
+  int get memoryCount => items.length;
+}
+
+/// Single playable soundtrack item extracted from a Daet or Reply for Daeri Mixtape.
+class MixtapeTrack {
+  const MixtapeTrack({
+    required this.id,
+    required this.entryId,
+    required this.isReply,
+    required this.title,
+    required this.artist,
+    this.artworkUrl,
+    this.previewUrl,
+    this.startMs = 0,
+    this.endMs,
+    required this.body,
+    this.moodId,
+    this.locationName,
+    this.weatherId,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String entryId;
+  final bool isReply;
+  final String title;
+  final String artist;
+  final String? artworkUrl;
+  final String? previewUrl;
+  final int startMs;
+  final int? endMs;
+  final String body;
+  final String? moodId;
+  final String? locationName;
+  final String? weatherId;
+  final DateTime createdAt;
+
+  bool get hasPlayablePreview => previewUrl != null && previewUrl!.isNotEmpty;
 }
 
 /// Scheduled calendar event persisted in SQLite (`plan_events`).

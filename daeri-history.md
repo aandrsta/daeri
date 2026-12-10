@@ -513,3 +513,40 @@ flowchart TD
 - Simpan snapshot Hero Power awal minggu (`rpg_weekly_power_snapshot`) dan seed acak mingguan (`rpg_weekly_roll_seed`) yang di-reset tiap Senin sehingga tantangan tetap konsisten sepanjang minggu dan upgrade gear terasa berdampak.
 - Roll dinamis progresif untuk 5 Weekly Dungeon Boss (`rpg.weeklyDungeonBosses`) yang makin naik stage makin berat — dari Stage 1 (`0.60x–0.80x` hero power) bertahap naik hingga Stage 5 (`1.70x–2.55x`, bisa sangat ketat hingga tak terkalahkan di minggu tertentu) dengan progresi stage berurutan.
 - Roll dinamis Weekly Raid Boss (`rpg.weeklyRaidBoss`) berbasis snapshot Hero Power minggu tersebut dengan variasi acak mingguan, plus unit test baru di `test/part21_plan_and_dynamic_bosses_test.dart`.
+
+---
+
+## Part 22 — Location Attachment & Weather Stamp di Daets & Replies (Scrollable Attachment Toolbar) [SELESAI]
+
+### 1. Database Migration (`version: 17 -> 18`, `lib/core/database/database_helper.dart`)
+- Migrasi idempoten `runV18Migration(Database db)` (disamakan dengan `_onCreate`):
+  - **`entries` & `entry_replies` (ALTER TABLE):** tambah kolom nullable `location_name TEXT`, `location_address TEXT`, `location_lat REAL`, `location_lng REAL`, dan `weather_id TEXT`.
+  - **`daet_albums` (ALTER TABLE):** tambah `paper_theme TEXT NOT NULL DEFAULT 'cream'` untuk tema kertas Scrapbook di Part 24.
+
+### 2. Models, Providers & Location Picker (`lib/core/models/models.dart`, `lib/core/providers/providers.dart`, `lib/features/compose/location_picker_sheet.dart`)
+- Tambahkan model `LocationAttachment`, `ScrapbookPaperTheme`, `PlaceMemoryGroup`, dan `MixtapeTrack`, serta perluas `EntryModel`, `EntryReply`, `DaetAlbum`, dan `ScrapbookItem`.
+- Perbarui `JournalProvider` dengan dukungan `location` & `weatherId` di `addEntry`/`addReply`, `paperTheme` di `createAlbum`, serta getter `recentLocations`, `placeMemoryGroups`, dan `mixtapeTracks`.
+- Bangun `LocationPickerSheet` (100% pure Dart OTA-friendly): pencarian tempat online via OpenStreetMap Nominatim (`dio` + `DaeriCacheService`, debounce `420ms`), saran 1-tap offline **`from today's plan`** (`PlanEventProvider`) & **`recent places`** (`JournalProvider`), serta input manual bebas.
+
+### 3. Scrollable Attachment Toolbar, Weather Stamp & Display Parity (`lib/core/widgets/location_weather_widgets.dart`, `media_attachment_composer.dart`, `compose_screen.dart`, `daet_detail_screen.dart`, `tweet_card.dart`, `home_screen.dart`, `day_recap_sheet.dart`)
+- Tambah `LocationBadgePill`, `WeatherStampBadge`, dan `showWeatherPickerSheet` (`sunny`, `cloudy`, `rainy`, `breezy`, `starry`).
+- Perluas `MediaAttachmentDraft` & `MediaAttachmentToolbar` dengan pill `location`, `weather`, dan opsional `4-cut photobooth` di baris horizontal scrollable ber-`ShaderMask` *right-edge fade* (Markdown `B | I | U | S` tetap diam di kanan).
+- Refaktor `ComposeScreen` untuk memakai `MediaAttachmentToolbar` & `MediaAttachmentPreviewList` bersama (menghilangkan duplikasi kode toolbar/recorder) + auto-save draft lokasi & weather.
+- Render badge lokasi & weather pada `TweetCard` (tap lokasi memfilter feed), `TweetDetailScreen` (Daet & Reply), `DayRecapSheet`, `ThrowbackMemorySheet`, dan `DaetAlbumDetailScreen`, plus perluasan search & filter pill **`places`** di `HomeScreen`.
+
+---
+
+## Part 23 — Visual Cards & Creative Studio (Polaroid Card, 4-Cut Photobooth, Cinema Ticket & Library Card) [SELESAI]
+
+- **Shared Capture Helper (`lib/core/utils/card_capture_helper.dart`):** Helper lokal `RepaintBoundary` → PNG untuk `saveToGallery` (`Gal`) dan `shareImage` (`SharePlus`) dengan nol plugin baru.
+- **Share Daet Polaroid / Minimal Note Card (`lib/features/home/daet_share_card_sheet.dart`, `daet_detail_screen.dart`):** 2 mode (`polaroid` & `minimal note`), 4 palet pastel (`blush`, `cream`, `lavender`, `sage`), merender foto, teks Daet, mood, lagu, lokasi, weather stamp, dan tanggal.
+- **Photobooth / 4-Cut Film Strip Maker (`lib/features/compose/photobooth_strip_sheet.dart`, `compose_screen.dart`, `uploaded_media_screen.dart`):** Studio 2–4 foto (dari galeri atau `Uploaded Media`) dengan 5 frame (`blush`, `cream`, `lavender`, `sage`, `midnight`), cap tanggal opsional, caption bawah, serta aksi **`attach to daet`**, `save png`, dan `share strip`.
+- **Media Diary: Cinema Ticket & Library Card (`lib/features/media/media_share_card_sheet.dart`, `media_detail_screen.dart`):** CustomPainter tiket bioskop retro (gerigi + garis putus-putus) untuk `watchs` dan kartu pinjam perpustakaan vintage untuk `reads` lengkap dengan poster, rating bintang, tanggal, rewatch count, dan kutipan review.
+
+---
+
+## Part 24 — Daeri Mixtape, Memory Pinboard & Scrapbook Aesthetic Upgrade [SELESAI]
+
+- **Daeri Mixtape (`lib/features/home/mixtape_screen.dart`, route `/mixtape`):** Playlist otomatis seluruh lagu dari Daets & Replies dengan visual **cassette deck (`CustomPainter`)**, filter per bulan, pemutaran berurutan menghormati rentang trim `startMs..endMs` (`just_audio` lazy-init), serta kartu kutipan Daet & tautan buka thread.
+- **Memory Pinboard & Travel Canvas (`lib/features/home/memory_places_screen.dart`, route `/places`):** Zero-dependency stylized travel pinboard (`CustomPainter` dot-grid cartography + garis jalur antar-pin + fallback konstelasi untuk tempat manual) dan grid kartu tempat; tap pin atau kartu membuka tumpukan foto, Daets, dan Replies di lokasi tersebut.
+- **Scrapbook Aesthetic Upgrade (`lib/core/widgets/scrapbook_paper.dart`, `lib/features/home/daet_albums_screen.dart`):** 4 tema kertas vektor (`cream paper`, `blush grid`, `lavender dot`, `sage lined`) tersimpan di `daet_albums.paper_theme`, aksen **washi tape** pastel (`CustomPainter`), shortcut **Memories Hub** (`mixtape` & `places`) di `DaetAlbumsScreen`, dan **`export collage`** (render PNG kolase album via `RepaintBoundary`), plus test suite baru di `test/part22_to_24_location_cards_mixtape_scrapbook_test.dart`.

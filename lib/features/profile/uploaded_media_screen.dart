@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/widgets/widgets.dart';
+import '../compose/photobooth_strip_sheet.dart';
 
 enum _UploadedMediaFilter { all, photos, videos }
 
@@ -110,6 +111,13 @@ class _UploadedMediaScreenState extends State<UploadedMediaScreen> {
           onPressed: () => context.pop(),
         ),
         title: Text('uploaded media (${filtered.length})'),
+        actions: [
+          IconButton(
+            tooltip: '4-cut photobooth',
+            icon: const Icon(CupertinoIcons.film, size: 21),
+            onPressed: () => PhotoboothStripSheet.show(context),
+          ),
+        ],
       ),
       body: Column(
         children: [

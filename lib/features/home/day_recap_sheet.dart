@@ -193,7 +193,22 @@ class DayRecapSheet extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 3),
-                            Text(timeStr, style: AppTextStyles.caption),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(timeStr, style: AppTextStyles.caption),
+                                if (!locked && entry.location != null)
+                                  LocationBadgePill(location: entry.location!),
+                                if (!locked &&
+                                    entry.weatherId != null &&
+                                    entry.weatherId!.isNotEmpty)
+                                  WeatherStampBadge(
+                                    weatherId: entry.weatherId!,
+                                  ),
+                              ],
+                            ),
                           ],
                         ),
                       ),
@@ -493,7 +508,18 @@ class _ThrowbackMemorySheetState extends State<ThrowbackMemorySheet> {
               ],
             ),
             const SizedBox(height: 6),
-            Text(dateStr, style: AppTextStyles.caption),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(dateStr, style: AppTextStyles.caption),
+                if (entry.location != null)
+                  LocationBadgePill(location: entry.location!),
+                if (entry.weatherId != null && entry.weatherId!.isNotEmpty)
+                  WeatherStampBadge(weatherId: entry.weatherId!),
+              ],
+            ),
             const SizedBox(height: 12),
             Container(
               width: double.infinity,

@@ -10,6 +10,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../utils/time_formatter.dart';
 import 'fullscreen_image_viewer.dart';
+import 'location_weather_widgets.dart';
 import 'song_attachment_card.dart';
 import 'video_attachment_player.dart';
 import 'voice_note_player.dart';
@@ -87,6 +88,7 @@ class TweetCard extends StatelessWidget {
     this.onPin,
     this.onDelete,
     this.onHashtagTap,
+    this.onLocationTap,
   });
 
   final EntryModel entry;
@@ -98,6 +100,7 @@ class TweetCard extends StatelessWidget {
   final EntryModel? quotedEntry;
   final VoidCallback? onTapQuoted;
   final ValueChanged<String>? onHashtagTap;
+  final ValueChanged<LocationAttachment>? onLocationTap;
   final VoidCallback? onTap;
   final VoidCallback onReply;
   final VoidCallback onRetweet;
@@ -502,6 +505,27 @@ class TweetCard extends StatelessWidget {
                             nickname: nickname,
                             avatarImagePath: avatarImagePath,
                             onTap: onTapQuoted,
+                          ),
+                        ],
+                        if (entry.location != null ||
+                            (entry.weatherId != null &&
+                                entry.weatherId!.isNotEmpty)) ...[
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              if (entry.location != null)
+                                LocationBadgePill(
+                                  location: entry.location!,
+                                  onTap: onLocationTap != null
+                                      ? () => onLocationTap!(entry.location!)
+                                      : null,
+                                ),
+                              if (entry.weatherId != null &&
+                                  entry.weatherId!.isNotEmpty)
+                                WeatherStampBadge(weatherId: entry.weatherId!),
+                            ],
                           ),
                         ],
                         ],

@@ -15,7 +15,7 @@ import 'day_recap_sheet.dart';
 
 enum _FeedFilter { all, saved }
 
-enum _MediaTypeFilter { all, photos, videos, songs, voice, pinned }
+enum _MediaTypeFilter { all, photos, videos, songs, voice, places, pinned }
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.scrollTopTrigger});
@@ -31,6 +31,7 @@ class _HomeScreenState extends State<HomeScreen> {
   _MediaTypeFilter _mediaFilter = _MediaTypeFilter.all;
   String? _moodFilter;
   String? _hashtagFilter;
+  String? _locationFilter;
   DateTime? _jumpDate;
   bool _isSearching = false;
   bool _showFilters = false;
@@ -89,10 +90,23 @@ class _HomeScreenState extends State<HomeScreen> {
     if (e.isLockedCapsule) return 'time capsule'.contains(lower);
     if (e.body.toLowerCase().contains(lower)) return true;
     if (e.tags.any((t) => t.toLowerCase().contains(lower))) return true;
+    if ((e.locationName ?? '').toLowerCase().contains(lower)) return true;
+    if ((e.locationAddress ?? '').toLowerCase().contains(lower)) return true;
     final mood = findMoodMeta(e.moodId);
     if (mood != null && mood.label.toLowerCase().contains(lower)) return true;
+    final weather = findWeatherMeta(e.weatherId);
+    if (weather != null && weather.label.toLowerCase().contains(lower)) {
+      return true;
+    }
     final replies = journal.repliesFor(e.id);
-    if (replies.any((r) => r.body.toLowerCase().contains(lower))) return true;
+    if (replies.any(
+      (r) =>
+          r.body.toLowerCase().contains(lower) ||
+          (r.locationName ?? '').toLowerCase().contains(lower) ||
+          (r.locationAddress ?? '').toLowerCase().contains(lower),
+    )) {
+      return true;
+    }
     return false;
   }
 
@@ -129,6 +143,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _mediaFilter != _MediaTypeFilter.all ||
       _moodFilter != null ||
       _hashtagFilter != null ||
+      _locationFilter != null ||
       _jumpDate != null;
 
   @override
@@ -152,6 +167,9 @@ class _HomeScreenState extends State<HomeScreen> {
           e.songTitle != null && e.songTitle!.isNotEmpty,
         _MediaTypeFilter.voice =>
           e.voiceNotePath != null && e.voiceNotePath!.isNotEmpty,
+        _MediaTypeFilter.places =>
+          e.location != null ||
+              journal.repliesFor(e.id).any((r) => r.location != null),
         _MediaTypeFilter.pinned => e.isPinned,
       };
       if (!matchesMedia) return false;
@@ -161,6 +179,16 @@ class _HomeScreenState extends State<HomeScreen> {
       if (_hashtagFilter != null &&
           !_matchesQuery(e, journal, _hashtagFilter!)) {
         return false;
+      }
+
+      if (_locationFilter != null) {
+        final target = _locationFilter!.toLowerCase();
+        final entryMatches =
+            (e.locationName ?? '').trim().toLowerCase() == target;
+        final replyMatches = journal
+            .repliesFor(e.id)
+            .any((r) => (r.locationName ?? '').trim().toLowerCase() == target);
+        if (!entryMatches && !replyMatches) return false;
       }
 
       if (_jumpDate != null) {
@@ -255,7 +283,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 autofocus: true,
                 onChanged: (val) => setState(() => _searchQuery = val.trim()),
                 decoration: InputDecoration(
-                  hintText: 'search daets, #tags, mood...',
+                  hintText: 'search daets, #tags, places, mood...',
                   prefixIcon: Icon(
                     CupertinoIcons.search,
                     size: 18,
@@ -314,6 +342,14 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           const SizedBox(width: 6),
                         ],
+                        if (_locationFilter != null) ...[
+                          DaeriFilterChip(
+                            label: '$_locationFilter ×',
+                            selected: true,
+                            onTap: () => setState(() => _locationFilter = null),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
                         if (_jumpDate != null) ...[
                           DaeriFilterChip(
                             label: '${DateFormat('d MMM yyyy').format(_jumpDate!).toLowerCase()} ×',
@@ -336,6 +372,22 @@ class _HomeScreenState extends State<HomeScreen> {
                             label: f.name,
                             selected: _mediaFilter == f,
                             onTap: () => setState(() => _mediaFilter = f),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        if (_mediaFilter == _MediaTypeFilter.songs) ...[
+                          DaeriFilterChip(
+                            label: 'open mixtape',
+                            selected: false,
+                            onTap: () => context.push('/mixtape'),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        if (_mediaFilter == _MediaTypeFilter.places) ...[
+                          DaeriFilterChip(
+                            label: 'memory pinboard',
+                            selected: false,
+                            onTap: () => context.push('/places'),
                           ),
                           const SizedBox(width: 6),
                         ],
@@ -485,6 +537,10 @@ class _HomeScreenState extends State<HomeScreen> {
                               onQuoteEcho: () =>
                                   context.push('/compose?quoteId=${entry.id}'),
                               onSave: () => journal.toggleSave(entry.id),
+                              onLocationTap: (loc) => setState(
+                                () => _locationFilter =
+                                    loc.name.trim().toLowerCase(),
+                              ),
                               onPin: () async {
                                 final wasPinned = entry.isPinned;
                                 await journal.togglePin(entry.id);

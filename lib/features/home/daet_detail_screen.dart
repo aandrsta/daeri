@@ -14,6 +14,7 @@ import '../../core/widgets/simple_markdown.dart';
 import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
 import 'daet_albums_screen.dart';
+import 'daet_share_card_sheet.dart';
 
 class TweetDetailScreen extends StatefulWidget {
   const TweetDetailScreen({super.key, required this.entryId});
@@ -74,6 +75,8 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
       songPreviewUrl: _replyMedia.song?.previewUrl,
       songStartMs: _replyMedia.song?.startMs ?? 0,
       songEndMs: _replyMedia.song?.endMs,
+      location: _replyMedia.location,
+      weatherId: _replyMedia.weatherId,
     );
     _replyCtrl.clear();
     if (mounted) {
@@ -119,6 +122,16 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
         ),
         title: const Text('daets'),
         actions: [
+          IconButton(
+            tooltip: 'share daet card',
+            icon: const Icon(CupertinoIcons.share, size: 20),
+            onPressed: () => DaetShareCardSheet.show(
+              context,
+              entry: entry,
+              displayName: settings.displayName,
+              nickname: settings.nickname,
+            ),
+          ),
           IconButton(
             tooltip: 'add to scrapbook album',
             icon: const Icon(CupertinoIcons.book_fill, size: 20),
@@ -293,6 +306,30 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                             artworkUrl: entry.songArtworkUrl,
                             previewUrl: entry.songPreviewUrl,
                             startMs: entry.songStartMs,
+                            endMs: entry.songEndMs,
+                          ),
+                        ],
+                        if (entry.location != null ||
+                            (entry.weatherId != null &&
+                                entry.weatherId!.isNotEmpty)) ...[
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              if (entry.location != null)
+                                LocationBadgePill(
+                                  location: entry.location!,
+                                  showAddress: true,
+                                  compact: false,
+                                ),
+                              if (entry.weatherId != null &&
+                                  entry.weatherId!.isNotEmpty)
+                                WeatherStampBadge(
+                                  weatherId: entry.weatherId!,
+                                  compact: false,
+                                ),
+                            ],
                           ),
                         ],
                         if (entry.quotedEntryId != null) ...[
@@ -551,6 +588,27 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                                       previewUrl: reply.songPreviewUrl,
                                       startMs: reply.songStartMs,
                                       endMs: reply.songEndMs,
+                                    ),
+                                  ],
+                                  if (reply.location != null ||
+                                      (reply.weatherId != null &&
+                                          reply.weatherId!.isNotEmpty)) ...[
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      children: [
+                                        if (reply.location != null)
+                                          LocationBadgePill(
+                                            location: reply.location!,
+                                            showAddress: true,
+                                          ),
+                                        if (reply.weatherId != null &&
+                                            reply.weatherId!.isNotEmpty)
+                                          WeatherStampBadge(
+                                            weatherId: reply.weatherId!,
+                                          ),
+                                      ],
                                     ),
                                   ],
                                 ],

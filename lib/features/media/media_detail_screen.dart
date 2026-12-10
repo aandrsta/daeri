@@ -9,6 +9,7 @@ import '../../core/theme/theme.dart';
 import '../../core/utils/achievement_hooks.dart';
 import '../../core/widgets/widgets.dart';
 import 'media_review_widgets.dart';
+import 'media_share_card_sheet.dart';
 
 export 'media_review_widgets.dart' show MediaStarRow;
 
@@ -299,6 +300,25 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: 'share ticket card',
+            onPressed: () => MediaShareCardSheet.show(
+              context,
+              title: _title,
+              mediaType: _type,
+              coverUrl: _coverUrl,
+              rating: _rating,
+              review: _reviewCtrl.text.trim(),
+              status: _status,
+              dateLabel: _finishedAt != null
+                  ? formatMediaDate(_finishedAt!)
+                  : (_startedAt != null ? formatMediaDate(_startedAt!) : null),
+              isRewatch: _isRewatch,
+              rewatchCount: _rewatchCount,
+              creator: creator,
+            ),
+            icon: const Icon(CupertinoIcons.ticket, size: 20),
+          ),
           if (_isEditingExisting)
             IconButton(
               tooltip: 'delete review',

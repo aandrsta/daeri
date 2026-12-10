@@ -19,7 +19,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 17,
+      version: 18,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -242,6 +242,44 @@ class DatabaseHelper {
     if (oldVersion < 17) {
       await runV17Migration(db);
     }
+    if (oldVersion < 18) {
+      await runV18Migration(db);
+    }
+  }
+
+  /// Migrates a v17 database to v18: adds location & weather columns to
+  /// `entries` and `entry_replies`, plus `daet_albums.paper_theme` for
+  /// Scrapbook paper themes.
+  static Future<void> runV18Migration(Database db) async {
+    Future<void> addColumnsIfMissing(
+      String table,
+      Map<String, String> columns,
+    ) async {
+      final info = await db.rawQuery('PRAGMA table_info($table)');
+      final existing = {
+        for (final col in info) col['name']?.toString(),
+      };
+      for (final entry in columns.entries) {
+        if (!existing.contains(entry.key)) {
+          await db.execute(
+            'ALTER TABLE $table ADD COLUMN ${entry.key} ${entry.value}',
+          );
+        }
+      }
+    }
+
+    const attachmentCols = {
+      'location_name': 'TEXT',
+      'location_address': 'TEXT',
+      'location_lat': 'REAL',
+      'location_lng': 'REAL',
+      'weather_id': 'TEXT',
+    };
+    await addColumnsIfMissing('entries', attachmentCols);
+    await addColumnsIfMissing('entry_replies', attachmentCols);
+    await addColumnsIfMissing('daet_albums', {
+      'paper_theme': "TEXT NOT NULL DEFAULT 'cream'",
+    });
   }
 
   /// Migrates a v16 database to v17: adds `todos.due_time` &
@@ -540,6 +578,11 @@ class DatabaseHelper {
         song_end_ms     INTEGER,
         video_paths     TEXT,
         unlock_at       INTEGER,
+        location_name   TEXT,
+        location_address TEXT,
+        location_lat    REAL,
+        location_lng    REAL,
+        weather_id      TEXT,
         created_at    INTEGER NOT NULL,
         updated_at    INTEGER NOT NULL
       )
@@ -561,6 +604,11 @@ class DatabaseHelper {
         song_preview_url TEXT,
         song_start_ms   INTEGER NOT NULL DEFAULT 0,
         song_end_ms     INTEGER,
+        location_name   TEXT,
+        location_address TEXT,
+        location_lat    REAL,
+        location_lng    REAL,
+        weather_id      TEXT,
         created_at  INTEGER NOT NULL,
         FOREIGN KEY (entry_id) REFERENCES entries(id) ON DELETE CASCADE
       )
@@ -791,6 +839,7 @@ class DatabaseHelper {
         description      TEXT,
         cover_image_path TEXT,
         color            INTEGER NOT NULL,
+        paper_theme      TEXT NOT NULL DEFAULT 'cream',
         created_at       INTEGER NOT NULL
       )
     ''');

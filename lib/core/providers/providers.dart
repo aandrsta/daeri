@@ -236,6 +236,8 @@ class JournalProvider extends ChangeNotifier {
     int songStartMs = 0,
     int? songEndMs,
     DateTime? unlockAt,
+    LocationAttachment? location,
+    String? weatherId,
   }) async {
     final now = DateTime.now();
     final entry = EntryModel(
@@ -255,19 +257,28 @@ class JournalProvider extends ChangeNotifier {
       songStartMs: songStartMs,
       songEndMs: songEndMs,
       unlockAt: unlockAt,
+      locationName: location?.name,
+      locationAddress: location?.address,
+      locationLat: location?.lat,
+      locationLng: location?.lng,
+      weatherId: weatherId,
       createdAt: now,
       updatedAt: now,
     );
-    final db = await _db.database;
-    await db.insert('entries', entry.toMap());
+    if (!inMemoryOnly) {
+      final db = await _db.database;
+      await db.insert('entries', entry.toMap());
+    }
     _entries.insert(0, entry);
     _sortEntries();
     notifyListeners();
   }
 
   Future<void> deleteEntry(String id) async {
-    final db = await _db.database;
-    await db.delete('entries', where: 'id = ?', whereArgs: [id]);
+    if (!inMemoryOnly) {
+      final db = await _db.database;
+      await db.delete('entries', where: 'id = ?', whereArgs: [id]);
+    }
     _entries.removeWhere((e) => e.id == id);
     _replies.remove(id);
     notifyListeners();
@@ -286,6 +297,8 @@ class JournalProvider extends ChangeNotifier {
     String? songPreviewUrl,
     int songStartMs = 0,
     int? songEndMs,
+    LocationAttachment? location,
+    String? weatherId,
   }) async {
     final reply = EntryReply(
       id: _uuid.v4(),
@@ -301,19 +314,180 @@ class JournalProvider extends ChangeNotifier {
       songPreviewUrl: songPreviewUrl,
       songStartMs: songStartMs,
       songEndMs: songEndMs,
+      locationName: location?.name,
+      locationAddress: location?.address,
+      locationLat: location?.lat,
+      locationLng: location?.lng,
+      weatherId: weatherId,
       createdAt: DateTime.now(),
     );
-    final db = await _db.database;
-    await db.insert('entry_replies', reply.toMap());
+    if (!inMemoryOnly) {
+      final db = await _db.database;
+      await db.insert('entry_replies', reply.toMap());
+    }
     _replies.putIfAbsent(entryId, () => []).add(reply);
     notifyListeners();
   }
 
   Future<void> deleteReply(String entryId, String replyId) async {
-    final db = await _db.database;
-    await db.delete('entry_replies', where: 'id = ?', whereArgs: [replyId]);
+    if (!inMemoryOnly) {
+      final db = await _db.database;
+      await db.delete('entry_replies', where: 'id = ?', whereArgs: [replyId]);
+    }
     _replies[entryId]?.removeWhere((r) => r.id == replyId);
     notifyListeners();
+  }
+
+  /// Recent unique locations used across unlocked Daets and Replies (newest first).
+  List<LocationAttachment> get recentLocations {
+    final collected = <({LocationAttachment loc, DateTime at})>[];
+    final lockedIds = {
+      for (final e in _entries)
+        if (e.isLockedCapsule) e.id,
+    };
+    for (final e in _entries) {
+      if (e.isLockedCapsule) continue;
+      final loc = e.location;
+      if (loc != null) collected.add((loc: loc, at: e.createdAt));
+    }
+    for (final list in _replies.values) {
+      for (final r in list) {
+        if (lockedIds.contains(r.entryId)) continue;
+        final loc = r.location;
+        if (loc != null) collected.add((loc: loc, at: r.createdAt));
+      }
+    }
+    collected.sort((a, b) => b.at.compareTo(a.at));
+    final seen = <String>{};
+    final out = <LocationAttachment>[];
+    for (final item in collected) {
+      final key = item.loc.name.trim().toLowerCase();
+      if (seen.add(key)) {
+        out.add(item.loc);
+      }
+    }
+    return out;
+  }
+
+  /// Memories grouped by normalized place name for the Memory Pinboard.
+  List<PlaceMemoryGroup> get placeMemoryGroups {
+    final lockedIds = {
+      for (final e in _entries)
+        if (e.isLockedCapsule) e.id,
+    };
+    final groupedItems = <String, List<ScrapbookItem>>{};
+    final bestLoc = <String, LocationAttachment>{};
+
+    void record(LocationAttachment loc, ScrapbookItem item) {
+      final key = loc.name.trim().toLowerCase();
+      groupedItems.putIfAbsent(key, () => []).add(item);
+      final existing = bestLoc[key];
+      if (existing == null ||
+          (!existing.hasCoordinates && loc.hasCoordinates) ||
+          ((existing.address == null || existing.address!.isEmpty) &&
+              loc.address != null &&
+              loc.address!.isNotEmpty)) {
+        bestLoc[key] = loc;
+      }
+    }
+
+    for (final e in _entries) {
+      if (e.isLockedCapsule) continue;
+      final loc = e.location;
+      if (loc != null) record(loc, ScrapbookItem.entry(e));
+    }
+    for (final list in _replies.values) {
+      for (final r in list) {
+        if (lockedIds.contains(r.entryId)) continue;
+        final loc = r.location;
+        if (loc != null) {
+          record(loc, ScrapbookItem.reply(r, parentEntry: getEntryById(r.entryId)));
+        }
+      }
+    }
+
+    final groups = <PlaceMemoryGroup>[];
+    for (final entry in groupedItems.entries) {
+      final items = entry.value
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      final photos = <String>[];
+      for (final item in items) {
+        for (final p in item.imagePaths) {
+          if (p.isNotEmpty) photos.add(p);
+        }
+      }
+      groups.add(
+        PlaceMemoryGroup(
+          key: entry.key,
+          location: bestLoc[entry.key]!,
+          items: items,
+          photoPaths: photos,
+          lastVisitedAt: items.first.createdAt,
+        ),
+      );
+    }
+    groups.sort((a, b) => b.lastVisitedAt.compareTo(a.lastVisitedAt));
+    return groups;
+  }
+
+  /// Playable soundtrack queue extracted from unlocked Daets & Replies.
+  List<MixtapeTrack> get mixtapeTracks {
+    final lockedIds = {
+      for (final e in _entries)
+        if (e.isLockedCapsule) e.id,
+    };
+    final tracks = <MixtapeTrack>[];
+    for (final e in _entries) {
+      if (e.isLockedCapsule) continue;
+      if (e.songTitle != null && e.songTitle!.trim().isNotEmpty) {
+        tracks.add(
+          MixtapeTrack(
+            id: 'entry_${e.id}',
+            entryId: e.id,
+            isReply: false,
+            title: e.songTitle!.trim(),
+            artist: (e.songArtist ?? 'unknown artist').trim(),
+            artworkUrl: e.songArtworkUrl,
+            previewUrl: e.songPreviewUrl,
+            startMs: e.songStartMs,
+            endMs: e.songEndMs,
+            body: e.body,
+            moodId: e.moodId,
+            locationName: e.locationName,
+            weatherId: e.weatherId,
+            createdAt: e.createdAt,
+          ),
+        );
+      }
+    }
+    for (final list in _replies.values) {
+      for (final r in list) {
+        if (lockedIds.contains(r.entryId)) continue;
+        if (r.songTitle != null && r.songTitle!.trim().isNotEmpty) {
+          final parent = getEntryById(r.entryId);
+          tracks.add(
+            MixtapeTrack(
+              id: 'reply_${r.id}',
+              entryId: r.entryId,
+              isReply: true,
+              title: r.songTitle!.trim(),
+              artist: (r.songArtist ?? 'unknown artist').trim(),
+              artworkUrl: r.songArtworkUrl,
+              previewUrl: r.songPreviewUrl,
+              startMs: r.songStartMs,
+              endMs: r.songEndMs,
+              body: r.body.isNotEmpty ? r.body : (parent?.body ?? ''),
+              moodId: parent?.moodId,
+              locationName: r.locationName ?? parent?.locationName,
+              weatherId: r.weatherId ?? parent?.weatherId,
+              createdAt: r.createdAt,
+            ),
+          );
+        }
+      }
+    }
+    tracks.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return tracks;
   }
 
   Future<void> toggleLike(String id) async {
@@ -400,6 +574,7 @@ class JournalProvider extends ChangeNotifier {
     String? description,
     String? coverImagePath,
     int? color,
+    String paperTheme = 'cream',
   }) async {
     final clean = title.trim().toLowerCase();
     if (clean.isEmpty) return null;
@@ -415,6 +590,7 @@ class JournalProvider extends ChangeNotifier {
           : description?.trim().toLowerCase(),
       coverImagePath: coverImagePath,
       color: albumColor,
+      paperTheme: paperTheme,
       createdAt: DateTime.now(),
     );
     if (!inMemoryOnly) {

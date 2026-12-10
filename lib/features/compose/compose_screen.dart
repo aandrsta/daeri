@@ -3,24 +3,20 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:gal/gal.dart';
-import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:record/record.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/achievement_hooks.dart';
 import '../../core/widgets/simple_markdown.dart';
 import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
-import 'song_picker_sheet.dart';
+import 'photobooth_strip_sheet.dart';
 
 class ComposeScreen extends StatefulWidget {
   const ComposeScreen({super.key, this.quotedEntryId});
@@ -53,26 +49,19 @@ class _ComposeScreenState extends State<ComposeScreen> {
 
   static const _draftTextKey = 'draft_daet_text';
   static const _draftMoodKey = 'draft_daet_mood';
+  static const _draftLocationKey = 'draft_daet_location';
+  static const _draftWeatherKey = 'draft_daet_weather';
 
   final _controller = TextEditingController();
   late int _promptIndex;
   String? _selectedMoodId;
   DateTime? _unlockAt;
-  final List<String> _imagePaths = [];
-  final List<String> _videoPaths = [];
+  MediaAttachmentDraft _media = const MediaAttachmentDraft();
   bool _isPreview = false;
   Timer? _draftTimer;
   bool _draftCleared = false;
 
   String get _hintPrompt => _prompts[_promptIndex % _prompts.length];
-
-  final AudioRecorder _recorder = AudioRecorder();
-  bool _isRecording = false;
-  int _recordSeconds = 0;
-  Timer? _recordTimer;
-  String? _voiceNotePath;
-  int? _voiceNoteDurationMs;
-  SongSelection? _song;
 
   @override
   void initState() {
@@ -88,8 +77,15 @@ class _ComposeScreenState extends State<ComposeScreen> {
     final prefs = await SharedPreferences.getInstance();
     final savedText = prefs.getString(_draftTextKey) ?? '';
     final savedMood = prefs.getString(_draftMoodKey);
+    final savedLoc = LocationAttachment.tryFromJsonString(
+      prefs.getString(_draftLocationKey),
+    );
+    final savedWeather = prefs.getString(_draftWeatherKey);
     if (!mounted) return;
-    if (savedText.isNotEmpty || (savedMood != null && savedMood.isNotEmpty)) {
+    if (savedText.isNotEmpty ||
+        (savedMood != null && savedMood.isNotEmpty) ||
+        savedLoc != null ||
+        (savedWeather != null && savedWeather.isNotEmpty)) {
       setState(() {
         if (savedText.isNotEmpty) {
           _controller.text = savedText;
@@ -99,6 +95,13 @@ class _ComposeScreenState extends State<ComposeScreen> {
         }
         if (savedMood != null && savedMood.isNotEmpty) {
           _selectedMoodId = savedMood;
+        }
+        if (savedLoc != null ||
+            (savedWeather != null && savedWeather.isNotEmpty)) {
+          _media = _media.copyWith(
+            location: savedLoc,
+            weatherId: savedWeather,
+          );
         }
       });
     }
@@ -114,16 +117,33 @@ class _ComposeScreenState extends State<ComposeScreen> {
     if (widget.quotedEntryId != null || _draftCleared) return;
     final prefs = await SharedPreferences.getInstance();
     final text = _controller.text;
-    if (text.trim().isEmpty && _selectedMoodId == null) {
+    final hasAnyDraft =
+        text.trim().isNotEmpty ||
+        _selectedMoodId != null ||
+        _media.location != null ||
+        (_media.weatherId != null && _media.weatherId!.isNotEmpty);
+    if (!hasAnyDraft) {
       await prefs.remove(_draftTextKey);
       await prefs.remove(_draftMoodKey);
+      await prefs.remove(_draftLocationKey);
+      await prefs.remove(_draftWeatherKey);
+      return;
+    }
+    await prefs.setString(_draftTextKey, text);
+    if (_selectedMoodId != null) {
+      await prefs.setString(_draftMoodKey, _selectedMoodId!);
     } else {
-      await prefs.setString(_draftTextKey, text);
-      if (_selectedMoodId != null) {
-        await prefs.setString(_draftMoodKey, _selectedMoodId!);
-      } else {
-        await prefs.remove(_draftMoodKey);
-      }
+      await prefs.remove(_draftMoodKey);
+    }
+    if (_media.location != null) {
+      await prefs.setString(_draftLocationKey, _media.location!.toJsonString());
+    } else {
+      await prefs.remove(_draftLocationKey);
+    }
+    if (_media.weatherId != null && _media.weatherId!.isNotEmpty) {
+      await prefs.setString(_draftWeatherKey, _media.weatherId!);
+    } else {
+      await prefs.remove(_draftWeatherKey);
     }
   }
 
@@ -134,122 +154,16 @@ class _ComposeScreenState extends State<ComposeScreen> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_draftTextKey);
     await prefs.remove(_draftMoodKey);
+    await prefs.remove(_draftLocationKey);
+    await prefs.remove(_draftWeatherKey);
   }
 
   @override
   void dispose() {
     _draftTimer?.cancel();
     _controller.removeListener(_scheduleDraftSave);
-    _recordTimer?.cancel();
-    _recorder.dispose();
     _controller.dispose();
     super.dispose();
-  }
-
-  Future<void> _toggleRecording() async {
-    if (_isRecording) {
-      await _stopRecording();
-    } else {
-      await _startRecording();
-    }
-  }
-
-  Future<void> _startRecording() async {
-    final hasPerm = await _recorder.hasPermission();
-    if (!hasPerm) {
-      if (mounted) {
-        DaeriToast.show(
-          context,
-          message: 'Microphone permission is required for voice notes',
-          type: DaeriToastType.error,
-        );
-      }
-      return;
-    }
-    final docsDir = await getApplicationDocumentsDirectory();
-    final outPath = p.join(
-      docsDir.path,
-      'vn_${DateTime.now().millisecondsSinceEpoch}.m4a',
-    );
-    await _recorder.start(
-      const RecordConfig(encoder: AudioEncoder.aacLc),
-      path: outPath,
-    );
-    _recordTimer?.cancel();
-    setState(() {
-      _isRecording = true;
-      _recordSeconds = 0;
-    });
-    _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() => _recordSeconds++);
-    });
-  }
-
-  Future<void> _stopRecording({bool cancel = false}) async {
-    _recordTimer?.cancel();
-    final path = await _recorder.stop();
-    if (!mounted) return;
-    if (cancel) {
-      if (path != null && File(path).existsSync()) {
-        try {
-          File(path).deleteSync();
-        } catch (_) {}
-      }
-      setState(() {
-        _isRecording = false;
-        _recordSeconds = 0;
-      });
-      return;
-    }
-    setState(() {
-      _isRecording = false;
-      if (path != null && File(path).existsSync()) {
-        _voiceNotePath = path;
-        _voiceNoteDurationMs = (_recordSeconds.clamp(1, 3600)) * 1000;
-      }
-    });
-  }
-
-  Future<void> _takePhoto() async {
-    if (_imagePaths.length >= _maxPhotos) return;
-
-    final picked = await ImagePicker().pickImage(
-      source: ImageSource.camera,
-      imageQuality: 85,
-    );
-    if (picked != null && mounted) {
-      setState(() {
-        if (_imagePaths.length < _maxPhotos) {
-          _imagePaths.add(picked.path);
-        }
-      });
-      // Auto-save camera photo to user's device gallery
-      try {
-        await Gal.putImage(picked.path, album: 'Daeri');
-      } catch (_) {
-        // Ignore gallery permission errors silently so composing isn't blocked
-      }
-    }
-  }
-
-  Future<void> _pickPhotos() async {
-    final remaining = _maxPhotos - _imagePaths.length;
-    if (remaining <= 0) return;
-
-    final picked = await ImagePicker().pickMultiImage(
-      imageQuality: 85,
-      limit: remaining,
-    );
-    if (picked.isNotEmpty && mounted) {
-      setState(() {
-        for (final file in picked) {
-          if (_imagePaths.length < _maxPhotos) {
-            _imagePaths.add(file.path);
-          }
-        }
-      });
-    }
   }
 
   void _wrapSelection(String prefix, String suffix, String placeholder) {
@@ -287,6 +201,20 @@ class _ComposeScreenState extends State<ComposeScreen> {
     setState(() {
       _promptIndex = (_promptIndex + 1) % _prompts.length;
     });
+  }
+
+  Future<void> _openPhotobooth() async {
+    if (_media.imagePaths.length >= _maxPhotos) return;
+    final stripPath = await PhotoboothStripSheet.show(
+      context,
+      initialPhotoPaths: _media.imagePaths,
+      allowAttach: true,
+    );
+    if (stripPath != null && mounted) {
+      final next = [..._media.imagePaths, stripPath].take(_maxPhotos).toList();
+      setState(() => _media = _media.copyWith(imagePaths: next));
+      DaeriToast.show(context, message: 'photobooth strip attached');
+    }
   }
 
   Future<void> _pickTimeCapsuleDate() async {
@@ -343,8 +271,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
                         Navigator.pop(ctx);
                         final picked = await showDatePicker(
                           context: context,
-                          initialDate: _unlockAt ??
-                              now.add(const Duration(days: 30)),
+                          initialDate:
+                              _unlockAt ?? now.add(const Duration(days: 30)),
                           firstDate: now.add(const Duration(days: 1)),
                           lastDate: DateTime(now.year + 10),
                         );
@@ -379,45 +307,41 @@ class _ComposeScreenState extends State<ComposeScreen> {
   }
 
   Future<void> _submit() async {
-    if (_isRecording) {
-      await _stopRecording();
-    }
     if (!mounted) return;
     final body = _controller.text.trim();
-    if (body.isEmpty &&
-        _imagePaths.isEmpty &&
-        _videoPaths.isEmpty &&
-        _voiceNotePath == null &&
-        _song == null) {
+    if (body.isEmpty && !_media.hasAny) {
       return;
     }
 
     await context.read<JournalProvider>().addEntry(
       body,
       moodId: _selectedMoodId,
-      imagePaths: List<String>.from(_imagePaths),
-      videoPaths: List<String>.from(_videoPaths),
+      imagePaths: List<String>.from(_media.imagePaths),
+      videoPaths: List<String>.from(_media.videoPaths),
       tags: _extractTags(body),
       quotedEntryId: widget.quotedEntryId,
-      voiceNotePath: _voiceNotePath,
-      voiceNoteDurationMs: _voiceNoteDurationMs,
-      songTitle: _song?.title,
-      songArtist: _song?.artist,
-      songArtworkUrl: _song?.artworkUrl,
-      songPreviewUrl: _song?.previewUrl,
-      songStartMs: _song?.startMs ?? 0,
-      songEndMs: _song?.endMs,
+      voiceNotePath: _media.voiceNotePath,
+      voiceNoteDurationMs: _media.voiceNoteDurationMs,
+      songTitle: _media.song?.title,
+      songArtist: _media.song?.artist,
+      songArtworkUrl: _media.song?.artworkUrl,
+      songPreviewUrl: _media.song?.previewUrl,
+      songStartMs: _media.song?.startMs ?? 0,
+      songEndMs: _media.song?.endMs,
       unlockAt: _unlockAt,
+      location: _media.location,
+      weatherId: _media.weatherId,
     );
 
     await _clearDraft();
 
     if (mounted) {
       await trackBounty(context, BountyType.journalEntry);
-      final hasMediaAttachment = _imagePaths.isNotEmpty ||
-          _videoPaths.isNotEmpty ||
-          _voiceNotePath != null ||
-          _song != null;
+      final hasMediaAttachment =
+          _media.imagePaths.isNotEmpty ||
+          _media.videoPaths.isNotEmpty ||
+          _media.voiceNotePath != null ||
+          _media.song != null;
       if (hasMediaAttachment && mounted) {
         await trackBounty(context, BountyType.mediaDaet);
       }
@@ -458,11 +382,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
             child: ValueListenableBuilder<TextEditingValue>(
               valueListenable: _controller,
               builder: (_, val, _) {
-                final canPost =
-                    val.text.trim().isNotEmpty ||
-                    _imagePaths.isNotEmpty ||
-                    _voiceNotePath != null ||
-                    _song != null;
+                final canPost = val.text.trim().isNotEmpty || _media.hasAny;
                 return ElevatedButton(
                   onPressed: canPost ? _submit : null,
                   style: ElevatedButton.styleFrom(
@@ -681,101 +601,15 @@ class _ComposeScreenState extends State<ComposeScreen> {
                     ],
                   ),
 
-                  // Horizontal Scrollable Photo Preview (up to 4)
-                  if (_imagePaths.isNotEmpty) ...[
+                  // Unified Attachment Previews (photos, video, voice, song, location, weather)
+                  if (_media.hasAny) ...[
                     const SizedBox(height: 12),
-                    SizedBox(
-                      height: 150,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _imagePaths.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 10),
-                        itemBuilder: (_, idx) => Stack(
-                          children: [
-                            GestureDetector(
-                              onTap: () => FullscreenImageViewer.show(
-                                context,
-                                imagePaths: _imagePaths,
-                                initialIndex: idx,
-                              ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(16),
-                                child: Image.file(
-                                  File(_imagePaths[idx]),
-                                  width: 150,
-                                  height: 150,
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                            ),
-                            Positioned(
-                              bottom: 6,
-                              right: 6,
-                              child: InkWell(
-                                onTap: () async {
-                                  final cropped =
-                                      await ProfilePhotoCropper.cropAttachment(
-                                        context,
-                                        _imagePaths[idx],
-                                      );
-                                  if (cropped != null && mounted) {
-                                    setState(() => _imagePaths[idx] = cropped);
-                                  }
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.textPrimary.withAlpha(190),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        CupertinoIcons.crop,
-                                        size: 12,
-                                        color: Colors.white,
-                                      ),
-                                      SizedBox(width: 4),
-                                      Text(
-                                        'crop',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Positioned(
-                              top: 6,
-                              right: 6,
-                              child: InkWell(
-                                onTap: () =>
-                                    setState(() => _imagePaths.removeAt(idx)),
-                                child: Container(
-                                  padding: const EdgeInsets.all(5),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.textPrimary.withAlpha(185),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(
-                                    CupertinoIcons.xmark,
-                                    size: 13,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                    MediaAttachmentPreviewList(
+                      draft: _media,
+                      onChanged: (next) {
+                        setState(() => _media = next);
+                        _scheduleDraftSave();
+                      },
                     ),
                   ],
 
@@ -790,384 +624,20 @@ class _ComposeScreenState extends State<ComposeScreen> {
                     ),
                   ],
 
-                  if (_isRecording) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.error.withAlpha(20),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: AppColors.error.withAlpha(90),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 10,
-                            height: 10,
-                            decoration: const BoxDecoration(
-                              color: AppColors.error,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            'recording · ${_recordSeconds ~/ 60}:${(_recordSeconds % 60).toString().padLeft(2, '0')}',
-                            style: AppTextStyles.labelLarge.copyWith(
-                              color: AppColors.error,
-                            ),
-                          ),
-                          const Spacer(),
-                          TextButton(
-                            onPressed: () => _stopRecording(cancel: true),
-                            child: Text(
-                              'cancel',
-                              style: TextStyle(
-                                color: context.daeriColors.textSecondary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          ElevatedButton(
-                            onPressed: () => _stopRecording(),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.dustyRose,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 6,
-                              ),
-                              shape: const StadiumBorder(),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            child: const Text('attach'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ] else if (_voiceNotePath != null) ...[
-                    const SizedBox(height: 12),
-                    VoiceNotePlayer(
-                      filePath: _voiceNotePath!,
-                      durationMs: _voiceNoteDurationMs,
-                      onRemove: () => setState(() {
-                        _voiceNotePath = null;
-                        _voiceNoteDurationMs = null;
-                      }),
-                    ),
-                  ],
-
-                  if (_videoPaths.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    VideoAttachmentPlayer(
-                      videoPath: _videoPaths.first,
-                      height: 190,
-                      onRemove: () => setState(() => _videoPaths.clear()),
-                    ),
-                  ],
-
-                  if (_song != null) ...[
-                    const SizedBox(height: 12),
-                    SongAttachmentCard(
-                      title: _song!.title,
-                      artist: _song!.artist,
-                      artworkUrl: _song!.artworkUrl,
-                      previewUrl: _song!.previewUrl,
-                      startMs: _song!.startMs,
-                      endMs: _song!.endMs,
-                      onEditStart:
-                          _song!.previewUrl != null &&
-                              _song!.previewUrl!.isNotEmpty
-                          ? () async {
-                              final updated =
-                                  await SongPickerSheet.editStartTime(
-                                    context,
-                                    _song!,
-                                  );
-                              if (updated != null && mounted) {
-                                setState(() => _song = updated);
-                              }
-                            }
-                          : null,
-                      onRemove: () => setState(() => _song = null),
-                    ),
-                  ],
-
                   const SizedBox(height: 12),
                   const Divider(height: 1),
                   const SizedBox(height: 8),
 
-                  // Single Compact Row: Media Attach + Markdown Toolbar
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              // ── Camera Pill Button ─────────────────
-                              Tooltip(
-                                message: 'take photo',
-                                child: GestureDetector(
-                                  onTap: _imagePaths.length < _maxPhotos
-                                      ? _takePhoto
-                                      : null,
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 180),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 7,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _imagePaths.length < _maxPhotos
-                                          ? AppColors.dustyRose.withAlpha(60)
-                                          : context.daeriColors.scaffoldBg,
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: _imagePaths.length < _maxPhotos
-                                            ? AppColors.dustyRose
-                                            : context.daeriColors.divider,
-                                      ),
-                                    ),
-                                    child: Icon(
-                                      CupertinoIcons.camera,
-                                      size: 16,
-                                      color: _imagePaths.length < _maxPhotos
-                                          ? AppColors.roseDark
-                                          : context.daeriColors.textHint,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              // ── Pill Video Button ──────────────────
-                              Tooltip(
-                                message: 'add video',
-                                child: GestureDetector(
-                                  onTap: _videoPaths.isEmpty
-                                      ? () async {
-                                          final picked = await ImagePicker()
-                                              .pickVideo(
-                                            source: ImageSource.gallery,
-                                            maxDuration:
-                                                const Duration(minutes: 2),
-                                          );
-                                          if (picked != null && mounted) {
-                                            setState(() =>
-                                                _videoPaths.add(picked.path));
-                                          }
-                                        }
-                                      : null,
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 180),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 7,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _videoPaths.isEmpty
-                                          ? AppColors.dustyRose.withAlpha(60)
-                                          : context.daeriColors.scaffoldBg,
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: _videoPaths.isEmpty
-                                            ? AppColors.dustyRose
-                                            : context.daeriColors.divider,
-                                      ),
-                                    ),
-                                    child: Icon(
-                                      CupertinoIcons.videocam_fill,
-                                      size: 16,
-                                      color: _videoPaths.isEmpty
-                                          ? AppColors.roseDark
-                                          : context.daeriColors.textHint,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              // ── Pill Photo Button ──────────────────
-                              Tooltip(
-                                message: 'add photo',
-                                child: GestureDetector(
-                                  onTap: _imagePaths.length < _maxPhotos
-                                      ? _pickPhotos
-                                      : null,
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 180),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 7,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _imagePaths.length < _maxPhotos
-                                          ? AppColors.dustyRose.withAlpha(60)
-                                          : context.daeriColors.scaffoldBg,
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: _imagePaths.length < _maxPhotos
-                                            ? AppColors.dustyRose
-                                            : context.daeriColors.divider,
-                                      ),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          CupertinoIcons.photo_on_rectangle,
-                                          size: 16,
-                                          color: _imagePaths.length < _maxPhotos
-                                              ? AppColors.roseDark
-                                              : context.daeriColors.textHint,
-                                        ),
-                                        if (_imagePaths.isNotEmpty) ...[
-                                          const SizedBox(width: 5),
-                                          Text(
-                                            '${_imagePaths.length}/4',
-                                            style: AppTextStyles.labelSmall
-                                                .copyWith(
-                                                  color:
-                                                      _imagePaths.length <
-                                                          _maxPhotos
-                                                      ? AppColors.roseDark
-                                                      : context.daeriColors.textHint,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              // ── Voice Note Icon-Only Button ────────
-                              Tooltip(
-                                message: _isRecording
-                                    ? 'stop recording'
-                                    : 'record voice note',
-                                child: GestureDetector(
-                                  onTap: _toggleRecording,
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 180),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 7,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _isRecording
-                                          ? AppColors.error.withAlpha(35)
-                                          : (_voiceNotePath != null
-                                                ? AppColors.dustyRose.withAlpha(
-                                                    90,
-                                                  )
-                                                : AppColors.dustyRose.withAlpha(
-                                                    60,
-                                                  )),
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: _isRecording
-                                            ? AppColors.error
-                                            : AppColors.dustyRose,
-                                      ),
-                                    ),
-                                    child: Icon(
-                                      _isRecording
-                                          ? CupertinoIcons.stop_fill
-                                          : CupertinoIcons.mic,
-                                      size: 16,
-                                      color: _isRecording
-                                          ? AppColors.error
-                                          : AppColors.roseDark,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              // ── Song Icon-Only Button ──
-                              Tooltip(
-                                message: 'add song',
-                                child: GestureDetector(
-                                  onTap: () async {
-                                    final picked = await SongPickerSheet.show(
-                                      context,
-                                    );
-                                    if (picked != null && mounted) {
-                                      setState(() => _song = picked);
-                                    }
-                                  },
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 180),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 7,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _song != null
-                                          ? AppColors.dustyRose.withAlpha(90)
-                                          : AppColors.dustyRose.withAlpha(60),
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: AppColors.dustyRose,
-                                      ),
-                                    ),
-                                    child: const Icon(
-                                      CupertinoIcons.music_note_2,
-                                      size: 16,
-                                      color: AppColors.roseDark,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      if (!_isPreview) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5),
-                          decoration: BoxDecoration(
-                            color: context.daeriColors.surfaceAlt,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: context.daeriColors.divider,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _ToolbarButton(
-                                icon: CupertinoIcons.bold,
-                                tooltip: 'bold (**text**)',
-                                onTap: () => _wrapSelection('**', '**', 'bold'),
-                              ),
-                              _ToolbarButton(
-                                icon: CupertinoIcons.italic,
-                                tooltip: 'italic (*text*)',
-                                onTap: () => _wrapSelection('*', '*', 'italic'),
-                              ),
-                              _ToolbarButton(
-                                icon: CupertinoIcons.underline,
-                                tooltip: 'underline (__text__)',
-                                onTap: () =>
-                                    _wrapSelection('__', '__', 'underline'),
-                              ),
-                              _ToolbarButton(
-                                icon: CupertinoIcons.strikethrough,
-                                tooltip: 'strikethrough (~~text~~)',
-                                onTap: () =>
-                                    _wrapSelection('~~', '~~', 'strike'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
+                  // Scrollable Media Attachment Strip + Fixed Markdown Toolbar
+                  MediaAttachmentToolbar(
+                    draft: _media,
+                    maxPhotos: _maxPhotos,
+                    onChanged: (next) {
+                      setState(() => _media = next);
+                      _scheduleDraftSave();
+                    },
+                    onWrapMarkdown: _isPreview ? null : _wrapSelection,
+                    onOpenPhotobooth: _openPhotobooth,
                   ),
                 ],
               ),
@@ -1180,7 +650,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('🌙 mood', style: AppTextStyles.titleMedium),
+                  Text('mood', style: AppTextStyles.titleMedium),
                   const SizedBox(height: 4),
                   Text(
                     'shows as a tiny status icon on your avatar.',
@@ -1211,37 +681,6 @@ class _ComposeScreenState extends State<ComposeScreen> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ToolbarButton extends StatelessWidget {
-  const _ToolbarButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
-          child: Icon(
-            icon,
-            size: 15,
-            color: context.daeriColors.textSecondary,
-          ),
         ),
       ),
     );

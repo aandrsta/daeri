@@ -8,9 +8,12 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
+import '../../features/compose/location_picker_sheet.dart';
 import '../../features/compose/song_picker_sheet.dart';
+import '../models/models.dart';
 import '../theme/theme.dart';
 import 'daeri_toast.dart';
+import 'location_weather_widgets.dart';
 import 'profile_photo_cropper.dart';
 import 'song_attachment_card.dart';
 import 'video_attachment_player.dart';
@@ -24,6 +27,8 @@ class MediaAttachmentDraft {
     this.voiceNotePath,
     this.voiceNoteDurationMs,
     this.song,
+    this.location,
+    this.weatherId,
   });
 
   final List<String> imagePaths;
@@ -31,12 +36,16 @@ class MediaAttachmentDraft {
   final String? voiceNotePath;
   final int? voiceNoteDurationMs;
   final SongSelection? song;
+  final LocationAttachment? location;
+  final String? weatherId;
 
   bool get hasAny =>
       imagePaths.isNotEmpty ||
       videoPaths.isNotEmpty ||
       voiceNotePath != null ||
-      song != null;
+      song != null ||
+      location != null ||
+      (weatherId != null && weatherId!.isNotEmpty);
 
   MediaAttachmentDraft copyWith({
     List<String>? imagePaths,
@@ -46,6 +55,10 @@ class MediaAttachmentDraft {
     bool clearVoiceNote = false,
     SongSelection? song,
     bool clearSong = false,
+    LocationAttachment? location,
+    bool clearLocation = false,
+    String? weatherId,
+    bool clearWeatherId = false,
   }) =>
       MediaAttachmentDraft(
         imagePaths: imagePaths ?? this.imagePaths,
@@ -56,6 +69,8 @@ class MediaAttachmentDraft {
             ? null
             : (voiceNoteDurationMs ?? this.voiceNoteDurationMs),
         song: clearSong ? null : (song ?? this.song),
+        location: clearLocation ? null : (location ?? this.location),
+        weatherId: clearWeatherId ? null : (weatherId ?? this.weatherId),
       );
 }
 
@@ -68,6 +83,7 @@ class MediaAttachmentToolbar extends StatefulWidget {
     this.maxPhotos = 4,
     this.compact = false,
     this.onWrapMarkdown,
+    this.onOpenPhotobooth,
   });
 
   final MediaAttachmentDraft draft;
@@ -76,19 +92,20 @@ class MediaAttachmentToolbar extends StatefulWidget {
   final bool compact;
   final void Function(String prefix, String suffix, String placeholder)?
       onWrapMarkdown;
+  final VoidCallback? onOpenPhotobooth;
 
   @override
   State<MediaAttachmentToolbar> createState() => _MediaAttachmentToolbarState();
 }
 
 class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
-  final AudioRecorder _recorder = AudioRecorder();
+  AudioRecorder? _recorder;
   bool _isRecording = false;
   DateTime? _recordStart;
 
   @override
   void dispose() {
-    _recorder.dispose();
+    _recorder?.dispose();
     super.dispose();
   }
 
@@ -205,8 +222,9 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
   }
 
   Future<void> _toggleVoiceRecord() async {
+    final recorder = _recorder ??= AudioRecorder();
     if (_isRecording) {
-      final path = await _recorder.stop();
+      final path = await recorder.stop();
       final elapsed = _recordStart != null
           ? DateTime.now().difference(_recordStart!).inMilliseconds
           : 0;
@@ -222,7 +240,7 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
       return;
     }
 
-    if (!await _recorder.hasPermission()) {
+    if (!await recorder.hasPermission()) {
       if (mounted) {
         DaeriToast.show(
           context,
@@ -239,7 +257,7 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
       folder.path,
       'vn_${DateTime.now().millisecondsSinceEpoch}.m4a',
     );
-    await _recorder.start(const RecordConfig(), path: path);
+    await recorder.start(const RecordConfig(), path: path);
     setState(() {
       _isRecording = true;
       _recordStart = DateTime.now();
@@ -250,6 +268,32 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
     final selected = await SongPickerSheet.show(context);
     if (selected != null && mounted) {
       widget.onChanged(widget.draft.copyWith(song: selected));
+    }
+  }
+
+  Future<void> _pickLocation() async {
+    final result = await LocationPickerSheet.showResult(
+      context,
+      initial: widget.draft.location,
+    );
+    if (result == null || !mounted) return;
+    if (result.cleared) {
+      widget.onChanged(widget.draft.copyWith(clearLocation: true));
+    } else if (result.location != null) {
+      widget.onChanged(widget.draft.copyWith(location: result.location));
+    }
+  }
+
+  Future<void> _pickWeather() async {
+    final picked = await showWeatherPickerSheet(
+      context,
+      currentWeatherId: widget.draft.weatherId,
+    );
+    if (picked == null || !mounted) return;
+    if (picked.isEmpty) {
+      widget.onChanged(widget.draft.copyWith(clearWeatherId: true));
+    } else {
+      widget.onChanged(widget.draft.copyWith(weatherId: picked));
     }
   }
 
@@ -341,60 +385,97 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
     final c = context.daeriColors;
     final canAddPhoto = widget.draft.imagePaths.length < widget.maxPhotos;
     final canAddVideo = widget.draft.videoPaths.isEmpty;
+    final weatherMeta = findWeatherMeta(widget.draft.weatherId);
 
     return Row(
       children: [
         Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _pillButton(
-                  tooltip: 'camera',
-                  icon: CupertinoIcons.camera,
-                  enabled: canAddPhoto || canAddVideo,
-                  highlighted: false,
-                  onTap: _openCameraOptions,
-                ),
-                const SizedBox(width: 6),
-                _pillButton(
-                  tooltip: 'add video',
-                  icon: CupertinoIcons.videocam_fill,
-                  enabled: canAddVideo,
-                  highlighted: !canAddVideo,
-                  onTap: _pickGalleryVideo,
-                ),
-                const SizedBox(width: 6),
-                _pillButton(
-                  tooltip: 'add photo',
-                  icon: CupertinoIcons.photo_on_rectangle,
-                  enabled: canAddPhoto,
-                  highlighted: widget.draft.imagePaths.isNotEmpty,
-                  badge: widget.draft.imagePaths.isNotEmpty
-                      ? '${widget.draft.imagePaths.length}/${widget.maxPhotos}'
-                      : null,
-                  onTap: _pickGalleryPhotos,
-                ),
-                const SizedBox(width: 6),
-                _pillButton(
-                  tooltip: _isRecording ? 'stop recording' : 'voice note',
-                  icon: _isRecording
-                      ? CupertinoIcons.stop_fill
-                      : CupertinoIcons.mic,
-                  enabled: true,
-                  highlighted: widget.draft.voiceNotePath != null,
-                  isDanger: _isRecording,
-                  onTap: _toggleVoiceRecord,
-                ),
-                const SizedBox(width: 6),
-                _pillButton(
-                  tooltip: 'add song',
-                  icon: CupertinoIcons.music_note_2,
-                  enabled: true,
-                  highlighted: widget.draft.song != null,
-                  onTap: _pickSong,
-                ),
-              ],
+          child: ShaderMask(
+            shaderCallback: (bounds) => const LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [Colors.white, Colors.white, Colors.transparent],
+              stops: [0.0, 0.90, 1.0],
+            ).createShader(bounds),
+            blendMode: BlendMode.dstIn,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(right: 12),
+              child: Row(
+                children: [
+                  _pillButton(
+                    tooltip: 'camera',
+                    icon: CupertinoIcons.camera,
+                    enabled: canAddPhoto || canAddVideo,
+                    highlighted: false,
+                    onTap: _openCameraOptions,
+                  ),
+                  const SizedBox(width: 6),
+                  _pillButton(
+                    tooltip: 'add video',
+                    icon: CupertinoIcons.videocam_fill,
+                    enabled: canAddVideo,
+                    highlighted: !canAddVideo,
+                    onTap: _pickGalleryVideo,
+                  ),
+                  const SizedBox(width: 6),
+                  _pillButton(
+                    tooltip: 'add photo',
+                    icon: CupertinoIcons.photo_on_rectangle,
+                    enabled: canAddPhoto,
+                    highlighted: widget.draft.imagePaths.isNotEmpty,
+                    badge: widget.draft.imagePaths.isNotEmpty
+                        ? '${widget.draft.imagePaths.length}/${widget.maxPhotos}'
+                        : null,
+                    onTap: _pickGalleryPhotos,
+                  ),
+                  const SizedBox(width: 6),
+                  _pillButton(
+                    tooltip: _isRecording ? 'stop recording' : 'voice note',
+                    icon: _isRecording
+                        ? CupertinoIcons.stop_fill
+                        : CupertinoIcons.mic,
+                    enabled: true,
+                    highlighted: widget.draft.voiceNotePath != null,
+                    isDanger: _isRecording,
+                    onTap: _toggleVoiceRecord,
+                  ),
+                  const SizedBox(width: 6),
+                  _pillButton(
+                    tooltip: 'add song',
+                    icon: CupertinoIcons.music_note_2,
+                    enabled: true,
+                    highlighted: widget.draft.song != null,
+                    onTap: _pickSong,
+                  ),
+                  const SizedBox(width: 6),
+                  _pillButton(
+                    tooltip: 'add location',
+                    icon: CupertinoIcons.placemark_fill,
+                    enabled: true,
+                    highlighted: widget.draft.location != null,
+                    onTap: _pickLocation,
+                  ),
+                  const SizedBox(width: 6),
+                  _pillButton(
+                    tooltip: 'weather stamp',
+                    icon: weatherMeta?.icon ?? CupertinoIcons.cloud_sun_fill,
+                    enabled: true,
+                    highlighted: weatherMeta != null,
+                    onTap: _pickWeather,
+                  ),
+                  if (widget.onOpenPhotobooth != null) ...[
+                    const SizedBox(width: 6),
+                    _pillButton(
+                      tooltip: '4-cut photobooth',
+                      icon: CupertinoIcons.film,
+                      enabled: canAddPhoto,
+                      highlighted: false,
+                      onTap: widget.onOpenPhotobooth,
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ),
@@ -573,6 +654,55 @@ class MediaAttachmentPreviewList extends StatelessWidget {
                   }
                 : null,
             onRemove: () => onChanged(draft.copyWith(clearSong: true)),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (draft.location != null ||
+            (draft.weatherId != null && draft.weatherId!.isNotEmpty)) ...[
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              if (draft.location != null)
+                LocationBadgePill(
+                  location: draft.location!,
+                  showAddress: true,
+                  compact: false,
+                  onTap: () async {
+                    final res = await LocationPickerSheet.showResult(
+                      context,
+                      initial: draft.location,
+                    );
+                    if (res == null) return;
+                    if (res.cleared) {
+                      onChanged(draft.copyWith(clearLocation: true));
+                    } else if (res.location != null) {
+                      onChanged(draft.copyWith(location: res.location));
+                    }
+                  },
+                  onRemove: () =>
+                      onChanged(draft.copyWith(clearLocation: true)),
+                ),
+              if (draft.weatherId != null && draft.weatherId!.isNotEmpty)
+                WeatherStampBadge(
+                  weatherId: draft.weatherId!,
+                  compact: false,
+                  onTap: () async {
+                    final picked = await showWeatherPickerSheet(
+                      context,
+                      currentWeatherId: draft.weatherId,
+                    );
+                    if (picked == null) return;
+                    if (picked.isEmpty) {
+                      onChanged(draft.copyWith(clearWeatherId: true));
+                    } else {
+                      onChanged(draft.copyWith(weatherId: picked));
+                    }
+                  },
+                  onRemove: () =>
+                      onChanged(draft.copyWith(clearWeatherId: true)),
+                ),
+            ],
           ),
           const SizedBox(height: 8),
         ],
