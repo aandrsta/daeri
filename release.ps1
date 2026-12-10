@@ -110,7 +110,8 @@ switch ($pilihan) {
             }
 
             Write-Host "Tag v$newVer terkirim! Cek tab Actions di GitHub untuk memantau verify & build APK." -ForegroundColor Green
-        } else {
+        }
+        else {
             Write-Host "Format versi tidak ditemukan di pubspec.yaml!" -ForegroundColor Red
             exit 1
         }
