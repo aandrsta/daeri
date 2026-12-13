@@ -63,7 +63,9 @@ class DayRecapSheet extends StatelessWidget {
     final habits = _maybeWatch<HabitProvider>(context);
     final expenses = _maybeWatch<ExpenseProvider>(context);
     final cycle = _maybeWatch<CycleProvider>(context);
+    final rollcall = _maybeWatch<RollcallProvider>(context);
 
+    final dayRollcall = rollcall?.rollcallForDate(date);
     final dayEntries = (journal?.entries ?? const <EntryModel>[])
         .where((e) => _sameDay(e.createdAt, date))
         .toList();
@@ -87,6 +89,7 @@ class DayRecapSheet extends StatelessWidget {
     final cyclePhase = cycle?.phaseForDate(date) ?? CyclePhase.unknown;
 
     final hasAnything =
+        dayRollcall != null ||
         dayEntries.isNotEmpty ||
         dayMoods.isNotEmpty ||
         dayEvents.isNotEmpty ||
@@ -153,6 +156,89 @@ class DayRecapSheet extends StatelessWidget {
                     ),
                   ),
                 ),
+
+              // ── Rollcall ──────────────────────────────────────────────────
+              if (dayRollcall != null) ...[
+                const _RecapSectionTitle('rollcall'),
+                const SizedBox(height: 6),
+                Builder(
+                  builder: (_) {
+                    final photoExists = dayRollcall.photoPath.isNotEmpty &&
+                        File(dayRollcall.photoPath).existsSync();
+                    return GestureDetector(
+                      onTap: photoExists
+                          ? () => FullscreenImageViewer.show(
+                              context,
+                              imagePaths: [
+                                dayRollcall.photoPath,
+                                if (dayRollcall.selfiePath != null &&
+                                    File(dayRollcall.selfiePath!).existsSync())
+                                  dayRollcall.selfiePath!,
+                              ],
+                              initialIndex: 0,
+                            )
+                          : null,
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: c.surfaceAlt,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: c.divider),
+                        ),
+                        child: Row(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: photoExists
+                                  ? Image.file(
+                                      File(dayRollcall.photoPath),
+                                      width: 58,
+                                      height: 58,
+                                      fit: BoxFit.cover,
+                                    )
+                                  : Container(
+                                      width: 58,
+                                      height: 58,
+                                      color: AppColors.lavender.withAlpha(70),
+                                      child: const Center(
+                                        child: Text(
+                                          '📸',
+                                          style: TextStyle(fontSize: 22),
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    dayRollcall.caption?.isNotEmpty == true
+                                        ? dayRollcall.caption!
+                                        : dayRollcall.prompt,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.labelLarge.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    '${DateFormat('HH:mm').format(dayRollcall.capturedAt)} · ${dayRollcall.timelinessLabel}',
+                                    style: AppTextStyles.captionOf(context),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 14),
+              ],
 
               // ── Daets ─────────────────────────────────────────────────────
               if (dayEntries.isNotEmpty) ...[

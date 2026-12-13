@@ -19,7 +19,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 18,
+      version: 19,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -245,6 +245,30 @@ class DatabaseHelper {
     if (oldVersion < 18) {
       await runV18Migration(db);
     }
+    if (oldVersion < 19) {
+      await runV19Migration(db);
+    }
+  }
+
+  /// Migrates a v18 database to v19: adds `rollcalls` table for Locket-style
+  /// daily photo check-ins with optional selfie PiP, streak & monthly calendar.
+  static Future<void> runV19Migration(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS rollcalls (
+        id              TEXT PRIMARY KEY,
+        date_key        TEXT NOT NULL UNIQUE,
+        photo_path      TEXT NOT NULL,
+        selfie_path     TEXT,
+        prompt          TEXT NOT NULL,
+        caption         TEXT,
+        mood_id         TEXT,
+        location_name   TEXT,
+        scheduled_at    INTEGER,
+        captured_at     INTEGER NOT NULL,
+        linked_entry_id TEXT,
+        created_at      INTEGER NOT NULL
+      )
+    ''');
   }
 
   /// Migrates a v17 database to v18: adds location & weather columns to
@@ -927,6 +951,24 @@ class DatabaseHelper {
       )
     ''');
 
+    // ── Daily Rollcalls (Locket-style Photo Check-In) ────────────
+    await db.execute('''
+      CREATE TABLE rollcalls (
+        id              TEXT PRIMARY KEY,
+        date_key        TEXT NOT NULL UNIQUE,
+        photo_path      TEXT NOT NULL,
+        selfie_path     TEXT,
+        prompt          TEXT NOT NULL,
+        caption         TEXT,
+        mood_id         TEXT,
+        location_name   TEXT,
+        scheduled_at    INTEGER,
+        captured_at     INTEGER NOT NULL,
+        linked_entry_id TEXT,
+        created_at      INTEGER NOT NULL
+      )
+    ''');
+
     // ── App Settings ─────────────────────────────────────────────
     await db.execute('''
       CREATE TABLE settings (
@@ -949,7 +991,7 @@ class DatabaseHelper {
       'media_entries',
       where: type != null ? 'type = ?' : null,
       whereArgs: type != null ? [type] : null,
-      orderBy: 'updated_at DESC',
+      orderBy: 'created_at DESC',
     );
   }
 

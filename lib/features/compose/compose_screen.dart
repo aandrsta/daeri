@@ -13,6 +13,7 @@ import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/achievement_hooks.dart';
+import '../../core/utils/daet_link_parser.dart';
 import '../../core/widgets/simple_markdown.dart';
 import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
@@ -488,7 +489,20 @@ class _ComposeScreenState extends State<ComposeScreen> {
                               'nothing to preview yet...',
                               style: AppTextStyles.bodyMedium,
                             )
-                          : SimpleMarkdownText(content: _controller.text),
+                          : Builder(
+                              builder: (_) {
+                                final stripped = DaetLinkParser.stripLinks(
+                                  _controller.text,
+                                );
+                                if (stripped.isEmpty) {
+                                  return Text(
+                                    'linked daet preview below',
+                                    style: AppTextStyles.captionOf(context),
+                                  );
+                                }
+                                return SimpleMarkdownText(content: stripped);
+                              },
+                            ),
                     )
                   else
                     TextField(
@@ -496,12 +510,13 @@ class _ComposeScreenState extends State<ComposeScreen> {
                       maxLines: 7,
                       minLines: 5,
                       autofocus: true,
-                      style: AppTextStyles.bodyLarge.copyWith(
-                        fontWeight: FontWeight.w600,
-                        height: 1.45,
-                      ),
+                      style: AppTextStyles.daetBody,
                       decoration: InputDecoration(
                         hintText: _hintPrompt,
+                        hintStyle: AppTextStyles.daetBody.copyWith(
+                          color: context.daeriColors.textHint,
+                          fontWeight: FontWeight.w600,
+                        ),
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
@@ -623,6 +638,44 @@ class _ComposeScreenState extends State<ComposeScreen> {
                       avatarImagePath: settings.avatarImagePath,
                     ),
                   ],
+
+                  // Live Linked Daets Preview (pasted daeri://daet/<id> links)
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _controller,
+                    builder: (_, val, _) {
+                      final linkedIds = DaetLinkParser.extractIds(val.text)
+                          .where((id) => id != widget.quotedEntryId)
+                          .toList(growable: false);
+                      if (linkedIds.isEmpty) return const SizedBox.shrink();
+                      return Column(
+                        children: [
+                          for (final id in linkedIds) ...[
+                            const SizedBox(height: 10),
+                            QuotedEntryPreview(
+                              quotedEntry: journal.getEntryById(id),
+                              displayName: settings.displayName,
+                              nickname: settings.nickname,
+                              avatarImagePath: settings.avatarImagePath,
+                              missingLabel:
+                                  'linked daet is no longer available.',
+                              onRemove: () {
+                                final cleaned = DaetLinkParser.removeLink(
+                                  _controller.text,
+                                  id,
+                                );
+                                _controller.value = TextEditingValue(
+                                  text: cleaned,
+                                  selection: TextSelection.collapsed(
+                                    offset: cleaned.length,
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
 
                   const SizedBox(height: 12),
                   const Divider(height: 1),

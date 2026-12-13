@@ -21,6 +21,52 @@ class ReminderConfig {
       '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 }
 
+class RollcallReminderConfig {
+  const RollcallReminderConfig({
+    required this.enabled,
+    this.randomWindow = true,
+    this.windowStartHour = 9,
+    this.windowEndHour = 21,
+    this.fixedHour = 19,
+    this.fixedMinute = 0,
+  });
+
+  final bool enabled;
+  final bool randomWindow;
+  final int windowStartHour;
+  final int windowEndHour;
+  final int fixedHour;
+  final int fixedMinute;
+
+  String get formattedFixedTime =>
+      '${fixedHour.toString().padLeft(2, '0')}:${fixedMinute.toString().padLeft(2, '0')}';
+
+  String get summaryLabel {
+    if (randomWindow) {
+      final start = '${windowStartHour.toString().padLeft(2, '0')}:00';
+      final end = '${windowEndHour.toString().padLeft(2, '0')}:00';
+      return '$start–$end';
+    }
+    return formattedFixedTime;
+  }
+
+  RollcallReminderConfig copyWith({
+    bool? enabled,
+    bool? randomWindow,
+    int? windowStartHour,
+    int? windowEndHour,
+    int? fixedHour,
+    int? fixedMinute,
+  }) => RollcallReminderConfig(
+    enabled: enabled ?? this.enabled,
+    randomWindow: randomWindow ?? this.randomWindow,
+    windowStartHour: windowStartHour ?? this.windowStartHour,
+    windowEndHour: windowEndHour ?? this.windowEndHour,
+    fixedHour: fixedHour ?? this.fixedHour,
+    fixedMinute: fixedMinute ?? this.fixedMinute,
+  );
+}
+
 class NotificationService {
   NotificationService._();
 
@@ -37,6 +83,7 @@ class NotificationService {
   static const int _plantId = 1001;
   static const int _habitId = 1002;
   static const int _cycleId = 1003;
+  static const int _rollcallId = 1004;
   static const int _testId = 1099;
 
   static const _kPlantEnabled = 'rem_plant_enabled';
@@ -50,6 +97,13 @@ class NotificationService {
   static const _kCycleEnabled = 'rem_cycle_enabled';
   static const _kCycleHour = 'rem_cycle_hour';
   static const _kCycleMin = 'rem_cycle_min';
+
+  static const _kRollcallEnabled = 'rem_rollcall_enabled';
+  static const _kRollcallRandom = 'rem_rollcall_random';
+  static const _kRollcallStartHour = 'rem_rollcall_start_hour';
+  static const _kRollcallEndHour = 'rem_rollcall_end_hour';
+  static const _kRollcallFixedHour = 'rem_rollcall_fixed_hour';
+  static const _kRollcallFixedMin = 'rem_rollcall_fixed_min';
 
   static const List<String> _preferredTimezones = [
     'Asia/Jakarta',
@@ -244,6 +298,10 @@ class NotificationService {
     if (cycle.enabled && predictedCycleStart != null) {
       await _applyCycle(cycle, predictedCycleStart);
     }
+    final rollcall = await loadRollcallConfig();
+    if (rollcall.enabled) {
+      await _applyRollcall(rollcall);
+    }
   }
 
   static Future<ReminderConfig> loadPlantConfig() async {
@@ -271,6 +329,122 @@ class NotificationService {
       hour: prefs.getInt(_kCycleHour) ?? 10,
       minute: prefs.getInt(_kCycleMin) ?? 0,
     );
+  }
+
+  static Future<RollcallReminderConfig> loadRollcallConfig() async {
+    final prefs = await SharedPreferences.getInstance();
+    return RollcallReminderConfig(
+      enabled: prefs.getBool(_kRollcallEnabled) ?? false,
+      randomWindow: prefs.getBool(_kRollcallRandom) ?? true,
+      windowStartHour: (prefs.getInt(_kRollcallStartHour) ?? 9).clamp(0, 22),
+      windowEndHour: (prefs.getInt(_kRollcallEndHour) ?? 21).clamp(1, 23),
+      fixedHour: (prefs.getInt(_kRollcallFixedHour) ?? 19).clamp(0, 23),
+      fixedMinute: (prefs.getInt(_kRollcallFixedMin) ?? 0).clamp(0, 59),
+    );
+  }
+
+  /// Computes a deterministic daily Rollcall trigger time for [day].
+  /// In random-window mode, the exact minute is seeded by `YYYYMMDD` so it
+  /// stays consistent across app restarts on the same day.
+  static DateTime computeRollcallTimeForDate(
+    DateTime day,
+    RollcallReminderConfig cfg,
+  ) {
+    final d = DateTime(day.year, day.month, day.day);
+    if (!cfg.randomWindow) {
+      return DateTime(d.year, d.month, d.day, cfg.fixedHour, cfg.fixedMinute);
+    }
+    final startHour = cfg.windowStartHour.clamp(0, 22);
+    final endHour = cfg.windowEndHour.clamp(startHour + 1, 23);
+    final totalMinutes = (endHour - startHour) * 60;
+    final dateSeed = d.year * 10000 + d.month * 100 + d.day;
+    final mixed = ((dateSeed * 1103515245 + 12345) & 0x7fffffff);
+    final offsetMin = mixed % totalMinutes;
+    final totalFromMidnight = startHour * 60 + offsetMin;
+    return DateTime(
+      d.year,
+      d.month,
+      d.day,
+      totalFromMidnight ~/ 60,
+      totalFromMidnight % 60,
+    );
+  }
+
+  static Future<DateTime?> scheduledRollcallTimeForDate(DateTime day) async {
+    final cfg = await loadRollcallConfig();
+    if (!cfg.enabled) return null;
+    return computeRollcallTimeForDate(day, cfg);
+  }
+
+  static Future<void> setRollcallReminder(RollcallReminderConfig cfg) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kRollcallEnabled, cfg.enabled);
+    await prefs.setBool(_kRollcallRandom, cfg.randomWindow);
+    await prefs.setInt(_kRollcallStartHour, cfg.windowStartHour);
+    await prefs.setInt(_kRollcallEndHour, cfg.windowEndHour);
+    await prefs.setInt(_kRollcallFixedHour, cfg.fixedHour);
+    await prefs.setInt(_kRollcallFixedMin, cfg.fixedMinute);
+    await _applyRollcall(cfg);
+  }
+
+  static Future<void> _applyRollcall(RollcallReminderConfig cfg) async {
+    await init();
+    if (!_initialized) return;
+    try {
+      await _plugin.cancel(_rollcallId);
+      if (!cfg.enabled) return;
+      if (!cfg.randomWindow) {
+        await _applyDaily(
+          id: _rollcallId,
+          enabled: true,
+          hour: cfg.fixedHour,
+          minute: cfg.fixedMinute,
+          title: 'rollcall time',
+          body: 'snap a quick photo of your moment right now',
+        );
+        return;
+      }
+      final now = tz.TZDateTime.now(tz.local);
+      final todayLocal = computeRollcallTimeForDate(
+        DateTime(now.year, now.month, now.day),
+        cfg,
+      );
+      var target = tz.TZDateTime(
+        tz.local,
+        todayLocal.year,
+        todayLocal.month,
+        todayLocal.day,
+        todayLocal.hour,
+        todayLocal.minute,
+      );
+      if (!target.isAfter(now)) {
+        final tomorrowLocal = computeRollcallTimeForDate(
+          DateTime(now.year, now.month, now.day).add(const Duration(days: 1)),
+          cfg,
+        );
+        target = tz.TZDateTime(
+          tz.local,
+          tomorrowLocal.year,
+          tomorrowLocal.month,
+          tomorrowLocal.day,
+          tomorrowLocal.hour,
+          tomorrowLocal.minute,
+        );
+      }
+      final mode = await _bestAndroidScheduleMode();
+      await _plugin.zonedSchedule(
+        _rollcallId,
+        'rollcall time',
+        'snap a quick photo of your moment right now',
+        target,
+        _details,
+        androidScheduleMode: mode,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    } catch (e) {
+      debugPrint('NotificationService._applyRollcall error: $e');
+    }
   }
 
   static Future<void> setPlantReminder(ReminderConfig cfg) async {

@@ -396,7 +396,7 @@ class DaeriSegmentBar<T> extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// DaeriFilterChip — Selectable pastel pill chip (Badges, Profile, Pickers)
+// DaeriFilterChip — Selectable pastel pill chip (Home, Badges, Profile, Pickers)
 // ─────────────────────────────────────────────────────────────────────────────
 class DaeriFilterChip extends StatelessWidget {
   const DaeriFilterChip({
@@ -408,8 +408,12 @@ class DaeriFilterChip extends StatelessWidget {
     this.activeTextColor = Colors.white,
     this.unselectedColor,
     this.showCheckmark = false,
+    this.icon,
+    this.leading,
+    this.trailingIcon,
+    this.onTrailingTap,
     this.labelStyle,
-    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+    this.padding = const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
   });
 
   final String label;
@@ -419,40 +423,73 @@ class DaeriFilterChip extends StatelessWidget {
   final Color activeTextColor;
   final Color? unselectedColor;
   final bool showCheckmark;
+  final IconData? icon;
+  final Widget? leading;
+  final IconData? trailingIcon;
+  final VoidCallback? onTrailingTap;
   final TextStyle? labelStyle;
   final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
     final c = context.daeriColors;
+    final fgColor = selected ? activeTextColor : c.textSecondary;
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
+        duration: const Duration(milliseconds: 170),
+        curve: Curves.easeOutCubic,
         padding: padding,
         decoration: BoxDecoration(
           color: selected ? activeColor : (unselectedColor ?? c.cardBg),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: selected ? activeColor : c.divider,
             width: 1.2,
           ),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: activeColor.withAlpha(c.isDark ? 55 : 42),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : const [],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (showCheckmark && selected) ...[
-              Icon(Icons.check_rounded, size: 14, color: activeTextColor),
+              Icon(Icons.check_rounded, size: 14, color: fgColor),
+              const SizedBox(width: 5),
+            ] else if (leading != null) ...[
+              leading!,
+              const SizedBox(width: 5),
+            ] else if (icon != null) ...[
+              Icon(icon, size: 13.5, color: fgColor),
               const SizedBox(width: 5),
             ],
             Text(
               label,
               style: (labelStyle ??
-                      AppTextStyles.labelLarge.copyWith(fontSize: 12.5))
+                      AppTextStyles.labelLarge.copyWith(fontSize: 12.2))
                   .copyWith(
-                    color: selected ? activeTextColor : c.textSecondary,
+                    color: fgColor,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                   ),
             ),
+            if (trailingIcon != null) ...[
+              const SizedBox(width: 4),
+              GestureDetector(
+                onTap: onTrailingTap ?? onTap,
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 2),
+                  child: Icon(trailingIcon, size: 12.5, color: fgColor),
+                ),
+              ),
+            ],
           ],
         ),
       ),

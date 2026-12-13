@@ -54,6 +54,16 @@ class AppTextStyles {
     height: 1.5,
   );
 
+  /// Unified bold body typography shared by Daet/Reply composers and rendered
+  /// timeline cards so typing feels identical to published Daets.
+  static const TextStyle daetBody = TextStyle(
+    fontFamily: _font,
+    fontFamilyFallback: emojiFallback,
+    fontSize: 14.5,
+    fontWeight: FontWeight.w700,
+    height: 1.45,
+  );
+
   static const TextStyle labelLarge = TextStyle(
     fontFamily: _font,
     fontFamilyFallback: emojiFallback,

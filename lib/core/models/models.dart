@@ -981,8 +981,21 @@ class ScrapbookItem {
   String get id => isReply ? reply!.id : entry!.id;
   String get parentEntryId => isReply ? reply!.entryId : entry!.id;
   String get body => isReply ? reply!.body : entry!.body;
+  String? get moodId => isReply ? null : entry!.moodId;
   List<String> get imagePaths =>
       isReply ? reply!.imagePaths : entry!.imagePaths;
+  List<String> get videoPaths =>
+      isReply ? reply!.videoPaths : entry!.videoPaths;
+  String? get voiceNotePath =>
+      isReply ? reply!.voiceNotePath : entry!.voiceNotePath;
+  String? get songTitle => isReply ? reply!.songTitle : entry!.songTitle;
+  String? get songArtist => isReply ? reply!.songArtist : entry!.songArtist;
+  String? get songArtworkUrl =>
+      isReply ? reply!.songArtworkUrl : entry!.songArtworkUrl;
+  String? get songPreviewUrl =>
+      isReply ? reply!.songPreviewUrl : entry!.songPreviewUrl;
+  int get songStartMs => isReply ? reply!.songStartMs : entry!.songStartMs;
+  int? get songEndMs => isReply ? reply!.songEndMs : entry!.songEndMs;
   LocationAttachment? get location =>
       isReply ? reply!.location : entry!.location;
   String? get weatherId => isReply ? reply!.weatherId : entry!.weatherId;
@@ -1292,6 +1305,130 @@ class PlanEventModel {
     reminderMinutesBefore: clearReminderMinutesBefore
         ? null
         : (reminderMinutesBefore ?? this.reminderMinutesBefore),
+    createdAt: createdAt,
+  );
+}
+
+/// Daily Locket-style photo check-in persisted in SQLite (`rollcalls`).
+class RollcallModel {
+  final String id;
+  final String dateKey; // YYYY-MM-DD (unique per day)
+  final String photoPath;
+  final String? selfiePath;
+  final String prompt;
+  final String? caption;
+  final String? moodId;
+  final String? locationName;
+  final DateTime? scheduledAt;
+  final DateTime capturedAt;
+  final String? linkedEntryId;
+  final DateTime createdAt;
+
+  const RollcallModel({
+    required this.id,
+    required this.dateKey,
+    required this.photoPath,
+    this.selfiePath,
+    required this.prompt,
+    this.caption,
+    this.moodId,
+    this.locationName,
+    this.scheduledAt,
+    required this.capturedAt,
+    this.linkedEntryId,
+    required this.createdAt,
+  });
+
+  bool get hasSelfie => selfiePath != null && selfiePath!.trim().isNotEmpty;
+
+  /// On time if answered within 15 minutes of the scheduled rollcall time
+  /// (or spontaneously before/without a scheduled reminder).
+  bool get isOnTime {
+    final sched = scheduledAt;
+    if (sched == null) return true;
+    final diff = capturedAt.difference(sched);
+    return diff.inMinutes <= 15;
+  }
+
+  /// Concise lowercase status stamp displayed on the Rollcall card.
+  String get timelinessLabel {
+    final sched = scheduledAt;
+    if (sched == null) return 'spontaneous';
+    final diffMinutes = capturedAt.difference(sched).inMinutes;
+    if (diffMinutes < -10) return 'early snap';
+    if (diffMinutes <= 15) return 'on time';
+    if (diffMinutes < 60) return '${diffMinutes}m late';
+    final hours = diffMinutes ~/ 60;
+    return '${hours}h late';
+  }
+
+  factory RollcallModel.fromMap(Map<String, dynamic> map) => RollcallModel(
+    id: map['id'] as String,
+    dateKey: map['date_key'] as String,
+    photoPath: map['photo_path'] as String,
+    selfiePath: map['selfie_path'] as String?,
+    prompt: map['prompt'] as String? ?? 'pov right now',
+    caption: map['caption'] as String?,
+    moodId: map['mood_id'] as String?,
+    locationName: map['location_name'] as String?,
+    scheduledAt: map['scheduled_at'] != null
+        ? DateTime.fromMillisecondsSinceEpoch(map['scheduled_at'] as int)
+        : null,
+    capturedAt: DateTime.fromMillisecondsSinceEpoch(
+      map['captured_at'] as int? ?? 0,
+    ),
+    linkedEntryId: map['linked_entry_id'] as String?,
+    createdAt: DateTime.fromMillisecondsSinceEpoch(
+      map['created_at'] as int? ?? 0,
+    ),
+  );
+
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'date_key': dateKey,
+    'photo_path': photoPath,
+    'selfie_path': selfiePath,
+    'prompt': prompt,
+    'caption': caption,
+    'mood_id': moodId,
+    'location_name': locationName,
+    'scheduled_at': scheduledAt?.millisecondsSinceEpoch,
+    'captured_at': capturedAt.millisecondsSinceEpoch,
+    'linked_entry_id': linkedEntryId,
+    'created_at': createdAt.millisecondsSinceEpoch,
+  };
+
+  RollcallModel copyWith({
+    String? photoPath,
+    String? selfiePath,
+    bool clearSelfiePath = false,
+    String? prompt,
+    String? caption,
+    bool clearCaption = false,
+    String? moodId,
+    bool clearMoodId = false,
+    String? locationName,
+    bool clearLocationName = false,
+    DateTime? scheduledAt,
+    DateTime? capturedAt,
+    String? linkedEntryId,
+    bool clearLinkedEntryId = false,
+  }) => RollcallModel(
+    id: id,
+    dateKey: dateKey,
+    photoPath: photoPath ?? this.photoPath,
+    selfiePath: clearSelfiePath ? null : (selfiePath ?? this.selfiePath),
+    prompt: prompt ?? this.prompt,
+    caption: clearCaption ? null : (caption ?? this.caption),
+    moodId: clearMoodId ? null : (moodId ?? this.moodId),
+    locationName: clearLocationName
+        ? null
+        : (locationName ?? this.locationName),
+    scheduledAt: scheduledAt ?? this.scheduledAt,
+    capturedAt: capturedAt ?? this.capturedAt,
+    linkedEntryId: clearLinkedEntryId
+        ? null
+        : (linkedEntryId ?? this.linkedEntryId),
     createdAt: createdAt,
   );
 }

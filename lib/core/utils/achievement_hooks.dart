@@ -142,6 +142,20 @@ Future<void> recordCodexBoss(BuildContext context, String bossId) async {
   }
 }
 
+/// Grants a light daily bonus EXP (+15 xp) on the user's first Rollcall of the day.
+Future<void> grantRollcallBonusExp(BuildContext context) async {
+  final rpg = _maybeRead<RpgProvider>(context);
+  var leveledUp = false;
+  if (rpg != null) {
+    leveledUp = await rpg.grantBonusExp(15);
+  }
+  if (!context.mounted) return;
+  final suffix = rpg != null
+      ? (leveledUp ? ' · +15 exp · level up!' : ' · +15 exp')
+      : '';
+  DaeriToast.show(context, message: 'rollcall snapped$suffix');
+}
+
 Future<void> handleTaskCompletionRewards(
   BuildContext context,
   String claimKey, {

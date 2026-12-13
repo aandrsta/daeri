@@ -15,6 +15,7 @@ export 'cycle_provider.dart';
 export 'expense_provider.dart';
 export 'plan_event_provider.dart';
 export 'plant_provider.dart';
+export 'rollcall_provider.dart';
 export 'rpg_provider.dart';
 export 'todo_provider.dart';
 
@@ -220,7 +221,7 @@ class JournalProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> addEntry(
+  Future<EntryModel> addEntry(
     String body, {
     String? moodId,
     List<String> imagePaths = const [],
@@ -272,6 +273,7 @@ class JournalProvider extends ChangeNotifier {
     _entries.insert(0, entry);
     _sortEntries();
     notifyListeners();
+    return entry;
   }
 
   Future<void> deleteEntry(String id) async {
@@ -1409,6 +1411,17 @@ class SettingsProvider extends ChangeNotifier {
 // Media Provider (Anime / Manga / Film / Book)
 // ─────────────────────────────────────────────────────────────────────────────
 class MediaProvider extends ChangeNotifier {
+  MediaProvider({
+    this.inMemoryOnly = false,
+    List<MediaEntry>? initialItems,
+  }) {
+    if (initialItems != null) {
+      _items = List<MediaEntry>.from(initialItems)
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    }
+  }
+
+  final bool inMemoryOnly;
   final _db = DatabaseHelper();
   final _dio = Dio(
     BaseOptions(
@@ -1431,6 +1444,7 @@ class MediaProvider extends ChangeNotifier {
       _items.where((m) => m.type == type).toList();
 
   Future<void> loadMedia() async {
+    if (inMemoryOnly) return;
     _isLoading = true;
     notifyListeners();
     final rows = await _db.getMediaEntries();
@@ -1504,11 +1518,13 @@ class MediaProvider extends ChangeNotifier {
       createdAt: updated.createdAt,
       updatedAt: now,
     );
-    await _db.updateMediaEntry(next.id, next.toMap());
+    if (!inMemoryOnly) {
+      await _db.updateMediaEntry(next.id, next.toMap());
+    }
     final idx = _items.indexWhere((m) => m.id == next.id);
     if (idx != -1) {
       _items[idx] = next;
-      _items.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      _items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       notifyListeners();
     }
   }

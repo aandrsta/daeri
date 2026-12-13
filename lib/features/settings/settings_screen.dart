@@ -43,6 +43,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     hour: 10,
     minute: 0,
   );
+  RollcallReminderConfig _rollcallRem = const RollcallReminderConfig(
+    enabled: false,
+  );
 
   @override
   void initState() {
@@ -55,11 +58,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final p = await NotificationService.loadPlantConfig();
     final h = await NotificationService.loadHabitConfig();
     final c = await NotificationService.loadCycleConfig();
+    final r = await NotificationService.loadRollcallConfig();
     if (!mounted) return;
     setState(() {
       _plantRem = p;
       _habitRem = h;
       _cycleRem = c;
+      _rollcallRem = r;
     });
   }
 
@@ -107,6 +112,161 @@ class _SettingsScreenState extends State<SettingsScreen> {
       minute: picked.minute,
     );
     await onSave(next);
+  }
+
+  Future<void> _openRollcallReminderConfig() async {
+    var draft = _rollcallRem;
+    await showDaeriBottomSheet<void>(
+      context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final c = ctx.daeriColors;
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 26),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Center(child: DaeriSheetHandle()),
+                const SizedBox(height: 12),
+                Text(
+                  'rollcall schedule',
+                  style: AppTextStyles.titleLarge.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'pick a random locket-style time window or a fixed daily hour.',
+                  style: AppTextStyles.captionOf(ctx),
+                ),
+                const SizedBox(height: 14),
+                DaeriSegmentBar<bool>(
+                  options: const [
+                    DaeriSegmentOption(value: true, label: 'random window'),
+                    DaeriSegmentOption(value: false, label: 'fixed time'),
+                  ],
+                  selected: draft.randomWindow,
+                  onChanged: (v) =>
+                      setSheetState(() => draft = draft.copyWith(randomWindow: v)),
+                ),
+                const SizedBox(height: 14),
+                if (draft.randomWindow) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () async {
+                            final picked = await showTimePicker(
+                              context: ctx,
+                              initialTime: TimeOfDay(
+                                hour: draft.windowStartHour,
+                                minute: 0,
+                              ),
+                            );
+                            if (picked != null) {
+                              final nextStart = picked.hour.clamp(0, 22);
+                              final nextEnd = draft.windowEndHour <= nextStart
+                                  ? (nextStart + 1).clamp(1, 23)
+                                  : draft.windowEndHour;
+                              setSheetState(
+                                () => draft = draft.copyWith(
+                                  windowStartHour: nextStart,
+                                  windowEndHour: nextEnd,
+                                ),
+                              );
+                            }
+                          },
+                          child: Text(
+                            'from ${draft.windowStartHour.toString().padLeft(2, '0')}:00',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () async {
+                            final picked = await showTimePicker(
+                              context: ctx,
+                              initialTime: TimeOfDay(
+                                hour: draft.windowEndHour,
+                                minute: 0,
+                              ),
+                            );
+                            if (picked != null) {
+                              final nextEnd = picked.hour.clamp(
+                                (draft.windowStartHour + 1).clamp(1, 23),
+                                23,
+                              );
+                              setSheetState(
+                                () => draft = draft.copyWith(
+                                  windowEndHour: nextEnd,
+                                ),
+                              );
+                            }
+                          },
+                          child: Text(
+                            'until ${draft.windowEndHour.toString().padLeft(2, '0')}:00',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ] else ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final picked = await showTimePicker(
+                          context: ctx,
+                          initialTime: TimeOfDay(
+                            hour: draft.fixedHour,
+                            minute: draft.fixedMinute,
+                          ),
+                        );
+                        if (picked != null) {
+                          setSheetState(
+                            () => draft = draft.copyWith(
+                              fixedHour: picked.hour,
+                              fixedMinute: picked.minute,
+                            ),
+                          );
+                        }
+                      },
+                      icon: Icon(
+                        CupertinoIcons.clock,
+                        size: 16,
+                        color: c.roseText,
+                      ),
+                      label: Text('time · ${draft.formattedFixedTime}'),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      setState(() => _rollcallRem = draft);
+                      await NotificationService.setRollcallReminder(draft);
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (mounted && draft.enabled) {
+                        DaeriToast.show(
+                          context,
+                          message:
+                              'rollcall reminder updated (${draft.summaryLabel})',
+                        );
+                      }
+                    },
+                    child: const Text('save schedule'),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _loadVersion() async {
@@ -525,6 +685,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       type: predicted != null
                           ? DaeriToastType.success
                           : DaeriToastType.info,
+                    );
+                  }
+                },
+              ),
+              _ReminderRow(
+                icon: CupertinoIcons.camera_fill,
+                iconBg: AppColors.sky.withAlpha(85),
+                iconColor: AppColors.skyDark,
+                title: 'daily rollcall',
+                timeLabel: _rollcallRem.summaryLabel,
+                enabled: _rollcallRem.enabled,
+                onTapTime: _openRollcallReminderConfig,
+                onToggle: (v) async {
+                  if (v && !await _ensureNotificationPermission()) return;
+                  final next = _rollcallRem.copyWith(enabled: v);
+                  if (!context.mounted) return;
+                  setState(() => _rollcallRem = next);
+                  await NotificationService.setRollcallReminder(next);
+                  if (context.mounted && v) {
+                    DaeriToast.show(
+                      context,
+                      message:
+                          'rollcall reminder enabled (${next.summaryLabel})',
                     );
                   }
                 },

@@ -123,6 +123,17 @@ class BackupService {
       }
     }
 
+    try {
+      final rollcallRows = await db.query(
+        'rollcalls',
+        columns: ['photo_path', 'selfie_path'],
+      );
+      for (final row in rollcallRows) {
+        _addPathOrJsonList(paths, row['photo_path'] as String?);
+        _addPathOrJsonList(paths, row['selfie_path'] as String?);
+      }
+    } catch (_) {}
+
     return paths;
   }
 
@@ -463,6 +474,32 @@ class BackupService {
         );
       }
     }
+
+    try {
+      final rollcalls = await db.query(
+        'rollcalls',
+        columns: ['id', 'photo_path', 'selfie_path'],
+      );
+      for (final row in rollcalls) {
+        final updates = <String, Object?>{};
+        final photo = row['photo_path'] as String?;
+        final selfie = row['selfie_path'] as String?;
+        if (photo != null && remap.containsKey(photo)) {
+          updates['photo_path'] = remap[photo];
+        }
+        if (selfie != null && remap.containsKey(selfie)) {
+          updates['selfie_path'] = remap[selfie];
+        }
+        if (updates.isNotEmpty) {
+          await db.update(
+            'rollcalls',
+            updates,
+            where: 'id = ?',
+            whereArgs: [row['id']],
+          );
+        }
+      }
+    } catch (_) {}
   }
 
   static Future<void> _reloadAllProviders(BuildContext context) async {
@@ -482,6 +519,12 @@ class BackupService {
     } on ProviderNotFoundException {
       codex = null;
     }
+    RollcallProvider? rollcall;
+    try {
+      rollcall = context.read<RollcallProvider>();
+    } on ProviderNotFoundException {
+      rollcall = null;
+    }
 
     await Future.wait([
       settings.load(),
@@ -495,6 +538,7 @@ class BackupService {
       badges.load(),
       rpg.load(),
       if (codex != null) codex.load(),
+      if (rollcall != null) rollcall.load(),
     ]);
     if (codex != null) {
       await codex.syncFromExistingData(

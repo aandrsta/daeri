@@ -7,8 +7,10 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/daet_link_parser.dart';
 import '../../core/utils/time_formatter.dart';
 import '../../core/widgets/simple_markdown.dart';
 import '../../core/widgets/tweet_card.dart';
@@ -59,6 +61,28 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
     );
   }
 
+  Future<void> _copyEntryLink(String entryId) async {
+    await Clipboard.setData(ClipboardData(text: DaetLinkParser.format(entryId)));
+    HapticFeedback.mediumImpact();
+    if (mounted) {
+      DaeriToast.show(context, message: 'daet link copied');
+    }
+  }
+
+  void _openLinkedEntry(EntryModel? target) {
+    if (target == null) return;
+    if (target.isLockedCapsule) {
+      DaeriToast.show(
+        context,
+        message:
+            'time capsule sealed until ${DateFormat('MMM d, yyyy').format(target.unlockAt!).toLowerCase()}',
+        type: DaeriToastType.info,
+      );
+      return;
+    }
+    context.push('/tweet/${target.id}');
+  }
+
   Future<void> _sendReply() async {
     final text = _replyCtrl.text.trim();
     if (text.isEmpty && !_replyMedia.hasAny) return;
@@ -106,6 +130,13 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
     final quotedEntry = entry.quotedEntryId != null
         ? journal.getEntryById(entry.quotedEntryId!)
         : null;
+    final entryLinkedIds = DaetLinkParser.extractIds(entry.body)
+        .where((id) => id != entry.quotedEntryId)
+        .toList(growable: false);
+    final displayEntryBody =
+        entryLinkedIds.isNotEmpty || DaetLinkParser.hasLinks(entry.body)
+            ? DaetLinkParser.stripLinks(entry.body)
+            : entry.body;
     final hasAvatarFile =
         settings.avatarImagePath.isNotEmpty &&
         File(settings.avatarImagePath).existsSync();
@@ -230,20 +261,34 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                                   color: mood.color.withAlpha(95),
                                   borderRadius: BorderRadius.circular(20),
                                 ),
-                                child: Text(
-                                  '${mood.emoji} ${mood.label}',
-                                  style: AppTextStyles.labelSmall.copyWith(
-                                    color: c.textPrimary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      mood.emoji,
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      mood.label,
+                                      style: AppTextStyles.labelSmall.copyWith(
+                                        color: c.textPrimary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                           ],
                         ),
-                        const SizedBox(height: 14),
-                        SelectionArea(
-                          child: SimpleMarkdownText(content: entry.body),
-                        ),
+                        if (displayEntryBody.isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          SelectionArea(
+                            child: SimpleMarkdownText(
+                              content: displayEntryBody,
+                            ),
+                          ),
+                        ],
                         if (validImages.length == 1) ...[
                           const SizedBox(height: 12),
                           GestureDetector(
@@ -340,14 +385,34 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                             nickname: settings.nickname,
                             avatarImagePath: settings.avatarImagePath,
                             onTap: quotedEntry != null
-                                ? () => context.push('/tweet/${quotedEntry.id}')
+                                ? () => _openLinkedEntry(quotedEntry)
                                 : null,
+                          ),
+                        ],
+                        for (final linkedId in entryLinkedIds) ...[
+                          const SizedBox(height: 10),
+                          Builder(
+                            builder: (_) {
+                              final linked = journal.getEntryById(linkedId);
+                              return QuotedEntryPreview(
+                                quotedEntry: linked,
+                                displayName: settings.displayName,
+                                nickname: settings.nickname,
+                                avatarImagePath: settings.avatarImagePath,
+                                missingLabel:
+                                    'linked daet is no longer available.',
+                                onTap: linked != null
+                                    ? () => _openLinkedEntry(linked)
+                                    : null,
+                              );
+                            },
                           ),
                         ],
                         const SizedBox(height: 14),
                         Text(
                           DateFormat('h:mm a · MMM d, yyyy')
-                              .format(entry.createdAt),
+                              .format(entry.createdAt)
+                              .toLowerCase(),
                           style: AppTextStyles.caption,
                         ),
                         const SizedBox(height: 12),
@@ -358,14 +423,14 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                           children: [
                             _DetailAction(
                               icon: Icons.chat_bubble_outline_rounded,
-                              label: '${replies.length} Replies',
+                              label: '${replies.length} replies',
                               active: false,
                               activeColor: AppColors.skyDark,
                               onTap: () {},
                             ),
                             _DetailAction(
                               icon: Icons.repeat_rounded,
-                              label: entry.isRetweeted ? 'Echoed' : 'Echo',
+                              label: entry.isRetweeted ? 'echoed' : 'echo',
                               active: entry.isRetweeted,
                               activeColor: AppColors.sageDark,
                               onTap: () => journal.toggleRetweet(entry.id),
@@ -378,10 +443,11 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                               icon: entry.isSaved
                                   ? Icons.bookmark_rounded
                                   : Icons.bookmark_border_rounded,
-                              label: entry.isSaved ? 'Saved' : 'Save',
+                              label: entry.isSaved ? 'saved' : 'save',
                               active: entry.isSaved,
                               activeColor: AppColors.lavenderDark,
                               onTap: () => journal.toggleSave(entry.id),
+                              onLongPress: () => _copyEntryLink(entry.id),
                             ),
                           ],
                         ),
@@ -524,14 +590,48 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                                       ),
                                     ],
                                   ),
-                                  if (reply.body.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    SelectionArea(
-                                      child: SimpleMarkdownText(
-                                        content: reply.body,
-                                      ),
-                                    ),
-                                  ],
+                                  ...() {
+                                    final replyLinkedIds =
+                                        DaetLinkParser.extractIds(reply.body);
+                                    final replyDisplayBody =
+                                        replyLinkedIds.isNotEmpty
+                                            ? DaetLinkParser.stripLinks(
+                                                reply.body,
+                                              )
+                                            : reply.body;
+                                    return [
+                                      if (replyDisplayBody.isNotEmpty) ...[
+                                        const SizedBox(height: 4),
+                                        SelectionArea(
+                                          child: SimpleMarkdownText(
+                                            content: replyDisplayBody,
+                                          ),
+                                        ),
+                                      ],
+                                      for (final linkedId in replyLinkedIds) ...[
+                                        const SizedBox(height: 8),
+                                        Builder(
+                                          builder: (_) {
+                                            final linked =
+                                                journal.getEntryById(linkedId);
+                                            return QuotedEntryPreview(
+                                              quotedEntry: linked,
+                                              displayName: settings.displayName,
+                                              nickname: settings.nickname,
+                                              avatarImagePath:
+                                                  settings.avatarImagePath,
+                                              missingLabel:
+                                                  'linked daet is no longer available.',
+                                              onTap: linked != null
+                                                  ? () =>
+                                                      _openLinkedEntry(linked)
+                                                  : null,
+                                            );
+                                          },
+                                        ),
+                                      ],
+                                    ];
+                                  }(),
                                   if (replyImages.isNotEmpty) ...[
                                     const SizedBox(height: 8),
                                     SizedBox(
@@ -639,6 +739,44 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _replyCtrl,
+                  builder: (_, val, _) {
+                    final replyLinkedIds = DaetLinkParser.extractIds(val.text);
+                    if (replyLinkedIds.isEmpty) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Column(
+                        children: [
+                          for (final id in replyLinkedIds) ...[
+                            QuotedEntryPreview(
+                              quotedEntry: journal.getEntryById(id),
+                              displayName: settings.displayName,
+                              nickname: settings.nickname,
+                              avatarImagePath: settings.avatarImagePath,
+                              missingLabel:
+                                  'linked daet is no longer available.',
+                              onRemove: () {
+                                final cleaned = DaetLinkParser.removeLink(
+                                  _replyCtrl.text,
+                                  id,
+                                );
+                                _replyCtrl.value = TextEditingValue(
+                                  text: cleaned,
+                                  selection: TextSelection.collapsed(
+                                    offset: cleaned.length,
+                                  ),
+                                );
+                              },
+                            ),
+                            if (id != replyLinkedIds.last)
+                              const SizedBox(height: 6),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
+                ),
                 if (_replyMedia.hasAny) ...[
                   MediaAttachmentPreviewList(
                     draft: _replyMedia,
@@ -684,9 +822,14 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                         textInputAction: TextInputAction.newline,
                         minLines: 1,
                         maxLines: 5,
-                        decoration: const InputDecoration(
+                        style: AppTextStyles.daetBody,
+                        decoration: InputDecoration(
                           hintText: 'write a reply to your daets...',
-                          contentPadding: EdgeInsets.symmetric(
+                          hintStyle: AppTextStyles.daetBody.copyWith(
+                            color: c.textHint,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 10,
                           ),

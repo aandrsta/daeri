@@ -319,6 +319,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 6,
     baseDef: 1,
     baseCrit: 5,
+    setId: 'honey',
     allowedJobs: [HeroJob.cloverRanger],
   ),
   GearTemplate(
@@ -330,6 +331,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 12,
     baseDef: 3,
     baseCrit: 2,
+    setId: 'lunar',
     allowedJobs: [HeroJob.starlightMage, HeroJob.honeyGuardian],
   ),
   GearTemplate(
@@ -341,6 +343,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 5,
     baseDef: 1,
     baseCrit: 6,
+    setId: 'starlight',
     allowedJobs: [HeroJob.petalBlade, HeroJob.cloverRanger],
   ),
   GearTemplate(
@@ -409,6 +412,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 32,
     baseDef: 7,
     baseCrit: 0,
+    setId: 'honey',
     allowedJobs: [HeroJob.honeyGuardian, HeroJob.starlightMage],
   ),
   GearTemplate(
@@ -480,6 +484,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 31,
     baseDef: 6,
     baseCrit: 2,
+    setId: 'lunar',
     allowedJobs: [HeroJob.cloverRanger, HeroJob.petalBlade],
   ),
   GearTemplate(
@@ -593,6 +598,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 15,
     baseDef: 4,
     baseCrit: 3,
+    setId: 'starlight',
   ),
   GearTemplate(
     templateId: 'paper_crane',
@@ -603,6 +609,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 20,
     baseDef: 3,
     baseCrit: 3,
+    setId: 'cloud',
   ),
   GearTemplate(
     templateId: 'eclipse_amulet',
@@ -653,6 +660,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 20,
     baseDef: 4,
     baseCrit: 2,
+    setId: 'cloud',
   ),
   GearTemplate(
     templateId: 'sleepy_kitten',
@@ -663,6 +671,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 16,
     baseDef: 3,
     baseCrit: 3,
+    setId: 'lunar',
   ),
   GearTemplate(
     templateId: 'sprout_spirit',
@@ -717,6 +726,7 @@ const List<GearTemplate> kGearTemplates = [
     baseHp: 25,
     baseDef: 5,
     baseCrit: 2,
+    setId: 'matcha',
   ),
   GearTemplate(
     templateId: 'lunar_moth',

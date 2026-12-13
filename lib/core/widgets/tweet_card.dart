@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../models/models.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import '../utils/daet_link_parser.dart';
 import '../utils/time_formatter.dart';
 import 'fullscreen_image_viewer.dart';
 import 'location_weather_widgets.dart';
@@ -85,6 +86,9 @@ class TweetCard extends StatelessWidget {
     required this.onRetweet,
     this.onQuoteEcho,
     required this.onSave,
+    this.onCopyLink,
+    this.resolveLinkedEntry,
+    this.onTapLinkedEntry,
     this.onPin,
     this.onDelete,
     this.onHashtagTap,
@@ -106,6 +110,9 @@ class TweetCard extends StatelessWidget {
   final VoidCallback onRetweet;
   final VoidCallback? onQuoteEcho;
   final VoidCallback onSave;
+  final VoidCallback? onCopyLink;
+  final EntryModel? Function(String id)? resolveLinkedEntry;
+  final ValueChanged<String>? onTapLinkedEntry;
   final VoidCallback? onPin;
   final VoidCallback? onDelete;
 
@@ -118,6 +125,12 @@ class TweetCard extends StatelessWidget {
     final validImages = entry.imagePaths
         .where((p) => p.isNotEmpty && File(p).existsSync())
         .toList();
+    final linkedIds = DaetLinkParser.extractIds(entry.body)
+        .where((id) => id != entry.quotedEntryId)
+        .toList(growable: false);
+    final displayBody = linkedIds.isNotEmpty || DaetLinkParser.hasLinks(entry.body)
+        ? DaetLinkParser.stripLinks(entry.body)
+        : entry.body;
 
     return Material(
       color: Colors.transparent,
@@ -411,10 +424,11 @@ class TweetCard extends StatelessWidget {
                               ),
                             ),
                           ],
-                          SimpleMarkdownText(
-                            content: entry.body,
-                            onHashtagTap: onHashtagTap,
-                          ),
+                          if (displayBody.isNotEmpty)
+                            SimpleMarkdownText(
+                              content: displayBody,
+                              onHashtagTap: onHashtagTap,
+                            ),
 
                           if (validImages.length == 1) ...[
                           const SizedBox(height: 8),
@@ -507,6 +521,25 @@ class TweetCard extends StatelessWidget {
                             onTap: onTapQuoted,
                           ),
                         ],
+                        for (final linkedId in linkedIds) ...[
+                          const SizedBox(height: 8),
+                          Builder(
+                            builder: (_) {
+                              final linked = resolveLinkedEntry?.call(linkedId);
+                              return QuotedEntryPreview(
+                                quotedEntry: linked,
+                                displayName: displayName,
+                                nickname: nickname,
+                                avatarImagePath: avatarImagePath,
+                                missingLabel:
+                                    'linked daet is no longer available.',
+                                onTap: onTapLinkedEntry != null && linked != null
+                                    ? () => onTapLinkedEntry!(linkedId)
+                                    : null,
+                              );
+                            },
+                          ),
+                        ],
                         if (entry.location != null ||
                             (entry.weatherId != null &&
                                 entry.weatherId!.isNotEmpty)) ...[
@@ -561,6 +594,7 @@ class TweetCard extends StatelessWidget {
                               isActive: entry.isSaved,
                               activeColor: AppColors.lavenderDark,
                               onTap: onSave,
+                              onLongPress: onCopyLink,
                             ),
                           ],
                         ),
@@ -677,6 +711,8 @@ class QuotedEntryPreview extends StatelessWidget {
     required this.nickname,
     this.avatarImagePath = '',
     this.onTap,
+    this.onRemove,
+    this.missingLabel = 'quoted daet is no longer available.',
   });
 
   final EntryModel? quotedEntry;
@@ -684,6 +720,8 @@ class QuotedEntryPreview extends StatelessWidget {
   final String nickname;
   final String avatarImagePath;
   final VoidCallback? onTap;
+  final VoidCallback? onRemove;
+  final String missingLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -697,11 +735,29 @@ class QuotedEntryPreview extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: c.divider),
         ),
-        child: Text(
-          'quoted daet is no longer available.',
-          style: AppTextStyles.captionOf(context).copyWith(
-            fontStyle: FontStyle.italic,
-          ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                missingLabel,
+                style: AppTextStyles.captionOf(context).copyWith(
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ),
+            if (onRemove != null)
+              GestureDetector(
+                onTap: onRemove,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Icon(
+                    CupertinoIcons.xmark_circle_fill,
+                    size: 16,
+                    color: c.textHint,
+                  ),
+                ),
+              ),
+          ],
         ),
       );
     }
@@ -709,9 +765,14 @@ class QuotedEntryPreview extends StatelessWidget {
     final entry = quotedEntry!;
     final hasAvatarFile =
         avatarImagePath.isNotEmpty && File(avatarImagePath).existsSync();
-    final validImages = entry.imagePaths
-        .where((p) => p.isNotEmpty && File(p).existsSync())
-        .toList();
+    final validImages = entry.isLockedCapsule
+        ? const <String>[]
+        : entry.imagePaths
+            .where((p) => p.isNotEmpty && File(p).existsSync())
+            .toList();
+    final previewText = entry.isLockedCapsule
+        ? 'sealed time capsule · opens ${DateFormat('MMM d, yyyy').format(entry.unlockAt!).toLowerCase()}'
+        : DaetLinkParser.stripLinks(entry.body);
 
     return Material(
       color: Colors.transparent,
@@ -777,18 +838,48 @@ class QuotedEntryPreview extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  if (onRemove != null) ...[
+                    const Spacer(),
+                    GestureDetector(
+                      onTap: onRemove,
+                      child: Icon(
+                        CupertinoIcons.xmark_circle_fill,
+                        size: 16,
+                        color: c.textHint,
+                      ),
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 5),
-              Text(
-                entry.body,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.bodyMedium.copyWith(
-                  fontSize: 13,
-                  color: c.textPrimary,
-                  height: 1.35,
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (entry.isLockedCapsule) ...[
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2, right: 6),
+                      child: Icon(
+                        CupertinoIcons.lock_fill,
+                        size: 12,
+                        color: AppColors.lavenderDark,
+                      ),
+                    ),
+                  ],
+                  Expanded(
+                    child: Text(
+                      previewText.isEmpty ? '(media attachment)' : previewText,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        fontSize: 13,
+                        color: entry.isLockedCapsule
+                            ? c.textSecondary
+                            : c.textPrimary,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               if (validImages.isNotEmpty) ...[
                 const SizedBox(height: 6),

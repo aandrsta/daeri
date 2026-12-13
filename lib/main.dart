@@ -45,6 +45,7 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
   final _codex = CodexProvider();
   final _expenses = ExpenseProvider();
   final _healthTags = HealthTagProvider();
+  final _rollcall = RollcallProvider();
 
   bool _isLocked = false;
 
@@ -84,6 +85,7 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
       _codex.load(),
       _expenses.load(),
       _healthTags.load(),
+      _rollcall.load(),
     ]);
     await _codex.syncFromExistingData(
       harvests: _plant.harvests,
@@ -128,6 +130,7 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
         ChangeNotifierProvider.value(value: _codex),
         ChangeNotifierProvider.value(value: _expenses),
         ChangeNotifierProvider.value(value: _healthTags),
+        ChangeNotifierProvider.value(value: _rollcall),
       ],
       child: Consumer<SettingsProvider>(
         builder: (context, settings, _) {

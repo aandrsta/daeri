@@ -290,17 +290,18 @@ class _AnimeScreenState extends State<AnimeScreen>
 
     switch (_sort) {
       case _MediaSort.newest:
-        items.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+        items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       case _MediaSort.watchedAt:
         items.sort((a, b) {
-          final da = a.finishedAt ?? a.updatedAt;
-          final db = b.finishedAt ?? b.updatedAt;
+          final da = a.finishedAt ?? a.createdAt;
+          final db = b.finishedAt ?? b.createdAt;
           return db.compareTo(da);
         });
       case _MediaSort.highestRated:
-        items.sort(
-          (a, b) => (b.rating ?? 0).compareTo(a.rating ?? 0),
-        );
+        items.sort((a, b) {
+          final cmp = (b.rating ?? 0).compareTo(a.rating ?? 0);
+          return cmp != 0 ? cmp : b.createdAt.compareTo(a.createdAt);
+        });
       case _MediaSort.title:
         items.sort(
           (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),

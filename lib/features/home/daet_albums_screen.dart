@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -11,6 +12,9 @@ import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/card_capture_helper.dart';
+import '../../core/utils/daet_link_parser.dart';
+import '../../core/widgets/simple_markdown.dart';
+import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
 
 /// Opens a quick bottom sheet to add/remove an entry or reply across Scrapbook Albums.
@@ -345,6 +349,12 @@ class DaetAlbumsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final journal = context.watch<JournalProvider>();
+    RollcallProvider? rollcall;
+    try {
+      rollcall = context.watch<RollcallProvider>();
+    } on ProviderNotFoundException {
+      rollcall = null;
+    }
     final albums = journal.albums;
     final c = context.daeriColors;
 
@@ -379,7 +389,7 @@ class DaetAlbumsScreen extends StatelessWidget {
                     onTap: () => context.push('/mixtape'),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
                   child: _MemoriesHubPill(
                     icon: CupertinoIcons.placemark_fill,
@@ -388,6 +398,17 @@ class DaetAlbumsScreen extends StatelessWidget {
                     accent: AppColors.sageDark,
                     bg: AppColors.sage.withAlpha(c.isDark ? 45 : 65),
                     onTap: () => context.push('/places'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _MemoriesHubPill(
+                    icon: CupertinoIcons.camera_fill,
+                    label: 'rollcall',
+                    count: rollcall?.rollcalls.length ?? 0,
+                    accent: AppColors.lavenderDark,
+                    bg: AppColors.lavender.withAlpha(c.isDark ? 45 : 65),
+                    onTap: () => context.push('/rollcall'),
                   ),
                 ),
               ],
@@ -568,6 +589,11 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                       fontWeight: FontWeight.w800,
                     ),
                   ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'tap to add · hold any daet to preview',
+                    style: AppTextStyles.captionOf(ctx),
+                  ),
                   const SizedBox(height: 10),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -615,8 +641,30 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                           final dateStr = DateFormat(
                             'd MMM yyyy',
                           ).format(item.createdAt).toLowerCase();
+                          final validImgCount = item.imagePaths
+                              .where((p) => p.isNotEmpty && File(p).existsSync())
+                              .length;
+                          final hasVideo = item.videoPaths.isNotEmpty;
+                          final hasSong =
+                              item.songTitle != null &&
+                              item.songTitle!.isNotEmpty;
+                          final hasVoice =
+                              item.voiceNotePath != null &&
+                              item.voiceNotePath!.isNotEmpty;
+                          final hasLocation = item.location != null;
+                          final previewBody = DaetLinkParser.stripLinks(
+                            item.body,
+                          );
                           return InkWell(
                             borderRadius: BorderRadius.circular(14),
+                            onLongPress: () {
+                              HapticFeedback.mediumImpact();
+                              _showScrapbookItemPreview(
+                                ctx,
+                                album: album,
+                                item: item,
+                              );
+                            },
                             onTap: () async {
                               if (item.isReply) {
                                 if (selected) {
@@ -694,17 +742,61 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                                           const SizedBox(height: 4),
                                         ],
                                         Text(
-                                          item.body.isEmpty
+                                          previewBody.isEmpty
                                               ? '(media attachment)'
-                                              : item.body,
+                                              : previewBody,
                                           style: AppTextStyles.bodyMedium,
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
                                         ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          dateStr,
-                                          style: AppTextStyles.caption,
+                                        const SizedBox(height: 4),
+                                        Row(
+                                          children: [
+                                            Text(
+                                              dateStr,
+                                              style: AppTextStyles.caption,
+                                            ),
+                                            if (validImgCount > 0) ...[
+                                              const SizedBox(width: 7),
+                                              Icon(
+                                                CupertinoIcons.photo,
+                                                size: 11,
+                                                color: c.textHint,
+                                              ),
+                                            ],
+                                            if (hasVideo) ...[
+                                              const SizedBox(width: 5),
+                                              Icon(
+                                                CupertinoIcons.play_rectangle,
+                                                size: 11,
+                                                color: c.textHint,
+                                              ),
+                                            ],
+                                            if (hasVoice) ...[
+                                              const SizedBox(width: 5),
+                                              Icon(
+                                                CupertinoIcons.mic,
+                                                size: 11,
+                                                color: c.textHint,
+                                              ),
+                                            ],
+                                            if (hasSong) ...[
+                                              const SizedBox(width: 5),
+                                              Icon(
+                                                CupertinoIcons.music_note_2,
+                                                size: 11,
+                                                color: c.textHint,
+                                              ),
+                                            ],
+                                            if (hasLocation) ...[
+                                              const SizedBox(width: 5),
+                                              Icon(
+                                                CupertinoIcons.placemark,
+                                                size: 11,
+                                                color: c.textHint,
+                                              ),
+                                            ],
+                                          ],
                                         ),
                                       ],
                                     ),
@@ -731,6 +823,348 @@ class DaetAlbumDetailScreen extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+
+  Future<void> _showScrapbookItemPreview(
+    BuildContext context, {
+    required DaetAlbum album,
+    required ScrapbookItem item,
+  }) async {
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'close preview',
+      barrierColor: Colors.black54,
+      transitionDuration: const Duration(milliseconds: 200),
+      transitionBuilder: (_, anim, _, child) {
+        final curved = CurvedAnimation(
+          parent: anim,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.92, end: 1.0).animate(curved),
+            child: child,
+          ),
+        );
+      },
+      pageBuilder: (dialogCtx, _, _) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+            child: Material(
+              color: Colors.transparent,
+              child: Builder(
+                builder: (ctx) {
+                  final journal = ctx.watch<JournalProvider>();
+                  final c = ctx.daeriColors;
+                  final accent = Color(album.color);
+                  final isAdded = item.isReply
+                      ? journal.isReplyInAlbum(album.id, item.id)
+                      : journal.isEntryInAlbum(album.id, item.id);
+                  final mood = findMoodMeta(item.moodId);
+                  final dateLabel = DateFormat(
+                    'EEE, d MMM yyyy · HH:mm',
+                  ).format(item.createdAt).toLowerCase();
+                  final validImages = item.imagePaths
+                      .where((p) => p.isNotEmpty && File(p).existsSync())
+                      .toList();
+                  final cleanBody = DaetLinkParser.stripLinks(item.body);
+
+                  return ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: 420,
+                      maxHeight: MediaQuery.of(ctx).size.height * 0.72,
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: c.cardBg,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(
+                          color: accent.withAlpha(c.isDark ? 140 : 190),
+                          width: 1.4,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withAlpha(c.isDark ? 110 : 45),
+                            blurRadius: 24,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              if (mood != null) ...[
+                                Container(
+                                  width: 28,
+                                  height: 28,
+                                  decoration: BoxDecoration(
+                                    color: mood.color.withAlpha(
+                                      c.isDark ? 70 : 110,
+                                    ),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      mood.emoji,
+                                      style: const TextStyle(fontSize: 14),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        DaeriChip(
+                                          label: item.isReply
+                                              ? 'reply preview'
+                                              : 'daet preview',
+                                          color: accent.withAlpha(
+                                            c.isDark ? 55 : 90,
+                                          ),
+                                          textColor: c.textPrimary,
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      dateLabel,
+                                      style: AppTextStyles.captionOf(ctx),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: () => Navigator.of(dialogCtx).pop(),
+                                icon: Icon(
+                                  CupertinoIcons.xmark_circle_fill,
+                                  size: 20,
+                                  color: c.textHint,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Flexible(
+                            child: SingleChildScrollView(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (item.isReply &&
+                                      item.parentEntry != null) ...[
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: c.surfaceAlt,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: c.divider),
+                                      ),
+                                      child: Text(
+                                        'replying to: ${item.parentEntry!.body}',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTextStyles.captionOf(ctx),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                  ],
+                                  if (cleanBody.isNotEmpty)
+                                    SimpleMarkdownText(content: cleanBody)
+                                  else
+                                    Text(
+                                      '(media attachment)',
+                                      style: AppTextStyles.mutedOf(ctx),
+                                    ),
+                                  if (validImages.isNotEmpty) ...[
+                                    const SizedBox(height: 12),
+                                    if (validImages.length == 1)
+                                      GestureDetector(
+                                        onTap: () => FullscreenImageViewer.show(
+                                          ctx,
+                                          imagePaths: validImages,
+                                          initialIndex: 0,
+                                        ),
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                          child: Image.file(
+                                            File(validImages.first),
+                                            height: 190,
+                                            width: double.infinity,
+                                            fit: BoxFit.cover,
+                                          ),
+                                        ),
+                                      )
+                                    else
+                                      SizedBox(
+                                        height: 140,
+                                        child: ListView.separated(
+                                          scrollDirection: Axis.horizontal,
+                                          itemCount: validImages.length,
+                                          separatorBuilder: (_, _) =>
+                                              const SizedBox(width: 8),
+                                          itemBuilder: (_, idx) =>
+                                              GestureDetector(
+                                                onTap: () =>
+                                                    FullscreenImageViewer.show(
+                                                      ctx,
+                                                      imagePaths: validImages,
+                                                      initialIndex: idx,
+                                                    ),
+                                                child: ClipRRect(
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                  child: Image.file(
+                                                    File(validImages[idx]),
+                                                    width: 140,
+                                                    height: 140,
+                                                    fit: BoxFit.cover,
+                                                  ),
+                                                ),
+                                              ),
+                                        ),
+                                      ),
+                                  ],
+                                  if (item.videoPaths.isNotEmpty) ...[
+                                    const SizedBox(height: 10),
+                                    DaeriChip(
+                                      label: 'video attached',
+                                      color: AppColors.sky.withAlpha(
+                                        c.isDark ? 65 : 100,
+                                      ),
+                                      textColor: c.textPrimary,
+                                    ),
+                                  ],
+                                  if (item.voiceNotePath != null &&
+                                      item.voiceNotePath!.isNotEmpty) ...[
+                                    const SizedBox(height: 10),
+                                    DaeriChip(
+                                      label: 'voice note attached',
+                                      color: AppColors.lavender.withAlpha(
+                                        c.isDark ? 65 : 100,
+                                      ),
+                                      textColor: c.textPrimary,
+                                    ),
+                                  ],
+                                  if (item.songTitle != null &&
+                                      item.songTitle!.isNotEmpty) ...[
+                                    const SizedBox(height: 10),
+                                    SongAttachmentCard(
+                                      title: item.songTitle!,
+                                      artist:
+                                          item.songArtist ?? 'unknown artist',
+                                      artworkUrl: item.songArtworkUrl,
+                                      previewUrl: item.songPreviewUrl,
+                                      startMs: item.songStartMs,
+                                      endMs: item.songEndMs,
+                                    ),
+                                  ],
+                                  if (item.location != null ||
+                                      (item.weatherId != null &&
+                                          item.weatherId!.isNotEmpty)) ...[
+                                    const SizedBox(height: 10),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      children: [
+                                        if (item.location != null)
+                                          LocationBadgePill(
+                                            location: item.location!,
+                                            showAddress: true,
+                                          ),
+                                        if (item.weatherId != null &&
+                                            item.weatherId!.isNotEmpty)
+                                          WeatherStampBadge(
+                                            weatherId: item.weatherId!,
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: ElevatedButton(
+                                  onPressed: () async {
+                                    if (item.isReply) {
+                                      if (isAdded) {
+                                        await journal.removeReplyFromAlbum(
+                                          album.id,
+                                          item.id,
+                                        );
+                                      } else {
+                                        await journal.addReplyToAlbum(
+                                          album.id,
+                                          item.id,
+                                        );
+                                      }
+                                    } else {
+                                      if (isAdded) {
+                                        await journal.removeEntryFromAlbum(
+                                          album.id,
+                                          item.id,
+                                        );
+                                      } else {
+                                        await journal.addEntryToAlbum(
+                                          album.id,
+                                          item.id,
+                                        );
+                                      }
+                                    }
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: isAdded
+                                        ? c.surfaceAlt
+                                        : AppColors.roseDark,
+                                    foregroundColor: isAdded
+                                        ? c.textPrimary
+                                        : Colors.white,
+                                  ),
+                                  child: Text(
+                                    isAdded
+                                        ? 'remove from album'
+                                        : 'add to album',
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              OutlinedButton(
+                                onPressed: () => Navigator.of(dialogCtx).pop(),
+                                child: const Text('close'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -963,10 +1397,15 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                               ),
                             ],
                             const SizedBox(height: 10),
-                            Text(
-                              item.body.isEmpty ? '(media attachment)' : item.body,
-                              style: AppTextStyles.bodyMedium.copyWith(height: 1.5),
-                            ),
+                            if (DaetLinkParser.stripLinks(item.body).isNotEmpty)
+                              SimpleMarkdownText(
+                                content: DaetLinkParser.stripLinks(item.body),
+                              )
+                            else
+                              Text(
+                                '(media attachment)',
+                                style: AppTextStyles.daetBody,
+                              ),
                             if (item.location != null ||
                                 (item.weatherId != null &&
                                     item.weatherId!.isNotEmpty)) ...[
@@ -1112,7 +1551,7 @@ class _MemoriesHubPill extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(16),
@@ -1120,12 +1559,13 @@ class _MemoriesHubPill extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(icon, size: 17, color: accent),
-            const SizedBox(width: 8),
+            Icon(icon, size: 15, color: accent),
+            const SizedBox(width: 5),
             Expanded(
               child: Text(
                 label,
                 style: AppTextStyles.labelLarge.copyWith(
+                  fontSize: 12,
                   fontWeight: FontWeight.w800,
                 ),
                 maxLines: 1,
