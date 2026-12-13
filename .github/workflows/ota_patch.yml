@@ -8,6 +8,11 @@ on:
         required: false
         default: false
         type: boolean
+      allow_asset_diffs:
+        description: 'Allow patching if asset diffs are detected'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   verify:
@@ -52,6 +57,9 @@ jobs:
         run: |
           EXTRA_FLAGS=""
           if [ "${{ inputs.allow_native_diffs }}" = "true" ]; then
-            EXTRA_FLAGS="--allow-native-diffs"
+            EXTRA_FLAGS="$EXTRA_FLAGS --allow-native-diffs"
           fi
-          shorebird patch android --track=stable --release-version=latest $EXTRA_FLAGS
+          if [ "${{ inputs.allow_asset_diffs }}" = "true" ]; then
+            EXTRA_FLAGS="$EXTRA_FLAGS --allow-asset-diffs"
+          fi
+          shorebird patch android --track=stable --release-version=latest $EXTRA_FLAGS -- --no-tree-shake-icons
