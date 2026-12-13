@@ -13,8 +13,8 @@
 > - **Part 23** (Visual Cards & Creative Studio — Share Daet Polaroid Card, 4-Cut Photobooth Strip, Cinema Ticket & Library Card): **SELESAI** *(detail lengkap diarsipkan di [daeri-history.md](daeri-history.md))*.
 > - **Part 24** (Daeri Mixtape, Memory Pinboard & Scrapbook Aesthetic Upgrade — Paper Themes, Washi Tape & Collage Export): **SELESAI** *(detail lengkap diarsipkan di [daeri-history.md](daeri-history.md))*.
 > - **Part 25** (Home Filter Pill Redesign & AppBar Declutter, Daets Typing Font Parity, Scrapbook Hold-to-Preview, Copy/Attach Daet Link & RPG Gear Set Effect Fix): **SELESAI** *(detail lengkap diarsipkan di [daeri-history.md](daeri-history.md))*.
-> - **Part 26** (Daily Rollcall ala Locket — Square Photo Check-In, Optional Selfie PiP, Streak, Random Reminder & Monthly Photo Calendar): **SELESAI** *(detail lengkap diarsipkan di [daeri-history.md](daeri-history.md))*.
-> - Database saat ini berada di `version: 19` *(mencakup tabel `rollcalls` serta kolom lokasi & weather pada `entries`/`entry_replies` dan `daet_albums.paper_theme`)*.
+> - **Part 26** (Weekly Rollcall — Multi-Photo Weekly Recap maks. 10 foto bebas dari Galeri atau Media Terupload, Collage Card, Weekly Streak, Weekly Reminder & Arsip Mingguan): **SELESAI** *(detail lengkap diarsipkan di [daeri-history.md](daeri-history.md))*.
+> - Database saat ini berada di `version: 20` *(mencakup tabel `rollcalls` dengan kolom `photo_paths` untuk multi-photo weekly rollcall serta kolom lokasi & weather pada `entries`/`entry_replies` dan `daet_albums.paper_theme`)*.
 
 > [!IMPORTANT]
 > **UI Copy & Typography Rules (Wajib untuk Seluruh Fitur Baru & Refactor):**

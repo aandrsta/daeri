@@ -553,7 +553,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 : const SizedBox.shrink(),
           ),
 
-          // Daily Rollcall Invite Banner (Locket-style, dismissible for today)
+          // Weekly Rollcall Invite Banner (dismissible for this week)
           if (rollcall != null &&
               rollcall.shouldShowHomeBanner &&
               _filter == _FeedFilter.all &&
@@ -562,10 +562,10 @@ class _HomeScreenState extends State<HomeScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: _RollcallInviteBanner(
-                prompt: RollcallProvider.promptForDate(DateTime.now()),
+                prompt: RollcallProvider.promptForWeek(rollcall.now),
                 streak: rollcall.currentStreak,
                 onTap: () => context.push('/rollcall'),
-                onDismiss: () => rollcall!.dismissBannerForToday(),
+                onDismiss: () => rollcall!.dismissBannerForThisWeek(),
               ),
             ),
 
@@ -782,7 +782,7 @@ class _RollcallInviteBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.daeriColors;
-    final streakSuffix = streak > 0 ? ' · ${streak}d streak' : '';
+    final streakSuffix = streak > 0 ? ' · ${streak}w streak' : '';
     return DaeriCard(
       onTap: onTap,
       color: c.surfaceAlt,
@@ -806,7 +806,7 @@ class _RollcallInviteBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'today\'s rollcall$streakSuffix',
+                  'this week\'s rollcall$streakSuffix',
                   style: AppTextStyles.labelSmall.copyWith(
                     color: c.roseText,
                     fontWeight: FontWeight.w800,
@@ -827,7 +827,7 @@ class _RollcallInviteBanner extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           DaeriChip(
-            label: 'snap',
+            label: 'pick',
             color: AppColors.roseDark,
             textColor: Colors.white,
             onTap: onTap,

@@ -24,46 +24,45 @@ class ReminderConfig {
 class RollcallReminderConfig {
   const RollcallReminderConfig({
     required this.enabled,
-    this.randomWindow = true,
-    this.windowStartHour = 9,
-    this.windowEndHour = 21,
-    this.fixedHour = 19,
-    this.fixedMinute = 0,
+    this.weekday = DateTime.sunday,
+    this.hour = 19,
+    this.minute = 0,
   });
 
   final bool enabled;
-  final bool randomWindow;
-  final int windowStartHour;
-  final int windowEndHour;
-  final int fixedHour;
-  final int fixedMinute;
+  /// ISO weekday: `1` (mon) .. `7` (sun).
+  final int weekday;
+  final int hour;
+  final int minute;
 
-  String get formattedFixedTime =>
-      '${fixedHour.toString().padLeft(2, '0')}:${fixedMinute.toString().padLeft(2, '0')}';
+  static const List<String> weekdayLabels = [
+    'mon',
+    'tue',
+    'wed',
+    'thu',
+    'fri',
+    'sat',
+    'sun',
+  ];
 
-  String get summaryLabel {
-    if (randomWindow) {
-      final start = '${windowStartHour.toString().padLeft(2, '0')}:00';
-      final end = '${windowEndHour.toString().padLeft(2, '0')}:00';
-      return '$start–$end';
-    }
-    return formattedFixedTime;
-  }
+  String get weekdayLabel =>
+      weekdayLabels[(weekday.clamp(1, 7)) - 1];
+
+  String get formattedTime =>
+      '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+
+  String get summaryLabel => '$weekdayLabel · $formattedTime';
 
   RollcallReminderConfig copyWith({
     bool? enabled,
-    bool? randomWindow,
-    int? windowStartHour,
-    int? windowEndHour,
-    int? fixedHour,
-    int? fixedMinute,
+    int? weekday,
+    int? hour,
+    int? minute,
   }) => RollcallReminderConfig(
     enabled: enabled ?? this.enabled,
-    randomWindow: randomWindow ?? this.randomWindow,
-    windowStartHour: windowStartHour ?? this.windowStartHour,
-    windowEndHour: windowEndHour ?? this.windowEndHour,
-    fixedHour: fixedHour ?? this.fixedHour,
-    fixedMinute: fixedMinute ?? this.fixedMinute,
+    weekday: weekday ?? this.weekday,
+    hour: hour ?? this.hour,
+    minute: minute ?? this.minute,
   );
 }
 
@@ -99,11 +98,9 @@ class NotificationService {
   static const _kCycleMin = 'rem_cycle_min';
 
   static const _kRollcallEnabled = 'rem_rollcall_enabled';
-  static const _kRollcallRandom = 'rem_rollcall_random';
-  static const _kRollcallStartHour = 'rem_rollcall_start_hour';
-  static const _kRollcallEndHour = 'rem_rollcall_end_hour';
-  static const _kRollcallFixedHour = 'rem_rollcall_fixed_hour';
-  static const _kRollcallFixedMin = 'rem_rollcall_fixed_min';
+  static const _kRollcallWeekday = 'rem_rollcall_weekday';
+  static const _kRollcallHour = 'rem_rollcall_fixed_hour';
+  static const _kRollcallMin = 'rem_rollcall_fixed_min';
 
   static const List<String> _preferredTimezones = [
     'Asia/Jakarta',
@@ -335,55 +332,38 @@ class NotificationService {
     final prefs = await SharedPreferences.getInstance();
     return RollcallReminderConfig(
       enabled: prefs.getBool(_kRollcallEnabled) ?? false,
-      randomWindow: prefs.getBool(_kRollcallRandom) ?? true,
-      windowStartHour: (prefs.getInt(_kRollcallStartHour) ?? 9).clamp(0, 22),
-      windowEndHour: (prefs.getInt(_kRollcallEndHour) ?? 21).clamp(1, 23),
-      fixedHour: (prefs.getInt(_kRollcallFixedHour) ?? 19).clamp(0, 23),
-      fixedMinute: (prefs.getInt(_kRollcallFixedMin) ?? 0).clamp(0, 59),
+      weekday: (prefs.getInt(_kRollcallWeekday) ?? DateTime.sunday).clamp(1, 7),
+      hour: (prefs.getInt(_kRollcallHour) ?? 19).clamp(0, 23),
+      minute: (prefs.getInt(_kRollcallMin) ?? 0).clamp(0, 59),
     );
   }
 
-  /// Computes a deterministic daily Rollcall trigger time for [day].
-  /// In random-window mode, the exact minute is seeded by `YYYYMMDD` so it
-  /// stays consistent across app restarts on the same day.
-  static DateTime computeRollcallTimeForDate(
-    DateTime day,
+  /// Computes the next weekly Rollcall trigger time strictly after [from].
+  static DateTime computeNextWeeklyRollcallTime(
+    DateTime from,
     RollcallReminderConfig cfg,
   ) {
-    final d = DateTime(day.year, day.month, day.day);
-    if (!cfg.randomWindow) {
-      return DateTime(d.year, d.month, d.day, cfg.fixedHour, cfg.fixedMinute);
-    }
-    final startHour = cfg.windowStartHour.clamp(0, 22);
-    final endHour = cfg.windowEndHour.clamp(startHour + 1, 23);
-    final totalMinutes = (endHour - startHour) * 60;
-    final dateSeed = d.year * 10000 + d.month * 100 + d.day;
-    final mixed = ((dateSeed * 1103515245 + 12345) & 0x7fffffff);
-    final offsetMin = mixed % totalMinutes;
-    final totalFromMidnight = startHour * 60 + offsetMin;
-    return DateTime(
-      d.year,
-      d.month,
-      d.day,
-      totalFromMidnight ~/ 60,
-      totalFromMidnight % 60,
+    final targetWeekday = cfg.weekday.clamp(1, 7);
+    final daysUntil = (targetWeekday - from.weekday + 7) % 7;
+    var candidate = DateTime(
+      from.year,
+      from.month,
+      from.day + daysUntil,
+      cfg.hour.clamp(0, 23),
+      cfg.minute.clamp(0, 59),
     );
-  }
-
-  static Future<DateTime?> scheduledRollcallTimeForDate(DateTime day) async {
-    final cfg = await loadRollcallConfig();
-    if (!cfg.enabled) return null;
-    return computeRollcallTimeForDate(day, cfg);
+    if (!candidate.isAfter(from)) {
+      candidate = candidate.add(const Duration(days: 7));
+    }
+    return candidate;
   }
 
   static Future<void> setRollcallReminder(RollcallReminderConfig cfg) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kRollcallEnabled, cfg.enabled);
-    await prefs.setBool(_kRollcallRandom, cfg.randomWindow);
-    await prefs.setInt(_kRollcallStartHour, cfg.windowStartHour);
-    await prefs.setInt(_kRollcallEndHour, cfg.windowEndHour);
-    await prefs.setInt(_kRollcallFixedHour, cfg.fixedHour);
-    await prefs.setInt(_kRollcallFixedMin, cfg.fixedMinute);
+    await prefs.setInt(_kRollcallWeekday, cfg.weekday.clamp(1, 7));
+    await prefs.setInt(_kRollcallHour, cfg.hour.clamp(0, 23));
+    await prefs.setInt(_kRollcallMin, cfg.minute.clamp(0, 59));
     await _applyRollcall(cfg);
   }
 
@@ -393,54 +373,30 @@ class NotificationService {
     try {
       await _plugin.cancel(_rollcallId);
       if (!cfg.enabled) return;
-      if (!cfg.randomWindow) {
-        await _applyDaily(
-          id: _rollcallId,
-          enabled: true,
-          hour: cfg.fixedHour,
-          minute: cfg.fixedMinute,
-          title: 'rollcall time',
-          body: 'snap a quick photo of your moment right now',
-        );
-        return;
-      }
       final now = tz.TZDateTime.now(tz.local);
-      final todayLocal = computeRollcallTimeForDate(
-        DateTime(now.year, now.month, now.day),
+      final nextLocal = computeNextWeeklyRollcallTime(
+        DateTime(now.year, now.month, now.day, now.hour, now.minute, now.second),
         cfg,
       );
-      var target = tz.TZDateTime(
+      final target = tz.TZDateTime(
         tz.local,
-        todayLocal.year,
-        todayLocal.month,
-        todayLocal.day,
-        todayLocal.hour,
-        todayLocal.minute,
+        nextLocal.year,
+        nextLocal.month,
+        nextLocal.day,
+        nextLocal.hour,
+        nextLocal.minute,
       );
-      if (!target.isAfter(now)) {
-        final tomorrowLocal = computeRollcallTimeForDate(
-          DateTime(now.year, now.month, now.day).add(const Duration(days: 1)),
-          cfg,
-        );
-        target = tz.TZDateTime(
-          tz.local,
-          tomorrowLocal.year,
-          tomorrowLocal.month,
-          tomorrowLocal.day,
-          tomorrowLocal.hour,
-          tomorrowLocal.minute,
-        );
-      }
       final mode = await _bestAndroidScheduleMode();
       await _plugin.zonedSchedule(
         _rollcallId,
-        'rollcall time',
-        'snap a quick photo of your moment right now',
+        'weekly rollcall',
+        'pick up to 10 photos from your week',
         target,
         _details,
         androidScheduleMode: mode,
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
+        matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
       );
     } catch (e) {
       debugPrint('NotificationService._applyRollcall error: $e');

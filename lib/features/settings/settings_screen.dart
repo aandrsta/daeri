@@ -130,118 +130,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Center(child: DaeriSheetHandle()),
                 const SizedBox(height: 12),
                 Text(
-                  'rollcall schedule',
+                  'weekly rollcall schedule',
                   style: AppTextStyles.titleLarge.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'pick a random locket-style time window or a fixed daily hour.',
+                  'pick a day and time to get reminded to curate your weekly photos.',
                   style: AppTextStyles.captionOf(ctx),
                 ),
                 const SizedBox(height: 14),
-                DaeriSegmentBar<bool>(
-                  options: const [
-                    DaeriSegmentOption(value: true, label: 'random window'),
-                    DaeriSegmentOption(value: false, label: 'fixed time'),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (var i = 0;
+                        i < RollcallReminderConfig.weekdayLabels.length;
+                        i++)
+                      DaeriFilterChip(
+                        label: RollcallReminderConfig.weekdayLabels[i],
+                        selected: draft.weekday == i + 1,
+                        onTap: () => setSheetState(
+                          () => draft = draft.copyWith(weekday: i + 1),
+                        ),
+                      ),
                   ],
-                  selected: draft.randomWindow,
-                  onChanged: (v) =>
-                      setSheetState(() => draft = draft.copyWith(randomWindow: v)),
                 ),
                 const SizedBox(height: 14),
-                if (draft.randomWindow) ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () async {
-                            final picked = await showTimePicker(
-                              context: ctx,
-                              initialTime: TimeOfDay(
-                                hour: draft.windowStartHour,
-                                minute: 0,
-                              ),
-                            );
-                            if (picked != null) {
-                              final nextStart = picked.hour.clamp(0, 22);
-                              final nextEnd = draft.windowEndHour <= nextStart
-                                  ? (nextStart + 1).clamp(1, 23)
-                                  : draft.windowEndHour;
-                              setSheetState(
-                                () => draft = draft.copyWith(
-                                  windowStartHour: nextStart,
-                                  windowEndHour: nextEnd,
-                                ),
-                              );
-                            }
-                          },
-                          child: Text(
-                            'from ${draft.windowStartHour.toString().padLeft(2, '0')}:00',
-                          ),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await showTimePicker(
+                        context: ctx,
+                        initialTime: TimeOfDay(
+                          hour: draft.hour,
+                          minute: draft.minute,
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () async {
-                            final picked = await showTimePicker(
-                              context: ctx,
-                              initialTime: TimeOfDay(
-                                hour: draft.windowEndHour,
-                                minute: 0,
-                              ),
-                            );
-                            if (picked != null) {
-                              final nextEnd = picked.hour.clamp(
-                                (draft.windowStartHour + 1).clamp(1, 23),
-                                23,
-                              );
-                              setSheetState(
-                                () => draft = draft.copyWith(
-                                  windowEndHour: nextEnd,
-                                ),
-                              );
-                            }
-                          },
-                          child: Text(
-                            'until ${draft.windowEndHour.toString().padLeft(2, '0')}:00',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ] else ...[
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        final picked = await showTimePicker(
-                          context: ctx,
-                          initialTime: TimeOfDay(
-                            hour: draft.fixedHour,
-                            minute: draft.fixedMinute,
+                      );
+                      if (picked != null) {
+                        setSheetState(
+                          () => draft = draft.copyWith(
+                            hour: picked.hour,
+                            minute: picked.minute,
                           ),
                         );
-                        if (picked != null) {
-                          setSheetState(
-                            () => draft = draft.copyWith(
-                              fixedHour: picked.hour,
-                              fixedMinute: picked.minute,
-                            ),
-                          );
-                        }
-                      },
-                      icon: Icon(
-                        CupertinoIcons.clock,
-                        size: 16,
-                        color: c.roseText,
-                      ),
-                      label: Text('time · ${draft.formattedFixedTime}'),
+                      }
+                    },
+                    icon: Icon(
+                      CupertinoIcons.clock,
+                      size: 16,
+                      color: c.roseText,
                     ),
+                    label: Text('time · ${draft.formattedTime}'),
                   ),
-                ],
+                ),
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
@@ -254,7 +198,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         DaeriToast.show(
                           context,
                           message:
-                              'rollcall reminder updated (${draft.summaryLabel})',
+                              'weekly rollcall reminder updated (${draft.summaryLabel})',
                         );
                       }
                     },
@@ -693,7 +637,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 icon: CupertinoIcons.camera_fill,
                 iconBg: AppColors.sky.withAlpha(85),
                 iconColor: AppColors.skyDark,
-                title: 'daily rollcall',
+                title: 'weekly rollcall',
                 timeLabel: _rollcallRem.summaryLabel,
                 enabled: _rollcallRem.enabled,
                 onTapTime: _openRollcallReminderConfig,
@@ -707,7 +651,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     DaeriToast.show(
                       context,
                       message:
-                          'rollcall reminder enabled (${next.summaryLabel})',
+                          'weekly rollcall reminder enabled (${next.summaryLabel})',
                     );
                   }
                 },

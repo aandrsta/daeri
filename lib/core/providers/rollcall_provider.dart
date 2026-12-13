@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,40 +9,29 @@ import 'package:uuid/uuid.dart';
 
 import '../database/database_helper.dart';
 import '../models/models.dart';
+import '../utils/time_formatter.dart';
 
 const _rollcallUuid = Uuid();
 
 const List<String> kRollcallPrompts = [
-  'pov right now',
-  "what's right in front of you?",
-  'your current view',
-  'something cozy nearby',
-  'what are you sipping or eating?',
-  'a tiny detail from today',
-  'your desk or workspace check',
-  'the sky or window right now',
-  'ootd or comfy outfit check',
-  'what made you pause for a second?',
-  'current vibe in one frame',
-  'something soft around you',
-  'lights & shadows right now',
-  'where are your feet right now?',
-  'who or what is keeping you company?',
-  'one small thing bringing calm',
-  'your favorite corner today',
-  'current soundtrack mood in a photo',
-  'snapshot before the hour ends',
-  'a color you spotted today',
-  'proof of life check-in',
-  'something you want to remember later',
-  'take a breath & snap the moment',
-  'your mug, bottle, or snack right now',
-  'little pocket of peace today',
-  'look up and capture what you see',
-  'unfiltered moment of the day',
-  'what keeps you busy right now?',
-  'cozy evening or sunny afternoon?',
-  'freeze this exact minute',
+  'highlights from this week',
+  'little moments worth keeping',
+  'best frames of the week',
+  'what made you smile this week?',
+  'your week in snapshots',
+  'cozy corners & quiet pauses',
+  'food, drinks & small treats this week',
+  'people, pets & places this week',
+  'unfiltered recap of the week',
+  'colors & skies from this week',
+  'favorite memories from the past 7 days',
+  'proof of life · weekly edition',
+  'soft moments before the week ends',
+  'small wins & everyday scenes',
+  'camera roll favorites this week',
+  'things you want to remember later',
+  'weekend & weekday highlights',
+  'tiny details that defined your week',
 ];
 
 class RollcallProvider extends ChangeNotifier {
@@ -54,99 +42,132 @@ class RollcallProvider extends ChangeNotifier {
   }) : _nowBuilder = nowBuilder ?? DateTime.now {
     if (initialRollcalls != null) {
       _rollcalls = List<RollcallModel>.from(initialRollcalls)
-        ..sort((a, b) => b.dateKey.compareTo(a.dateKey));
+        ..sort((a, b) => b.weekKey.compareTo(a.weekKey));
     }
   }
 
-  static const String _kDismissedBannerDate = 'rollcall_banner_dismissed_date';
+  static const String _kDismissedBannerWeek = 'rollcall_banner_dismissed_week';
 
   final bool inMemoryOnly;
   final DateTime Function() _nowBuilder;
 
   List<RollcallModel> _rollcalls = [];
   bool _isLoading = false;
-  String? _dismissedBannerDateKey;
+  String? _dismissedBannerWeekKey;
 
   List<RollcallModel> get rollcalls => List.unmodifiable(_rollcalls);
   bool get isLoading => _isLoading;
 
-  static String dateKeyFor(DateTime date) =>
-      DateFormat('yyyy-MM-dd').format(DateTime(date.year, date.month, date.day));
+  DateTime get now => _nowBuilder();
 
-  String get todayDateKey => dateKeyFor(_nowBuilder());
+  static DateTime weekStartFor(DateTime date) => startOfWeek(date);
+  static DateTime weekEndFor(DateTime date) => endOfWeek(date);
+  static String weekKeyFor(DateTime date) => formatWeekKey(date);
 
-  RollcallModel? get todayRollcall => rollcallForDate(_nowBuilder());
+  DateTime get currentWeekStart => weekStartFor(_nowBuilder());
+  String get currentWeekKey => weekKeyFor(_nowBuilder());
 
-  bool get hasCompletedToday => todayRollcall != null;
+  RollcallModel? get currentWeekRollcall => rollcallForDate(_nowBuilder());
 
-  bool get isBannerDismissedToday => _dismissedBannerDateKey == todayDateKey;
+  bool get hasCompletedThisWeek => currentWeekRollcall != null;
+
+  bool get isBannerDismissedThisWeek =>
+      _dismissedBannerWeekKey == currentWeekKey;
 
   bool get shouldShowHomeBanner =>
-      !hasCompletedToday && !isBannerDismissedToday;
+      !hasCompletedThisWeek && !isBannerDismissedThisWeek;
 
-  RollcallModel? rollcallForDate(DateTime date) {
-    final key = dateKeyFor(date);
+  int get totalPhotosCount =>
+      _rollcalls.fold<int>(0, (sum, r) => sum + r.photoCount);
+
+  RollcallModel? rollcallForDate(DateTime date) =>
+      rollcallForWeekKey(weekKeyFor(date));
+
+  RollcallModel? rollcallForWeekKey(String weekKey) {
     for (final item in _rollcalls) {
-      if (item.dateKey == key) return item;
+      if (item.weekKey == weekKey) return item;
     }
     return null;
   }
 
+  /// Returns all weekly rollcalls whose Monday–Sunday span overlaps `(year, month)`.
   List<RollcallModel> rollcallsForMonth(int year, int month) {
-    final prefix =
-        '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}-';
-    return _rollcalls
-        .where((r) => r.dateKey.startsWith(prefix))
-        .toList(growable: false);
+    return _rollcalls.where((r) {
+      final start = r.weekStart;
+      final end = r.weekEnd;
+      return (start.year == year && start.month == month) ||
+          (end.year == year && end.month == month);
+    }).toList(growable: false);
   }
 
-  /// Deterministic daily prompt seeded by [date], with optional [offset] for
-  /// shuffling to another prompt before taking the photo.
-  static String promptForDate(DateTime date, {int offset = 0}) {
-    final seed = date.year * 10000 + date.month * 100 + date.day;
+  /// Returns the distinct Monday week-start dates overlapping `(year, month)`,
+  /// ordered newest-first, optionally omitting future weeks after `currentWeekStart`.
+  static List<DateTime> weeksInMonth(
+    int year,
+    int month, {
+    DateTime? maxWeekStart,
+  }) {
+    final firstDay = DateTime(year, month, 1);
+    final lastDay = DateTime(year, month + 1, 0);
+    var cursor = startOfWeek(firstDay);
+    final endLimit = startOfWeek(lastDay);
+    final weeks = <DateTime>[];
+    while (!cursor.isAfter(endLimit)) {
+      if (maxWeekStart == null || !cursor.isAfter(maxWeekStart)) {
+        weeks.add(cursor);
+      }
+      cursor = cursor.add(const Duration(days: 7));
+    }
+    return weeks.reversed.toList(growable: false);
+  }
+
+  /// Deterministic weekly prompt seeded by the week's Monday date, with optional
+  /// [offset] for shuffling before saving.
+  static String promptForWeek(DateTime dateInWeek, {int offset = 0}) {
+    final monday = startOfWeek(dateInWeek);
+    final seed = monday.year * 10000 + monday.month * 100 + monday.day;
     final idx = ((seed * 31 + offset) % kRollcallPrompts.length).abs();
     return kRollcallPrompts[idx];
   }
 
-  /// Consecutive days with a Rollcall ending today (or yesterday if today is
-  /// still open so the streak does not look broken mid-day).
+  /// Consecutive weeks with a Rollcall ending this week (or last week if this
+  /// week is still open so the streak does not look broken mid-week).
   int get currentStreak {
     if (_rollcalls.isEmpty) return 0;
-    final dateKeys = {for (final r in _rollcalls) r.dateKey};
-    final now = _nowBuilder();
-    var cursor = DateTime(now.year, now.month, now.day);
-    if (!dateKeys.contains(dateKeyFor(cursor))) {
-      cursor = cursor.subtract(const Duration(days: 1));
-      if (!dateKeys.contains(dateKeyFor(cursor))) return 0;
+    final weekKeys = {for (final r in _rollcalls) r.weekKey};
+    var cursor = currentWeekStart;
+    if (!weekKeys.contains(weekKeyFor(cursor))) {
+      cursor = cursor.subtract(const Duration(days: 7));
+      if (!weekKeys.contains(weekKeyFor(cursor))) return 0;
     }
     var streak = 0;
-    while (dateKeys.contains(dateKeyFor(cursor))) {
+    while (weekKeys.contains(weekKeyFor(cursor))) {
       streak++;
-      cursor = cursor.subtract(const Duration(days: 1));
+      cursor = cursor.subtract(const Duration(days: 7));
     }
     return streak;
   }
 
-  /// Longest consecutive Rollcall streak across all saved history.
+  /// Longest consecutive weekly Rollcall streak across all saved history.
   int get longestStreak {
     if (_rollcalls.isEmpty) return 0;
-    final sortedDays = _rollcalls
-        .map((r) => DateTime.tryParse(r.dateKey))
+    final sortedWeeks = _rollcalls
+        .map((r) => DateTime.tryParse(r.weekKey))
         .whereType<DateTime>()
-        .map((d) => DateTime(d.year, d.month, d.day))
+        .map(startOfWeek)
         .toSet()
         .toList()
       ..sort();
-    if (sortedDays.isEmpty) return 0;
+    if (sortedWeeks.isEmpty) return 0;
 
     var best = 1;
     var current = 1;
-    for (var i = 1; i < sortedDays.length; i++) {
-      final diff = sortedDays[i].difference(sortedDays[i - 1]).inDays;
-      if (diff == 1) {
+    for (var i = 1; i < sortedWeeks.length; i++) {
+      final diffDays = sortedWeeks[i].difference(sortedWeeks[i - 1]).inDays;
+      if (diffDays == 7) {
         current++;
         if (current > best) best = current;
-      } else if (diff > 1) {
+      } else if (diffDays > 7) {
         current = 1;
       }
     }
@@ -159,28 +180,30 @@ class RollcallProvider extends ChangeNotifier {
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
-      _dismissedBannerDateKey = prefs.getString(_kDismissedBannerDate);
+      _dismissedBannerWeekKey = prefs.getString(_kDismissedBannerWeek);
 
       final db = await DatabaseHelper().database;
       final rows = await db.query('rollcalls', orderBy: 'date_key DESC');
-      _rollcalls = rows.map(RollcallModel.fromMap).toList();
+      _rollcalls = rows.map(RollcallModel.fromMap).toList()
+        ..sort((a, b) => b.weekKey.compareTo(a.weekKey));
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
 
-  Future<void> dismissBannerForToday() async {
-    _dismissedBannerDateKey = todayDateKey;
+  Future<void> dismissBannerForThisWeek() async {
+    _dismissedBannerWeekKey = currentWeekKey;
     notifyListeners();
     if (inMemoryOnly) return;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kDismissedBannerDate, todayDateKey);
+    await prefs.setString(_kDismissedBannerWeek, currentWeekKey);
   }
 
-  /// Copies a temporary camera/picker image into persistent app storage so OS
-  /// cache sweeps cannot erase Rollcall history and `.zip` backups capture it.
-  Future<String> _persistMediaFile(String sourcePath, String tag) async {
+  /// Copies a temporary gallery/camera image (or uploaded photo) into persistent
+  /// `rollcall_media/` storage so cache sweeps or deleting a Daet cannot break
+  /// Rollcall history, and `.zip` backups capture every frame.
+  Future<String> _persistMediaFile(String sourcePath, int index) async {
     if (inMemoryOnly) return sourcePath;
     final src = File(sourcePath);
     if (!src.existsSync()) return sourcePath;
@@ -194,8 +217,9 @@ class RollcallProvider extends ChangeNotifier {
       return sourcePath;
     }
     final ext = p.extension(sourcePath).isEmpty ? '.jpg' : p.extension(sourcePath);
+    final uniq = _rollcallUuid.v4().substring(0, 6);
     final fileName =
-        'rollcall_${tag}_${DateTime.now().millisecondsSinceEpoch}$ext';
+        'rollcall_${DateTime.now().millisecondsSinceEpoch}_${index}_$uniq$ext';
     final dest = File(p.join(targetDir.path, fileName));
     await src.copy(dest.path);
     return dest.path;
@@ -208,7 +232,7 @@ class RollcallProvider extends ChangeNotifier {
       final managedDir = p.join(docsDir.path, 'rollcall_media');
       if (!p.isWithin(managedDir, path)) return;
       final stillReferenced = _rollcalls.any(
-        (r) => r.photoPath == path || r.selfiePath == path,
+        (r) => r.photoPaths.contains(path),
       );
       if (!stillReferenced) {
         final f = File(path);
@@ -217,32 +241,43 @@ class RollcallProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Creates or replaces a Rollcall for [date] (defaults to today).
-  /// Returns `(savedModel, wasFirstForDate)` so callers know whether to grant
-  /// first-time daily EXP.
+  /// Creates or updates the weekly Rollcall for the week containing [weekDate]
+  /// (defaults to the current week). Accepts up to [kRollcallMaxPhotos] (10)
+  /// photos from device gallery and/or already uploaded Daeri media.
+  ///
+  /// Returns `(savedModel, wasFirstForWeek)` so callers know whether to grant
+  /// first-time weekly bonus EXP.
   Future<(RollcallModel, bool)> saveRollcall({
-    required String photoPath,
-    String? selfiePath,
+    required List<String> photoPaths,
     required String prompt,
     String? caption,
     String? moodId,
     String? locationName,
-    DateTime? scheduledAt,
     DateTime? capturedAt,
     String? linkedEntryId,
-    DateTime? date,
+    DateTime? weekDate,
   }) async {
-    final now = _nowBuilder();
-    final targetDate = date ?? now;
-    final key = dateKeyFor(targetDate);
-    final existing = rollcallForDate(targetDate);
-    final wasFirstForDate = existing == null;
+    final cleanedInput = <String>[];
+    for (final raw in photoPaths) {
+      final trimmed = raw.trim();
+      if (trimmed.isEmpty || cleanedInput.contains(trimmed)) continue;
+      cleanedInput.add(trimmed);
+      if (cleanedInput.length >= kRollcallMaxPhotos) break;
+    }
+    if (cleanedInput.isEmpty) {
+      throw ArgumentError('rollcall requires at least 1 photo');
+    }
 
-    final persistedPhoto = await _persistMediaFile(photoPath, 'main');
-    final persistedSelfie =
-        (selfiePath != null && selfiePath.trim().isNotEmpty)
-            ? await _persistMediaFile(selfiePath, 'selfie')
-            : null;
+    final currentNow = _nowBuilder();
+    final targetWeekStart = weekStartFor(weekDate ?? currentNow);
+    final key = formatDateKey(targetWeekStart);
+    final existing = rollcallForWeekKey(key);
+    final wasFirstForWeek = existing == null;
+
+    final persistedPhotos = <String>[];
+    for (var i = 0; i < cleanedInput.length; i++) {
+      persistedPhotos.add(await _persistMediaFile(cleanedInput[i], i));
+    }
 
     final cleanCaption =
         (caption != null && caption.trim().isNotEmpty) ? caption.trim() : null;
@@ -253,17 +288,17 @@ class RollcallProvider extends ChangeNotifier {
 
     final model = RollcallModel(
       id: existing?.id ?? _rollcallUuid.v4(),
-      dateKey: key,
-      photoPath: persistedPhoto,
-      selfiePath: persistedSelfie,
-      prompt: prompt.trim().isEmpty ? promptForDate(targetDate) : prompt.trim(),
+      weekKey: key,
+      photoPaths: persistedPhotos,
+      prompt: prompt.trim().isEmpty
+          ? promptForWeek(targetWeekStart)
+          : prompt.trim(),
       caption: cleanCaption,
       moodId: moodId,
       locationName: cleanLocation,
-      scheduledAt: scheduledAt ?? existing?.scheduledAt,
-      capturedAt: capturedAt ?? now,
+      capturedAt: capturedAt ?? currentNow,
       linkedEntryId: linkedEntryId ?? existing?.linkedEntryId,
-      createdAt: existing?.createdAt ?? now,
+      createdAt: existing?.createdAt ?? currentNow,
     );
 
     if (!inMemoryOnly) {
@@ -275,22 +310,20 @@ class RollcallProvider extends ChangeNotifier {
       );
     }
 
-    final oldPhoto = existing?.photoPath;
-    final oldSelfie = existing?.selfiePath;
+    final oldPhotos = existing?.photoPaths ?? const <String>[];
 
-    _rollcalls.removeWhere((r) => r.dateKey == key);
+    _rollcalls.removeWhere((r) => r.weekKey == key);
     _rollcalls.add(model);
-    _rollcalls.sort((a, b) => b.dateKey.compareTo(a.dateKey));
+    _rollcalls.sort((a, b) => b.weekKey.compareTo(a.weekKey));
     notifyListeners();
 
-    if (oldPhoto != null && oldPhoto != persistedPhoto) {
-      await _deleteManagedFileIfUnused(oldPhoto);
-    }
-    if (oldSelfie != null && oldSelfie != persistedSelfie) {
-      await _deleteManagedFileIfUnused(oldSelfie);
+    for (final oldPath in oldPhotos) {
+      if (!persistedPhotos.contains(oldPath)) {
+        await _deleteManagedFileIfUnused(oldPath);
+      }
     }
 
-    return (model, wasFirstForDate);
+    return (model, wasFirstForWeek);
   }
 
   Future<void> deleteRollcall(String id) async {
@@ -302,7 +335,8 @@ class RollcallProvider extends ChangeNotifier {
     }
     _rollcalls.removeWhere((r) => r.id == id);
     notifyListeners();
-    await _deleteManagedFileIfUnused(existing.photoPath);
-    await _deleteManagedFileIfUnused(existing.selfiePath);
+    for (final path in existing.photoPaths) {
+      await _deleteManagedFileIfUnused(path);
+    }
   }
 }

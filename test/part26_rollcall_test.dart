@@ -1,11 +1,16 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:daeri/core/database/database_helper.dart';
 import 'package:daeri/core/models/models.dart';
 import 'package:daeri/core/providers/providers.dart';
 import 'package:daeri/core/theme/theme.dart';
 import 'package:daeri/core/utils/notification_service.dart';
+import 'package:daeri/core/utils/time_formatter.dart';
 import 'package:daeri/features/home/daet_albums_screen.dart';
 import 'package:daeri/features/home/day_recap_sheet.dart';
 import 'package:daeri/features/home/home_screen.dart';
+import 'package:daeri/features/home/rollcall_editor_sheet.dart';
 import 'package:daeri/features/home/rollcall_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,12 +18,81 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
-class _FakeV19Db extends Fake implements Database {
+class _FakeRollcallDb extends Fake implements Database {
   final List<String> executedSql = [];
+  final List<Map<String, Object?>> rows;
+  final List<Map<String, Object?>> tableInfo;
+
+  _FakeRollcallDb({
+    List<Map<String, Object?>>? initialRows,
+    List<Map<String, Object?>>? tableInfo,
+  })  : rows = List<Map<String, Object?>>.from(initialRows ?? const []),
+        tableInfo = List<Map<String, Object?>>.from(tableInfo ?? const []);
 
   @override
   Future<void> execute(String sql, [List<Object?>? arguments]) async {
     executedSql.add(sql);
+    if (sql.contains('ADD COLUMN photo_paths')) {
+      tableInfo.add({'name': 'photo_paths'});
+    }
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> rawQuery(
+    String sql, [
+    List<Object?>? arguments,
+  ]) async {
+    if (sql.contains('PRAGMA table_info(rollcalls)')) {
+      return List<Map<String, Object?>>.from(tableInfo);
+    }
+    return const [];
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> query(
+    String table, {
+    bool? distinct,
+    List<String>? columns,
+    String? where,
+    List<Object?>? whereArgs,
+    String? groupBy,
+    String? having,
+    String? orderBy,
+    int? limit,
+    int? offset,
+  }) async {
+    final copy = List<Map<String, Object?>>.from(rows);
+    copy.sort(
+      (a, b) => (a['date_key']?.toString() ?? '')
+          .compareTo(b['date_key']?.toString() ?? ''),
+    );
+    return copy;
+  }
+
+  @override
+  Future<int> delete(
+    String table, {
+    String? where,
+    List<Object?>? whereArgs,
+  }) async {
+    final id = whereArgs?.first;
+    final before = rows.length;
+    rows.removeWhere((r) => r['id'] == id);
+    return before - rows.length;
+  }
+
+  @override
+  Future<int> insert(
+    String table,
+    Map<String, Object?> values, {
+    String? nullColumnHack,
+    ConflictAlgorithm? conflictAlgorithm,
+  }) async {
+    rows.removeWhere(
+      (r) => r['id'] == values['id'] || r['date_key'] == values['date_key'],
+    );
+    rows.add(Map<String, Object?>.from(values));
+    return 1;
   }
 }
 
@@ -29,9 +103,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  group('Part 26 — DB v19 Migration & RollcallModel', () {
+  group('Part 26 — DB v19/v20 Migrations & Weekly RollcallModel', () {
     test('runV19Migration creates rollcalls table with required columns', () async {
-      final fakeDb = _FakeV19Db();
+      final fakeDb = _FakeRollcallDb();
       await DatabaseHelper.runV19Migration(fakeDb);
 
       expect(fakeDb.executedSql, hasLength(1));
@@ -44,8 +118,6 @@ void main() {
         'prompt',
         'caption',
         'mood_id',
-        'location_name',
-        'scheduled_at',
         'captured_at',
         'linked_entry_id',
         'created_at',
@@ -54,274 +126,394 @@ void main() {
       }
     });
 
-    test('RollcallModel serializes cleanly and computes timeliness labels', () {
-      final scheduled = DateTime(2026, 12, 13, 14, 0);
-
-      final onTime = RollcallModel(
-        id: 'rc_1',
-        dateKey: '2026-12-13',
-        photoPath: '/tmp/main.jpg',
-        selfiePath: '/tmp/selfie.jpg',
-        prompt: 'pov right now',
-        caption: 'iced matcha break',
-        moodId: 'cozy',
-        scheduledAt: scheduled,
-        capturedAt: scheduled.add(const Duration(minutes: 8)),
-        createdAt: scheduled,
-      );
-      expect(onTime.hasSelfie, isTrue);
-      expect(onTime.isOnTime, isTrue);
-      expect(onTime.timelinessLabel, 'on time');
-
-      final roundTrip = RollcallModel.fromMap(onTime.toMap());
-      expect(roundTrip.id, onTime.id);
-      expect(roundTrip.dateKey, '2026-12-13');
-      expect(roundTrip.selfiePath, '/tmp/selfie.jpg');
-      expect(roundTrip.caption, 'iced matcha break');
-
-      final lateMin = onTime.copyWith(
-        capturedAt: scheduled.add(const Duration(minutes: 25)),
-      );
-      expect(lateMin.isOnTime, isFalse);
-      expect(lateMin.timelinessLabel, '25m late');
-
-      final lateHours = onTime.copyWith(
-        capturedAt: scheduled.add(const Duration(hours: 2, minutes: 10)),
-      );
-      expect(lateHours.timelinessLabel, '2h late');
-
-      final early = onTime.copyWith(
-        capturedAt: scheduled.subtract(const Duration(minutes: 30)),
-      );
-      expect(early.isOnTime, isTrue);
-      expect(early.timelinessLabel, 'early snap');
-
-      final spontaneous = RollcallModel(
-        id: 'rc_2',
-        dateKey: '2026-12-12',
-        photoPath: '/tmp/a.jpg',
-        prompt: 'your current view',
-        capturedAt: scheduled,
-        createdAt: scheduled,
-      );
-      expect(spontaneous.timelinessLabel, 'spontaneous');
-    });
-  });
-
-  group('Part 26 — RollcallProvider Streak, Prompts & CRUD', () {
-    test('computes currentStreak, longestStreak, retake, and month filter', () async {
-      final fakeNow = DateTime(2026, 12, 13, 15, 0);
-      final provider = RollcallProvider(
-        inMemoryOnly: true,
-        nowBuilder: () => fakeNow,
-      );
-
-      // Save 3 consecutive days ending yesterday -> streak should stay alive at 3
-      for (final day in [10, 11, 12]) {
-        await provider.saveRollcall(
-          photoPath: '/tmp/p_$day.jpg',
-          prompt: 'pov right now',
-          date: DateTime(2026, 12, day, 14, 0),
+    test(
+      'runV20Migration adds photo_paths and merges legacy daily rows into Monday-keyed weeks (max 10)',
+      () async {
+        final fakeDb = _FakeRollcallDb(
+          tableInfo: [
+            {'name': 'id'},
+            {'name': 'date_key'},
+            {'name': 'photo_path'},
+            {'name': 'selfie_path'},
+          ],
+          initialRows: [
+            for (var i = 0; i < 6; i++)
+              {
+                'id': 'rc_day_$i',
+                // Mon 2026-12-07 .. Sat 2026-12-12 (all same week)
+                'date_key': '2026-12-${(7 + i).toString().padLeft(2, '0')}',
+                'photo_path': '/tmp/main_$i.jpg',
+                'selfie_path': '/tmp/selfie_$i.jpg',
+                'prompt': 'old daily prompt',
+                'caption': 'caption $i',
+                'mood_id': 'cozy',
+                'captured_at': DateTime(2026, 12, 7 + i).millisecondsSinceEpoch,
+                'created_at': DateTime(2026, 12, 7 + i).millisecondsSinceEpoch,
+              },
+          ],
         );
-      }
-      expect(provider.hasCompletedToday, isFalse);
-      expect(provider.currentStreak, 3);
-      expect(provider.longestStreak, 3);
 
-      // Save today's rollcall -> streak increments to 4 and wasFirst == true
-      final (todaySaved, wasFirst) = await provider.saveRollcall(
-        photoPath: '/tmp/p_13.jpg',
-        prompt: 'your current view',
-        caption: 'first snap',
+        await DatabaseHelper.runV20Migration(fakeDb);
+
+        expect(
+          fakeDb.executedSql.any((s) => s.contains('ADD COLUMN photo_paths')),
+          isTrue,
+        );
+        expect(fakeDb.rows, hasLength(1));
+        final consolidated = fakeDb.rows.first;
+        expect(consolidated['date_key'], '2026-12-07');
+        final decoded =
+            List<String>.from(jsonDecode(consolidated['photo_paths'] as String));
+        expect(decoded, hasLength(kRollcallMaxPhotos));
+        expect(consolidated['photo_path'], decoded.first);
+      },
+    );
+
+    test('RollcallModel serializes up to 10 photos and formats week ranges', () {
+      final now = DateTime(2026, 12, 13, 14, 0); // Sunday of week 2026-12-07
+      final photos = [for (var i = 1; i <= 5; i++) '/tmp/p_$i.jpg'];
+
+      final model = RollcallModel(
+        id: 'rc_w1',
+        weekKey: formatWeekKey(now),
+        photoPaths: photos,
+        prompt: 'highlights from this week',
+        caption: 'cozy december week',
+        moodId: 'cozy',
+        capturedAt: now,
+        createdAt: now,
       );
-      expect(wasFirst, isTrue);
-      expect(provider.hasCompletedToday, isTrue);
-      expect(provider.currentStreak, 4);
-      expect(provider.longestStreak, 4);
 
-      // Retake on same date replaces existing without duplicating dateKey
-      final (retakeSaved, wasFirstRetake) = await provider.saveRollcall(
-        photoPath: '/tmp/p_13_v2.jpg',
-        prompt: 'your current view',
-        caption: 'better lighting',
-      );
-      expect(wasFirstRetake, isFalse);
-      expect(retakeSaved.id, todaySaved.id);
-      expect(provider.rollcallsForMonth(2026, 12), hasLength(4));
+      expect(model.weekKey, '2026-12-07');
+      expect(model.coverPhotoPath, '/tmp/p_1.jpg');
+      expect(model.photoCount, 5);
+      expect(model.weekRangeLabel, '7–13 dec 2026');
+      expect(model.shortWeekRangeLabel, '7–13 dec');
+      expect(model.containsDate(DateTime(2026, 12, 10)), isTrue);
+      expect(model.containsDate(DateTime(2026, 12, 14)), isFalse);
 
-      // Delete today -> back to 3
-      await provider.deleteRollcall(retakeSaved.id);
-      expect(provider.hasCompletedToday, isFalse);
-      expect(provider.currentStreak, 3);
-    });
+      final roundTrip = RollcallModel.fromMap(model.toMap());
+      expect(roundTrip.id, model.id);
+      expect(roundTrip.weekKey, '2026-12-07');
+      expect(roundTrip.photoPaths, photos);
+      expect(roundTrip.caption, 'cozy december week');
 
-    test('promptForDate is deterministic and shuffles cleanly with offset', () {
-      final d = DateTime(2026, 12, 13);
-      final p0 = RollcallProvider.promptForDate(d);
-      final p0Again = RollcallProvider.promptForDate(d);
-      final p1 = RollcallProvider.promptForDate(d, offset: 1);
-      expect(p0, p0Again);
-      expect(p0, isNot(p1));
-    });
-  });
-
-  group('Part 26 — NotificationService Rollcall Schedule', () {
-    test('random window stays within bounds & fixed mode matches exact time', () {
-      final day = DateTime(2026, 12, 13);
-      const randomCfg = RollcallReminderConfig(
-        enabled: true,
-        randomWindow: true,
-        windowStartHour: 10,
-        windowEndHour: 20,
-      );
-      final t1 = NotificationService.computeRollcallTimeForDate(day, randomCfg);
-      final t2 = NotificationService.computeRollcallTimeForDate(day, randomCfg);
-      expect(t1, t2);
-      expect(t1.hour, greaterThanOrEqualTo(10));
-      expect(t1.hour, lessThan(20));
-
-      const fixedCfg = RollcallReminderConfig(
-        enabled: true,
-        randomWindow: false,
-        fixedHour: 18,
-        fixedMinute: 45,
-      );
-      final fixedTime = NotificationService.computeRollcallTimeForDate(
-        day,
-        fixedCfg,
-      );
-      expect(fixedTime.hour, 18);
-      expect(fixedTime.minute, 45);
+      // Cross-month week range formatting
+      expect(formatWeekRange(DateTime(2026, 12, 2)), '30 nov–6 dec 2026');
     });
   });
 
-  group('Part 26 — Rollcall UI & Ecosystem Integrations', () {
-    testWidgets('RollcallScreen displays prompt card, shuffles prompt, and switches views', (
-      tester,
-    ) async {
-      final rollcall = RollcallProvider(inMemoryOnly: true);
-      final journal = JournalProvider(inMemoryOnly: true);
+  group('Part 26 — Weekly RollcallProvider Streak, Cap & CRUD', () {
+    test(
+      'computes weekly currentStreak, longestStreak, enforces max 10 photos, edit & delete',
+      () async {
+        final fakeNow = DateTime(2026, 12, 13, 15, 0); // Sun of week 2026-12-07
+        final provider = RollcallProvider(
+          inMemoryOnly: true,
+          nowBuilder: () => fakeNow,
+        );
 
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            ChangeNotifierProvider.value(value: rollcall),
-            ChangeNotifierProvider.value(value: journal),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: const RollcallScreen(),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        // Save 2 consecutive previous weeks (Nov 23 & Nov 30) -> streak alive at 2
+        await provider.saveRollcall(
+          photoPaths: const ['/tmp/w1_a.jpg', '/tmp/w1_b.jpg'],
+          prompt: 'highlights from this week',
+          weekDate: DateTime(2026, 11, 25),
+        );
+        await provider.saveRollcall(
+          photoPaths: const ['/tmp/w2_a.jpg'],
+          prompt: 'best frames of the week',
+          weekDate: DateTime(2026, 12, 3),
+        );
+        expect(provider.hasCompletedThisWeek, isFalse);
+        expect(provider.currentStreak, 2);
+        expect(provider.longestStreak, 2);
 
-      expect(find.text('rollcall'), findsOneWidget);
-      expect(find.text('snap rollcall'), findsOneWidget);
+        // Attempt to save 12 photos for current week -> capped at 10
+        final twelvePhotos = [for (var i = 1; i <= 12; i++) '/tmp/cur_$i.jpg'];
+        final (saved, wasFirst) = await provider.saveRollcall(
+          photoPaths: twelvePhotos,
+          prompt: 'your week in snapshots',
+          caption: 'full roll',
+        );
+        expect(wasFirst, isTrue);
+        expect(saved.weekKey, '2026-12-07');
+        expect(saved.photoPaths, hasLength(kRollcallMaxPhotos));
+        expect(provider.hasCompletedThisWeek, isTrue);
+        expect(provider.currentStreak, 3);
+        expect(provider.longestStreak, 3);
+        expect(provider.totalPhotosCount, 13);
 
-      final initialPrompt = RollcallProvider.promptForDate(DateTime.now());
-      expect(find.text(initialPrompt), findsOneWidget);
+        // Edit same week (e.g. from Wednesday of the same week) replaces without duplicating
+        final (edited, wasFirstEdit) = await provider.saveRollcall(
+          photoPaths: const ['/tmp/cur_edit_1.jpg', '/tmp/cur_edit_2.jpg'],
+          prompt: 'your week in snapshots',
+          caption: 'curated top 2',
+          weekDate: DateTime(2026, 12, 9),
+        );
+        expect(wasFirstEdit, isFalse);
+        expect(edited.id, saved.id);
+        expect(edited.photoCount, 2);
+        expect(provider.rollcallsForMonth(2026, 12), hasLength(2));
 
-      await tester.tap(find.text('shuffle'));
-      await tester.pumpAndSettle();
-      final nextPrompt = RollcallProvider.promptForDate(
-        DateTime.now(),
-        offset: 1,
-      );
-      expect(find.text(nextPrompt), findsOneWidget);
+        // Delete current week -> streak drops back to 2
+        await provider.deleteRollcall(edited.id);
+        expect(provider.hasCompletedThisWeek, isFalse);
+        expect(provider.currentStreak, 2);
+      },
+    );
 
-      // Switch to feed tab (scroll down on compact test viewport if needed)
-      await tester.scrollUntilVisible(
-        find.text('feed'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.ensureVisible(find.text('feed'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('feed'));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('no rollcalls yet'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('no rollcalls yet'), findsOneWidget);
+    test('promptForWeek is deterministic across days in same week and shuffles cleanly', () {
+      final mon = DateTime(2026, 12, 7);
+      final sun = DateTime(2026, 12, 13);
+      final pMon = RollcallProvider.promptForWeek(mon);
+      final pSun = RollcallProvider.promptForWeek(sun);
+      final pShuffled = RollcallProvider.promptForWeek(mon, offset: 1);
+      expect(pMon, pSun);
+      expect(pMon, isNot(pShuffled));
     });
+  });
 
-    testWidgets('HomeScreen shows dismissible rollcall banner, Albums has hub pill, DayRecap renders rollcall', (
-      tester,
-    ) async {
-      final fakeNow = DateTime(2026, 12, 13, 15, 0);
-      final rollcall = RollcallProvider(
-        inMemoryOnly: true,
-        nowBuilder: () => fakeNow,
+  group('Part 26 — NotificationService Weekly Rollcall Schedule', () {
+    test('computeNextWeeklyRollcallTime picks next matching weekday and time', () {
+      // Sun 2026-12-13 15:00 -> Sun 19:00 is later the same day
+      const sunEvening = RollcallReminderConfig(
+        enabled: true,
+        weekday: DateTime.sunday,
+        hour: 19,
+        minute: 0,
       );
-      final journal = JournalProvider(inMemoryOnly: true);
-      final settings = SettingsProvider();
+      expect(sunEvening.summaryLabel, 'sun · 19:00');
 
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            ChangeNotifierProvider.value(value: rollcall),
-            ChangeNotifierProvider.value(value: journal),
-            ChangeNotifierProvider.value(value: settings),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: const HomeScreen(),
-          ),
-        ),
+      final sameDay = NotificationService.computeNextWeeklyRollcallTime(
+        DateTime(2026, 12, 13, 15, 0),
+        sunEvening,
       );
-      await tester.pumpAndSettle();
+      expect(sameDay, DateTime(2026, 12, 13, 19, 0));
 
-      expect(find.text("today's rollcall"), findsOneWidget);
-      expect(find.text('snap'), findsOneWidget);
-
-      // Dismiss banner for today
-      await rollcall.dismissBannerForToday();
-      await tester.pumpAndSettle();
-      expect(find.text("today's rollcall"), findsNothing);
-
-      // Memories Hub in DaetAlbumsScreen includes rollcall pill
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            ChangeNotifierProvider.value(value: rollcall),
-            ChangeNotifierProvider.value(value: journal),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: const DaetAlbumsScreen(),
-          ),
-        ),
+      // After 19:00 on Sunday -> schedules next Sunday (Dec 20)
+      final nextWeek = NotificationService.computeNextWeeklyRollcallTime(
+        DateTime(2026, 12, 13, 20, 0),
+        sunEvening,
       );
-      await tester.pumpAndSettle();
-      expect(find.text('rollcall'), findsOneWidget);
-      expect(find.text('mixtape'), findsOneWidget);
-      expect(find.text('places'), findsOneWidget);
+      expect(nextWeek, DateTime(2026, 12, 20, 19, 0));
 
-      // DayRecapSheet shows rollcall section when date has a rollcall
-      await rollcall.saveRollcall(
-        photoPath: '/tmp/nonexistent_test.jpg',
-        prompt: 'pov right now',
-        caption: 'afternoon sunlight',
-        date: fakeNow,
+      // Friday reminder from Sunday Dec 13 -> Friday Dec 18
+      const friMorning = RollcallReminderConfig(
+        enabled: true,
+        weekday: DateTime.friday,
+        hour: 10,
+        minute: 30,
       );
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            ChangeNotifierProvider.value(value: rollcall),
-            ChangeNotifierProvider.value(value: journal),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: Scaffold(body: DayRecapSheet(date: fakeNow)),
-          ),
-        ),
+      final nextFri = NotificationService.computeNextWeeklyRollcallTime(
+        DateTime(2026, 12, 13, 12, 0),
+        friMorning,
       );
-      await tester.pumpAndSettle();
-      expect(find.text('rollcall'), findsOneWidget);
-      expect(find.text('afternoon sunlight'), findsOneWidget);
+      expect(nextFri, DateTime(2026, 12, 18, 10, 30));
     });
+  });
+
+  group('Part 26 — Weekly Rollcall UI, Uploaded Media Picker & Integrations', () {
+    testWidgets(
+      'RollcallScreen shuffles weekly prompt, picks from uploaded media, saves & switches views',
+      (tester) async {
+        final tempDir = Directory.systemTemp.createTempSync('daeri_rc_test_');
+        addTearDown(() {
+          if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+        });
+        final pngBytes = base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        );
+        final img1 = File('${tempDir.path}/u1.png')..writeAsBytesSync(pngBytes);
+        final img2 = File('${tempDir.path}/u2.png')..writeAsBytesSync(pngBytes);
+
+        final fakeNow = DateTime(2026, 12, 13, 15, 0);
+        final rollcall = RollcallProvider(
+          inMemoryOnly: true,
+          nowBuilder: () => fakeNow,
+        );
+        final journal = JournalProvider(inMemoryOnly: true);
+        await journal.addEntry(
+          'coffee walk',
+          imagePaths: [img1.path, img2.path],
+        );
+
+        expect(collectUploadedDaeriPhotos(journal), hasLength(2));
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider.value(value: rollcall),
+              ChangeNotifierProvider.value(value: journal),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: const RollcallScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('rollcall'), findsOneWidget);
+        expect(find.text('create rollcall'), findsOneWidget);
+
+        final initialPrompt = RollcallProvider.promptForWeek(fakeNow);
+        expect(find.text(initialPrompt), findsOneWidget);
+
+        await tester.tap(find.text('shuffle'));
+        await tester.pumpAndSettle();
+        final nextPrompt = RollcallProvider.promptForWeek(fakeNow, offset: 1);
+        expect(find.text(nextPrompt), findsOneWidget);
+
+        // Open editor sheet directly
+        await tester.tap(find.text('create rollcall'));
+        await tester.pumpAndSettle();
+        expect(find.text('weekly rollcall'), findsOneWidget);
+        expect(find.text('0 / 10'), findsOneWidget);
+
+        // Open uploaded media picker and select both uploaded photos
+        await tester.tap(
+          find.descendant(
+            of: find.byType(RollcallEditorSheet),
+            matching: find.text('uploaded'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('uploaded media (0/10)'), findsOneWidget);
+
+        final tiles = find.byType(RollcallPhotoTile);
+        expect(tiles, findsNWidgets(2));
+        await tester.tap(tiles.at(0));
+        await tester.pumpAndSettle();
+        await tester.tap(tiles.at(1));
+        await tester.pumpAndSettle();
+        expect(find.text('uploaded media (2/10)'), findsOneWidget);
+
+        await tester.tap(find.text('done'));
+        await tester.pumpAndSettle();
+        expect(find.text('save rollcall (2/10)'), findsOneWidget);
+
+        // Save weekly rollcall
+        final editorVerticalScroll = find
+            .descendant(
+              of: find.byType(RollcallEditorSheet),
+              matching: find.byWidgetPredicate(
+                (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+              ),
+            )
+            .first;
+        await tester.scrollUntilVisible(
+          find.text('save rollcall (2/10)'),
+          150,
+          scrollable: editorVerticalScroll,
+        );
+        await tester.ensureVisible(find.text('save rollcall (2/10)'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('save rollcall (2/10)'));
+        await tester.pumpAndSettle();
+
+        expect(rollcall.hasCompletedThisWeek, isTrue);
+        expect(rollcall.currentWeekRollcall?.photoCount, 2);
+
+        // Switch to feed tab and confirm weekly entry renders
+        final screenVerticalScroll = find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            )
+            .first;
+        await tester.scrollUntilVisible(
+          find.text('feed'),
+          200,
+          scrollable: screenVerticalScroll,
+        );
+        await tester.ensureVisible(find.text('feed'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('feed'));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('2 photos'),
+          200,
+          scrollable: screenVerticalScroll,
+        );
+        expect(find.text('2 photos'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'HomeScreen shows dismissible weekly banner, Albums has hub pill, DayRecap renders weekly rollcall',
+      (tester) async {
+        final fakeNow = DateTime(2026, 12, 13, 15, 0);
+        final rollcall = RollcallProvider(
+          inMemoryOnly: true,
+          nowBuilder: () => fakeNow,
+        );
+        final journal = JournalProvider(inMemoryOnly: true);
+        final settings = SettingsProvider();
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider.value(value: rollcall),
+              ChangeNotifierProvider.value(value: journal),
+              ChangeNotifierProvider.value(value: settings),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: const HomeScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text("this week's rollcall"), findsOneWidget);
+        expect(find.text('pick'), findsOneWidget);
+
+        // Dismiss banner for this week
+        await rollcall.dismissBannerForThisWeek();
+        await tester.pumpAndSettle();
+        expect(find.text("this week's rollcall"), findsNothing);
+
+        // Memories Hub in DaetAlbumsScreen includes rollcall pill
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider.value(value: rollcall),
+              ChangeNotifierProvider.value(value: journal),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: const DaetAlbumsScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('rollcall'), findsOneWidget);
+        expect(find.text('mixtape'), findsOneWidget);
+        expect(find.text('places'), findsOneWidget);
+
+        // DayRecapSheet shows weekly rollcall for any day in that week
+        await rollcall.saveRollcall(
+          photoPaths: const ['/tmp/nonexistent_1.jpg', '/tmp/nonexistent_2.jpg'],
+          prompt: 'highlights from this week',
+          caption: 'afternoon sunlight',
+          weekDate: DateTime(2026, 12, 9),
+        );
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider.value(value: rollcall),
+              ChangeNotifierProvider.value(value: journal),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: Scaffold(body: DayRecapSheet(date: fakeNow)),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('weekly rollcall'), findsOneWidget);
+        expect(find.text('afternoon sunlight'), findsOneWidget);
+        expect(find.text('7–13 dec · 2 photos'), findsOneWidget);
+      },
+    );
   });
 }

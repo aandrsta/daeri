@@ -1,5 +1,10 @@
-import 'package:sqflite/sqflite.dart';
+import 'dart:convert';
+
 import 'package:path/path.dart';
+import 'package:sqflite/sqflite.dart';
+
+import '../models/models.dart';
+import '../utils/time_formatter.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper _instance = DatabaseHelper._internal();
@@ -19,7 +24,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 19,
+      version: 20,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -247,6 +252,86 @@ class DatabaseHelper {
     }
     if (oldVersion < 19) {
       await runV19Migration(db);
+    }
+    if (oldVersion < 20) {
+      await runV20Migration(db);
+    }
+  }
+
+  /// Migrates a v19 database to v20: upgrades `rollcalls` to weekly multi-photo
+  /// rollcalls (up to 10 photos stored as JSON in `photo_paths`) and merges
+  /// any legacy daily rows into their Monday-keyed week.
+  static Future<void> runV20Migration(Database db) async {
+    final info = await db.rawQuery('PRAGMA table_info(rollcalls)');
+    final existingCols = {
+      for (final col in info) col['name']?.toString(),
+    };
+    if (!existingCols.contains('photo_paths')) {
+      await db.execute(
+        "ALTER TABLE rollcalls ADD COLUMN photo_paths TEXT NOT NULL DEFAULT '[]'",
+      );
+    }
+
+    final rows = await db.query('rollcalls', orderBy: 'date_key ASC');
+    if (rows.isEmpty) return;
+
+    final grouped = <String, List<Map<String, Object?>>>{};
+    for (final row in rows) {
+      final rawKey = row['date_key']?.toString() ?? '';
+      final parsed = DateTime.tryParse(rawKey);
+      final weekKey = parsed != null ? formatWeekKey(parsed) : rawKey;
+      grouped.putIfAbsent(weekKey, () => []).add(row);
+    }
+
+    for (final entry in grouped.entries) {
+      final weekKey = entry.key;
+      final groupRows = entry.value;
+      final mergedPhotos = <String>[];
+
+      void addPhoto(String? path) {
+        if (path == null) return;
+        final trimmed = path.trim();
+        if (trimmed.isEmpty || mergedPhotos.contains(trimmed)) return;
+        if (mergedPhotos.length < kRollcallMaxPhotos) {
+          mergedPhotos.add(trimmed);
+        }
+      }
+
+      for (final r in groupRows) {
+        final rawList = r['photo_paths']?.toString();
+        if (rawList != null && rawList.startsWith('[')) {
+          try {
+            for (final item in List<String>.from(jsonDecode(rawList))) {
+              addPhoto(item);
+            }
+          } catch (_) {}
+        }
+        addPhoto(r['photo_path']?.toString());
+        addPhoto(r['selfie_path']?.toString());
+      }
+
+      final latest = groupRows.last;
+      final alreadyClean = groupRows.length == 1 &&
+          latest['date_key'] == weekKey &&
+          (latest['photo_paths']?.toString().startsWith('[') ?? false) &&
+          latest['photo_paths'] != '[]';
+      if (alreadyClean) continue;
+
+      for (final r in groupRows) {
+        await db.delete('rollcalls', where: 'id = ?', whereArgs: [r['id']]);
+      }
+
+      if (mergedPhotos.isEmpty) continue;
+      final consolidated = Map<String, Object?>.from(latest);
+      consolidated['date_key'] = weekKey;
+      consolidated['photo_path'] = mergedPhotos.first;
+      consolidated['photo_paths'] = jsonEncode(mergedPhotos);
+      consolidated['selfie_path'] = null;
+      await db.insert(
+        'rollcalls',
+        consolidated,
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
     }
   }
 
@@ -951,12 +1036,13 @@ class DatabaseHelper {
       )
     ''');
 
-    // ── Daily Rollcalls (Locket-style Photo Check-In) ────────────
+    // ── Weekly Rollcalls (Multi-Photo Weekly Recap, max 10) ──────
     await db.execute('''
       CREATE TABLE rollcalls (
         id              TEXT PRIMARY KEY,
         date_key        TEXT NOT NULL UNIQUE,
         photo_path      TEXT NOT NULL,
+        photo_paths     TEXT NOT NULL DEFAULT '[]',
         selfie_path     TEXT,
         prompt          TEXT NOT NULL,
         caption         TEXT,

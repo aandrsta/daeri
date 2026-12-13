@@ -157,24 +157,23 @@ class DayRecapSheet extends StatelessWidget {
                   ),
                 ),
 
-              // ── Rollcall ──────────────────────────────────────────────────
+              // ── Weekly Rollcall ───────────────────────────────────────────
               if (dayRollcall != null) ...[
-                const _RecapSectionTitle('rollcall'),
+                const _RecapSectionTitle('weekly rollcall'),
                 const SizedBox(height: 6),
                 Builder(
                   builder: (_) {
-                    final photoExists = dayRollcall.photoPath.isNotEmpty &&
-                        File(dayRollcall.photoPath).existsSync();
+                    final validPhotos = dayRollcall.photoPaths
+                        .where((p) => p.isNotEmpty && File(p).existsSync())
+                        .toList(growable: false);
+                    final coverPath = dayRollcall.coverPhotoPath;
+                    final coverExists =
+                        coverPath.isNotEmpty && File(coverPath).existsSync();
                     return GestureDetector(
-                      onTap: photoExists
+                      onTap: validPhotos.isNotEmpty
                           ? () => FullscreenImageViewer.show(
                               context,
-                              imagePaths: [
-                                dayRollcall.photoPath,
-                                if (dayRollcall.selfiePath != null &&
-                                    File(dayRollcall.selfiePath!).existsSync())
-                                  dayRollcall.selfiePath!,
-                              ],
+                              imagePaths: validPhotos,
                               initialIndex: 0,
                             )
                           : null,
@@ -189,9 +188,9 @@ class DayRecapSheet extends StatelessWidget {
                           children: [
                             ClipRRect(
                               borderRadius: BorderRadius.circular(12),
-                              child: photoExists
+                              child: coverExists
                                   ? Image.file(
-                                      File(dayRollcall.photoPath),
+                                      File(coverPath),
                                       width: 58,
                                       height: 58,
                                       fit: BoxFit.cover,
@@ -225,7 +224,7 @@ class DayRecapSheet extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
-                                    '${DateFormat('HH:mm').format(dayRollcall.capturedAt)} · ${dayRollcall.timelinessLabel}',
+                                    '${dayRollcall.shortWeekRangeLabel} · ${dayRollcall.photoCount} photos',
                                     style: AppTextStyles.captionOf(context),
                                   ),
                                 ],

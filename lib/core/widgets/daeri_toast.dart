@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,7 +21,9 @@ class DaeriToast {
     Duration duration = const Duration(milliseconds: 2400),
     double? topOffset,
   }) {
-    _current?.remove();
+    if (_current?.mounted == true) {
+      _current?.remove();
+    }
     _current = null;
 
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
@@ -34,7 +38,9 @@ class DaeriToast {
         topOffset: topOffset,
         onDismissed: () {
           if (_current == entry) {
-            _current?.remove();
+            if (_current?.mounted == true) {
+              _current?.remove();
+            }
             _current = null;
           }
         },
@@ -70,6 +76,7 @@ class _DaeriToastWidgetState extends State<_DaeriToastWidget>
   late final AnimationController _ctrl;
   late final Animation<Offset> _slide;
   late final Animation<double> _fade;
+  Timer? _dismissTimer;
 
   @override
   void initState() {
@@ -85,7 +92,7 @@ class _DaeriToastWidgetState extends State<_DaeriToastWidget>
     _fade = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
 
     _ctrl.forward();
-    Future.delayed(widget.duration, () async {
+    _dismissTimer = Timer(widget.duration, () async {
       if (!mounted) return;
       await _ctrl.reverse();
       if (mounted) widget.onDismissed();
@@ -94,6 +101,7 @@ class _DaeriToastWidgetState extends State<_DaeriToastWidget>
 
   @override
   void dispose() {
+    _dismissTimer?.cancel();
     _ctrl.dispose();
     super.dispose();
   }

@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../utils/time_formatter.dart';
+
 export 'badge_models.dart';
 export 'codex_models.dart';
 export 'expense_models.dart';
@@ -1309,99 +1311,113 @@ class PlanEventModel {
   );
 }
 
-/// Daily Locket-style photo check-in persisted in SQLite (`rollcalls`).
+/// Maximum number of photos allowed in a single weekly Rollcall.
+const int kRollcallMaxPhotos = 10;
+
+/// Weekly photo Rollcall (up to [kRollcallMaxPhotos] photos) persisted in SQLite (`rollcalls`).
 class RollcallModel {
   final String id;
-  final String dateKey; // YYYY-MM-DD (unique per day)
-  final String photoPath;
-  final String? selfiePath;
+  final String weekKey; // Monday YYYY-MM-DD (unique per week, stored in `date_key`)
+  final List<String> photoPaths; // 1..10 ordered photo paths
   final String prompt;
   final String? caption;
   final String? moodId;
   final String? locationName;
-  final DateTime? scheduledAt;
   final DateTime capturedAt;
   final String? linkedEntryId;
   final DateTime createdAt;
 
   const RollcallModel({
     required this.id,
-    required this.dateKey,
-    required this.photoPath,
-    this.selfiePath,
+    required this.weekKey,
+    required this.photoPaths,
     required this.prompt,
     this.caption,
     this.moodId,
     this.locationName,
-    this.scheduledAt,
     required this.capturedAt,
     this.linkedEntryId,
     required this.createdAt,
   });
 
-  bool get hasSelfie => selfiePath != null && selfiePath!.trim().isNotEmpty;
+  String get coverPhotoPath => photoPaths.isNotEmpty ? photoPaths.first : '';
+  int get photoCount => photoPaths.length;
+  bool get hasPhotos => photoPaths.isNotEmpty;
 
-  /// On time if answered within 15 minutes of the scheduled rollcall time
-  /// (or spontaneously before/without a scheduled reminder).
-  bool get isOnTime {
-    final sched = scheduledAt;
-    if (sched == null) return true;
-    final diff = capturedAt.difference(sched);
-    return diff.inMinutes <= 15;
+  DateTime get weekStart =>
+      DateTime.tryParse(weekKey) ?? startOfWeek(capturedAt);
+  DateTime get weekEnd => weekStart.add(const Duration(days: 6));
+
+  String get weekRangeLabel => formatWeekRange(weekStart, includeYear: true);
+  String get shortWeekRangeLabel =>
+      formatWeekRange(weekStart, includeYear: false);
+
+  bool containsDate(DateTime date) => formatWeekKey(date) == weekKey;
+
+  factory RollcallModel.fromMap(Map<String, dynamic> map) {
+    final parsedMulti = _parseImagePaths(map['photo_paths'] as String?);
+    final legacySingle = map['photo_path'] as String?;
+    final legacySelfie = map['selfie_path'] as String?;
+
+    final photos = <String>[];
+    void addPath(String? path) {
+      if (path == null) return;
+      final trimmed = path.trim();
+      if (trimmed.isEmpty || photos.contains(trimmed)) return;
+      if (photos.length < kRollcallMaxPhotos) photos.add(trimmed);
+    }
+
+    if (parsedMulti.isNotEmpty) {
+      for (final path in parsedMulti) {
+        addPath(path);
+      }
+    } else {
+      addPath(legacySingle);
+      addPath(legacySelfie);
+    }
+
+    final rawDateKey = map['date_key'] as String;
+    final parsedDate = DateTime.tryParse(rawDateKey);
+    final normalizedWeekKey =
+        parsedDate != null ? formatWeekKey(parsedDate) : rawDateKey;
+
+    return RollcallModel(
+      id: map['id'] as String,
+      weekKey: normalizedWeekKey,
+      photoPaths: photos,
+      prompt: map['prompt'] as String? ?? 'highlights from this week',
+      caption: map['caption'] as String?,
+      moodId: map['mood_id'] as String?,
+      locationName: map['location_name'] as String?,
+      capturedAt: DateTime.fromMillisecondsSinceEpoch(
+        map['captured_at'] as int? ?? 0,
+      ),
+      linkedEntryId: map['linked_entry_id'] as String?,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(
+        map['created_at'] as int? ?? 0,
+      ),
+    );
   }
-
-  /// Concise lowercase status stamp displayed on the Rollcall card.
-  String get timelinessLabel {
-    final sched = scheduledAt;
-    if (sched == null) return 'spontaneous';
-    final diffMinutes = capturedAt.difference(sched).inMinutes;
-    if (diffMinutes < -10) return 'early snap';
-    if (diffMinutes <= 15) return 'on time';
-    if (diffMinutes < 60) return '${diffMinutes}m late';
-    final hours = diffMinutes ~/ 60;
-    return '${hours}h late';
-  }
-
-  factory RollcallModel.fromMap(Map<String, dynamic> map) => RollcallModel(
-    id: map['id'] as String,
-    dateKey: map['date_key'] as String,
-    photoPath: map['photo_path'] as String,
-    selfiePath: map['selfie_path'] as String?,
-    prompt: map['prompt'] as String? ?? 'pov right now',
-    caption: map['caption'] as String?,
-    moodId: map['mood_id'] as String?,
-    locationName: map['location_name'] as String?,
-    scheduledAt: map['scheduled_at'] != null
-        ? DateTime.fromMillisecondsSinceEpoch(map['scheduled_at'] as int)
-        : null,
-    capturedAt: DateTime.fromMillisecondsSinceEpoch(
-      map['captured_at'] as int? ?? 0,
-    ),
-    linkedEntryId: map['linked_entry_id'] as String?,
-    createdAt: DateTime.fromMillisecondsSinceEpoch(
-      map['created_at'] as int? ?? 0,
-    ),
-  );
 
   Map<String, dynamic> toMap() => {
     'id': id,
-    'date_key': dateKey,
-    'photo_path': photoPath,
-    'selfie_path': selfiePath,
+    'date_key': weekKey,
+    'photo_path': coverPhotoPath,
+    'photo_paths': jsonEncode(photoPaths.take(kRollcallMaxPhotos).toList()),
+    'selfie_path': null,
     'prompt': prompt,
     'caption': caption,
     'mood_id': moodId,
     'location_name': locationName,
-    'scheduled_at': scheduledAt?.millisecondsSinceEpoch,
+    'scheduled_at': null,
     'captured_at': capturedAt.millisecondsSinceEpoch,
     'linked_entry_id': linkedEntryId,
     'created_at': createdAt.millisecondsSinceEpoch,
   };
 
   RollcallModel copyWith({
-    String? photoPath,
-    String? selfiePath,
-    bool clearSelfiePath = false,
+    String? weekKey,
+    List<String>? photoPaths,
     String? prompt,
     String? caption,
     bool clearCaption = false,
@@ -1409,22 +1425,19 @@ class RollcallModel {
     bool clearMoodId = false,
     String? locationName,
     bool clearLocationName = false,
-    DateTime? scheduledAt,
     DateTime? capturedAt,
     String? linkedEntryId,
     bool clearLinkedEntryId = false,
   }) => RollcallModel(
     id: id,
-    dateKey: dateKey,
-    photoPath: photoPath ?? this.photoPath,
-    selfiePath: clearSelfiePath ? null : (selfiePath ?? this.selfiePath),
+    weekKey: weekKey ?? this.weekKey,
+    photoPaths: photoPaths ?? this.photoPaths,
     prompt: prompt ?? this.prompt,
     caption: clearCaption ? null : (caption ?? this.caption),
     moodId: clearMoodId ? null : (moodId ?? this.moodId),
     locationName: clearLocationName
         ? null
         : (locationName ?? this.locationName),
-    scheduledAt: scheduledAt ?? this.scheduledAt,
     capturedAt: capturedAt ?? this.capturedAt,
     linkedEntryId: clearLinkedEntryId
         ? null

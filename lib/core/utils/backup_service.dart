@@ -124,12 +124,10 @@ class BackupService {
     }
 
     try {
-      final rollcallRows = await db.query(
-        'rollcalls',
-        columns: ['photo_path', 'selfie_path'],
-      );
+      final rollcallRows = await db.query('rollcalls');
       for (final row in rollcallRows) {
         _addPathOrJsonList(paths, row['photo_path'] as String?);
+        _addPathOrJsonList(paths, row['photo_paths'] as String?);
         _addPathOrJsonList(paths, row['selfie_path'] as String?);
       }
     } catch (_) {}
@@ -476,16 +474,30 @@ class BackupService {
     }
 
     try {
-      final rollcalls = await db.query(
-        'rollcalls',
-        columns: ['id', 'photo_path', 'selfie_path'],
-      );
+      final rollcalls = await db.query('rollcalls');
       for (final row in rollcalls) {
         final updates = <String, Object?>{};
         final photo = row['photo_path'] as String?;
+        final photoListRaw = row['photo_paths'] as String?;
         final selfie = row['selfie_path'] as String?;
         if (photo != null && remap.containsKey(photo)) {
           updates['photo_path'] = remap[photo];
+        }
+        if (photoListRaw != null && photoListRaw.startsWith('[')) {
+          try {
+            final list = List<String>.from(jsonDecode(photoListRaw));
+            var listChanged = false;
+            final mapped = list.map((path) {
+              if (remap.containsKey(path)) {
+                listChanged = true;
+                return remap[path]!;
+              }
+              return path;
+            }).toList();
+            if (listChanged) {
+              updates['photo_paths'] = jsonEncode(mapped);
+            }
+          } catch (_) {}
         }
         if (selfie != null && remap.containsKey(selfie)) {
           updates['selfie_path'] = remap[selfie];
