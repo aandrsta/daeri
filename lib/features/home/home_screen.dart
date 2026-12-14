@@ -806,7 +806,7 @@ class _RollcallInviteBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'this week\'s rollcall$streakSuffix',
+                  'sunday rollcall$streakSuffix',
                   style: AppTextStyles.labelSmall.copyWith(
                     color: c.roseText,
                     fontWeight: FontWeight.w800,

@@ -33,7 +33,6 @@ class DaeriApp extends StatefulWidget {
 class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
   final _settings = SettingsProvider();
   final _journal = JournalProvider();
-  final _mood = MoodProvider();
   final _habits = HabitProvider();
   final _media = MediaProvider();
   final _todos = TodoProvider();
@@ -73,7 +72,6 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
     await Future.wait([
       _settings.load(),
       _journal.loadEntries(),
-      _mood.loadLogs(),
       _habits.loadHabits(),
       _media.loadMedia(),
       _todos.loadTodos(),
@@ -118,7 +116,6 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
       providers: [
         ChangeNotifierProvider.value(value: _settings),
         ChangeNotifierProvider.value(value: _journal),
-        ChangeNotifierProvider.value(value: _mood),
         ChangeNotifierProvider.value(value: _habits),
         ChangeNotifierProvider.value(value: _media),
         ChangeNotifierProvider.value(value: _todos),
@@ -147,7 +144,10 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
                       onUnlocked: () => setState(() => _isLocked = false),
                     )
                   : (child ?? const SizedBox.shrink());
-              return ResponsiveViewport(child: content);
+              return ResponsiveViewport(
+                scaleFactor: settings.uiScaleFactor,
+                child: content,
+              );
             },
           );
         },

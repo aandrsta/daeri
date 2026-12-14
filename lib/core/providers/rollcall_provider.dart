@@ -67,6 +67,18 @@ class RollcallProvider extends ChangeNotifier {
   DateTime get currentWeekStart => weekStartFor(_nowBuilder());
   String get currentWeekKey => weekKeyFor(_nowBuilder());
 
+  /// Weekly Rollcall is open for creating/editing on Sundays only.
+  bool get isRollcallDay => _nowBuilder().weekday == DateTime.sunday;
+
+  /// Days remaining until Sunday (`0` on Sunday, `1` on Saturday, .. `6` on Mon).
+  int get daysUntilSunday => (DateTime.sunday - _nowBuilder().weekday + 7) % 7;
+
+  /// The Sunday that closes the current Monday–Sunday week.
+  DateTime get upcomingSunday => currentWeekStart.add(const Duration(days: 6));
+
+  /// Creating or editing Rollcall entries is only available on Sundays.
+  bool canCreateOrEditWeek(DateTime weekStart) => isRollcallDay;
+
   RollcallModel? get currentWeekRollcall => rollcallForDate(_nowBuilder());
 
   bool get hasCompletedThisWeek => currentWeekRollcall != null;
@@ -75,7 +87,7 @@ class RollcallProvider extends ChangeNotifier {
       _dismissedBannerWeekKey == currentWeekKey;
 
   bool get shouldShowHomeBanner =>
-      !hasCompletedThisWeek && !isBannerDismissedThisWeek;
+      isRollcallDay && !hasCompletedThisWeek && !isBannerDismissedThisWeek;
 
   int get totalPhotosCount =>
       _rollcalls.fold<int>(0, (sum, r) => sum + r.photoCount);

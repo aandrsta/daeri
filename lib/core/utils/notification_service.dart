@@ -30,28 +30,17 @@ class RollcallReminderConfig {
   });
 
   final bool enabled;
-  /// ISO weekday: `1` (mon) .. `7` (sun).
+  /// Rollcall reminder is fixed to Sunday (`DateTime.sunday`).
   final int weekday;
   final int hour;
   final int minute;
 
-  static const List<String> weekdayLabels = [
-    'mon',
-    'tue',
-    'wed',
-    'thu',
-    'fri',
-    'sat',
-    'sun',
-  ];
-
-  String get weekdayLabel =>
-      weekdayLabels[(weekday.clamp(1, 7)) - 1];
+  String get weekdayLabel => 'sun';
 
   String get formattedTime =>
       '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
-  String get summaryLabel => '$weekdayLabel · $formattedTime';
+  String get summaryLabel => 'sun · $formattedTime';
 
   RollcallReminderConfig copyWith({
     bool? enabled,
@@ -60,7 +49,7 @@ class RollcallReminderConfig {
     int? minute,
   }) => RollcallReminderConfig(
     enabled: enabled ?? this.enabled,
-    weekday: weekday ?? this.weekday,
+    weekday: DateTime.sunday,
     hour: hour ?? this.hour,
     minute: minute ?? this.minute,
   );
@@ -332,18 +321,18 @@ class NotificationService {
     final prefs = await SharedPreferences.getInstance();
     return RollcallReminderConfig(
       enabled: prefs.getBool(_kRollcallEnabled) ?? false,
-      weekday: (prefs.getInt(_kRollcallWeekday) ?? DateTime.sunday).clamp(1, 7),
+      weekday: DateTime.sunday,
       hour: (prefs.getInt(_kRollcallHour) ?? 19).clamp(0, 23),
       minute: (prefs.getInt(_kRollcallMin) ?? 0).clamp(0, 59),
     );
   }
 
-  /// Computes the next weekly Rollcall trigger time strictly after [from].
+  /// Computes the next Sunday Rollcall trigger time strictly after [from].
   static DateTime computeNextWeeklyRollcallTime(
     DateTime from,
     RollcallReminderConfig cfg,
   ) {
-    final targetWeekday = cfg.weekday.clamp(1, 7);
+    const targetWeekday = DateTime.sunday;
     final daysUntil = (targetWeekday - from.weekday + 7) % 7;
     var candidate = DateTime(
       from.year,
@@ -359,12 +348,13 @@ class NotificationService {
   }
 
   static Future<void> setRollcallReminder(RollcallReminderConfig cfg) async {
+    final normalized = cfg.copyWith(weekday: DateTime.sunday);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_kRollcallEnabled, cfg.enabled);
-    await prefs.setInt(_kRollcallWeekday, cfg.weekday.clamp(1, 7));
-    await prefs.setInt(_kRollcallHour, cfg.hour.clamp(0, 23));
-    await prefs.setInt(_kRollcallMin, cfg.minute.clamp(0, 59));
-    await _applyRollcall(cfg);
+    await prefs.setBool(_kRollcallEnabled, normalized.enabled);
+    await prefs.setInt(_kRollcallWeekday, DateTime.sunday);
+    await prefs.setInt(_kRollcallHour, normalized.hour.clamp(0, 23));
+    await prefs.setInt(_kRollcallMin, normalized.minute.clamp(0, 59));
+    await _applyRollcall(normalized);
   }
 
   static Future<void> _applyRollcall(RollcallReminderConfig cfg) async {
@@ -389,8 +379,8 @@ class NotificationService {
       final mode = await _bestAndroidScheduleMode();
       await _plugin.zonedSchedule(
         _rollcallId,
-        'weekly rollcall',
-        'pick up to 10 photos from your week',
+        'sunday rollcall',
+        'pick up to 10 photos from this week',
         target,
         _details,
         androidScheduleMode: mode,

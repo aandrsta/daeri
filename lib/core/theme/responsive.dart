@@ -1,20 +1,43 @@
 import 'package:material_ui/material_ui.dart';
 
+/// User-selectable proportional UI scale presets.
+///
+/// Defaults to [cozy] (`92%`) so cards, text, buttons, and icons feel balanced
+/// and crisp on modern phones without feeling oversized.
+enum UiScalePreset {
+  compact('compact', 'compact', 0.85),
+  cozy('cozy', 'cozy', 0.92),
+  standard('standard', 'standard', 1.0);
+
+  const UiScalePreset(this.key, this.label, this.factor);
+
+  final String key;
+  final String label;
+  final double factor;
+
+  int get percent => (factor * 100).round();
+
+  static UiScalePreset fromKey(String? raw) {
+    for (final preset in UiScalePreset.values) {
+      if (preset.key == raw) return preset;
+    }
+    return UiScalePreset.cozy;
+  }
+}
+
 /// Keeps the app's layout and typography strictly proportional and independent
 /// of the OS Font Size setting (`TextScaler.noScaling`).
 ///
-/// When the device's logical width is narrower than [minLogicalWidth] (for
-/// example when Android Screen Zoom / Display Size is enlarged or on compact
-/// phones), the entire viewport scales down proportionally so the app always
-/// renders on at least [minLogicalWidth] logical pixels without clipping or
-/// overflowing. On wider screens (`>= minLogicalWidth`), the app renders at
-/// crisp 1:1 scale and uses the extra space naturally.
+/// Applies the chosen [scaleFactor] (e.g. `0.85`, `0.92`, `1.0`) across the
+/// entire viewport and guarantees at least [minLogicalWidth] logical pixels on
+/// narrow or zoomed screens without clipping or overflowing.
 class ResponsiveViewport extends StatelessWidget {
   const ResponsiveViewport({
     super.key,
     required this.child,
     this.minLogicalWidth = kMinLogicalWidth,
     this.minScale = kMinViewportScale,
+    this.scaleFactor = 1.0,
   });
 
   /// Minimum logical canvas width guaranteed to every screen.
@@ -27,6 +50,7 @@ class ResponsiveViewport extends StatelessWidget {
   final Widget child;
   final double minLogicalWidth;
   final double minScale;
+  final double scaleFactor;
 
   @override
   Widget build(BuildContext context) {
@@ -39,24 +63,30 @@ class ResponsiveViewport extends StatelessWidget {
     // typography so dense pixel/card layouts never break.
     const lockedTextScaler = TextScaler.noScaling;
 
-    if (media.size.width >= minLogicalWidth) {
+    final userScale = scaleFactor.clamp(minScale, 1.0);
+    final widthScale = media.size.width < minLogicalWidth
+        ? (media.size.width / minLogicalWidth)
+        : 1.0;
+    final effectiveScale =
+        (widthScale < userScale ? widthScale : userScale).clamp(minScale, 1.0);
+
+    if (effectiveScale >= 0.999) {
       return MediaQuery(
         data: media.copyWith(textScaler: lockedTextScaler),
         child: child,
       );
     }
 
-    final scale = (media.size.width / minLogicalWidth).clamp(minScale, 1.0);
-    final scaledWidth = media.size.width / scale;
-    final scaledHeight = media.size.height / scale;
+    final scaledWidth = media.size.width / effectiveScale;
+    final scaledHeight = media.size.height / effectiveScale;
 
     final scaledMedia = media.copyWith(
       size: Size(scaledWidth, scaledHeight),
-      devicePixelRatio: media.devicePixelRatio * scale,
-      padding: media.padding / scale,
-      viewPadding: media.viewPadding / scale,
-      viewInsets: media.viewInsets / scale,
-      systemGestureInsets: media.systemGestureInsets / scale,
+      devicePixelRatio: media.devicePixelRatio * effectiveScale,
+      padding: media.padding / effectiveScale,
+      viewPadding: media.viewPadding / effectiveScale,
+      viewInsets: media.viewInsets / effectiveScale,
+      systemGestureInsets: media.systemGestureInsets / effectiveScale,
       textScaler: lockedTextScaler,
     );
 

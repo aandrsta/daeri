@@ -250,7 +250,7 @@ void main() {
       expect(RpgProvider.expNeededForLevel(1), 120);
       expect(RpgProvider.expNeededForLevel(2), 260);
       expect(RpgProvider.expNeededForLevel(3), 440);
-      expect(RpgProvider.totalBountyPoolCount, 13);
+      expect(RpgProvider.totalBountyPoolCount, 12);
       expect(kDungeonBosses.length, 5);
       expect(kDungeonBosses.last.id, 'eclipse_seraph');
 

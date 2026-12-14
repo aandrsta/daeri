@@ -1632,7 +1632,6 @@ enum BountyType {
   mediaDaet,
   completeTodo,
   completeHabit,
-  logMood,
   waterPlant,
   useGardenItem,
   winBattle,

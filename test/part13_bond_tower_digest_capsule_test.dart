@@ -77,14 +77,6 @@ class _FakeJournalProvider extends JournalProvider {
   List<EntryModel> get entries => _mockEntries;
 }
 
-class _FakeMoodProvider extends MoodProvider {
-  _FakeMoodProvider(this._mockLogs);
-  final List<MoodLog> _mockLogs;
-
-  @override
-  List<MoodLog> get logs => _mockLogs;
-}
-
 class _FakeHabitProvider extends HabitProvider {
   @override
   List<HabitModel> get habits => const [];
@@ -385,17 +377,9 @@ void main() {
         EntryModel(
           id: 'e1',
           body: 'cozy journal day',
+          moodId: 'cozy',
           createdAt: now,
           updatedAt: now,
-        ),
-      ]);
-      final mood = _FakeMoodProvider([
-        MoodLog(
-          id: 'm1',
-          date: now,
-          emotion: 'cozy',
-          energy: 80,
-          createdAt: now,
         ),
       ]);
       final expenses = ExpenseProvider(
@@ -423,7 +407,6 @@ void main() {
         MultiProvider(
           providers: [
             ChangeNotifierProvider<JournalProvider>.value(value: journal),
-            ChangeNotifierProvider<MoodProvider>.value(value: mood),
             ChangeNotifierProvider<HabitProvider>.value(
               value: _FakeHabitProvider(),
             ),

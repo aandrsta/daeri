@@ -1271,14 +1271,6 @@ class RpgProvider extends ChangeNotifier {
       shards: 16,
     ),
     (
-      id: 'bounty_mood',
-      title: 'log 2 mood check-ins today',
-      type: BountyType.logMood,
-      target: 2,
-      exp: 24,
-      shards: 18,
-    ),
-    (
       id: 'bounty_plant',
       title: 'water your plant',
       type: BountyType.waterPlant,

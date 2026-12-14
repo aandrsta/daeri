@@ -12,7 +12,6 @@ import '../../core/theme/theme.dart';
 import '../../core/widgets/simple_markdown.dart';
 import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
-import '../mood/mood_screen.dart';
 
 T? _maybeWatch<T>(BuildContext context) {
   try {
@@ -57,7 +56,6 @@ class DayRecapSheet extends StatelessWidget {
     final dateTitle = DateFormat('EEE, d MMM yyyy').format(date).toLowerCase();
 
     final journal = _maybeWatch<JournalProvider>(context);
-    final mood = _maybeWatch<MoodProvider>(context);
     final todos = _maybeWatch<TodoProvider>(context);
     final planEvents = _maybeWatch<PlanEventProvider>(context);
     final habits = _maybeWatch<HabitProvider>(context);
@@ -69,7 +67,6 @@ class DayRecapSheet extends StatelessWidget {
     final dayEntries = (journal?.entries ?? const <EntryModel>[])
         .where((e) => _sameDay(e.createdAt, date))
         .toList();
-    final dayMoods = mood?.logsForDate(date) ?? const <MoodLog>[];
     final dayEvents = planEvents?.eventsForDate(date) ?? const <PlanEventModel>[];
     final dayTodos = (todos?.todos ?? const <TodoModel>[])
         .where(
@@ -91,7 +88,6 @@ class DayRecapSheet extends StatelessWidget {
     final hasAnything =
         dayRollcall != null ||
         dayEntries.isNotEmpty ||
-        dayMoods.isNotEmpty ||
         dayEvents.isNotEmpty ||
         dayTodos.isNotEmpty ||
         dayHabits.isNotEmpty ||
@@ -301,48 +297,6 @@ class DayRecapSheet extends StatelessWidget {
                   );
                 }),
                 const SizedBox(height: 10),
-              ],
-
-              // ── Mood Check-ins ────────────────────────────────────────────
-              if (dayMoods.isNotEmpty) ...[
-                _RecapSectionTitle('mood (${dayMoods.length})'),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: dayMoods.map((m) {
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: MoodScreen.colorForEmotion(
-                          m.emotion,
-                        ).withAlpha(c.isDark ? 65 : 100),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            MoodScreen.emojiForEmotion(m.emotion),
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            m.emotion.toLowerCase(),
-                            style: AppTextStyles.labelSmall.copyWith(
-                              color: c.textPrimary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 12),
               ],
 
               // ── Planned Events ────────────────────────────────────────────

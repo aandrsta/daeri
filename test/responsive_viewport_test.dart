@@ -18,7 +18,6 @@ Widget _wrapWithProviders({
     providers: [
       ChangeNotifierProvider(create: (_) => SettingsProvider()),
       ChangeNotifierProvider(create: (_) => JournalProvider()),
-      ChangeNotifierProvider(create: (_) => MoodProvider()),
       ChangeNotifierProvider(create: (_) => HabitProvider()),
       ChangeNotifierProvider(create: (_) => MediaProvider()),
       ChangeNotifierProvider(create: (_) => TodoProvider()),
@@ -125,6 +124,49 @@ void main() {
         expect(captured!.size.width, closeTo(440.0, 0.01));
         expect(captured!.size.height, closeTo(920.0, 0.01));
         expect(captured!.textScaler.scale(16.0), closeTo(16.0, 0.001));
+      },
+    );
+
+    testWidgets(
+      'applies user UI scaleFactor presets proportionally across the viewport',
+      (tester) async {
+        expect(UiScalePreset.fromKey(null), UiScalePreset.cozy);
+        expect(UiScalePreset.cozy.factor, 0.92);
+        expect(UiScalePreset.compact.factor, 0.85);
+        expect(UiScalePreset.standard.factor, 1.0);
+        expect(SettingsProvider().uiScalePreset, UiScalePreset.cozy);
+
+        MediaQueryData? captured;
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(412, 900),
+              devicePixelRatio: 3.0,
+              padding: EdgeInsets.only(top: 24, bottom: 16),
+              textScaler: TextScaler.linear(1.2),
+            ),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: ResponsiveViewport(
+                scaleFactor: UiScalePreset.cozy.factor,
+                child: Builder(
+                  builder: (context) {
+                    captured = MediaQuery.of(context);
+                    return const SizedBox.expand();
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(captured, isNotNull);
+        expect(captured!.size.width, closeTo(412.0 / 0.92, 0.05));
+        expect(captured!.size.height, closeTo(900.0 / 0.92, 0.05));
+        expect(captured!.padding.top, closeTo(24.0 / 0.92, 0.05));
+        expect(captured!.devicePixelRatio, closeTo(3.0 * 0.92, 0.01));
+        expect(captured!.textScaler.scale(14.0), closeTo(14.0, 0.001));
       },
     );
 

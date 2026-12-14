@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
@@ -103,7 +104,11 @@ class _RollcallScreenState extends State<RollcallScreen> {
     }
   }
 
-  Future<void> _openViewer(RollcallModel item, {int initialPhotoIndex = 0}) async {
+  Future<void> _openViewer(
+    RollcallModel item, {
+    int initialPhotoIndex = 0,
+    bool canEdit = false,
+  }) async {
     if (item.photoPaths.isEmpty) return;
     await showGeneralDialog<void>(
       context: context,
@@ -117,10 +122,12 @@ class _RollcallScreenState extends State<RollcallScreen> {
           0,
           item.photoPaths.length - 1,
         ),
-        onEdit: () {
-          Navigator.of(dialogCtx).pop();
-          _openEditor(weekStart: item.weekStart, existing: item);
-        },
+        onEdit: canEdit
+            ? () {
+                Navigator.of(dialogCtx).pop();
+                _openEditor(weekStart: item.weekStart, existing: item);
+              }
+            : null,
         onShare: () {
           Navigator.of(dialogCtx).pop();
           _WeeklyRollcallShareCardSheet.show(context, item: item);
@@ -161,6 +168,7 @@ class _RollcallScreenState extends State<RollcallScreen> {
     final selectedRollcall =
         rollcall.rollcallForWeekKey(formatWeekKey(_selectedWeekStart));
     final prompt = _currentPromptFor(_selectedWeekStart);
+    final canEditSelectedWeek = rollcall.canCreateOrEditWeek(_selectedWeekStart);
 
     return Scaffold(
       appBar: AppBar(
@@ -171,7 +179,7 @@ class _RollcallScreenState extends State<RollcallScreen> {
         title: const Text('rollcall'),
         actions: [
           IconButton(
-            tooltip: 'weekly rollcall reminder',
+            tooltip: 'sunday rollcall reminder',
             icon: const Icon(CupertinoIcons.bell, size: 20),
             onPressed: () => context.push('/settings'),
           ),
@@ -197,34 +205,44 @@ class _RollcallScreenState extends State<RollcallScreen> {
           ),
           const SizedBox(height: 10),
 
-          // 2. Active week hero card (empty prompt or swipeable gallery)
+          // 2. Active week hero card (Sunday-only prompt, locked countdown, or tap-to-next photo stack)
           if (selectedRollcall == null)
-            _WeeklyPromptCard(
-              weekStart: _selectedWeekStart,
-              isCurrentWeek: isCurrentWeek,
-              prompt: prompt,
-              onShuffle: () {
-                HapticFeedback.selectionClick();
-                setState(() => _promptOffset++);
-              },
-              onCreate: () => _openEditor(weekStart: _selectedWeekStart),
-              onPickGallery: () => _openEditor(
-                weekStart: _selectedWeekStart,
-                initialSource: RollcallInitialSource.gallery,
-              ),
-              onPickUploaded: () => _openEditor(
-                weekStart: _selectedWeekStart,
-                initialSource: RollcallInitialSource.uploadedMedia,
-              ),
-            )
+            canEditSelectedWeek
+                ? _WeeklyPromptCard(
+                    weekStart: _selectedWeekStart,
+                    isCurrentWeek: isCurrentWeek,
+                    prompt: prompt,
+                    onShuffle: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _promptOffset++);
+                    },
+                    onCreate: () => _openEditor(weekStart: _selectedWeekStart),
+                    onPickGallery: () => _openEditor(
+                      weekStart: _selectedWeekStart,
+                      initialSource: RollcallInitialSource.gallery,
+                    ),
+                    onPickUploaded: () => _openEditor(
+                      weekStart: _selectedWeekStart,
+                      initialSource: RollcallInitialSource.uploadedMedia,
+                    ),
+                  )
+                : _SundayLockedRollcallCard(
+                    weekStart: _selectedWeekStart,
+                    isCurrentWeek: isCurrentWeek,
+                    daysUntilSunday: rollcall.daysUntilSunday,
+                    upcomingSunday: rollcall.upcomingSunday,
+                  )
           else
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _WeeklyRollcallCarouselCard(
+                WeeklyPhotoStackCard(
                   item: selectedRollcall,
-                  onTapPhoto: (idx) =>
-                      _openViewer(selectedRollcall, initialPhotoIndex: idx),
+                  onOpenFullscreen: (idx) => _openViewer(
+                    selectedRollcall,
+                    initialPhotoIndex: idx,
+                    canEdit: canEditSelectedWeek,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 DaeriCard(
@@ -257,15 +275,16 @@ class _RollcallScreenState extends State<RollcallScreen> {
                         spacing: 8,
                         runSpacing: 6,
                         children: [
-                          DaeriFilterChip(
-                            label: 'edit photos',
-                            icon: CupertinoIcons.photo_on_rectangle,
-                            selected: false,
-                            onTap: () => _openEditor(
-                              weekStart: selectedRollcall.weekStart,
-                              existing: selectedRollcall,
+                          if (canEditSelectedWeek)
+                            DaeriFilterChip(
+                              label: 'edit photos',
+                              icon: CupertinoIcons.photo_on_rectangle,
+                              selected: false,
+                              onTap: () => _openEditor(
+                                weekStart: selectedRollcall.weekStart,
+                                existing: selectedRollcall,
+                              ),
                             ),
-                          ),
                           DaeriFilterChip(
                             label: 'share card',
                             icon: CupertinoIcons.share,
@@ -356,8 +375,21 @@ class _RollcallScreenState extends State<RollcallScreen> {
               rollcallProvider: rollcall,
               onPrevMonth: () => _shiftMonth(-1),
               onNextMonth: () => _shiftMonth(1),
-              onTapFilledWeek: (item) => _openViewer(item),
-              onTapEmptyWeek: (weekStart) => _openEditor(weekStart: weekStart),
+              onTapFilledWeek: (item) => _openViewer(
+                item,
+                canEdit: rollcall.canCreateOrEditWeek(item.weekStart),
+              ),
+              onTapEmptyWeek: (weekStart) {
+                if (rollcall.canCreateOrEditWeek(weekStart)) {
+                  _openEditor(weekStart: weekStart);
+                } else {
+                  DaeriToast.show(
+                    context,
+                    message: 'rollcall opens on sunday',
+                    type: DaeriToastType.info,
+                  );
+                }
+              },
             )
           else if (rollcall.rollcalls.isEmpty)
             DaeriCard(
@@ -365,21 +397,27 @@ class _RollcallScreenState extends State<RollcallScreen> {
                 emoji: '📷',
                 title: 'no rollcalls yet',
                 subtitle:
-                    'pick up to $kRollcallMaxPhotos photos for your first weekly rollcall above.',
+                    'every sunday you can pick up to $kRollcallMaxPhotos photos for your weekly rollcall.',
               ),
             )
           else
             ...rollcall.rollcalls.map((item) {
+              final canEditItem = rollcall.canCreateOrEditWeek(item.weekStart);
               return Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: _WeeklyFeedItemCard(
                   item: item,
-                  onTapPhoto: (idx) =>
-                      _openViewer(item, initialPhotoIndex: idx),
-                  onTapEdit: () => _openEditor(
-                    weekStart: item.weekStart,
-                    existing: item,
+                  onOpenFullscreen: (idx) => _openViewer(
+                    item,
+                    initialPhotoIndex: idx,
+                    canEdit: canEditItem,
                   ),
+                  onTapEdit: canEditItem
+                      ? () => _openEditor(
+                            weekStart: item.weekStart,
+                            existing: item,
+                          )
+                      : null,
                 ),
               );
             }),
@@ -644,120 +682,382 @@ class _WeeklyPromptCard extends StatelessWidget {
   }
 }
 
-class _WeeklyRollcallCarouselCard extends StatefulWidget {
-  const _WeeklyRollcallCarouselCard({
+class _SundayLockedRollcallCard extends StatelessWidget {
+  const _SundayLockedRollcallCard({
+    required this.weekStart,
+    required this.isCurrentWeek,
+    required this.daysUntilSunday,
+    required this.upcomingSunday,
+  });
+
+  final DateTime weekStart;
+  final bool isCurrentWeek;
+  final int daysUntilSunday;
+  final DateTime upcomingSunday;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.daeriColors;
+    final range = formatWeekRange(weekStart, includeYear: false);
+    final countdownLabel = daysUntilSunday <= 1
+        ? 'tomorrow · ${formatShortDate(upcomingSunday)}'
+        : 'in $daysUntilSunday days · ${formatShortDate(upcomingSunday)}';
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: c.surfaceAlt,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: c.divider, width: 1.4),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  DaeriChip(
+                    label: range,
+                    color: c.cardBg,
+                    textColor: c.textPrimary,
+                  ),
+                  const Spacer(),
+                  DaeriChip(
+                    label: 'sunday only',
+                    color: AppColors.lavender.withAlpha(c.isDark ? 65 : 110),
+                    textColor: c.textPrimary,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Container(
+                width: 62,
+                height: 62,
+                decoration: BoxDecoration(
+                  color: c.cardBg,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.divider),
+                ),
+                child: const Center(
+                  child: Text('📷', style: TextStyle(fontSize: 28)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                isCurrentWeek
+                    ? 'rollcall opens on sunday'
+                    : 'no rollcall for this week',
+                textAlign: TextAlign.center,
+                style: AppTextStyles.titleLarge.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              if (isCurrentWeek) ...[
+                DaeriChip(
+                  label: countdownLabel,
+                  color: AppColors.dustyRose.withAlpha(c.isDark ? 65 : 95),
+                  textColor: c.roseText,
+                ),
+                const SizedBox(height: 8),
+              ],
+              Text(
+                'every sunday you can pick up to $kRollcallMaxPhotos photos to stack and recap your week',
+                textAlign: TextAlign.center,
+                style: AppTextStyles.captionOf(context),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Interactive stacked-photo card for a weekly Rollcall: displays photos as a
+/// tactile physical stack, and tapping advances to the next photo (wrapping
+/// around seamlessly from the last photo back to the first).
+class WeeklyPhotoStackCard extends StatefulWidget {
+  const WeeklyPhotoStackCard({
+    super.key,
     required this.item,
-    required this.onTapPhoto,
+    this.onOpenFullscreen,
+    this.showCaption = true,
+    this.showWeekBadge = true,
   });
 
   final RollcallModel item;
-  final ValueChanged<int> onTapPhoto;
+  final ValueChanged<int>? onOpenFullscreen;
+  final bool showCaption;
+  final bool showWeekBadge;
 
   @override
-  State<_WeeklyRollcallCarouselCard> createState() =>
-      _WeeklyRollcallCarouselCardState();
+  State<WeeklyPhotoStackCard> createState() => _WeeklyPhotoStackCardState();
 }
 
-class _WeeklyRollcallCarouselCardState
-    extends State<_WeeklyRollcallCarouselCard> {
-  late final PageController _pageCtrl;
+class _WeeklyPhotoStackCardState extends State<WeeklyPhotoStackCard>
+    with SingleTickerProviderStateMixin {
   int _activeIndex = 0;
+  String? _leavingPhotoPath;
+  double _leavingDirection = 1.0;
+  late final AnimationController _flickCtrl;
 
   @override
   void initState() {
     super.initState();
-    _pageCtrl = PageController();
+    _flickCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          setState(() => _leavingPhotoPath = null);
+        }
+      });
   }
 
   @override
-  void didUpdateWidget(covariant _WeeklyRollcallCarouselCard oldWidget) {
+  void didUpdateWidget(covariant WeeklyPhotoStackCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.item.weekKey != widget.item.weekKey ||
         _activeIndex >= widget.item.photoPaths.length) {
       _activeIndex = 0;
-      if (_pageCtrl.hasClients) {
-        _pageCtrl.jumpToPage(0);
-      }
+      _leavingPhotoPath = null;
+      _flickCtrl.reset();
     }
   }
 
   @override
   void dispose() {
-    _pageCtrl.dispose();
+    _flickCtrl.dispose();
     super.dispose();
+  }
+
+  void _advanceToNextPhoto() {
+    final photos = widget.item.photoPaths;
+    if (photos.isEmpty) return;
+    if (photos.length == 1) {
+      widget.onOpenFullscreen?.call(0);
+      return;
+    }
+    HapticFeedback.selectionClick();
+    final previousPath = photos[_activeIndex];
+    final direction = _activeIndex.isEven ? 1.0 : -1.0;
+    setState(() {
+      _leavingPhotoPath = previousPath;
+      _leavingDirection = direction;
+      _activeIndex = (_activeIndex + 1) % photos.length;
+    });
+    _flickCtrl.forward(from: 0);
+  }
+
+  void _jumpToPhoto(int idx) {
+    final photos = widget.item.photoPaths;
+    if (idx < 0 || idx >= photos.length || idx == _activeIndex) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _leavingPhotoPath = null;
+      _activeIndex = idx;
+    });
+    _flickCtrl.reset();
+  }
+
+  Widget _buildCardShell(
+    BuildContext context, {
+    required String path,
+    required bool isTop,
+    Widget? overlay,
+  }) {
+    final c = context.daeriColors;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: isTop ? c.cardBg : c.divider,
+          width: isTop ? 3 : 2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(
+              isTop ? (c.isDark ? 90 : 34) : (c.isDark ? 60 : 18),
+            ),
+            blurRadius: isTop ? 18 : 10,
+            offset: Offset(0, isTop ? 7 : 4),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          RollcallPhotoTile(path: path, iconSize: 40),
+          ?overlay,
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.daeriColors;
     final photos = widget.item.photoPaths;
+    if (photos.isEmpty) return const SizedBox.shrink();
+
     final mood = findMoodMeta(widget.item.moodId);
     final caption = widget.item.caption?.trim();
+    final visibleLayers = math.min(photos.length, 3);
 
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             AspectRatio(
               aspectRatio: 1,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: c.surfaceAlt,
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: c.divider, width: 1.4),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withAlpha(c.isDark ? 65 : 22),
-                      blurRadius: 18,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
                 child: Stack(
+                  clipBehavior: Clip.none,
                   fit: StackFit.expand,
                   children: [
-                    PageView.builder(
-                      controller: _pageCtrl,
-                      itemCount: photos.length,
-                      onPageChanged: (idx) =>
-                          setState(() => _activeIndex = idx),
-                      itemBuilder: (_, idx) => GestureDetector(
-                        onTap: () => widget.onTapPhoto(idx),
-                        child: RollcallPhotoTile(
-                          path: photos[idx],
-                          iconSize: 40,
+                    // Stacked photo layers from back (depth = visibleLayers - 1) to top (depth = 0)
+                    for (var depth = visibleLayers - 1; depth >= 0; depth--)
+                      _buildStackLayer(
+                        context,
+                        photos: photos,
+                        depth: depth,
+                        mood: mood,
+                        caption: caption,
+                      ),
+                    // Departing top photo flick animation
+                    if (_leavingPhotoPath != null)
+                      IgnorePointer(
+                        child: AnimatedBuilder(
+                          animation: _flickCtrl,
+                          builder: (ctx, child) {
+                            final t = Curves.easeOutCubic.transform(
+                              _flickCtrl.value,
+                            );
+                            return Opacity(
+                              opacity: (1.0 - t).clamp(0.0, 1.0),
+                              child: Transform.translate(
+                                offset: Offset(
+                                  54 * _leavingDirection * t,
+                                  -14 * t,
+                                ),
+                                child: Transform.rotate(
+                                  angle: 0.14 * _leavingDirection * t,
+                                  child: child,
+                                ),
+                              ),
+                            );
+                          },
+                          child: _buildCardShell(
+                            context,
+                            path: _leavingPhotoPath!,
+                            isTop: true,
+                          ),
                         ),
                       ),
-                    ),
-                    // Top-left photo index pill
-                    Positioned(
-                      top: 14,
-                      left: 14,
-                      child: Container(
+                  ],
+                ),
+              ),
+            ),
+            if (photos.length > 1) ...[
+              const SizedBox(height: 2),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var idx = 0; idx < photos.length; idx++)
+                    GestureDetector(
+                      onTap: () => _jumpToPhoto(idx),
+                      behavior: HitTestBehavior.opaque,
+                      child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
+                          horizontal: 3,
+                          vertical: 4,
                         ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withAlpha(140),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          '${_activeIndex + 1} / ${photos.length}',
-                          style: AppTextStyles.labelSmall.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          width: idx == _activeIndex ? 18 : 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: idx == _activeIndex
+                                ? AppColors.roseDark
+                                : c.divider,
+                            borderRadius: BorderRadius.circular(999),
                           ),
                         ),
                       ),
                     ),
-                    // Top-right week badge
-                    Positioned(
-                      top: 14,
-                      right: 14,
-                      child: Container(
+                ],
+              ),
+              Text(
+                'tap photo for next',
+                style: AppTextStyles.caption.copyWith(color: c.textHint),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStackLayer(
+    BuildContext context, {
+    required List<String> photos,
+    required int depth,
+    required MoodMeta? mood,
+    required String? caption,
+  }) {
+    final photoIdx = (_activeIndex + depth) % photos.length;
+    final sign = photoIdx.isEven ? 1.0 : -1.0;
+    final angle = depth == 0
+        ? 0.0
+        : (depth == 1 ? 0.052 * sign : -0.078 * sign);
+    final scale = depth == 0 ? 1.0 : (depth == 1 ? 0.94 : 0.88);
+    final offset = depth == 0
+        ? Offset.zero
+        : (depth == 1 ? Offset(7 * sign, 7) : Offset(-8 * sign, 13));
+
+    final topOverlay = depth == 0
+        ? Stack(
+            fit: StackFit.expand,
+            children: [
+              // Top-left photo index pill
+              Positioned(
+                top: 12,
+                left: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withAlpha(140),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '${_activeIndex + 1} / ${photos.length}',
+                    style: AppTextStyles.labelSmall.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              // Top-right week badge + fullscreen expand button
+              Positioned(
+                top: 12,
+                right: 12,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (widget.showWeekBadge) ...[
+                      Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
                           vertical: 5,
@@ -774,100 +1074,101 @@ class _WeeklyRollcallCarouselCardState
                           ),
                         ),
                       ),
-                    ),
-                    // Bottom caption & mood pill
-                    if ((caption != null && caption.isNotEmpty) || mood != null)
-                      Positioned(
-                        left: 14,
-                        right: 14,
-                        bottom: 14,
-                        child: Center(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withAlpha(150),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (mood != null) ...[
-                                  Text(
-                                    mood.emoji,
-                                    style: const TextStyle(fontSize: 13),
-                                  ),
-                                  if (caption != null && caption.isNotEmpty)
-                                    const SizedBox(width: 6),
-                                ],
-                                if (caption != null && caption.isNotEmpty)
-                                  Flexible(
-                                    child: Text(
-                                      caption,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center,
-                                      style: AppTextStyles.labelLarge.copyWith(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
+                      if (widget.onOpenFullscreen != null)
+                        const SizedBox(width: 6),
+                    ],
+                    if (widget.onOpenFullscreen != null)
+                      GestureDetector(
+                        onTap: () => widget.onOpenFullscreen!(_activeIndex),
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withAlpha(140),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            CupertinoIcons.fullscreen,
+                            size: 13,
+                            color: Colors.white,
                           ),
                         ),
                       ),
                   ],
                 ),
               ),
-            ),
-            if (photos.length > 1) ...[
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 50,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: photos.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 6),
-                  itemBuilder: (_, idx) {
-                    final selected = idx == _activeIndex;
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() => _activeIndex = idx);
-                        _pageCtrl.animateToPage(
-                          idx,
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeOutCubic,
-                        );
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 160),
-                        width: 50,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(11),
-                          border: Border.all(
-                            color: selected ? AppColors.roseDark : c.divider,
-                            width: selected ? 2.2 : 1,
-                          ),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: RollcallPhotoTile(
-                          path: photos[idx],
-                          iconSize: 16,
-                        ),
+              // Bottom caption & mood pill
+              if (widget.showCaption &&
+                  ((caption != null && caption.isNotEmpty) || mood != null))
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 12,
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
                       ),
-                    );
-                  },
+                      decoration: BoxDecoration(
+                        color: Colors.black.withAlpha(150),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (mood != null) ...[
+                            Text(
+                              mood.emoji,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                            if (caption != null && caption.isNotEmpty)
+                              const SizedBox(width: 6),
+                          ],
+                          if (caption != null && caption.isNotEmpty)
+                            Flexible(
+                              child: Text(
+                                caption,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: AppTextStyles.labelLarge.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-              ),
             ],
-          ],
+          )
+        : null;
+
+    final card = Transform.translate(
+      offset: offset,
+      child: Transform.rotate(
+        angle: angle,
+        child: Transform.scale(
+          scale: scale,
+          child: _buildCardShell(
+            context,
+            path: photos[photoIdx],
+            isTop: depth == 0,
+            overlay: topOverlay,
+          ),
         ),
       ),
+    );
+
+    if (depth != 0) {
+      return IgnorePointer(child: card);
+    }
+    return GestureDetector(
+      key: ValueKey('rollcall_photo_stack_${widget.item.weekKey}'),
+      onTap: _advanceToNextPhoto,
+      child: card,
     );
   }
 }
@@ -1055,7 +1356,11 @@ class _MonthlyWeeksArchiveCard extends StatelessWidget {
                                     ? (item.caption?.isNotEmpty == true
                                         ? item.caption!
                                         : item.prompt)
-                                    : 'no rollcall yet · tap to pick photos',
+                                    : (rollcallProvider.canCreateOrEditWeek(
+                                            weekStart,
+                                          )
+                                        ? 'no rollcall yet · tap to pick photos'
+                                        : 'opens on sunday'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTextStyles.captionOf(context),
@@ -1092,13 +1397,13 @@ class _MonthlyWeeksArchiveCard extends StatelessWidget {
 class _WeeklyFeedItemCard extends StatelessWidget {
   const _WeeklyFeedItemCard({
     required this.item,
-    required this.onTapPhoto,
-    required this.onTapEdit,
+    required this.onOpenFullscreen,
+    this.onTapEdit,
   });
 
   final RollcallModel item;
-  final ValueChanged<int> onTapPhoto;
-  final VoidCallback onTapEdit;
+  final ValueChanged<int> onOpenFullscreen;
+  final VoidCallback? onTapEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -1136,26 +1441,25 @@ class _WeeklyFeedItemCard extends StatelessWidget {
                 color: AppColors.dustyRose.withAlpha(c.isDark ? 60 : 85),
                 textColor: c.roseText,
               ),
-              IconButton(
-                tooltip: 'edit rollcall',
-                onPressed: onTapEdit,
-                visualDensity: VisualDensity.compact,
-                icon: Icon(
-                  CupertinoIcons.pencil,
-                  size: 16,
-                  color: c.textSecondary,
+              if (onTapEdit != null)
+                IconButton(
+                  tooltip: 'edit rollcall',
+                  onPressed: onTapEdit,
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    CupertinoIcons.pencil,
+                    size: 16,
+                    color: c.textSecondary,
+                  ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 10),
-          AspectRatio(
-            aspectRatio: 1,
-            child: WeeklyPhotoCollage(
-              photoPaths: item.photoPaths,
-              borderRadius: 18,
-              onTapPhoto: onTapPhoto,
-            ),
+          WeeklyPhotoStackCard(
+            item: item,
+            showCaption: false,
+            showWeekBadge: false,
+            onOpenFullscreen: onOpenFullscreen,
           ),
           if ((item.caption != null && item.caption!.isNotEmpty) ||
               mood != null) ...[
@@ -1186,14 +1490,14 @@ class _WeeklyRollcallViewerDialog extends StatefulWidget {
   const _WeeklyRollcallViewerDialog({
     required this.item,
     required this.initialPhotoIndex,
-    required this.onEdit,
+    this.onEdit,
     required this.onShare,
     required this.onDelete,
   });
 
   final RollcallModel item;
   final int initialPhotoIndex;
-  final VoidCallback onEdit;
+  final VoidCallback? onEdit;
   final VoidCallback onShare;
   final VoidCallback onDelete;
 
@@ -1218,6 +1522,19 @@ class _WeeklyRollcallViewerDialogState
   void dispose() {
     _pageCtrl.dispose();
     super.dispose();
+  }
+
+  void _advancePhoto() {
+    final total = widget.item.photoPaths.length;
+    if (total <= 1) return;
+    HapticFeedback.selectionClick();
+    final next = (_index + 1) % total;
+    setState(() => _index = next);
+    _pageCtrl.animateToPage(
+      next,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   @override
@@ -1273,28 +1590,31 @@ class _WeeklyRollcallViewerDialogState
                     final path = photos[i];
                     final exists = path.isNotEmpty && File(path).existsSync();
                     return Center(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(24),
-                        child: exists
-                            ? InteractiveViewer(
-                                minScale: 1,
-                                maxScale: 3.5,
-                                child: Image.file(
-                                  File(path),
-                                  fit: BoxFit.contain,
-                                ),
-                              )
-                            : Container(
-                                width: 260,
-                                height: 260,
-                                color: AppColors.darkCard,
-                                child: const Center(
-                                  child: Text(
-                                    '📷',
-                                    style: TextStyle(fontSize: 42),
+                      child: GestureDetector(
+                        onTap: _advancePhoto,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(24),
+                          child: exists
+                              ? InteractiveViewer(
+                                  minScale: 1,
+                                  maxScale: 3.5,
+                                  child: Image.file(
+                                    File(path),
+                                    fit: BoxFit.contain,
+                                  ),
+                                )
+                              : Container(
+                                  width: 260,
+                                  height: 260,
+                                  color: AppColors.darkCard,
+                                  child: const Center(
+                                    child: Text(
+                                      '📷',
+                                      style: TextStyle(fontSize: 42),
+                                    ),
                                   ),
                                 ),
-                              ),
+                        ),
                       ),
                     );
                   },
@@ -1383,12 +1703,13 @@ class _WeeklyRollcallViewerDialogState
                 runSpacing: 6,
                 alignment: WrapAlignment.center,
                 children: [
-                  DaeriFilterChip(
-                    label: 'edit',
-                    icon: CupertinoIcons.pencil,
-                    selected: false,
-                    onTap: widget.onEdit,
-                  ),
+                  if (widget.onEdit != null)
+                    DaeriFilterChip(
+                      label: 'edit',
+                      icon: CupertinoIcons.pencil,
+                      selected: false,
+                      onTap: widget.onEdit!,
+                    ),
                   DaeriFilterChip(
                     label: 'share card',
                     icon: CupertinoIcons.share,

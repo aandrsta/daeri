@@ -436,55 +436,6 @@ class EntryModel {
   );
 }
 
-class MoodLog {
-  final String id;
-  final DateTime date;
-  final String emotion;
-  final int energy;
-  final int anxiety;
-  final int motivation;
-  final List<String> activities;
-  final String? note;
-  final DateTime createdAt;
-
-  const MoodLog({
-    required this.id,
-    required this.date,
-    required this.emotion,
-    this.energy = 50,
-    this.anxiety = 50,
-    this.motivation = 50,
-    this.activities = const [],
-    this.note,
-    required this.createdAt,
-  });
-
-  factory MoodLog.fromMap(Map<String, dynamic> map) => MoodLog(
-    id: map['id'] as String,
-    date: DateTime.parse(map['date'] as String),
-    emotion: map['emotion'] as String,
-    energy: map['energy'] as int,
-    anxiety: map['anxiety'] as int,
-    motivation: map['motivation'] as int,
-    activities: _parseImagePaths(map['activities'] as String?),
-    note: map['note'] as String?,
-    createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
-  );
-
-  Map<String, dynamic> toMap() => {
-    'id': id,
-    'date':
-        '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
-    'emotion': emotion,
-    'energy': energy,
-    'anxiety': anxiety,
-    'motivation': motivation,
-    'activities': jsonEncode(activities),
-    'note': note,
-    'created_at': createdAt.millisecondsSinceEpoch,
-  };
-}
-
 class HealthTag {
   final String id;
   final String name;

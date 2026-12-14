@@ -297,18 +297,18 @@ void main() {
       );
       expect(nextWeek, DateTime(2026, 12, 20, 19, 0));
 
-      // Friday reminder from Sunday Dec 13 -> Friday Dec 18
-      const friMorning = RollcallReminderConfig(
+      // Midweek (Wednesday Dec 9 12:00) -> always targets upcoming Sunday (Dec 13 10:30)
+      const sunMorning = RollcallReminderConfig(
         enabled: true,
-        weekday: DateTime.friday,
+        weekday: DateTime.sunday,
         hour: 10,
         minute: 30,
       );
-      final nextFri = NotificationService.computeNextWeeklyRollcallTime(
-        DateTime(2026, 12, 13, 12, 0),
-        friMorning,
+      final nextSun = NotificationService.computeNextWeeklyRollcallTime(
+        DateTime(2026, 12, 9, 12, 0),
+        sunMorning,
       );
-      expect(nextFri, DateTime(2026, 12, 18, 10, 30));
+      expect(nextSun, DateTime(2026, 12, 13, 10, 30));
     });
   });
 
@@ -464,13 +464,13 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text("this week's rollcall"), findsOneWidget);
+        expect(find.text('sunday rollcall'), findsOneWidget);
         expect(find.text('pick'), findsOneWidget);
 
         // Dismiss banner for this week
         await rollcall.dismissBannerForThisWeek();
         await tester.pumpAndSettle();
-        expect(find.text("this week's rollcall"), findsNothing);
+        expect(find.text('sunday rollcall'), findsNothing);
 
         // Memories Hub in DaetAlbumsScreen includes rollcall pill
         await tester.pumpWidget(

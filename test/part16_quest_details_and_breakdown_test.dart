@@ -33,7 +33,6 @@ Widget _wrapQuest({
       ChangeNotifierProvider(create: (_) => CodexProvider()),
       ChangeNotifierProvider(create: (_) => SettingsProvider()),
       ChangeNotifierProvider(create: (_) => JournalProvider()),
-      ChangeNotifierProvider(create: (_) => MoodProvider()),
       ChangeNotifierProvider(create: (_) => HabitProvider()),
       ChangeNotifierProvider(create: (_) => MediaProvider()),
       ChangeNotifierProvider(create: (_) => TodoProvider()),

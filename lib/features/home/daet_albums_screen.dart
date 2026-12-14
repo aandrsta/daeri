@@ -53,7 +53,7 @@ Future<void> showAlbumPickerSheet(
                   TextButton(
                     onPressed: () {
                       Navigator.pop(ctx);
-                      _openCreateAlbumSheet(
+                      _openAlbumFormSheet(
                         context,
                         initialEntryId: entryId,
                         initialReplyId: replyId,
@@ -157,189 +157,395 @@ Future<void> showAlbumPickerSheet(
   );
 }
 
-Future<void> _openCreateAlbumSheet(
+Future<void> _openAlbumFormSheet(
   BuildContext context, {
+  DaetAlbum? existing,
   String? initialEntryId,
   String? initialReplyId,
 }) async {
-  final titleCtrl = TextEditingController();
-  final descCtrl = TextEditingController();
-  var selectedColor = AppColors.pastelSwatches.first.toARGB32();
-  var selectedTheme = ScrapbookPaperTheme.cream;
-  String? coverPath;
+  final albumPhotos = existing != null
+      ? context
+            .read<JournalProvider>()
+            .itemsForAlbum(existing.id)
+            .expand((item) => item.imagePaths)
+            .where((path) => path.isNotEmpty && File(path).existsSync())
+            .toSet()
+            .toList(growable: false)
+      : const <String>[];
 
   await showDaeriBottomSheet<void>(
     context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setSheetState) {
-        final c = ctx.daeriColors;
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            8,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+    builder: (_) => _AlbumFormSheet(
+      existing: existing,
+      initialEntryId: initialEntryId,
+      initialReplyId: initialReplyId,
+      albumPhotos: albumPhotos,
+    ),
+  );
+}
+
+class _AlbumFormSheet extends StatefulWidget {
+  const _AlbumFormSheet({
+    this.existing,
+    this.initialEntryId,
+    this.initialReplyId,
+    required this.albumPhotos,
+  });
+
+  final DaetAlbum? existing;
+  final String? initialEntryId;
+  final String? initialReplyId;
+  final List<String> albumPhotos;
+
+  @override
+  State<_AlbumFormSheet> createState() => _AlbumFormSheetState();
+}
+
+class _AlbumFormSheetState extends State<_AlbumFormSheet> {
+  late final TextEditingController _titleCtrl;
+  late final TextEditingController _descCtrl;
+  late int _selectedColor;
+  late ScrapbookPaperTheme _selectedTheme;
+  String? _coverPath;
+
+  bool get _isEditing => widget.existing != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleCtrl = TextEditingController(text: widget.existing?.title ?? '');
+    _descCtrl = TextEditingController(text: widget.existing?.description ?? '');
+    _selectedColor =
+        widget.existing?.color ?? AppColors.pastelSwatches.first.toARGB32();
+    _selectedTheme = widget.existing?.theme ?? ScrapbookPaperTheme.cream;
+    _coverPath = widget.existing?.coverImagePath;
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _descCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final trimmedTitle = _titleCtrl.text.trim();
+    if (trimmedTitle.isEmpty) return;
+    final journal = context.read<JournalProvider>();
+    if (_isEditing) {
+      final trimmedDesc = _descCtrl.text.trim();
+      await journal.updateAlbum(
+        widget.existing!.copyWith(
+          title: trimmedTitle,
+          description: trimmedDesc.isEmpty ? null : trimmedDesc,
+          clearDescription: trimmedDesc.isEmpty,
+          coverImagePath: _coverPath,
+          clearCoverImage: _coverPath == null,
+          color: _selectedColor,
+          paperTheme: _selectedTheme.storageKey,
+        ),
+      );
+      if (mounted) {
+        Navigator.pop(context);
+        DaeriToast.show(context, message: 'scrapbook cover updated');
+      }
+      return;
+    }
+    final created = await journal.createAlbum(
+      title: trimmedTitle,
+      description: _descCtrl.text,
+      coverImagePath: _coverPath,
+      color: _selectedColor,
+      paperTheme: _selectedTheme.storageKey,
+    );
+    if (created != null && widget.initialEntryId != null) {
+      await journal.addEntryToAlbum(created.id, widget.initialEntryId!);
+    }
+    if (created != null && widget.initialReplyId != null) {
+      await journal.addReplyToAlbum(created.id, widget.initialReplyId!);
+    }
+    if (mounted) {
+      Navigator.pop(context);
+      DaeriToast.show(context, message: 'scrapbook album created');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.daeriColors;
+    final previewTitle = _titleCtrl.text.trim().isEmpty
+        ? 'untitled album'
+        : _titleCtrl.text.trim().toLowerCase();
+    final previewDesc = _descCtrl.text.trim().toLowerCase();
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        8,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Center(child: DaeriSheetHandle()),
+            const SizedBox(height: 12),
+            Text(
+              _isEditing ? 'edit scrapbook cover' : 'new scrapbook album',
+              style: AppTextStyles.titleLarge.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 14),
+            _AlbumCoverPreview(
+              title: previewTitle,
+              description: previewDesc.isEmpty ? null : previewDesc,
+              coverImagePath: _coverPath,
+              color: Color(_selectedColor),
+              theme: _selectedTheme,
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _titleCtrl,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                labelText: 'album title (e.g. jogja trip, favorites 2026)',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _descCtrl,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                labelText: 'short subtitle (optional)',
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
               children: [
-                const Center(child: DaeriSheetHandle()),
-                const SizedBox(height: 12),
                 Text(
-                  'new scrapbook album',
-                  style: AppTextStyles.titleLarge.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: titleCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'album title (e.g. jogja trip, favorites 2026)',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: descCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'short subtitle (optional)',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Text(
-                      'cover photo',
-                      style: AppTextStyles.labelLarge.copyWith(
-                        color: c.textSecondary,
-                      ),
-                    ),
-                    const Spacer(),
-                    TextButton.icon(
-                      onPressed: () async {
-                        final picked = await ImagePicker().pickImage(
-                          source: ImageSource.gallery,
-                          imageQuality: 80,
-                        );
-                        if (picked != null) {
-                          setSheetState(() => coverPath = picked.path);
-                        }
-                      },
-                      icon: const Icon(CupertinoIcons.photo, size: 16),
-                      label: Text(
-                        coverPath == null ? 'pick photo' : 'change photo',
-                      ),
-                    ),
-                  ],
-                ),
-                if (coverPath != null && File(coverPath!).existsSync()) ...[
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: Image.file(
-                      File(coverPath!),
-                      height: 100,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                Text(
-                  'pastel cover color',
+                  'cover photo',
                   style: AppTextStyles.labelLarge.copyWith(
                     color: c.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  children: AppColors.pastelSwatches.map((swatch) {
-                    final val = swatch.toARGB32();
-                    final selected = val == selectedColor;
-                    return GestureDetector(
-                      onTap: () => setSheetState(() => selectedColor = val),
-                      child: Container(
-                        width: 30,
-                        height: 30,
-                        decoration: BoxDecoration(
-                          color: swatch,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: selected
-                                ? c.textPrimary
-                                : Colors.transparent,
-                            width: 2.2,
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  'paper style',
-                  style: AppTextStyles.labelLarge.copyWith(
-                    color: c.textSecondary,
+                const Spacer(),
+                if (_coverPath != null)
+                  TextButton(
+                    onPressed: () => setState(() => _coverPath = null),
+                    child: Text(
+                      'remove',
+                      style: TextStyle(color: c.textSecondary),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: ScrapbookPaperTheme.values.map((t) {
-                    return DaeriFilterChip(
-                      label: t.label,
-                      selected: selectedTheme == t,
-                      onTap: () => setSheetState(() => selectedTheme = t),
+                TextButton.icon(
+                  onPressed: () async {
+                    final picked = await ImagePicker().pickImage(
+                      source: ImageSource.gallery,
+                      imageQuality: 80,
                     );
-                  }).toList(),
-                ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () async {
-                      if (titleCtrl.text.trim().isEmpty) return;
-                      final journal = ctx.read<JournalProvider>();
-                      final created = await journal.createAlbum(
-                        title: titleCtrl.text.trim(),
-                        description: descCtrl.text,
-                        coverImagePath: coverPath,
-                        color: selectedColor,
-                        paperTheme: selectedTheme.storageKey,
-                      );
-                      if (created != null && initialEntryId != null) {
-                        await journal.addEntryToAlbum(
-                          created.id,
-                          initialEntryId,
-                        );
-                      }
-                      if (created != null && initialReplyId != null) {
-                        await journal.addReplyToAlbum(
-                          created.id,
-                          initialReplyId,
-                        );
-                      }
-                      if (ctx.mounted) {
-                        Navigator.pop(ctx);
-                        DaeriToast.show(ctx, message: 'scrapbook album created');
-                      }
-                    },
-                    child: const Text('create album'),
+                    if (picked != null && mounted) {
+                      setState(() => _coverPath = picked.path);
+                    }
+                  },
+                  icon: const Icon(CupertinoIcons.photo, size: 16),
+                  label: Text(
+                    _coverPath == null ? 'pick photo' : 'change photo',
                   ),
                 ),
               ],
             ),
+            if (widget.albumPhotos.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                'or pick from album photos',
+                style: AppTextStyles.captionOf(context),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                height: 54,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: widget.albumPhotos.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (_, idx) {
+                    final path = widget.albumPhotos[idx];
+                    final selected = _coverPath == path;
+                    return GestureDetector(
+                      onTap: () => setState(() => _coverPath = path),
+                      child: Container(
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: selected ? AppColors.roseDark : c.divider,
+                            width: selected ? 2.2 : 1,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Image.file(
+                          File(path),
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+            Text(
+              'pastel cover color',
+              style: AppTextStyles.labelLarge.copyWith(
+                color: c.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: AppColors.pastelSwatches.map((swatch) {
+                final val = swatch.toARGB32();
+                final selected = val == _selectedColor;
+                return GestureDetector(
+                  onTap: () => setState(() => _selectedColor = val),
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: swatch,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: selected ? c.textPrimary : Colors.transparent,
+                        width: 2.2,
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'paper style',
+              style: AppTextStyles.labelLarge.copyWith(
+                color: c.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: ScrapbookPaperTheme.values.map((t) {
+                return DaeriFilterChip(
+                  label: t.label,
+                  selected: _selectedTheme == t,
+                  onTap: () => setState(() => _selectedTheme = t),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _submit,
+                child: Text(_isEditing ? 'save cover' : 'create album'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AlbumCoverPreview extends StatelessWidget {
+  const _AlbumCoverPreview({
+    required this.title,
+    required this.description,
+    required this.coverImagePath,
+    required this.color,
+    required this.theme,
+  });
+
+  final String title;
+  final String? description;
+  final String? coverImagePath;
+  final Color color;
+  final ScrapbookPaperTheme theme;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.daeriColors;
+    final hasCover =
+        coverImagePath != null && File(coverImagePath!).existsSync();
+
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.topCenter,
+      children: [
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: color.withAlpha(c.isDark ? 45 : 70),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: color.withAlpha(160)),
           ),
-        );
-      },
-    ),
-  );
-  titleCtrl.dispose();
-  descCtrl.dispose();
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (hasCover)
+                Image.file(
+                  File(coverImagePath!),
+                  height: 92,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.titleMedium.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (description != null && description!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        description!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.caption.copyWith(
+                          color: c.textSecondary,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 4),
+                    Text(
+                      'cover preview · ${theme.label}',
+                      style: AppTextStyles.captionOf(context),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Positioned(
+          top: -6,
+          child: WashiTapeStrip(color: color, width: 64),
+        ),
+      ],
+    );
+  }
 }
 
 /// Overview screen of all themed Daet Scrapbook Albums.
@@ -369,7 +575,7 @@ class DaetAlbumsScreen extends StatelessWidget {
           IconButton(
             tooltip: 'new album',
             icon: const Icon(CupertinoIcons.plus_circle_fill, size: 22),
-            onPressed: () => _openCreateAlbumSheet(context),
+            onPressed: () => _openAlbumFormSheet(context),
           ),
         ],
       ),
@@ -430,7 +636,7 @@ class DaetAlbumsScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 16),
                           ElevatedButton.icon(
-                            onPressed: () => _openCreateAlbumSheet(context),
+                            onPressed: () => _openAlbumFormSheet(context),
                             icon: const Icon(CupertinoIcons.add, size: 16),
                             label: const Text('create first album'),
                           ),
@@ -467,6 +673,10 @@ class DaetAlbumsScreen extends StatelessWidget {
                                 DaetAlbumDetailScreen(albumId: album.id),
                           ),
                         ),
+                        onLongPress: () {
+                          HapticFeedback.mediumImpact();
+                          _openAlbumFormSheet(context, existing: album);
+                        },
                         child: Container(
                           decoration: BoxDecoration(
                             color: c.cardBg,
@@ -481,13 +691,17 @@ class DaetAlbumsScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
-                                child: hasCover
-                                    ? Image.file(
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    if (hasCover)
+                                      Image.file(
                                         File(autoCover),
                                         width: double.infinity,
                                         fit: BoxFit.cover,
                                       )
-                                    : Container(
+                                    else
+                                      Container(
                                         width: double.infinity,
                                         color: accent.withAlpha(
                                           c.isDark ? 55 : 85,
@@ -500,6 +714,34 @@ class DaetAlbumsScreen extends StatelessWidget {
                                           ),
                                         ),
                                       ),
+                                    Positioned(
+                                      top: 8,
+                                      right: 8,
+                                      child: GestureDetector(
+                                        onTap: () => _openAlbumFormSheet(
+                                          context,
+                                          existing: album,
+                                        ),
+                                        child: Container(
+                                          padding: const EdgeInsets.all(6),
+                                          decoration: BoxDecoration(
+                                            color: c.cardBg.withAlpha(210),
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: c.divider,
+                                              width: 0.8,
+                                            ),
+                                          ),
+                                          child: Icon(
+                                            CupertinoIcons.pencil,
+                                            size: 13,
+                                            color: c.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                               Padding(
                                 padding: const EdgeInsets.all(11),
@@ -1194,6 +1436,11 @@ class DaetAlbumDetailScreen extends StatelessWidget {
         title: Text(album.title),
         actions: [
           IconButton(
+            tooltip: 'edit cover',
+            icon: const Icon(CupertinoIcons.pencil, size: 19),
+            onPressed: () => _openAlbumFormSheet(context, existing: album),
+          ),
+          IconButton(
             tooltip: 'paper style',
             icon: const Icon(CupertinoIcons.paintbrush, size: 19),
             onPressed: () => _openPaperThemePicker(context, journal, album),
@@ -1281,9 +1528,28 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                               ),
                             ],
                             const SizedBox(height: 6),
-                            Text(
-                              '${items.length} ${items.length == 1 ? 'page' : 'pages'} · ${album.theme.label}',
-                              style: AppTextStyles.caption,
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${items.length} ${items.length == 1 ? 'page' : 'pages'} · ${album.theme.label}',
+                                    style: AppTextStyles.caption,
+                                  ),
+                                ),
+                                DaeriFilterChip(
+                                  label: 'edit cover',
+                                  icon: CupertinoIcons.pencil,
+                                  selected: false,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  onTap: () => _openAlbumFormSheet(
+                                    context,
+                                    existing: album,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),

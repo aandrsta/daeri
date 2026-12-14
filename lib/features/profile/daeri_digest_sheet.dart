@@ -49,7 +49,6 @@ class _DaeriDigestSheetState extends State<DaeriDigestSheet> {
     final window = _periodWindow(now);
 
     final journal = context.watch<JournalProvider>();
-    final mood = context.watch<MoodProvider>();
     final habits = context.watch<HabitProvider>();
     final todos = context.watch<TodoProvider>();
     final expenses = context.watch<ExpenseProvider>();
@@ -76,13 +75,15 @@ class _DaeriDigestSheetState extends State<DaeriDigestSheet> {
       topDay = dayNames[(best.key - 1).clamp(0, 6)];
     }
 
-    // 2. Mood stats
-    final periodMoods = mood.logs
-        .where((m) => !m.date.isBefore(window.start))
-        .toList();
+    // 2. Mood stats (derived from tagged Daets)
     final moodFreq = <String, int>{};
-    for (final m in periodMoods) {
-      moodFreq[m.emotion] = (moodFreq[m.emotion] ?? 0) + 1;
+    var taggedMoodCount = 0;
+    for (final e in periodDaets) {
+      final id = e.moodId;
+      if (id != null && id.isNotEmpty) {
+        taggedMoodCount++;
+        moodFreq[id] = (moodFreq[id] ?? 0) + 1;
+      }
     }
     MoodMeta? topMood;
     if (moodFreq.isNotEmpty) {
@@ -91,11 +92,6 @@ class _DaeriDigestSheetState extends State<DaeriDigestSheet> {
       ).key;
       topMood = findMoodMeta(bestId);
     }
-    final avgEnergy = periodMoods.isEmpty
-        ? 0
-        : (periodMoods.fold<int>(0, (s, m) => s + m.energy) /
-                periodMoods.length)
-            .round();
 
     // 3. Productivity stats
     final doneTodos = todos.todos
@@ -133,7 +129,7 @@ class _DaeriDigestSheetState extends State<DaeriDigestSheet> {
       final buf = StringBuffer()
         ..writeln('# daeri digest (${window.label})')
         ..writeln('- daets written: ${periodDaets.length}${topDay != null ? ' (most active: $topDay)' : ''}')
-        ..writeln('- dominant mood: ${topMood?.label ?? 'none'} · avg energy $avgEnergy%')
+        ..writeln('- dominant mood: ${topMood?.label ?? 'none'} ($taggedMoodCount tagged)')
         ..writeln('- to-dos cleared: $doneTodos · best habit streak: ${bestHabitStreak}d')
         ..writeln('- total spent: ${formatRupiah(totalSpent)}')
         ..writeln('- garden harvests: $periodHarvests · total harvests: ${plant.totalHarvests}')
@@ -225,9 +221,9 @@ class _DaeriDigestSheetState extends State<DaeriDigestSheet> {
                         _DigestStatTile(
                           title: 'mood',
                           value: topMood?.label ?? 'quiet',
-                          sub: periodMoods.isNotEmpty
-                              ? 'avg energy $avgEnergy%'
-                              : 'no check-ins',
+                          sub: taggedMoodCount > 0
+                              ? '$taggedMoodCount tagged daets'
+                              : 'no mood tags',
                           color: AppColors.lavender.withAlpha(
                             c.isDark ? 45 : 80,
                           ),

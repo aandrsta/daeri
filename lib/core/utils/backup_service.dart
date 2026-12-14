@@ -132,6 +132,16 @@ class BackupService {
       }
     } catch (_) {}
 
+    try {
+      final albumRows = await db.query(
+        'daet_albums',
+        columns: ['cover_image_path'],
+      );
+      for (final row in albumRows) {
+        _addPathOrJsonList(paths, row['cover_image_path'] as String?);
+      }
+    } catch (_) {}
+
     return paths;
   }
 
@@ -512,12 +522,29 @@ class BackupService {
         }
       }
     } catch (_) {}
+
+    try {
+      final albums = await db.query(
+        'daet_albums',
+        columns: ['id', 'cover_image_path'],
+      );
+      for (final row in albums) {
+        final cover = row['cover_image_path'] as String?;
+        if (cover != null && remap.containsKey(cover)) {
+          await db.update(
+            'daet_albums',
+            {'cover_image_path': remap[cover]},
+            where: 'id = ?',
+            whereArgs: [row['id']],
+          );
+        }
+      }
+    } catch (_) {}
   }
 
   static Future<void> _reloadAllProviders(BuildContext context) async {
     final settings = context.read<SettingsProvider>();
     final journal = context.read<JournalProvider>();
-    final mood = context.read<MoodProvider>();
     final habits = context.read<HabitProvider>();
     final media = context.read<MediaProvider>();
     final todos = context.read<TodoProvider>();
@@ -541,7 +568,6 @@ class BackupService {
     await Future.wait([
       settings.load(),
       journal.loadEntries(),
-      mood.loadLogs(),
       habits.loadHabits(),
       media.loadMedia(),
       todos.loadTodos(),

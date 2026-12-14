@@ -1,12 +1,16 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../database/database_helper.dart';
 import '../models/models.dart';
 import '../theme/app_colors.dart';
+import '../theme/responsive.dart';
 import '../utils/daeri_cache.dart';
 
 export 'badge_provider.dart';
@@ -571,6 +575,47 @@ class JournalProvider extends ChangeNotifier {
   }
 
   // ── Daet Scrapbook Albums ─────────────────────────────────────────────────
+  Future<String?> _persistAlbumCover(String? sourcePath) async {
+    final trimmed = sourcePath?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    if (inMemoryOnly) return trimmed;
+    final src = File(trimmed);
+    if (!src.existsSync()) return trimmed;
+    try {
+      final docsDir = await getApplicationDocumentsDirectory();
+      final targetDir = Directory(p.join(docsDir.path, 'album_covers'));
+      if (!targetDir.existsSync()) {
+        targetDir.createSync(recursive: true);
+      }
+      if (p.isWithin(targetDir.path, trimmed)) {
+        return trimmed;
+      }
+      final ext = p.extension(trimmed).isEmpty ? '.jpg' : p.extension(trimmed);
+      final uniq = _uuid.v4().substring(0, 6);
+      final fileName =
+          'album_cover_${DateTime.now().millisecondsSinceEpoch}_$uniq$ext';
+      final dest = File(p.join(targetDir.path, fileName));
+      await src.copy(dest.path);
+      return dest.path;
+    } catch (_) {
+      return trimmed;
+    }
+  }
+
+  Future<void> _deleteManagedAlbumCoverIfUnused(String? path) async {
+    if (inMemoryOnly || path == null || path.isEmpty) return;
+    try {
+      final docsDir = await getApplicationDocumentsDirectory();
+      final managedDir = p.join(docsDir.path, 'album_covers');
+      if (!p.isWithin(managedDir, path)) return;
+      final stillReferenced = _albums.any((a) => a.coverImagePath == path);
+      if (!stillReferenced) {
+        final f = File(path);
+        if (f.existsSync()) await f.delete();
+      }
+    } catch (_) {}
+  }
+
   Future<DaetAlbum?> createAlbum({
     required String title,
     String? description,
@@ -584,13 +629,14 @@ class JournalProvider extends ChangeNotifier {
         AppColors
             .pastelSwatches[_albums.length % AppColors.pastelSwatches.length]
             .toARGB32();
+    final persistedCover = await _persistAlbumCover(coverImagePath);
     final album = DaetAlbum(
       id: _uuid.v4(),
       title: clean,
       description: description?.trim().isEmpty == true
           ? null
           : description?.trim().toLowerCase(),
-      coverImagePath: coverImagePath,
+      coverImagePath: persistedCover,
       color: albumColor,
       paperTheme: paperTheme,
       createdAt: DateTime.now(),
@@ -608,20 +654,41 @@ class JournalProvider extends ChangeNotifier {
   Future<void> updateAlbum(DaetAlbum updated) async {
     final idx = _albums.indexWhere((a) => a.id == updated.id);
     if (idx < 0) return;
+    final cleanTitle = updated.title.trim().toLowerCase();
+    if (cleanTitle.isEmpty) return;
+    final previous = _albums[idx];
+    final cleanDesc = updated.description?.trim().isEmpty == true
+        ? null
+        : updated.description?.trim().toLowerCase();
+    final persistedCover = updated.coverImagePath == previous.coverImagePath
+        ? updated.coverImagePath
+        : await _persistAlbumCover(updated.coverImagePath);
+    final normalized = updated.copyWith(
+      title: cleanTitle,
+      description: cleanDesc,
+      clearDescription: cleanDesc == null,
+      coverImagePath: persistedCover,
+      clearCoverImage: persistedCover == null,
+    );
     if (!inMemoryOnly) {
       final db = await _db.database;
       await db.update(
         'daet_albums',
-        updated.toMap(),
+        normalized.toMap(),
         where: 'id = ?',
-        whereArgs: [updated.id],
+        whereArgs: [normalized.id],
       );
     }
-    _albums[idx] = updated;
+    _albums[idx] = normalized;
     notifyListeners();
+    if (previous.coverImagePath != null &&
+        previous.coverImagePath != normalized.coverImagePath) {
+      await _deleteManagedAlbumCoverIfUnused(previous.coverImagePath);
+    }
   }
 
   Future<void> deleteAlbum(String albumId) async {
+    final existing = _albums.where((a) => a.id == albumId).firstOrNull;
     if (!inMemoryOnly) {
       final db = await _db.database;
       await db.delete('daet_albums', where: 'id = ?', whereArgs: [albumId]);
@@ -630,6 +697,7 @@ class JournalProvider extends ChangeNotifier {
     _albumEntryIds.remove(albumId);
     _albumReplyIds.remove(albumId);
     notifyListeners();
+    await _deleteManagedAlbumCoverIfUnused(existing?.coverImagePath);
   }
 
   Future<void> addEntryToAlbum(String albumId, String entryId) async {
@@ -699,152 +767,6 @@ class JournalProvider extends ChangeNotifier {
     list.remove(replyId);
     notifyListeners();
   }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Mood Provider
-// ─────────────────────────────────────────────────────────────────────────────
-class MoodProvider extends ChangeNotifier {
-  MoodProvider({
-    this.inMemoryOnly = false,
-    List<MoodLog>? initialLogs,
-  }) {
-    if (initialLogs != null) _logs = List<MoodLog>.from(initialLogs);
-  }
-
-  static const _kCustomActivitiesKey = 'mood_custom_activities';
-
-  final bool inMemoryOnly;
-  final _db = DatabaseHelper();
-  List<MoodLog> _logs = [];
-  MoodLog? _todayLog;
-  List<String> _customActivities = [];
-
-  List<MoodLog> get logs => _logs;
-  MoodLog? get todayLog => _todayLog;
-  bool get hasCheckedInToday => _todayLog != null;
-  List<String> get customActivities => List.unmodifiable(_customActivities);
-
-  List<MoodLog> get todayLogs {
-    final today = _todayKey();
-    return _logs.where((l) => _keyOf(l.date) == today).toList();
-  }
-
-  List<MoodLog> logsForDate(DateTime date) {
-    final key = _keyOf(date);
-    return _logs.where((l) => _keyOf(l.date) == key).toList();
-  }
-
-  Map<String, MoodLog> get latestLogByDateKey {
-    final map = <String, MoodLog>{};
-    for (final log in _logs) {
-      final key = _keyOf(log.date);
-      map.putIfAbsent(key, () => log);
-    }
-    return map;
-  }
-
-  Future<void> loadLogs() async {
-    final db = await _db.database;
-    final maps = await db.query(
-      'mood_logs',
-      orderBy: 'date DESC, created_at DESC',
-    );
-    _logs = maps.map(MoodLog.fromMap).toList();
-    final settingRows = await db.query(
-      'settings',
-      where: 'key = ?',
-      whereArgs: [_kCustomActivitiesKey],
-      limit: 1,
-    );
-    if (settingRows.isNotEmpty) {
-      try {
-        _customActivities = List<String>.from(
-          jsonDecode(settingRows.first['value'] as String),
-        );
-      } catch (_) {}
-    }
-    final today = _todayKey();
-    try {
-      _todayLog = _logs.firstWhere((l) => _keyOf(l.date) == today);
-    } catch (_) {
-      _todayLog = null;
-    }
-    notifyListeners();
-  }
-
-  Future<void> logMood({
-    required String emotion,
-    int energy = 50,
-    int anxiety = 50,
-    int motivation = 50,
-    List<String> activities = const [],
-    String? note,
-  }) async {
-    final now = DateTime.now();
-    final log = MoodLog(
-      id: _uuid.v4(),
-      date: now,
-      emotion: emotion,
-      energy: energy,
-      anxiety: anxiety,
-      motivation: motivation,
-      activities: activities,
-      note: note,
-      createdAt: now,
-    );
-    final db = await _db.database;
-    await db.insert('mood_logs', log.toMap());
-    _todayLog = log;
-    _logs = [log, ..._logs];
-    notifyListeners();
-  }
-
-  Future<void> deleteLog(String id) async {
-    final db = await _db.database;
-    await db.delete('mood_logs', where: 'id = ?', whereArgs: [id]);
-    _logs.removeWhere((l) => l.id == id);
-    final today = _todayKey();
-    try {
-      _todayLog = _logs.firstWhere((l) => _keyOf(l.date) == today);
-    } catch (_) {
-      _todayLog = null;
-    }
-    notifyListeners();
-  }
-
-  Future<void> addCustomActivity(String raw) async {
-    final normalized = raw.trim().toLowerCase();
-    if (normalized.isEmpty || _customActivities.contains(normalized)) return;
-    _customActivities = [..._customActivities, normalized];
-    final db = await _db.database;
-    await db.insert(
-      'settings',
-      {'key': _kCustomActivitiesKey, 'value': jsonEncode(_customActivities)},
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
-    notifyListeners();
-  }
-
-  Future<void> removeCustomActivity(String activity) async {
-    if (!_customActivities.contains(activity)) return;
-    _customActivities = _customActivities.where((a) => a != activity).toList();
-    final db = await _db.database;
-    await db.insert(
-      'settings',
-      {'key': _kCustomActivitiesKey, 'value': jsonEncode(_customActivities)},
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
-    notifyListeners();
-  }
-
-  String _todayKey() {
-    final n = DateTime.now();
-    return '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
-  }
-
-  String _keyOf(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1206,6 +1128,7 @@ class SettingsProvider extends ChangeNotifier {
   List<String> _musicInterests = ['conan gray', 'niki', 'cozy lo-fi'];
   int _avatarEmojiColorValue = 0xFFF2C4CE; // default dustyRose
   String _themeModeStr = 'light'; // 'light' | 'dark' | 'system'
+  UiScalePreset _uiScalePreset = UiScalePreset.cozy;
   bool _appLockEnabled = false;
   String _appLockPin = '';
   bool _biometricEnabled = false;
@@ -1222,6 +1145,8 @@ class SettingsProvider extends ChangeNotifier {
   List<String> get interests => _interests;
   List<String> get musicInterests => _musicInterests;
   String get themeModeKey => _themeModeStr;
+  UiScalePreset get uiScalePreset => _uiScalePreset;
+  double get uiScaleFactor => _uiScalePreset.factor;
   bool get appLockEnabled => _appLockEnabled && _appLockPin.length == 4;
   bool get biometricEnabled => _biometricEnabled;
 
@@ -1272,6 +1197,7 @@ class SettingsProvider extends ChangeNotifier {
     if (savedTheme == 'light' || savedTheme == 'dark' || savedTheme == 'system') {
       _themeModeStr = savedTheme!;
     }
+    _uiScalePreset = UiScalePreset.fromKey(map['ui_scale']);
     _appLockEnabled = map['app_lock_enabled'] == 'true';
     _appLockPin = map['app_lock_pin'] ?? '';
     _biometricEnabled = map['biometric_enabled'] == 'true';
@@ -1282,6 +1208,13 @@ class SettingsProvider extends ChangeNotifier {
     _themeModeStr = mode;
     await _setSetting('theme_mode', mode);
     notifyListeners();
+  }
+
+  Future<void> setUiScale(UiScalePreset preset) async {
+    if (_uiScalePreset == preset) return;
+    _uiScalePreset = preset;
+    notifyListeners();
+    await _setSetting('ui_scale', preset.key);
   }
 
   Future<void> setAppLockPin(String pin) async {

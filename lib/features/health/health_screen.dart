@@ -3,11 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/theme.dart';
 import '../../core/widgets/widgets.dart';
 import '../habits/habits_screen.dart';
-import '../mood/mood_screen.dart';
 import 'cycle_tab.dart';
 import 'plan_tab.dart';
 
-enum _HealthSection { plan, habits, mood, cycle }
+enum _HealthSection { plan, habits, cycle }
 
 class HealthScreen extends StatefulWidget {
   const HealthScreen({super.key});
@@ -54,7 +53,6 @@ class _HealthScreenState extends State<HealthScreen> {
                   value: _HealthSection.habits,
                   label: 'habits',
                 ),
-                DaeriSegmentOption(value: _HealthSection.mood, label: 'mood'),
                 DaeriSegmentOption(value: _HealthSection.cycle, label: 'cycle'),
               ],
               selected: _section,
@@ -69,13 +67,6 @@ class _HealthScreenState extends State<HealthScreen> {
                 if (_visitedSections.contains(_HealthSection.habits))
                   const HabitsScreen(
                     key: PageStorageKey('health_tab_habits'),
-                    embedded: true,
-                  )
-                else
-                  const SizedBox.shrink(),
-                if (_visitedSections.contains(_HealthSection.mood))
-                  const MoodScreen(
-                    key: PageStorageKey('health_tab_mood'),
                     embedded: true,
                   )
                 else

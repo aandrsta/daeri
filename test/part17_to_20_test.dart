@@ -364,23 +364,11 @@ void main() {
         inMemoryOnly: true,
         initialEntries: [e1, locked],
       );
-      final mood = MoodProvider(
-        inMemoryOnly: true,
-        initialLogs: [
-          MoodLog(
-            id: 'm1',
-            date: date,
-            emotion: 'cozy',
-            createdAt: date,
-          ),
-        ],
-      );
 
       await tester.pumpWidget(
         MultiProvider(
           providers: [
             ChangeNotifierProvider<JournalProvider>.value(value: journal),
-            ChangeNotifierProvider<MoodProvider>.value(value: mood),
           ],
           child: MaterialApp(
             theme: AppTheme.light,
@@ -394,7 +382,6 @@ void main() {
       expect(find.text('sunny matcha afternoon'), findsOneWidget);
       expect(find.text('sealed time capsule'), findsOneWidget);
       expect(find.text('top secret future note'), findsNothing);
-      expect(find.text('cozy'), findsOneWidget);
 
       await tester.pumpWidget(
         MultiProvider(

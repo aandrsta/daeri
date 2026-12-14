@@ -19,11 +19,6 @@ class _FakeHabitProvider extends HabitProvider {
   Future<void> loadHabits() async {}
 }
 
-class _FakeMoodProvider extends MoodProvider {
-  @override
-  Future<void> loadLogs() async {}
-}
-
 class _FakeMediaProvider extends MediaProvider {
   @override
   Future<void> loadMedia() async {}
@@ -93,7 +88,6 @@ Widget _buildTestApp({
               initialEntries: defaultEntries,
             ),
       ),
-      ChangeNotifierProvider<MoodProvider>(create: (_) => _FakeMoodProvider()),
       ChangeNotifierProvider<HabitProvider>(
         create: (_) => _FakeHabitProvider(),
       ),

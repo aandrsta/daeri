@@ -130,34 +130,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Center(child: DaeriSheetHandle()),
                 const SizedBox(height: 12),
                 Text(
-                  'weekly rollcall schedule',
+                  'sunday rollcall schedule',
                   style: AppTextStyles.titleLarge.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'pick a day and time to get reminded to curate your weekly photos.',
+                  'rollcall opens every sunday — pick a time to curate up to 10 photos from your week.',
                   style: AppTextStyles.captionOf(ctx),
                 ),
                 const SizedBox(height: 14),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (var i = 0;
-                        i < RollcallReminderConfig.weekdayLabels.length;
-                        i++)
-                      DaeriFilterChip(
-                        label: RollcallReminderConfig.weekdayLabels[i],
-                        selected: draft.weekday == i + 1,
-                        onTap: () => setSheetState(
-                          () => draft = draft.copyWith(weekday: i + 1),
-                        ),
-                      ),
-                  ],
+                DaeriChip(
+                  label: 'every sunday',
+                  color: AppColors.dustyRose.withAlpha(c.isDark ? 65 : 95),
+                  textColor: c.roseText,
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
@@ -327,6 +316,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
+    final c = context.daeriColors;
     final hasPhoto =
         settings.avatarImagePath.isNotEmpty &&
         File(settings.avatarImagePath).existsSync();
@@ -411,19 +401,60 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 20),
 
-          // 2. Appearance (Theme Mode)
+          // 2. Appearance (Theme Mode & UI Scale)
           const _SettingsSectionLabel('appearance'),
           const SizedBox(height: 8),
           DaeriCard(
             padding: const EdgeInsets.all(14),
-            child: DaeriSegmentBar<String>(
-              options: const [
-                DaeriSegmentOption(value: 'light', label: 'light'),
-                DaeriSegmentOption(value: 'dark', label: 'dark'),
-                DaeriSegmentOption(value: 'system', label: 'system'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DaeriSegmentBar<String>(
+                  options: const [
+                    DaeriSegmentOption(value: 'light', label: 'light'),
+                    DaeriSegmentOption(value: 'dark', label: 'dark'),
+                    DaeriSegmentOption(value: 'system', label: 'system'),
+                  ],
+                  selected: settings.themeModeKey,
+                  onChanged: (mode) => settings.setThemeMode(mode),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Text(
+                      'ui scale',
+                      style: AppTextStyles.labelLarge.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    DaeriChip(
+                      label: '${settings.uiScalePreset.percent}%',
+                      color: AppColors.dustyRose.withAlpha(c.isDark ? 65 : 95),
+                      textColor: c.roseText,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                DaeriSegmentBar<UiScalePreset>(
+                  options: const [
+                    DaeriSegmentOption(
+                      value: UiScalePreset.compact,
+                      label: 'compact',
+                    ),
+                    DaeriSegmentOption(
+                      value: UiScalePreset.cozy,
+                      label: 'cozy',
+                    ),
+                    DaeriSegmentOption(
+                      value: UiScalePreset.standard,
+                      label: 'standard',
+                    ),
+                  ],
+                  selected: settings.uiScalePreset,
+                  onChanged: (preset) => settings.setUiScale(preset),
+                ),
               ],
-              selected: settings.themeModeKey,
-              onChanged: (mode) => settings.setThemeMode(mode),
             ),
           ),
 
