@@ -3,11 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/number_formatter.dart';
+import '../../core/utils/platform_helper.dart';
 import '../../core/widgets/widgets.dart';
 import 'add_expense_sheet.dart';
 
@@ -147,8 +147,10 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
             icon: const Icon(CupertinoIcons.share, size: 20),
             onPressed: () async {
               final md = provider.exportMonthSummaryMarkdown(_year, _month);
-              await SharePlus.instance.share(
-                ShareParams(text: md, subject: 'daeri expense summary'),
+              await PlatformHelper.shareOrCopyText(
+                context,
+                text: md,
+                subject: 'daeri expense summary',
               );
             },
           ),

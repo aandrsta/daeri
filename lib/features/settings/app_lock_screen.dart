@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -24,9 +25,28 @@ class AppLockScreen extends StatefulWidget {
 
 class _AppLockScreenState extends State<AppLockScreen> {
   final _auth = LocalAuthentication();
+  final _focusNode = FocusNode();
   String _entered = '';
   String? _firstPin; // used during setup confirmation
   String _error = '';
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _handleKeyEvent(KeyEvent event) {
+    if (event is! KeyDownEvent) return;
+    if (event.logicalKey == LogicalKeyboardKey.backspace) {
+      _onBackspace();
+      return;
+    }
+    final char = event.character;
+    if (char != null && char.length == 1 && char.codeUnitAt(0) >= 48 && char.codeUnitAt(0) <= 57) {
+      _onDigit(char);
+    }
+  }
 
   @override
   void initState() {
@@ -114,7 +134,11 @@ class _AppLockScreenState extends State<AppLockScreen> {
         ? 'keeps your diary and cycle logs private'
         : 'enter your pin to open daeri';
 
-    return Scaffold(
+    return KeyboardListener(
+      focusNode: _focusNode,
+      autofocus: true,
+      onKeyEvent: _handleKeyEvent,
+      child: Scaffold(
       appBar: widget.isSetupMode
           ? AppBar(
               leading: IconButton(
@@ -226,6 +250,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

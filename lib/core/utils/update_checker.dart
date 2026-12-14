@@ -3,14 +3,15 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:open_file/open_file.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shorebird_code_push/shorebird_code_push.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/daeri_toast.dart';
+import 'platform_helper.dart';
 
 class UpdateChecker {
   static const _repoOwner = 'aandrsta';
@@ -25,6 +26,7 @@ class UpdateChecker {
   /// Returns the currently active Shorebird OTA patch number, or `null` when
   /// running on the base release or when Shorebird is unavailable.
   static Future<int?> currentPatchNumber() async {
+    if (!PlatformHelper.isMobile) return null;
     try {
       if (!_shorebird.isAvailable) return null;
       final patch = await _shorebird.readCurrentPatch();
@@ -40,6 +42,7 @@ class UpdateChecker {
     BuildContext context, {
     bool showDownloadingToast = false,
   }) async {
+    if (!PlatformHelper.isMobile) return false;
     try {
       if (!_shorebird.isAvailable) return false;
       final status = await _shorebird.checkForUpdate(track: UpdateTrack.stable);
@@ -82,7 +85,7 @@ class UpdateChecker {
         final data = response.data as Map<String, dynamic>;
         final latestTag =
             (data['tag_name'] as String).replaceAll('v', '').split('+').first;
-        final downloadUrl = _findApkUrl(data['assets'] as List?);
+        final downloadUrl = _findReleaseAssetUrl(data['assets'] as List?);
         if (downloadUrl != null) {
           final info = await PackageInfo.fromPlatform();
           if (_isNewer(latestTag, info.version) && context.mounted) {
@@ -121,7 +124,7 @@ class UpdateChecker {
         final data = response.data as Map<String, dynamic>;
         final latestTag =
             (data['tag_name'] as String).replaceAll('v', '').split('+').first;
-        final downloadUrl = _findApkUrl(data['assets'] as List?);
+        final downloadUrl = _findReleaseAssetUrl(data['assets'] as List?);
         final info = await PackageInfo.fromPlatform();
 
         if (!context.mounted) return;
@@ -167,7 +170,31 @@ class UpdateChecker {
     }
   }
 
-  static String? _findApkUrl(List? assets) => findBestApkUrl(assets);
+  static String? _findReleaseAssetUrl(List? assets) {
+    if (PlatformHelper.isWindows) {
+      return findBestWindowsAssetUrl(assets);
+    }
+    return findBestApkUrl(assets);
+  }
+
+  /// Selects the best Windows release asset from a GitHub Release, prioritizing
+  /// installer `.exe` and falling back to Windows `.zip` bundles.
+  @visibleForTesting
+  static String? findBestWindowsAssetUrl(List? assets) {
+    if (assets == null) return null;
+    String? zipFallback;
+    for (final asset in assets) {
+      if (asset is! Map) continue;
+      final name = ((asset['name'] as String?) ?? '').toLowerCase();
+      final url = asset['browser_download_url'] as String?;
+      if (url == null || url.isEmpty) continue;
+      if (name.endsWith('.exe')) return url;
+      if (name.endsWith('.zip') && name.contains('windows')) {
+        zipFallback ??= url;
+      }
+    }
+    return zipFallback;
+  }
 
   /// Selects the best APK asset from a GitHub Release, prioritizing split-ABI
   /// builds (default `arm64-v8a` for modern 64-bit Android) with graceful
@@ -386,9 +413,20 @@ class _UpdateSheetState extends State<_UpdateSheet> {
         }
       }
 
-      final dir = await getExternalStorageDirectory() ??
-          await getApplicationDocumentsDirectory();
-      final savePath = '${dir.path}/daeri-v${widget.version}.apk';
+      final Directory dir;
+      final String savePath;
+      if (PlatformHelper.isWindows) {
+        dir = await getDownloadsDirectory() ??
+            await getApplicationDocumentsDirectory();
+        final uriName = p.basename(Uri.parse(widget.downloadUrl).path);
+        final fileName =
+            uriName.isNotEmpty ? uriName : 'daeri-v${widget.version}-windows.zip';
+        savePath = p.join(dir.path, fileName);
+      } else {
+        dir = await getExternalStorageDirectory() ??
+            await getApplicationDocumentsDirectory();
+        savePath = p.join(dir.path, 'daeri-v${widget.version}.apk');
+      }
 
       final dio = Dio();
       await dio.download(
@@ -408,7 +446,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
 
       if (!mounted) return;
       setState(() => _statusText = 'opening installer...');
-      await OpenFile.open(savePath);
+      await PlatformHelper.openFile(savePath);
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;

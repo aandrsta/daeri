@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../models/models.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import '../theme/responsive.dart';
 
 export 'daeri_cached_image.dart';
 export 'daeri_toast.dart';
+export 'desktop_nav_sidebar.dart';
 export 'emoji_picker_sheet.dart';
 export 'fullscreen_image_viewer.dart';
 export 'location_weather_widgets.dart';
@@ -301,15 +303,18 @@ class DaeriFloatingAddButton extends StatelessWidget {
   const DaeriFloatingAddButton({
     super.key,
     required this.onPressed,
-    this.tooltip = 'Add new',
+    this.tooltip = 'add new',
+    this.heroTag,
   });
 
   final VoidCallback onPressed;
   final String tooltip;
+  final Object? heroTag;
 
   @override
   Widget build(BuildContext context) {
     return FloatingActionButton(
+      heroTag: heroTag,
       onPressed: onPressed,
       tooltip: tooltip,
       backgroundColor: AppColors.roseDark,
@@ -565,6 +570,9 @@ Future<T?> showDaeriBottomSheet<T>(
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
+    constraints: context.isDesktopLayout
+        ? const BoxConstraints(maxWidth: 640)
+        : null,
     backgroundColor: backgroundColor ?? context.daeriColors.cardBg,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(topRadius)),

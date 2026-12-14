@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../database/database_helper.dart';
@@ -12,6 +13,7 @@ import '../models/models.dart';
 import '../theme/app_colors.dart';
 import '../theme/responsive.dart';
 import '../utils/daeri_cache.dart';
+import '../utils/video_compressor.dart';
 
 export 'badge_provider.dart';
 export 'codex_provider.dart';
@@ -1133,6 +1135,18 @@ class SettingsProvider extends ChangeNotifier {
   String _appLockPin = '';
   bool _biometricEnabled = false;
 
+  // Device-local cloud sync preferences (stored in SharedPreferences under
+  // `sync_local_*` so each device keeps its own bandwidth/storage rules).
+  static const _kAutoSync = 'sync_local_auto_sync';
+  static const _kMediaWifiOnly = 'sync_local_media_wifi_only';
+  static const _kVideoOnDemand = 'sync_local_video_on_demand';
+  static const _kMediaQuality = 'sync_local_media_quality';
+
+  bool _autoSyncEnabled = true;
+  bool _syncMediaWifiOnly = true;
+  bool _syncVideoOnDemand = true;
+  SyncMediaQuality _syncMediaQuality = SyncMediaQuality.balanced;
+
   String get displayName => _displayName;
   String get nickname => _nickname;
   String get avatarEmoji => _avatarEmoji;
@@ -1149,6 +1163,10 @@ class SettingsProvider extends ChangeNotifier {
   double get uiScaleFactor => _uiScalePreset.factor;
   bool get appLockEnabled => _appLockEnabled && _appLockPin.length == 4;
   bool get biometricEnabled => _biometricEnabled;
+  bool get autoSyncEnabled => _autoSyncEnabled;
+  bool get syncMediaWifiOnly => _syncMediaWifiOnly;
+  bool get syncVideoOnDemand => _syncVideoOnDemand;
+  SyncMediaQuality get syncMediaQuality => _syncMediaQuality;
 
   ThemeMode get themeMode => switch (_themeModeStr) {
     'dark' => ThemeMode.dark,
@@ -1201,7 +1219,56 @@ class SettingsProvider extends ChangeNotifier {
     _appLockEnabled = map['app_lock_enabled'] == 'true';
     _appLockPin = map['app_lock_pin'] ?? '';
     _biometricEnabled = map['biometric_enabled'] == 'true';
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _autoSyncEnabled = prefs.getBool(_kAutoSync) ?? true;
+      _syncMediaWifiOnly = prefs.getBool(_kMediaWifiOnly) ?? true;
+      _syncVideoOnDemand = prefs.getBool(_kVideoOnDemand) ?? true;
+      _syncMediaQuality = SyncMediaQuality.fromKey(
+        prefs.getString(_kMediaQuality),
+      );
+    } catch (_) {}
     notifyListeners();
+  }
+
+  Future<void> setAutoSyncEnabled(bool enabled) async {
+    if (_autoSyncEnabled == enabled) return;
+    _autoSyncEnabled = enabled;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kAutoSync, enabled);
+    } catch (_) {}
+  }
+
+  Future<void> setSyncMediaWifiOnly(bool enabled) async {
+    if (_syncMediaWifiOnly == enabled) return;
+    _syncMediaWifiOnly = enabled;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kMediaWifiOnly, enabled);
+    } catch (_) {}
+  }
+
+  Future<void> setSyncVideoOnDemand(bool enabled) async {
+    if (_syncVideoOnDemand == enabled) return;
+    _syncVideoOnDemand = enabled;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kVideoOnDemand, enabled);
+    } catch (_) {}
+  }
+
+  Future<void> setSyncMediaQuality(SyncMediaQuality quality) async {
+    if (_syncMediaQuality == quality) return;
+    _syncMediaQuality = quality;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kMediaQuality, quality.key);
+    } catch (_) {}
   }
 
   Future<void> setThemeMode(String mode) async {

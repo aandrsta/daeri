@@ -42,12 +42,15 @@ jobs:
       - name: decode keystore and create key.properties
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_STORE_PASSWORD: ${{ secrets.KEYSTORE_STORE_PASSWORD }}
+          KEYSTORE_KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
+          KEYSTORE_KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
         run: |
           echo "$KEYSTORE_BASE64" | base64 --decode > android/app/daeri-release.keystore
           cat <<EOF > android/key.properties
-          storePassword=android
-          keyPassword=android
-          keyAlias=androiddebugkey
+          storePassword=${KEYSTORE_STORE_PASSWORD}
+          keyPassword=${KEYSTORE_KEY_PASSWORD}
+          keyAlias=${KEYSTORE_KEY_ALIAS:-daeri}
           storeFile=daeri-release.keystore
           EOF
 

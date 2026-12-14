@@ -15,7 +15,7 @@ if (hasReleaseKeystore) {
 }
 
 android {
-    namespace = "com.example.daeri"
+    namespace = "com.dimsseung.daeri"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -27,7 +27,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.daeri.v4"
+        applicationId = "com.dimsseung.daeri"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -74,6 +74,14 @@ android {
     }
 
     packaging {
+        jniLibs {
+            // Desktop-only FFI libraries (Android uses sqflite's system SQLite
+            // and never loads window_manager / cnativeapi).
+            excludes += listOf(
+                "**/libsqlite3.so",
+                "**/libcnativeapi.so",
+            )
+        }
         resources {
             excludes += listOf(
                 "/META-INF/{AL2.0,LGPL2.1}",

@@ -33,9 +33,10 @@ function Invoke-OptionalCommit {
 Write-Host "=== DAERI RELEASE & CI/CD LAUNCHER ===" -ForegroundColor Cyan
 Write-Host "[1] Verify Local + Push & Run CI (Analyze + Test)"
 Write-Host "[2] Verify Local + Deploy OTA Patch (Shorebird)"
-Write-Host "[3] Verify Local + Build Base Release APK (Git Tag + GitHub Releases)"
+Write-Host "[3] Verify Local + Build Base Release APK & Windows (Git Tag + GitHub Releases)"
+Write-Host "[4] Verify Local + Build Windows Desktop Release (.zip lokal)"
 
-$pilihan = Read-Host "Pilih aksi (1/2/3)"
+$pilihan = Read-Host "Pilih aksi (1/2/3/4)"
 
 switch ($pilihan) {
     "1" {
@@ -115,6 +116,34 @@ switch ($pilihan) {
             Write-Host "Format versi tidak ditemukan di pubspec.yaml!" -ForegroundColor Red
             exit 1
         }
+    }
+    "4" {
+        Write-Host "=== BUILD WINDOWS DESKTOP RELEASE ===" -ForegroundColor Cyan
+        Invoke-PreflightCheck
+
+        $pubspec = Get-Content "pubspec.yaml" -Raw
+        $verTag = "dev"
+        if ($pubspec -match 'version:\s*(\d+\.\d+\.\d+)') {
+            $verTag = "v$($Matches[1])"
+        }
+
+        Write-Host "[Build] Menjalankan flutter build windows --release..." -ForegroundColor Cyan
+        flutter build windows --release --no-tree-shake-icons
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "GAGAL: flutter build windows --release gagal." -ForegroundColor Red
+            exit 1
+        }
+
+        if (-not (Test-Path "releases")) {
+            New-Item -ItemType Directory -Path "releases" | Out-Null
+        }
+        $zipPath = "releases\daeri-$verTag-windows-x64.zip"
+        & ".\scripts\package_windows_zip.ps1" -OutputZip $zipPath
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "GAGAL: packaging Windows ZIP gagal." -ForegroundColor Red
+            exit 1
+        }
+        Write-Host "Selesai! Build Windows siap di $zipPath" -ForegroundColor Green
     }
     default {
         Write-Host "Pilihan tidak valid." -ForegroundColor Red

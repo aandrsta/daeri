@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -12,6 +11,8 @@ import '../../features/compose/location_picker_sheet.dart';
 import '../../features/compose/song_picker_sheet.dart';
 import '../models/models.dart';
 import '../theme/theme.dart';
+import '../utils/media_storage.dart';
+import '../utils/platform_helper.dart';
 import 'daeri_toast.dart';
 import 'location_weather_widgets.dart';
 import 'profile_photo_cropper.dart';
@@ -110,16 +111,21 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
   }
 
   Future<String> _persistMediaFile(String srcPath, String prefix) async {
-    final dir = await getApplicationDocumentsDirectory();
-    final folder = Directory(p.join(dir.path, 'daeri_media'));
-    if (!folder.existsSync()) folder.createSync(recursive: true);
-    final ext = p.extension(srcPath).isEmpty ? '.bin' : p.extension(srcPath);
-    final dest = p.join(
-      folder.path,
-      '${prefix}_${DateTime.now().millisecondsSinceEpoch}$ext',
-    );
-    await File(srcPath).copy(dest);
-    return dest;
+    try {
+      final saved = await MediaStorage.persistFile(srcPath);
+      return saved.path;
+    } catch (_) {
+      final dir = await getApplicationDocumentsDirectory();
+      final folder = Directory(p.join(dir.path, MediaStorage.mediaFolderName));
+      if (!folder.existsSync()) folder.createSync(recursive: true);
+      final ext = p.extension(srcPath).isEmpty ? '.bin' : p.extension(srcPath);
+      final dest = p.join(
+        folder.path,
+        '${prefix}_${DateTime.now().millisecondsSinceEpoch}$ext',
+      );
+      await File(srcPath).copy(dest);
+      return dest;
+    }
   }
 
   Future<void> _pickGalleryPhotos() async {
@@ -127,6 +133,7 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
     if (remaining <= 0) return;
     final picked = await ImagePicker().pickMultiImage(
       imageQuality: 85,
+      maxWidth: 2048,
       limit: remaining,
     );
     if (picked.isEmpty || !mounted) return;
@@ -183,10 +190,11 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
                   final file = await ImagePicker().pickImage(
                     source: ImageSource.camera,
                     imageQuality: 85,
+                    maxWidth: 2048,
                   );
                   if (file == null || !mounted) return;
                   try {
-                    await Gal.putImage(file.path);
+                    await PlatformHelper.saveImageToDevice(file.path);
                   } catch (_) {}
                   final saved = await _persistMediaFile(file.path, 'cam');
                   final next = [...widget.draft.imagePaths, saved];
@@ -208,7 +216,7 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
                   );
                   if (file == null || !mounted) return;
                   try {
-                    await Gal.putVideo(file.path);
+                    await PlatformHelper.saveVideoToDevice(file.path);
                   } catch (_) {}
                   final saved = await _persistMediaFile(file.path, 'vid');
                   widget.onChanged(widget.draft.copyWith(videoPaths: [saved]));
@@ -240,28 +248,40 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
       return;
     }
 
-    if (!await recorder.hasPermission()) {
+    try {
+      if (!await recorder.hasPermission()) {
+        if (mounted) {
+          DaeriToast.show(
+            context,
+            message: 'microphone permission needed',
+            type: DaeriToastType.info,
+          );
+        }
+        return;
+      }
+      final dir = await getApplicationDocumentsDirectory();
+      final folder = Directory(p.join(dir.path, 'daeri_media'));
+      if (!folder.existsSync()) folder.createSync(recursive: true);
+      final path = p.join(
+        folder.path,
+        'vn_${DateTime.now().millisecondsSinceEpoch}.m4a',
+      );
+      await recorder.start(const RecordConfig(), path: path);
+      if (mounted) {
+        setState(() {
+          _isRecording = true;
+          _recordStart = DateTime.now();
+        });
+      }
+    } catch (_) {
       if (mounted) {
         DaeriToast.show(
           context,
-          message: 'microphone permission needed',
-          type: DaeriToastType.info,
+          message: 'could not start microphone recording',
+          type: DaeriToastType.error,
         );
       }
-      return;
     }
-    final dir = await getApplicationDocumentsDirectory();
-    final folder = Directory(p.join(dir.path, 'daeri_media'));
-    if (!folder.existsSync()) folder.createSync(recursive: true);
-    final path = p.join(
-      folder.path,
-      'vn_${DateTime.now().millisecondsSinceEpoch}.m4a',
-    );
-    await recorder.start(const RecordConfig(), path: path);
-    setState(() {
-      _isRecording = true;
-      _recordStart = DateTime.now();
-    });
   }
 
   Future<void> _pickSong() async {
@@ -403,14 +423,16 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
               padding: const EdgeInsets.only(right: 12),
               child: Row(
                 children: [
-                  _pillButton(
-                    tooltip: 'camera',
-                    icon: CupertinoIcons.camera,
-                    enabled: canAddPhoto || canAddVideo,
-                    highlighted: false,
-                    onTap: _openCameraOptions,
-                  ),
-                  const SizedBox(width: 6),
+                  if (!PlatformHelper.isDesktop) ...[
+                    _pillButton(
+                      tooltip: 'camera',
+                      icon: CupertinoIcons.camera,
+                      enabled: canAddPhoto || canAddVideo,
+                      highlighted: false,
+                      onTap: _openCameraOptions,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   _pillButton(
                     tooltip: 'add video',
                     icon: CupertinoIcons.videocam_fill,

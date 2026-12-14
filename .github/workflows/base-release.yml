@@ -36,12 +36,15 @@ jobs:
       - name: decode keystore and create key.properties
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_STORE_PASSWORD: ${{ secrets.KEYSTORE_STORE_PASSWORD }}
+          KEYSTORE_KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
+          KEYSTORE_KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
         run: |
           echo "$KEYSTORE_BASE64" | base64 --decode > android/app/daeri-release.keystore
           cat <<EOF > android/key.properties
-          storePassword=android
-          keyPassword=android
-          keyAlias=androiddebugkey
+          storePassword=${KEYSTORE_STORE_PASSWORD}
+          keyPassword=${KEYSTORE_KEY_PASSWORD}
+          keyAlias=${KEYSTORE_KEY_ALIAS:-daeri}
           storeFile=daeri-release.keystore
           EOF
 
@@ -52,8 +55,58 @@ jobs:
           shorebird release android --artifact apk --target-platform android-arm64 -- --no-tree-shake-icons
           mv build/app/outputs/flutter-apk/app-release.apk daeri-${GITHUB_REF_NAME}-arm64-v8a.apk
 
+      - name: upload android apk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: daeri-android-apk
+          path: daeri-${{ github.ref_name }}-arm64-v8a.apk
+
+  release-windows:
+    needs: verify
+    runs-on: windows-latest
+    steps:
+      - name: checkout code
+        uses: actions/checkout@v4
+
+      - name: setup flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: enable windows desktop and install dependencies
+        run: |
+          flutter config --enable-windows-desktop
+          flutter pub get
+
+      - name: build windows release
+        run: flutter build windows --release --no-tree-shake-icons
+
+      - name: package windows portable zip
+        shell: pwsh
+        run: |
+          ./scripts/package_windows_zip.ps1 -OutputZip "daeri-${{ github.ref_name }}-windows-x64.zip"
+
+      - name: upload windows zip artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: daeri-windows-zip
+          path: daeri-${{ github.ref_name }}-windows-x64.zip
+
+  publish:
+    needs: [release, release-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
       - name: publish to gh releases
         uses: softprops/action-gh-release@v2
         with:
-          files: daeri-${{ github.ref_name }}-arm64-v8a.apk
+          files: |
+            release-assets/daeri-${{ github.ref_name }}-arm64-v8a.apk
+            release-assets/daeri-${{ github.ref_name }}-windows-x64.zip
           generate_release_notes: true

@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +9,8 @@ import 'package:provider/provider.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/media_storage.dart';
+import '../../core/utils/platform_helper.dart';
 import '../../core/utils/time_formatter.dart';
 import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
@@ -349,8 +350,17 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
         }
       }
       if (pickedPaths.isEmpty || !mounted) return;
+      final persisted = <String>[];
+      for (final path in pickedPaths) {
+        try {
+          persisted.add((await MediaStorage.persistFile(path)).path);
+        } catch (_) {
+          persisted.add(path);
+        }
+      }
+      if (!mounted) return;
       setState(() {
-        for (final path in pickedPaths) {
+        for (final path in persisted) {
           if (_photos.length >= kRollcallMaxPhotos) break;
           if (!_photos.contains(path)) {
             _photos.add(path);
@@ -382,13 +392,17 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
       );
       if (shot == null || !mounted) return;
       try {
-        await Gal.putImage(shot.path, album: 'Daeri');
+        await PlatformHelper.saveImageToDevice(shot.path, album: 'Daeri');
+      } catch (_) {}
+      String storedPath = shot.path;
+      try {
+        storedPath = (await MediaStorage.persistFile(shot.path)).path;
       } catch (_) {}
       if (!mounted) return;
       setState(() {
         if (_photos.length < kRollcallMaxPhotos &&
-            !_photos.contains(shot.path)) {
-          _photos.add(shot.path);
+            !_photos.contains(storedPath)) {
+          _photos.add(storedPath);
         }
       });
     } catch (_) {
@@ -590,21 +604,23 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
                       label: const Text('uploaded'),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: c.surfaceAlt,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: c.divider),
+                  if (!PlatformHelper.isDesktop) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: c.surfaceAlt,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: c.divider),
+                      ),
+                      child: IconButton(
+                        tooltip: 'take photo',
+                        onPressed: _snapFromCamera,
+                        visualDensity: VisualDensity.compact,
+                        color: c.roseText,
+                        icon: const Icon(CupertinoIcons.camera, size: 18),
+                      ),
                     ),
-                    child: IconButton(
-                      tooltip: 'take photo',
-                      onPressed: _snapFromCamera,
-                      visualDensity: VisualDensity.compact,
-                      color: c.roseText,
-                      icon: const Icon(CupertinoIcons.camera, size: 18),
-                    ),
-                  ),
+                  ],
                 ],
               ),
               const SizedBox(height: 12),

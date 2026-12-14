@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:gal/gal.dart';
 
+import '../utils/platform_helper.dart';
 import 'daeri_toast.dart';
 
 /// Fullscreen image viewer with swipe-between-images and pinch-to-zoom.
@@ -44,6 +44,7 @@ class FullscreenImageViewer extends StatefulWidget {
 
 class _FullscreenImageViewerState extends State<FullscreenImageViewer> {
   late final PageController _pageController;
+  final _focusNode = FocusNode();
   late int _currentIndex;
   bool _showOverlay = true;
   bool _isSaving = false;
@@ -54,15 +55,22 @@ class _FullscreenImageViewerState extends State<FullscreenImageViewer> {
     await HapticFeedback.mediumImpact();
     try {
       final path = widget.imagePaths[_currentIndex];
-      await Gal.putImage(path, album: 'Daeri');
-      if (mounted) {
-        DaeriToast.show(context, message: 'photo saved to gallery');
+      final saved = await PlatformHelper.saveImageToDevice(
+        path,
+        album: 'Daeri',
+      );
+      if (saved && mounted) {
+        DaeriToast.show(
+          context,
+          message:
+              PlatformHelper.isDesktop ? 'photo saved' : 'photo saved to gallery',
+        );
       }
     } catch (_) {
       if (mounted) {
         DaeriToast.show(
           context,
-          message: 'Could not save photo to gallery',
+          message: 'could not save photo',
           type: DaeriToastType.error,
         );
       }
@@ -80,8 +88,28 @@ class _FullscreenImageViewerState extends State<FullscreenImageViewer> {
 
   @override
   void dispose() {
+    _focusNode.dispose();
     _pageController.dispose();
     super.dispose();
+  }
+
+  void _handleKeyEvent(KeyEvent event) {
+    if (event is! KeyDownEvent) return;
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      Navigator.of(context).maybePop();
+    } else if (event.logicalKey == LogicalKeyboardKey.arrowRight &&
+        _currentIndex < widget.imagePaths.length - 1) {
+      _pageController.nextPage(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+      );
+    } else if (event.logicalKey == LogicalKeyboardKey.arrowLeft &&
+        _currentIndex > 0) {
+      _pageController.previousPage(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   @override
@@ -89,7 +117,11 @@ class _FullscreenImageViewerState extends State<FullscreenImageViewer> {
     final topPad = MediaQuery.of(context).padding.top;
     final bottomPad = MediaQuery.of(context).padding.bottom;
 
-    return Scaffold(
+    return KeyboardListener(
+      focusNode: _focusNode,
+      autofocus: true,
+      onKeyEvent: _handleKeyEvent,
+      child: Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
         children: [
@@ -134,7 +166,7 @@ class _FullscreenImageViewerState extends State<FullscreenImageViewer> {
                     ),
                   ),
                   const Spacer(),
-                  if (widget.imagePaths.length > 1)
+                  if (widget.imagePaths.length > 1) ...[
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
@@ -153,6 +185,21 @@ class _FullscreenImageViewerState extends State<FullscreenImageViewer> {
                         ),
                       ),
                     ),
+                    const SizedBox(width: 8),
+                  ],
+                  Material(
+                    color: Colors.black54,
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      tooltip: 'save photo',
+                      onPressed: _saveCurrentImage,
+                      icon: const Icon(
+                        CupertinoIcons.arrow_down_to_line,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -181,6 +228,7 @@ class _FullscreenImageViewerState extends State<FullscreenImageViewer> {
               ),
             ),
         ],
+      ),
       ),
     );
   }

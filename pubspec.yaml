@@ -1,7 +1,7 @@
 name: daeri
 description: "Your personal little world 🌸"
 publish_to: "none"
-version: 5.9.0+28
+version: 6.0.0+30
 environment:
   sdk: ^3.13.7
 
@@ -49,6 +49,14 @@ dependencies:
   timezone: ^0.10.0
   local_auth: ^3.0.2
   shorebird_code_push: ^2.0.7
+  sqflite_common_ffi: ^2.4.8
+  window_manager: ^0.7.2
+  just_audio_windows: ^0.2.4
+  crypto: ^3.0.8
+  google_sign_in: ^7.2.0
+  url_launcher: ^6.3.3
+  connectivity_plus: ^7.3.1
+  video_player_win: ^3.3.2
 
 dev_dependencies:
   flutter_test:
@@ -88,3 +96,14 @@ flutter:
     - family: DaeriEmoji
       fonts:
         - asset: assets/fonts/DaeriEmoji.ttf
+
+# Keep window_manager's cnativeapi native hook strictly on Windows so Android
+# APKs and Linux CI test runners don't build or bundle unused desktop binaries.
+hooks:
+  user_defines:
+    cnativeapi:
+      skip_platforms:
+        - android
+        - ios
+        - linux
+        - macos

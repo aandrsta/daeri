@@ -1,11 +1,13 @@
 import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:gal/gal.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 
+import '../sync/sync_provider.dart';
 import '../theme/theme.dart';
+import '../utils/platform_helper.dart';
 import 'daeri_toast.dart';
 
 class VideoAttachmentPlayer extends StatefulWidget {
@@ -37,6 +39,8 @@ class _VideoAttachmentPlayerState extends State<VideoAttachmentPlayer> {
   bool _initialized = false;
   bool _muted = false;
   bool _error = false;
+  bool _missingLocally = false;
+  bool _downloadingFromCloud = false;
 
   @override
   void initState() {
@@ -47,7 +51,12 @@ class _VideoAttachmentPlayerState extends State<VideoAttachmentPlayer> {
   Future<void> _initController() async {
     final file = File(widget.videoPath);
     if (!file.existsSync()) {
-      setState(() => _error = true);
+      if (mounted) {
+        setState(() {
+          _missingLocally = true;
+          _error = true;
+        });
+      }
       return;
     }
     try {
@@ -61,9 +70,46 @@ class _VideoAttachmentPlayerState extends State<VideoAttachmentPlayer> {
       setState(() {
         _ctrl = c;
         _initialized = true;
+        _missingLocally = false;
+        _error = false;
       });
     } catch (_) {
       if (mounted) setState(() => _error = true);
+    }
+  }
+
+  Future<void> _downloadFromCloud() async {
+    if (_downloadingFromCloud) return;
+    SyncProvider? sync;
+    try {
+      sync = context.read<SyncProvider>();
+    } on ProviderNotFoundException {
+      sync = null;
+    }
+    if (sync == null || !sync.isSignedIn) return;
+
+    setState(() => _downloadingFromCloud = true);
+    try {
+      final ok = await sync.ensureMediaDownloaded(widget.videoPath);
+      if (!mounted) return;
+      setState(() => _downloadingFromCloud = false);
+      if (ok) {
+        await _initController();
+      } else {
+        DaeriToast.show(
+          context,
+          message: 'could not download video from drive',
+          type: DaeriToastType.error,
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _downloadingFromCloud = false);
+      DaeriToast.show(
+        context,
+        message: 'could not download video from drive',
+        type: DaeriToastType.error,
+      );
     }
   }
 
@@ -75,9 +121,13 @@ class _VideoAttachmentPlayerState extends State<VideoAttachmentPlayer> {
 
   Future<void> _saveToGallery() async {
     try {
-      await Gal.putVideo(widget.videoPath);
-      if (mounted) {
-        DaeriToast.show(context, message: 'video saved to gallery');
+      final saved = await PlatformHelper.saveVideoToDevice(widget.videoPath);
+      if (saved && mounted) {
+        DaeriToast.show(
+          context,
+          message:
+              PlatformHelper.isDesktop ? 'video saved' : 'video saved to gallery',
+        );
       }
     } catch (_) {
       if (mounted) {
@@ -100,6 +150,13 @@ class _VideoAttachmentPlayerState extends State<VideoAttachmentPlayer> {
   Widget build(BuildContext context) {
     if (_error) {
       final c = context.daeriColors;
+      SyncProvider? sync;
+      try {
+        sync = context.watch<SyncProvider>();
+      } on ProviderNotFoundException {
+        sync = null;
+      }
+      final canFetchFromDrive = _missingLocally && (sync?.isSignedIn ?? false);
       return Container(
         height: 84,
         decoration: BoxDecoration(
@@ -108,7 +165,26 @@ class _VideoAttachmentPlayerState extends State<VideoAttachmentPlayer> {
           border: Border.all(color: c.divider),
         ),
         child: Center(
-          child: Text('video unavailable', style: AppTextStyles.captionOf(context)),
+          child: canFetchFromDrive
+              ? TextButton.icon(
+                  onPressed: _downloadingFromCloud ? null : _downloadFromCloud,
+                  icon: _downloadingFromCloud
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(CupertinoIcons.cloud_download, size: 17),
+                  label: Text(
+                    _downloadingFromCloud
+                        ? 'downloading video...'
+                        : 'download video from drive',
+                  ),
+                )
+              : Text(
+                  'video unavailable',
+                  style: AppTextStyles.captionOf(context),
+                ),
         ),
       );
     }
@@ -319,9 +395,15 @@ class _FullscreenVideoPlayerState extends State<_FullscreenVideoPlayer> {
             icon: const Icon(CupertinoIcons.arrow_down_to_line),
             onPressed: () async {
               try {
-                await Gal.putVideo(widget.videoPath);
-                if (context.mounted) {
-                  DaeriToast.show(context, message: 'video saved to gallery');
+                final saved =
+                    await PlatformHelper.saveVideoToDevice(widget.videoPath);
+                if (saved && context.mounted) {
+                  DaeriToast.show(
+                    context,
+                    message: PlatformHelper.isDesktop
+                        ? 'video saved'
+                        : 'video saved to gallery',
+                  );
                 }
               } catch (_) {}
             },

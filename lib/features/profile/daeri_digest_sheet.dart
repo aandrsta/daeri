@@ -2,10 +2,10 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/platform_helper.dart';
 import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
 
@@ -162,11 +162,10 @@ class _DaeriDigestSheetState extends State<DaeriDigestSheet> {
                 ),
                 IconButton(
                   tooltip: 'share digest',
-                  onPressed: () => SharePlus.instance.share(
-                    ShareParams(
-                      text: buildShareText(),
-                      subject: 'daeri digest (${window.label})',
-                    ),
+                  onPressed: () => PlatformHelper.shareOrCopyText(
+                    context,
+                    text: buildShareText(),
+                    subject: 'daeri digest (${window.label})',
                   ),
                   icon: const Icon(
                     CupertinoIcons.share,

@@ -7,12 +7,15 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/providers/providers.dart';
+import '../../core/sync/sync_models.dart';
+import '../../core/sync/sync_provider.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/backup_service.dart';
 import '../../core/utils/notification_service.dart';
 import '../../core/utils/update_checker.dart';
 import '../../core/widgets/widgets.dart';
 import 'app_lock_screen.dart';
+import 'sync_settings_sheet.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -68,8 +71,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
   }
 
-  bool _sendingTestNotif = false;
-
   Future<bool> _ensureNotificationPermission() async {
     final granted = await NotificationService.requestPermissions();
     if (!granted && mounted) {
@@ -80,21 +81,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
     }
     return granted;
-  }
-
-  Future<void> _sendTestNotification() async {
-    if (_sendingTestNotif) return;
-    setState(() => _sendingTestNotif = true);
-    final ok = await NotificationService.sendTestNotification();
-    if (!mounted) return;
-    setState(() => _sendingTestNotif = false);
-    DaeriToast.show(
-      context,
-      message: ok
-          ? 'test notification sent'
-          : 'notification permission denied — enable it in phone settings',
-      type: ok ? DaeriToastType.success : DaeriToastType.info,
-    );
   }
 
   Future<void> _pickReminderTime(
@@ -409,6 +395,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(
+                  'theme',
+                  style: AppTextStyles.labelLarge.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
                 DaeriSegmentBar<String>(
                   options: const [
                     DaeriSegmentOption(value: 'light', label: 'light'),
@@ -687,14 +680,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   }
                 },
               ),
-              _SettingsGroupTile(
-                icon: CupertinoIcons.bell_fill,
-                iconBg: AppColors.study.withAlpha(90),
-                iconColor: AppColors.amberDark,
-                title: 'send test notification',
-                isLoading: _sendingTestNotif,
-                onTap: _sendTestNotification,
-              ),
             ],
           ),
 
@@ -703,16 +688,60 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // 3. Data & Storage
           const _SettingsSectionLabel('data & storage'),
           const SizedBox(height: 8),
-          _SettingsGroupCard(
-            children: [
-              _SettingsGroupTile(
-                icon: CupertinoIcons.cloud_upload,
-                iconBg: AppColors.dustyRose.withAlpha(80),
-                iconColor: AppColors.roseDark,
-                title: 'export backup',
-                isLoading: _exporting,
-                onTap: _exporting ? null : _handleExportBackup,
-              ),
+          Builder(
+            builder: (context) {
+              SyncProvider? sync;
+              try {
+                sync = context.watch<SyncProvider>();
+              } on ProviderNotFoundException {
+                sync = null;
+              }
+              final syncLabel = switch (sync?.state) {
+                SyncState.idle => 'synced',
+                SyncState.syncing => 'syncing...',
+                SyncState.waitingForWifi => 'wi-fi queue',
+                SyncState.conflict => 'conflict',
+                SyncState.error => 'error',
+                _ => 'off',
+              };
+              final syncBg = switch (sync?.state) {
+                SyncState.idle => AppColors.sage,
+                SyncState.syncing => AppColors.sky,
+                SyncState.waitingForWifi => AppColors.study,
+                SyncState.conflict || SyncState.error => AppColors.error,
+                _ => context.daeriColors.surfaceAlt,
+              };
+              final syncFg = switch (sync?.state) {
+                SyncState.idle => AppColors.sageDark,
+                SyncState.syncing => AppColors.skyDark,
+                SyncState.waitingForWifi => AppColors.amberDark,
+                SyncState.conflict || SyncState.error => Colors.white,
+                _ => context.daeriColors.textHint,
+              };
+              return _SettingsGroupCard(
+                children: [
+                  if (sync != null)
+                    _SettingsGroupTile(
+                      icon: CupertinoIcons.cloud,
+                      iconBg: AppColors.sage.withAlpha(85),
+                      iconColor: AppColors.sageDark,
+                      title: 'google drive sync',
+                      isLoading: sync.isSyncing,
+                      trailing: _SettingsStatusPill(
+                        label: syncLabel,
+                        bgColor: syncBg,
+                        textColor: syncFg,
+                      ),
+                      onTap: () => SyncSettingsSheet.show(context),
+                    ),
+                  _SettingsGroupTile(
+                    icon: CupertinoIcons.cloud_upload,
+                    iconBg: AppColors.dustyRose.withAlpha(80),
+                    iconColor: AppColors.roseDark,
+                    title: 'export backup',
+                    isLoading: _exporting,
+                    onTap: _exporting ? null : _handleExportBackup,
+                  ),
               _SettingsGroupTile(
                 icon: CupertinoIcons.cloud_download,
                 iconBg: AppColors.lavender.withAlpha(80),
@@ -750,6 +779,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTap: _scanningOrphans ? null : _handleScanOrphans,
               ),
             ],
+          );
+            },
           ),
 
           const SizedBox(height: 20),

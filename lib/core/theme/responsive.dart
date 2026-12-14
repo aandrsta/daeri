@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:material_ui/material_ui.dart';
 
 /// User-selectable proportional UI scale presets.
@@ -44,6 +46,18 @@ class ResponsiveViewport extends StatelessWidget {
   /// Matches standard modern Android logical width (412 dp).
   static const double kMinLogicalWidth = 412.0;
 
+  /// Breakpoint where desktop adaptive layout (left sidebar/rail) activates.
+  static const double kDesktopBreakpoint = 720.0;
+
+  /// Breakpoint where the left desktop sidebar expands to show text labels.
+  static const double kExpandedSidebarBreakpoint = 1040.0;
+
+  /// Comfortable max width for centered feed & detail pages on wide monitors.
+  static const double kDesktopContentMaxWidth = 860.0;
+
+  /// Wider max width for visual/canvas pages (scrapbook albums, places).
+  static const double kDesktopWideCanvasMaxWidth = 1120.0;
+
   /// Lower bound for viewport down-scaling on ultra-narrow viewports.
   static const double kMinViewportScale = 0.65;
 
@@ -62,6 +76,15 @@ class ResponsiveViewport extends StatelessWidget {
     // Never follow OS system font scaling — Daeri uses its own proportional
     // typography so dense pixel/card layouts never break.
     const lockedTextScaler = TextScaler.noScaling;
+
+    // On desktop-width viewports (>= 720dp), render at native 1:1 pixel ratio
+    // so crisp fonts and pixel art never suffer fractional FittedBox blur.
+    if (media.size.width >= kDesktopBreakpoint) {
+      return MediaQuery(
+        data: media.copyWith(textScaler: lockedTextScaler),
+        child: child,
+      );
+    }
 
     final userScale = scaleFactor.clamp(minScale, 1.0);
     final widthScale = media.size.width < minLogicalWidth
@@ -124,4 +147,28 @@ extension ResponsiveContext on BuildContext {
     if (scale <= 1.0) return baseHeight;
     return baseHeight * scale;
   }
+
+  /// True when the viewport is wide enough for the desktop adaptive layout.
+  bool get isDesktopLayout =>
+      MediaQuery.sizeOf(this).width >= ResponsiveViewport.kDesktopBreakpoint;
+
+  /// True when the desktop sidebar has room to show expanded labels.
+  bool get isExpandedDesktopSidebar =>
+      MediaQuery.sizeOf(this).width >=
+      ResponsiveViewport.kExpandedSidebarBreakpoint;
+}
+
+/// Enables smooth click-and-drag scrolling with mouse and trackpad on desktop
+/// in addition to touch, so horizontal chip bars and carousels feel natural.
+class DaeriScrollBehavior extends MaterialScrollBehavior {
+  const DaeriScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.invertedStylus,
+  };
 }

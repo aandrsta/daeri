@@ -2,13 +2,12 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
-import 'package:gal/gal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../widgets/daeri_toast.dart';
+import 'platform_helper.dart';
 
 /// Shared local PNG capture, gallery save, and system share helper for
 /// Polaroid Cards, 4-Cut Photobooth Strips, Media Tickets, and Scrapbook Collages.
@@ -59,9 +58,16 @@ class CardCaptureHelper {
     try {
       final file = await captureToPngFile(repaintKey, prefix: prefix);
       if (file == null) return false;
-      await Gal.putImage(file.path, album: 'Daeri');
+      final saved = await PlatformHelper.saveImageToDevice(
+        file.path,
+        album: 'Daeri',
+      );
+      if (!saved) return false;
       if (context.mounted) {
-        DaeriToast.show(context, message: 'saved to gallery');
+        DaeriToast.show(
+          context,
+          message: PlatformHelper.isDesktop ? 'image saved' : 'saved to gallery',
+        );
       }
       return true;
     } catch (_) {
@@ -85,10 +91,15 @@ class CardCaptureHelper {
     try {
       final file = await captureToPngFile(repaintKey, prefix: prefix);
       if (file == null) return false;
-      await SharePlus.instance.share(
-        ShareParams(files: [XFile(file.path)], text: text),
+      final shared = await PlatformHelper.shareOrSaveFile(
+        file.path,
+        text: text,
+        dialogTitle: 'save image',
       );
-      return true;
+      if (shared && PlatformHelper.isDesktop && context.mounted) {
+        DaeriToast.show(context, message: 'image saved');
+      }
+      return shared;
     } catch (_) {
       if (context.mounted) {
         DaeriToast.show(

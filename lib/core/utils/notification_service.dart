@@ -5,6 +5,7 @@ import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../models/models.dart';
+import 'platform_helper.dart';
 
 class ReminderConfig {
   const ReminderConfig({
@@ -151,6 +152,7 @@ class NotificationService {
 
   static Future<void> init() async {
     if (_initialized) return;
+    if (PlatformHelper.isDesktop) return;
     try {
       final localLoc = resolveLocalLocation();
       tz.setLocalLocation(localLoc);

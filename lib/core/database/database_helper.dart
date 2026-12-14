@@ -4,7 +4,9 @@ import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../models/models.dart';
+import '../utils/platform_helper.dart';
 import '../utils/time_formatter.dart';
+import 'db_platform_init.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper _instance = DatabaseHelper._internal();
@@ -19,7 +21,8 @@ class DatabaseHelper {
   }
 
   Future<Database> _initDB() async {
-    final dbPath = await getDatabasesPath();
+    initDatabaseForPlatform();
+    final dbPath = await PlatformHelper.resolveDatabaseDirectory();
     final path = join(dbPath, 'daeri.db');
 
     return await openDatabase(
