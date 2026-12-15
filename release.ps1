@@ -63,7 +63,7 @@ switch ($pilihan) {
             $build = [int]$Matches[4] + 1
 
             Write-Host "Versi saat ini: $major.$minor.$patch+$($Matches[4])"
-            $type = Read-Host "Pilih kenaikan versi (major / minor / patch)"
+            $type = (Read-Host "Pilih kenaikan versi (major / minor / patch)").Trim().ToLower()
 
             if ($type -eq "major") { $major++; $minor = 0; $patch = 0 }
             elseif ($type -eq "minor") { $minor++; $patch = 0 }
@@ -71,7 +71,14 @@ switch ($pilihan) {
 
             $newVer = "$major.$minor.$patch"
             $vers = "$newVer+$build"
-            Write-Host "Versi baru akan menjadi: $vers" -ForegroundColor Yellow
+
+            $existingTag = git tag -l "v$newVer"
+            if (-not [string]::IsNullOrWhiteSpace($existingTag)) {
+                Write-Host "GAGAL: Tag v$newVer sudah ada di repo! Pilih kenaikan versi lain atau cek git tag." -ForegroundColor Red
+                exit 1
+            }
+
+            Write-Host "Versi baru akan menjadi: $vers (tag v$newVer)" -ForegroundColor Yellow
 
             $newPubspec = $pubspec -replace 'version:\s*\d+\.\d+\.\d+\+\d+', "version: $vers"
             Set-Content "pubspec.yaml" $newPubspec -NoNewline
@@ -84,9 +91,20 @@ switch ($pilihan) {
             }
 
             git tag -a "v$newVer" -m "Release v$newVer"
-            git push origin HEAD --follow-tags
             if ($LASTEXITCODE -ne 0) {
-                Write-Host "GAGAL: git push tag gagal." -ForegroundColor Red
+                Write-Host "GAGAL: git tag v$newVer gagal dibuat." -ForegroundColor Red
+                exit 1
+            }
+
+            git push origin HEAD
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host "GAGAL: git push commit gagal." -ForegroundColor Red
+                exit 1
+            }
+
+            git push origin "v$newVer"
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host "GAGAL: git push tag v$newVer gagal." -ForegroundColor Red
                 exit 1
             }
 
