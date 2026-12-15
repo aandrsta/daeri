@@ -486,21 +486,15 @@ void main() {
     test('sanitizes whitespace and quotes when saving OAuth credentials',
         () async {
       SharedPreferences.setMockInitialValues({});
-      await GoogleAuthService.saveDesktopOAuthConfig(
+      await GoogleAuthService.saveOAuthConfig(
         clientId: ' "123456-desk.apps.googleusercontent.com" \n',
         clientSecret: " 'GOCSPX-secret' ",
       );
-      await GoogleAuthService.saveAndroidWebClientId(
-        ' "123456-web.apps.googleusercontent.com" ',
-      );
 
-      final desktopCfg = await GoogleAuthService.loadDesktopOAuthConfig();
-      expect(desktopCfg.clientId, '123456-desk.apps.googleusercontent.com');
-      expect(desktopCfg.clientSecret, 'GOCSPX-secret');
-      expect(
-        await GoogleAuthService.loadAndroidWebClientId(),
-        '123456-web.apps.googleusercontent.com',
-      );
+      final cfg = await GoogleAuthService.loadOAuthConfig();
+      expect(cfg.clientId, '123456-desk.apps.googleusercontent.com');
+      expect(cfg.clientSecret, 'GOCSPX-secret');
+      expect(await GoogleAuthService.hasOAuthConfig(), isTrue);
     });
   });
 }

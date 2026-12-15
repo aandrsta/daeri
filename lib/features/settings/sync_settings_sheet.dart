@@ -7,7 +7,6 @@ import '../../core/sync/google_auth_service.dart';
 import '../../core/sync/sync_models.dart';
 import '../../core/sync/sync_provider.dart';
 import '../../core/theme/theme.dart';
-import '../../core/utils/platform_helper.dart';
 import '../../core/utils/time_formatter.dart';
 import '../../core/utils/video_compressor.dart';
 import '../../core/widgets/widgets.dart';
@@ -40,9 +39,7 @@ class _SyncSettingsSheetState extends State<SyncSettingsSheet> {
   }
 
   Future<void> _loadOAuthState() async {
-    final has = PlatformHelper.isDesktop
-        ? await GoogleAuthService.hasDesktopOAuthConfig()
-        : await GoogleAuthService.hasAndroidOAuthConfig();
+    final has = await GoogleAuthService.hasOAuthConfig();
     if (!mounted) return;
     setState(() {
       _hasOAuthConfig = has;
@@ -51,70 +48,7 @@ class _SyncSettingsSheetState extends State<SyncSettingsSheet> {
   }
 
   Future<void> _openOAuthConfigDialog() async {
-    if (PlatformHelper.isDesktop) {
-      await _openDesktopOAuthDialog();
-      return;
-    }
-    await _openAndroidOAuthDialog();
-  }
-
-  Future<void> _openAndroidOAuthDialog() async {
-    final current = await GoogleAuthService.loadAndroidWebClientId();
-    if (!mounted) return;
-    final webIdCtrl = TextEditingController(text: current);
-
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          'android google oauth',
-          style: AppTextStyles.titleLarge.copyWith(fontWeight: FontWeight.w800),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'paste your web application client id (not android client id) from google cloud console. you also need an android oauth client in the same project with your package name & sha-1.',
-                style: AppTextStyles.captionOf(ctx),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: webIdCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'web client id',
-                  hintText: 'xxxx.apps.googleusercontent.com',
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('save'),
-          ),
-        ],
-      ),
-    );
-
-    if (saved == true) {
-      await GoogleAuthService.saveAndroidWebClientId(webIdCtrl.text);
-      await _loadOAuthState();
-      if (mounted) {
-        DaeriToast.show(context, message: 'android oauth config saved');
-      }
-    }
-    webIdCtrl.dispose();
-  }
-
-  Future<void> _openDesktopOAuthDialog() async {
-    final current = await GoogleAuthService.loadDesktopOAuthConfig();
+    final current = await GoogleAuthService.loadOAuthConfig();
     if (!mounted) return;
     final idCtrl = TextEditingController(text: current.clientId);
     final secretCtrl = TextEditingController(text: current.clientSecret);
@@ -123,7 +57,7 @@ class _SyncSettingsSheetState extends State<SyncSettingsSheet> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
-          'desktop google oauth',
+          'google oauth config',
           style: AppTextStyles.titleLarge.copyWith(fontWeight: FontWeight.w800),
         ),
         content: SingleChildScrollView(
@@ -132,7 +66,7 @@ class _SyncSettingsSheetState extends State<SyncSettingsSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'paste your desktop app oauth client id & secret from google cloud console (must be type desktop app, not web or android; stored locally on this pc only).',
+                'paste your desktop app oauth client id & secret from google cloud console (the same credentials work on both android & windows; stored locally on this device only).',
                 style: AppTextStyles.captionOf(ctx),
               ),
               const SizedBox(height: 12),
@@ -169,13 +103,13 @@ class _SyncSettingsSheetState extends State<SyncSettingsSheet> {
     );
 
     if (saved == true) {
-      await GoogleAuthService.saveDesktopOAuthConfig(
+      await GoogleAuthService.saveOAuthConfig(
         clientId: idCtrl.text,
         clientSecret: secretCtrl.text,
       );
       await _loadOAuthState();
       if (mounted) {
-        DaeriToast.show(context, message: 'desktop oauth config saved');
+        DaeriToast.show(context, message: 'google oauth config saved');
       }
     }
     idCtrl.dispose();

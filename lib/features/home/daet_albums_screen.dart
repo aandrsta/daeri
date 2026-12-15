@@ -691,17 +691,13 @@ class DaetAlbumsScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    if (hasCover)
-                                      Image.file(
+                                child: hasCover
+                                    ? Image.file(
                                         File(autoCover),
                                         width: double.infinity,
                                         fit: BoxFit.cover,
                                       )
-                                    else
-                                      Container(
+                                    : Container(
                                         width: double.infinity,
                                         color: accent.withAlpha(
                                           c.isDark ? 55 : 85,
@@ -714,34 +710,6 @@ class DaetAlbumsScreen extends StatelessWidget {
                                           ),
                                         ),
                                       ),
-                                    Positioned(
-                                      top: 8,
-                                      right: 8,
-                                      child: GestureDetector(
-                                        onTap: () => _openAlbumFormSheet(
-                                          context,
-                                          existing: album,
-                                        ),
-                                        child: Container(
-                                          padding: const EdgeInsets.all(6),
-                                          decoration: BoxDecoration(
-                                            color: c.cardBg.withAlpha(210),
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: c.divider,
-                                              width: 0.8,
-                                            ),
-                                          ),
-                                          child: Icon(
-                                            CupertinoIcons.pencil,
-                                            size: 13,
-                                            color: c.textPrimary,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
                               ),
                               Padding(
                                 padding: const EdgeInsets.all(11),
