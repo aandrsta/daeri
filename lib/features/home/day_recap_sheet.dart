@@ -23,11 +23,7 @@ T? _maybeWatch<T>(BuildContext context) {
 
 /// "That Day in Daeri" — cross-module summary sheet for a chosen calendar date.
 class DayRecapSheet extends StatelessWidget {
-  const DayRecapSheet({
-    super.key,
-    required this.date,
-    this.onFilterFeedToDate,
-  });
+  const DayRecapSheet({super.key, required this.date, this.onFilterFeedToDate});
 
   final DateTime date;
   final VoidCallback? onFilterFeedToDate;
@@ -39,10 +35,8 @@ class DayRecapSheet extends StatelessWidget {
   }) {
     return showDaeriBottomSheet<void>(
       context,
-      builder: (_) => DayRecapSheet(
-        date: date,
-        onFilterFeedToDate: onFilterFeedToDate,
-      ),
+      builder: (_) =>
+          DayRecapSheet(date: date, onFilterFeedToDate: onFilterFeedToDate),
     );
   }
 
@@ -67,7 +61,8 @@ class DayRecapSheet extends StatelessWidget {
     final dayEntries = (journal?.entries ?? const <EntryModel>[])
         .where((e) => _sameDay(e.createdAt, date))
         .toList();
-    final dayEvents = planEvents?.eventsForDate(date) ?? const <PlanEventModel>[];
+    final dayEvents =
+        planEvents?.eventsForDate(date) ?? const <PlanEventModel>[];
     final dayTodos = (todos?.todos ?? const <TodoModel>[])
         .where(
           (t) =>
@@ -133,9 +128,7 @@ class DayRecapSheet extends StatelessWidget {
                   if (cyclePhase != CyclePhase.unknown)
                     DaeriChip(
                       label: cyclePhase.name,
-                      color: AppColors.dustyRose.withAlpha(
-                        c.isDark ? 65 : 105,
-                      ),
+                      color: AppColors.dustyRose.withAlpha(c.isDark ? 65 : 105),
                       textColor: c.textPrimary,
                     ),
                 ],
@@ -451,7 +444,7 @@ class ThrowbackMemorySheet extends StatefulWidget {
     if (unlocked.isEmpty) {
       DaeriToast.show(
         context,
-        message: 'write a daet first to unlock throwbacks',
+        message: 'write a daets first to unlock throwbacks',
         type: DaeriToastType.info,
       );
       return Future.value();
@@ -518,9 +511,9 @@ class _ThrowbackMemorySheetState extends State<ThrowbackMemorySheet> {
       return const SizedBox.shrink();
     }
     final mood = findMoodMeta(entry.moodId);
-    final dateStr = DateFormat(
-      'EEE, d MMM yyyy · HH:mm',
-    ).format(entry.createdAt).toLowerCase();
+    final dateStr = DateFormat('EEE, d MMM yyyy · HH:mm')
+        .format(entry.createdAt)
+        .toLowerCase();
     final validImages = entry.imagePaths
         .where((p) => p.isNotEmpty && File(p).existsSync())
         .toList();
@@ -606,7 +599,7 @@ class _ThrowbackMemorySheetState extends State<ThrowbackMemorySheet> {
                       Navigator.pop(context);
                       context.push('/tweet/${entry.id}');
                     },
-                    child: const Text('open daet'),
+                    child: const Text('open daets'),
                   ),
                 ),
               ],

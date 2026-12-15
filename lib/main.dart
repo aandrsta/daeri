@@ -181,6 +181,10 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
       todos: _todos.todos,
       events: _planEvents.events,
     );
+    await NotificationService.syncHabitReminders(
+      habits: _habits.habits,
+      cancelledHabitIds: _habits.inactiveHabitIds,
+    );
     await HomeWidgetSync.updateScheduleWidget(
       events: _planEvents.events,
       todos: _todos.todos,

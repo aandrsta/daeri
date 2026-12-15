@@ -105,7 +105,7 @@ void main() {
 
       final titleFinder = find.text('buy matcha powder');
       final starFinder = find.byIcon(CupertinoIcons.star);
-      final trashFinder = find.byIcon(CupertinoIcons.trash);
+      final trashFinder = find.byIcon(Icons.delete_outline_rounded);
       expect(titleFinder, findsOneWidget);
       expect(starFinder, findsOneWidget);
       expect(trashFinder, findsOneWidget);
@@ -133,38 +133,50 @@ void main() {
       expect(numbered.artist, 'Laufey');
       expect(numbered.title, 'From The Start');
 
-      final simple = SongPickerSheet.parseAudioFileName('rainy_night_piano.m4a');
+      final simple = SongPickerSheet.parseAudioFileName(
+        'rainy_night_piano.m4a',
+      );
       expect(simple.artist, 'local audio');
       expect(simple.title, 'rainy night piano');
     });
 
-    test('MediaStorage classifies .flac/.opus and detects remote vs local URL',
-        () {
-      expect(MediaStorage.classifyExtension('.flac'), MediaKind.audio);
-      expect(MediaStorage.mimeTypeForExtension('.flac'), 'audio/flac');
-      expect(MediaStorage.mimeTypeForExtension('.opus'), 'audio/opus');
-      expect(MediaStorage.isRemoteUrl('https://audio.example.com/a.m4a'), isTrue);
-      expect(MediaStorage.isRemoteUrl('/data/user/0/daeri/song.mp3'), isFalse);
-      expect(MediaStorage.isRemoteUrl(r'C:\Users\kano\song.mp3'), isFalse);
-    });
+    test(
+      'MediaStorage classifies .flac/.opus and detects remote vs local URL',
+      () {
+        expect(MediaStorage.classifyExtension('.flac'), MediaKind.audio);
+        expect(MediaStorage.mimeTypeForExtension('.flac'), 'audio/flac');
+        expect(MediaStorage.mimeTypeForExtension('.opus'), 'audio/opus');
+        expect(
+          MediaStorage.isRemoteUrl('https://audio.example.com/a.m4a'),
+          isTrue,
+        );
+        expect(
+          MediaStorage.isRemoteUrl('/data/user/0/daeri/song.mp3'),
+          isFalse,
+        );
+        expect(MediaStorage.isRemoteUrl(r'C:\Users\kano\song.mp3'), isFalse);
+      },
+    );
 
-    testWidgets('SongAttachmentCard displays full trimmed range for local song',
-        (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: SongAttachmentCard(
-              title: 'Blue',
-              artist: 'Yung Kai',
-              previewUrl: '/tmp/daeri_media/abc123.mp3',
-              startMs: 75000,
-              endMs: 125000,
+    testWidgets(
+      'SongAttachmentCard displays full trimmed range for local song',
+      (tester) async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: SongAttachmentCard(
+                title: 'Blue',
+                artist: 'Yung Kai',
+                previewUrl: '/tmp/daeri_media/abc123.mp3',
+                startMs: 75000,
+                endMs: 125000,
+              ),
             ),
           ),
-        ),
-      );
-      expect(find.text('blue'), findsOneWidget);
-      expect(find.text('yung kai · 1:15 - 2:05'), findsOneWidget);
-    });
+        );
+        expect(find.text('blue'), findsOneWidget);
+        expect(find.text('yung kai · 1:15 - 2:05'), findsOneWidget);
+      },
+    );
   });
 }

@@ -78,7 +78,7 @@ class SyncSnapshotBundle {
 class SyncSnapshotBuilder {
   SyncSnapshotBuilder._();
 
-  static const int currentSchemaVersion = 20;
+  static const int currentSchemaVersion = 21;
   static const String sqliteHeader = 'SQLite format 3\u0000';
 
   /// Key prefixes in `SharedPreferences` that belong strictly to the current

@@ -62,8 +62,9 @@ class DesktopNavSidebar extends StatelessWidget {
             vertical: 16,
           ),
           child: Column(
-            crossAxisAlignment:
-                expanded ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
+            crossAxisAlignment: expanded
+                ? CrossAxisAlignment.stretch
+                : CrossAxisAlignment.center,
             children: [
               // Brand header
               Padding(
@@ -80,7 +81,9 @@ class DesktopNavSidebar extends StatelessWidget {
                       width: 34,
                       height: 34,
                       decoration: BoxDecoration(
-                        color: AppColors.dustyRose.withAlpha(c.isDark ? 55 : 110),
+                        color: AppColors.dustyRose.withAlpha(
+                          c.isDark ? 55 : 110,
+                        ),
                         borderRadius: BorderRadius.circular(11),
                       ),
                       child: const Center(
@@ -105,7 +108,7 @@ class DesktopNavSidebar extends StatelessWidget {
 
               // Primary compose CTA
               Tooltip(
-                message: 'new daet (ctrl+n)',
+                message: 'new daets (ctrl+n)',
                 child: Material(
                   color: AppColors.roseDark,
                   borderRadius: BorderRadius.circular(14),
@@ -119,14 +122,14 @@ class DesktopNavSidebar extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           const Icon(
-                            CupertinoIcons.pencil_outline,
+                            Icons.edit_outlined,
                             size: 18,
                             color: Colors.white,
                           ),
                           if (expanded) ...[
                             const SizedBox(width: 8),
                             Text(
-                              'new daet',
+                              'new daets',
                               style: AppTextStyles.labelLarge.copyWith(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700,
@@ -247,7 +250,9 @@ class _SidebarNavTile extends StatelessWidget {
     final fgColor = selected ? c.roseText : c.textSecondary;
 
     return Tooltip(
-      message: expanded ? item.shortcutHint : '${item.label} (${item.shortcutHint})',
+      message: expanded
+          ? item.shortcutHint
+          : '${item.label} (${item.shortcutHint})',
       waitDuration: const Duration(milliseconds: 450),
       child: Material(
         color: bgColor,
@@ -261,8 +266,9 @@ class _SidebarNavTile extends StatelessWidget {
               vertical: 11,
             ),
             child: Row(
-              mainAxisAlignment:
-                  expanded ? MainAxisAlignment.start : MainAxisAlignment.center,
+              mainAxisAlignment: expanded
+                  ? MainAxisAlignment.start
+                  : MainAxisAlignment.center,
               children: [
                 Icon(item.icon, size: 20, color: fgColor),
                 if (expanded) ...[
@@ -272,7 +278,9 @@ class _SidebarNavTile extends StatelessWidget {
                       item.label,
                       style: AppTextStyles.labelLarge.copyWith(
                         color: selected ? c.textPrimary : c.textSecondary,
-                        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                        fontWeight: selected
+                            ? FontWeight.w800
+                            : FontWeight.w600,
                       ),
                     ),
                   ),
@@ -303,26 +311,26 @@ class _SidebarSyncTile extends StatelessWidget {
     final (label, color, icon) = switch (state) {
       SyncState.idle => ('cloud synced', c.sageText, CupertinoIcons.cloud_fill),
       SyncState.syncing => (
-          'syncing...',
-          c.skyText,
-          CupertinoIcons.arrow_2_circlepath,
-        ),
+        'syncing...',
+        c.skyText,
+        CupertinoIcons.arrow_2_circlepath,
+      ),
       SyncState.waitingForWifi => (
-          'wi-fi queue',
-          c.goldText,
-          CupertinoIcons.cloud_upload,
-        ),
+        'wi-fi queue',
+        c.goldText,
+        CupertinoIcons.cloud_upload,
+      ),
       SyncState.conflict => (
-          'sync conflict',
-          AppColors.error,
-          CupertinoIcons.exclamationmark_triangle_fill,
-        ),
-      SyncState.error => (
-          'sync error',
-          AppColors.error,
-          CupertinoIcons.cloud,
-        ),
-      SyncState.disconnected => ('cloud sync', c.textHint, CupertinoIcons.cloud),
+        'sync conflict',
+        AppColors.error,
+        CupertinoIcons.exclamationmark_triangle_fill,
+      ),
+      SyncState.error => ('sync error', AppColors.error, CupertinoIcons.cloud),
+      SyncState.disconnected => (
+        'cloud sync',
+        c.textHint,
+        CupertinoIcons.cloud,
+      ),
     };
 
     return Tooltip(
@@ -339,8 +347,9 @@ class _SidebarSyncTile extends StatelessWidget {
               vertical: 9,
             ),
             child: Row(
-              mainAxisAlignment:
-                  expanded ? MainAxisAlignment.start : MainAxisAlignment.center,
+              mainAxisAlignment: expanded
+                  ? MainAxisAlignment.start
+                  : MainAxisAlignment.center,
               children: [
                 Icon(icon, size: 18, color: color),
                 if (expanded) ...[

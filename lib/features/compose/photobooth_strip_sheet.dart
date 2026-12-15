@@ -67,7 +67,7 @@ const List<_StripTheme> _kStripThemes = [
 
 /// Local 2–4 cut pastel photobooth film strip studio.
 /// Returns the persisted PNG path when [allowAttach] is true and user taps
-/// "attach to daet".
+/// "attach to daets".
 class PhotoboothStripSheet extends StatefulWidget {
   const PhotoboothStripSheet({
     super.key,
@@ -197,10 +197,10 @@ class _PhotoboothStripSheetState extends State<PhotoboothStripSheet> {
                     child: GridView.builder(
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3,
-                        mainAxisSpacing: 6,
-                        crossAxisSpacing: 6,
-                      ),
+                            crossAxisCount: 3,
+                            mainAxisSpacing: 6,
+                            crossAxisSpacing: 6,
+                          ),
                       itemCount: all.length,
                       itemBuilder: (_, idx) {
                         final path = all[idx];
@@ -221,7 +221,10 @@ class _PhotoboothStripSheetState extends State<PhotoboothStripSheet> {
                             children: [
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(12),
-                                child: Image.file(File(path), fit: BoxFit.cover),
+                                child: Image.file(
+                                  File(path),
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                               if (selected)
                                 Container(
@@ -354,15 +357,19 @@ class _PhotoboothStripSheetState extends State<PhotoboothStripSheet> {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: _photos.length < 4 ? _pickFromGallery : null,
-                      icon: const Icon(CupertinoIcons.photo_on_rectangle, size: 15),
+                      icon: const Icon(
+                        CupertinoIcons.photo_on_rectangle,
+                        size: 15,
+                      ),
                       label: const Text('from gallery'),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed:
-                          _photos.length < 4 ? _pickFromDaeriMedia : null,
+                      onPressed: _photos.length < 4
+                          ? _pickFromDaeriMedia
+                          : null,
                       icon: const Icon(CupertinoIcons.collections, size: 15),
                       label: const Text('from daeri'),
                     ),
@@ -491,7 +498,7 @@ class _PhotoboothStripSheetState extends State<PhotoboothStripSheet> {
                       child: ElevatedButton.icon(
                         onPressed: canExport ? _attachToDaet : null,
                         icon: const Icon(CupertinoIcons.plus, size: 16),
-                        label: const Text('attach to daet'),
+                        label: const Text('attach to daets'),
                       ),
                     ),
                   ],

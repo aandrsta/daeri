@@ -171,8 +171,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
   }
 
   Future<void> _pickDate({required bool isStarted}) async {
-    final initial =
-        (isStarted ? _startedAt : _finishedAt) ?? DateTime.now();
+    final initial = (isStarted ? _startedAt : _finishedAt) ?? DateTime.now();
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
@@ -324,7 +323,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
               tooltip: 'delete review',
               onPressed: _delete,
               icon: const Icon(
-                CupertinoIcons.trash,
+                Icons.delete_outline_rounded,
                 color: Colors.redAccent,
                 size: 20,
               ),
@@ -534,8 +533,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen> {
                   _isRewatch = v;
                   if (v && _rewatchCount <= 0) _rewatchCount = 1;
                 }),
-                onRewatchCountChanged: (c) =>
-                    setState(() => _rewatchCount = c),
+                onRewatchCountChanged: (c) => setState(() => _rewatchCount = c),
                 startedAt: _startedAt,
                 finishedAt: _finishedAt,
                 onPickStartedAt: () => _pickDate(isStarted: true),

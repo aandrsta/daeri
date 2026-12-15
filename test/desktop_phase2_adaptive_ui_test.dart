@@ -37,8 +37,12 @@ Widget _buildAdaptiveTestApp(GoRouter router) {
       ChangeNotifierProvider(
         create: (_) => JournalProvider(inMemoryOnly: true),
       ),
-      ChangeNotifierProvider<HabitProvider>(create: (_) => _NoopHabitProvider()),
-      ChangeNotifierProvider<MediaProvider>(create: (_) => _NoopMediaProvider()),
+      ChangeNotifierProvider<HabitProvider>(
+        create: (_) => _NoopHabitProvider(),
+      ),
+      ChangeNotifierProvider<MediaProvider>(
+        create: (_) => _NoopMediaProvider(),
+      ),
       ChangeNotifierProvider<TodoProvider>(create: (_) => _NoopTodoProvider()),
       ChangeNotifierProvider(create: (_) => PlanEventProvider()),
       ChangeNotifierProvider(create: (_) => CycleProvider()),
@@ -74,38 +78,40 @@ void main() {
   });
 
   group('Desktop Phase 2 — ResponsiveViewport & ScrollBehavior', () {
-    testWidgets('renders 1:1 on desktop widths (>= 720dp) without FittedBox scaling',
-        (tester) async {
-      MediaQueryData? captured;
+    testWidgets(
+      'renders 1:1 on desktop widths (>= 720dp) without FittedBox scaling',
+      (tester) async {
+        MediaQueryData? captured;
 
-      await tester.pumpWidget(
-        MediaQuery(
-          data: const MediaQueryData(
-            size: Size(1280, 800),
-            devicePixelRatio: 1.5,
-            textScaler: TextScaler.linear(1.4),
-          ),
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: ResponsiveViewport(
-              scaleFactor: UiScalePreset.cozy.factor,
-              child: Builder(
-                builder: (context) {
-                  captured = MediaQuery.of(context);
-                  return const SizedBox.expand();
-                },
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(1280, 800),
+              devicePixelRatio: 1.5,
+              textScaler: TextScaler.linear(1.4),
+            ),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: ResponsiveViewport(
+                scaleFactor: UiScalePreset.cozy.factor,
+                child: Builder(
+                  builder: (context) {
+                    captured = MediaQuery.of(context);
+                    return const SizedBox.expand();
+                  },
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(captured, isNotNull);
-      expect(captured!.size.width, closeTo(1280.0, 0.01));
-      expect(captured!.size.height, closeTo(800.0, 0.01));
-      expect(captured!.devicePixelRatio, closeTo(1.5, 0.01));
-      expect(captured!.textScaler.scale(14.0), closeTo(14.0, 0.001));
-    });
+        expect(captured, isNotNull);
+        expect(captured!.size.width, closeTo(1280.0, 0.01));
+        expect(captured!.size.height, closeTo(800.0, 0.01));
+        expect(captured!.devicePixelRatio, closeTo(1.5, 0.01));
+        expect(captured!.textScaler.scale(14.0), closeTo(14.0, 0.001));
+      },
+    );
 
     test('DaeriScrollBehavior enables mouse and trackpad dragging', () {
       const behavior = DaeriScrollBehavior();
@@ -130,7 +136,7 @@ void main() {
         // Wide desktop uses DesktopNavSidebar instead of mobile NavigationBar
         expect(find.byType(DesktopNavSidebar), findsOneWidget);
         expect(find.byType(NavigationBar), findsNothing);
-        expect(find.text('new daet'), findsOneWidget);
+        expect(find.text('new daets'), findsOneWidget);
 
         // Tap 'health' in sidebar
         await tester.tap(
@@ -173,8 +179,8 @@ void main() {
 
         expect(find.byType(DesktopNavSidebar), findsOneWidget);
         expect(find.byType(NavigationBar), findsNothing);
-        // Compact rail hides 'new daet' text label
-        expect(find.text('new daet'), findsNothing);
+        // Compact rail hides 'new daets' text label
+        expect(find.text('new daets'), findsNothing);
 
         // Resize down to mobile width
         tester.view.physicalSize = const Size(412, 850);

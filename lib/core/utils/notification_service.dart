@@ -724,4 +724,195 @@ class NotificationService {
       }
     }
   }
+
+  // ── Per-Habit Reminders ────────────────────────────────────────────────────
+
+  static int _stableHabitId(String habitId, int slot) {
+    var hash = 0x811c9dc5;
+    final input = 'habit:$habitId';
+    for (var i = 0; i < input.length; i++) {
+      hash ^= input.codeUnitAt(i);
+      hash = (hash * 0x01000193) & 0x7fffffff;
+    }
+    return 1000000 + ((hash % 1000000) * 8) + slot.clamp(0, 7);
+  }
+
+  /// Computes the next local [DateTime] when a [HabitModel] reminder should
+  /// fire strictly after [now], respecting [HabitModel.scheduledDays].
+  ///
+  /// When [forWeekday] (`1=Mon .. 7=Sun`) is provided, computes the next
+  /// trigger specifically for that weekday (used when scheduling weekly alarms
+  /// per selected weekday). Returns `null` if inactive, reminder is off, or
+  /// the requested weekday is not scheduled.
+  @visibleForTesting
+  static DateTime? computeNextHabitReminderTime(
+    HabitModel habit,
+    DateTime now, {
+    int? forWeekday,
+  }) {
+    final mins = habit.reminderMinutes;
+    if (!habit.isActive || mins == null) return null;
+    final validDays =
+        habit.scheduledDays.where((d) => d >= 1 && d <= 7).toSet();
+    if (validDays.isEmpty) return null;
+
+    final hour = mins ~/ 60;
+    final minute = mins % 60;
+
+    if (forWeekday != null) {
+      if (forWeekday < 1 || forWeekday > 7 || !validDays.contains(forWeekday)) {
+        return null;
+      }
+      final daysUntil = (forWeekday - now.weekday + 7) % 7;
+      var candidate = DateTime(
+        now.year,
+        now.month,
+        now.day + daysUntil,
+        hour,
+        minute,
+      );
+      if (!candidate.isAfter(now)) {
+        candidate = candidate.add(const Duration(days: 7));
+      }
+      return candidate;
+    }
+
+    if (validDays.length == 7) {
+      var candidate = DateTime(now.year, now.month, now.day, hour, minute);
+      if (!candidate.isAfter(now)) {
+        candidate = candidate.add(const Duration(days: 1));
+      }
+      return candidate;
+    }
+
+    DateTime? earliest;
+    for (final day in validDays) {
+      final next = computeNextHabitReminderTime(habit, now, forWeekday: day);
+      if (next != null && (earliest == null || next.isBefore(earliest))) {
+        earliest = next;
+      }
+    }
+    return earliest;
+  }
+
+  static Future<void> cancelHabitReminder(String habitId) async {
+    await init();
+    if (!_initialized) return;
+    try {
+      for (var slot = 0; slot <= 7; slot++) {
+        await _plugin.cancel(_stableHabitId(habitId, slot));
+      }
+    } catch (e) {
+      debugPrint('NotificationService.cancelHabitReminder error: $e');
+    }
+  }
+
+  static Future<void> scheduleHabitReminder(
+    HabitModel habit, {
+    bool requestPermissionIfNeeded = false,
+  }) async {
+    await init();
+    if (!_initialized) return;
+    try {
+      for (var slot = 0; slot <= 7; slot++) {
+        await _plugin.cancel(_stableHabitId(habit.id, slot));
+      }
+      final mins = habit.reminderMinutes;
+      final validDays =
+          habit.scheduledDays.where((d) => d >= 1 && d <= 7).toSet();
+      if (!habit.isActive || mins == null || validDays.isEmpty) return;
+
+      if (requestPermissionIfNeeded) {
+        final granted = await requestPermissions();
+        if (!granted) return;
+      }
+
+      final mode = await _bestAndroidScheduleMode(preferAlarmClock: true);
+      final nowTz = tz.TZDateTime.now(tz.local);
+      final nowLocal = DateTime(
+        nowTz.year,
+        nowTz.month,
+        nowTz.day,
+        nowTz.hour,
+        nowTz.minute,
+        nowTz.second,
+      );
+      final formattedTime =
+          '${(mins ~/ 60).toString().padLeft(2, '0')}:${(mins % 60).toString().padLeft(2, '0')}';
+      final body = '${habit.name.toLowerCase()} · $formattedTime';
+
+      if (validDays.length == 7) {
+        final nextLocal = computeNextHabitReminderTime(habit, nowLocal);
+        if (nextLocal == null) return;
+        final target = tz.TZDateTime(
+          tz.local,
+          nextLocal.year,
+          nextLocal.month,
+          nextLocal.day,
+          nextLocal.hour,
+          nextLocal.minute,
+        );
+        await _plugin.zonedSchedule(
+          _stableHabitId(habit.id, 0),
+          'daeri habit',
+          body,
+          target,
+          _details,
+          androidScheduleMode: mode,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          matchDateTimeComponents: DateTimeComponents.time,
+        );
+      } else {
+        final sortedDays = validDays.toList()..sort();
+        for (final weekday in sortedDays) {
+          final nextLocal = computeNextHabitReminderTime(
+            habit,
+            nowLocal,
+            forWeekday: weekday,
+          );
+          if (nextLocal == null) continue;
+          final target = tz.TZDateTime(
+            tz.local,
+            nextLocal.year,
+            nextLocal.month,
+            nextLocal.day,
+            nextLocal.hour,
+            nextLocal.minute,
+          );
+          await _plugin.zonedSchedule(
+            _stableHabitId(habit.id, weekday),
+            'daeri habit',
+            body,
+            target,
+            _details,
+            androidScheduleMode: mode,
+            uiLocalNotificationDateInterpretation:
+                UILocalNotificationDateInterpretation.absoluteTime,
+            matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('NotificationService.scheduleHabitReminder error: $e');
+    }
+  }
+
+  static Future<void> syncHabitReminders({
+    required List<HabitModel> habits,
+    Iterable<String> cancelledHabitIds = const [],
+  }) async {
+    await init();
+    if (!_initialized) return;
+    for (final id in cancelledHabitIds) {
+      await cancelHabitReminder(id);
+    }
+    for (final habit in habits) {
+      if (habit.isActive && habit.reminderMinutes != null) {
+        await scheduleHabitReminder(habit);
+      } else {
+        await cancelHabitReminder(habit.id);
+      }
+    }
+  }
 }

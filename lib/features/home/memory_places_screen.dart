@@ -119,9 +119,9 @@ class _MemoryPlacesScreenState extends State<MemoryPlacesScreen> {
                   ],
                   const SizedBox(height: 14),
                   ...group.items.map((item) {
-                    final dateLabel = DateFormat(
-                      'EEE, d MMM yyyy · HH:mm',
-                    ).format(item.createdAt).toLowerCase();
+                    final dateLabel = DateFormat('EEE, d MMM yyyy · HH:mm')
+                        .format(item.createdAt)
+                        .toLowerCase();
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: InkWell(
@@ -211,8 +211,7 @@ class _MemoryPlacesScreenState extends State<MemoryPlacesScreen> {
                 child: DaeriEmptyState(
                   emoji: '📍',
                   title: 'no places pinned yet',
-                  subtitle:
-                      'add a location when writing a daet or reply to build your personal travel pinboard.',
+                  subtitle: 'add a location when writing a daets or reply to build your personal travel pinboard.',
                 ),
               ),
             )
@@ -248,8 +247,8 @@ class _MemoryPlacesScreenState extends State<MemoryPlacesScreen> {
                     final cover = group.photoPaths
                         .where((p) => p.isNotEmpty && File(p).existsSync())
                         .firstOrNull;
-                    final accent =
-                        AppColors.pastelSwatches[i % AppColors.pastelSwatches.length];
+                    final accent = AppColors
+                        .pastelSwatches[i % AppColors.pastelSwatches.length];
 
                     return InkWell(
                       borderRadius: BorderRadius.circular(18),
@@ -278,7 +277,9 @@ class _MemoryPlacesScreenState extends State<MemoryPlacesScreen> {
                                     )
                                   : Container(
                                       width: double.infinity,
-                                      color: accent.withAlpha(c.isDark ? 45 : 75),
+                                      color: accent.withAlpha(
+                                        c.isDark ? 45 : 75,
+                                      ),
                                       alignment: Alignment.center,
                                       child: Icon(
                                         CupertinoIcons.placemark_fill,

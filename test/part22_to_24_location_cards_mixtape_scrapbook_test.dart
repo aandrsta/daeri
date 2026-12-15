@@ -76,36 +76,39 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Part 22 — DB v18 Migration, Location & Weather Models', () {
-    test('runV18Migration adds location/weather cols and album paper_theme', () async {
-      final fakeDb = _FakeV18Db();
-      await DatabaseHelper.runV18Migration(fakeDb);
+    test(
+      'runV18Migration adds location/weather cols and album paper_theme',
+      () async {
+        final fakeDb = _FakeV18Db();
+        await DatabaseHelper.runV18Migration(fakeDb);
 
-      for (final table in ['entries', 'entry_replies']) {
-        for (final col in [
-          'location_name TEXT',
-          'location_address TEXT',
-          'location_lat REAL',
-          'location_lng REAL',
-          'weather_id TEXT',
-        ]) {
-          expect(
-            fakeDb.executedSql.any(
-              (s) => s.contains('ALTER TABLE $table ADD COLUMN $col'),
-            ),
-            isTrue,
-            reason: 'expected $table to add $col',
-          );
+        for (final table in ['entries', 'entry_replies']) {
+          for (final col in [
+            'location_name TEXT',
+            'location_address TEXT',
+            'location_lat REAL',
+            'location_lng REAL',
+            'weather_id TEXT',
+          ]) {
+            expect(
+              fakeDb.executedSql.any(
+                (s) => s.contains('ALTER TABLE $table ADD COLUMN $col'),
+              ),
+              isTrue,
+              reason: 'expected $table to add $col',
+            );
+          }
         }
-      }
-      expect(
-        fakeDb.executedSql.any(
-          (s) => s.contains(
-            "ALTER TABLE daet_albums ADD COLUMN paper_theme TEXT NOT NULL DEFAULT 'cream'",
+        expect(
+          fakeDb.executedSql.any(
+            (s) => s.contains(
+              "ALTER TABLE daet_albums ADD COLUMN paper_theme TEXT NOT NULL DEFAULT 'cream'",
+            ),
           ),
-        ),
-        isTrue,
-      );
-    });
+          isTrue,
+        );
+      },
+    );
 
     test('runV18Migration is idempotent when columns already exist', () async {
       final fakeDb = _FakeV18Db(alreadyMigrated: true);
@@ -129,66 +132,72 @@ void main() {
       expect(LocationAttachment.tryFromJsonString('not-json'), isNull);
     });
 
-    test('EntryModel & EntryReply roundtrip location & weather in SQLite maps', () {
-      final now = DateTime(2026, 12, 10, 19, 30);
-      final entry = EntryModel(
-        id: 'e1',
-        body: 'late afternoon matcha',
-        locationName: 'tugu jogja',
-        locationAddress: 'yogyakarta, indonesia',
-        locationLat: -7.7829,
-        locationLng: 110.3670,
-        weatherId: 'rainy',
-        createdAt: now,
-        updatedAt: now,
-      );
-      final entryRestored = EntryModel.fromMap(entry.toMap());
-      expect(entryRestored.location?.name, 'tugu jogja');
-      expect(entryRestored.location?.address, 'yogyakarta, indonesia');
-      expect(entryRestored.location?.lat, closeTo(-7.7829, 0.0001));
-      expect(entryRestored.weatherId, 'rainy');
+    test(
+      'EntryModel & EntryReply roundtrip location & weather in SQLite maps',
+      () {
+        final now = DateTime(2026, 12, 10, 19, 30);
+        final entry = EntryModel(
+          id: 'e1',
+          body: 'late afternoon matcha',
+          locationName: 'tugu jogja',
+          locationAddress: 'yogyakarta, indonesia',
+          locationLat: -7.7829,
+          locationLng: 110.3670,
+          weatherId: 'rainy',
+          createdAt: now,
+          updatedAt: now,
+        );
+        final entryRestored = EntryModel.fromMap(entry.toMap());
+        expect(entryRestored.location?.name, 'tugu jogja');
+        expect(entryRestored.location?.address, 'yogyakarta, indonesia');
+        expect(entryRestored.location?.lat, closeTo(-7.7829, 0.0001));
+        expect(entryRestored.weatherId, 'rainy');
 
-      final cleared = entryRestored.copyWith(
-        clearLocation: true,
-        clearWeatherId: true,
-      );
-      expect(cleared.location, isNull);
-      expect(cleared.weatherId, isNull);
+        final cleared = entryRestored.copyWith(
+          clearLocation: true,
+          clearWeatherId: true,
+        );
+        expect(cleared.location, isNull);
+        expect(cleared.weatherId, isNull);
 
-      final reply = EntryReply(
-        id: 'r1',
-        entryId: 'e1',
-        body: 'still raining here',
-        locationName: 'tugu jogja',
-        weatherId: 'rainy',
-        createdAt: now,
-      );
-      final replyRestored = EntryReply.fromMap(reply.toMap());
-      expect(replyRestored.location?.name, 'tugu jogja');
-      expect(replyRestored.weatherId, 'rainy');
-    });
+        final reply = EntryReply(
+          id: 'r1',
+          entryId: 'e1',
+          body: 'still raining here',
+          locationName: 'tugu jogja',
+          weatherId: 'rainy',
+          createdAt: now,
+        );
+        final replyRestored = EntryReply.fromMap(reply.toMap());
+        expect(replyRestored.location?.name, 'tugu jogja');
+        expect(replyRestored.weatherId, 'rainy');
+      },
+    );
 
-    test('DaetAlbum roundtrips paperTheme and defaults unknown keys to cream', () {
-      final album = DaetAlbum(
-        id: 'a1',
-        title: 'jogja trip',
-        color: AppColors.dustyRose.toARGB32(),
-        paperTheme: ScrapbookPaperTheme.blushGrid.storageKey,
-        createdAt: DateTime(2026, 12, 10),
-      );
-      final restored = DaetAlbum.fromMap(album.toMap());
-      expect(restored.theme, ScrapbookPaperTheme.blushGrid);
-      expect(
-        ScrapbookPaperTheme.fromKey('unknown_key'),
-        ScrapbookPaperTheme.cream,
-      );
-    });
+    test(
+      'DaetAlbum roundtrips paperTheme and defaults unknown keys to cream',
+      () {
+        final album = DaetAlbum(
+          id: 'a1',
+          title: 'jogja trip',
+          color: AppColors.dustyRose.toARGB32(),
+          paperTheme: ScrapbookPaperTheme.blushGrid.storageKey,
+          createdAt: DateTime(2026, 12, 10),
+        );
+        final restored = DaetAlbum.fromMap(album.toMap());
+        expect(restored.theme, ScrapbookPaperTheme.blushGrid);
+        expect(
+          ScrapbookPaperTheme.fromKey('unknown_key'),
+          ScrapbookPaperTheme.cream,
+        );
+      },
+    );
   });
 
-  group('Part 22 & 24 — JournalProvider Places, Mixtape & Scrapbook Themes', () {
-    test(
-      'recentLocations, placeMemoryGroups, and mixtapeTracks aggregate unlocked daets & replies',
-      () async {
+  group(
+    'Part 22 & 24 — JournalProvider Places, Mixtape & Scrapbook Themes',
+    () {
+      test('recentLocations, placeMemoryGroups, and mixtapeTracks aggregate unlocked daets & replies', () async {
         final journal = JournalProvider(inMemoryOnly: true);
 
         await journal.addEntry(
@@ -240,8 +249,14 @@ void main() {
         final tracks = journal.mixtapeTracks;
         expect(tracks.length, 2);
         expect(tracks.any((t) => t.title == 'hidden track'), isFalse);
-        expect(tracks.any((t) => t.title == 'blue bird' && t.endMs == 20000), isTrue);
-        expect(tracks.any((t) => t.title == 'night dancer' && t.isReply), isTrue);
+        expect(
+          tracks.any((t) => t.title == 'blue bird' && t.endMs == 20000),
+          isTrue,
+        );
+        expect(
+          tracks.any((t) => t.title == 'night dancer' && t.isReply),
+          isTrue,
+        );
 
         final album = await journal.createAlbum(
           title: 'december',
@@ -254,19 +269,16 @@ void main() {
           album.copyWith(paperTheme: ScrapbookPaperTheme.sageLined.storageKey),
         );
         expect(journal.albums.first.theme, ScrapbookPaperTheme.sageLined);
-      },
-    );
-  });
+      });
+    },
+  );
 
   group('Part 22–24 — Widget Tests', () {
     testWidgets(
       'MediaAttachmentToolbar renders scrollable location/weather pills and preview clears them',
       (tester) async {
         var draft = const MediaAttachmentDraft(
-          location: LocationAttachment(
-            name: 'fore coffee',
-            address: 'bandung',
-          ),
+          location: LocationAttachment(name: 'fore coffee', address: 'bandung'),
           weatherId: 'rainy',
         );
 
@@ -304,133 +316,140 @@ void main() {
       },
     );
 
-    testWidgets('DaetShareCardSheet renders daet body, song, location, weather', (
-      tester,
-    ) async {
-      final entry = EntryModel(
-        id: 'e-card',
-        body: 'warm tea while listening to rain',
-        moodId: 'cozy',
-        songTitle: 'sparkle',
-        songArtist: 'radwimps',
-        locationName: 'my room',
-        weatherId: 'rainy',
-        createdAt: DateTime(2026, 12, 10, 20, 15),
-        updatedAt: DateTime(2026, 12, 10, 20, 15),
-      );
+    testWidgets(
+      'DaetShareCardSheet renders daets body, song, location, weather',
+      (tester) async {
+        final entry = EntryModel(
+          id: 'e-card',
+          body: 'warm tea while listening to rain',
+          moodId: 'cozy',
+          songTitle: 'sparkle',
+          songArtist: 'radwimps',
+          locationName: 'my room',
+          weatherId: 'rainy',
+          createdAt: DateTime(2026, 12, 10, 20, 15),
+          updatedAt: DateTime(2026, 12, 10, 20, 15),
+        );
 
-      await tester.pumpWidget(
-        _wrapTestApp(
-          DaetShareCardSheet(
-            entry: entry,
-            displayName: 'dinn',
-            nickname: '@dinn',
-          ),
-        ),
-      );
-
-      expect(find.text('share daet card'), findsOneWidget);
-      expect(find.text('warm tea while listening to rain'), findsOneWidget);
-      expect(find.text('sparkle — radwimps'), findsOneWidget);
-      expect(find.text('daeri'), findsOneWidget);
-    });
-
-    testWidgets('MediaShareCardSheet switches between cinema ticket and library card', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        _wrapTestApp(
-          const MediaShareCardSheet(
-            title: 'Your Name',
-            mediaType: 'film',
-            rating: 4.5,
-            review: 'made me tear up again',
-            status: 'completed',
-            dateLabel: 'dec 10, 2026',
-          ),
-        ),
-      );
-
-      expect(find.text('cinema ticket card'), findsOneWidget);
-      expect(find.text('daeri cinema · admit one'), findsOneWidget);
-
-      await tester.tap(find.text('library card'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('library loan card'), findsOneWidget);
-      expect(find.text('daeri little library · checkout card'), findsOneWidget);
-    });
-
-    testWidgets('MixtapeScreen and MemoryPlacesScreen render populated queues', (
-      tester,
-    ) async {
-      final journal = JournalProvider(inMemoryOnly: true);
-      await journal.addEntry(
-        'sunset walk by the river',
-        location: const LocationAttachment(
-          name: 'kamogawa river',
-          address: 'kyoto, japan',
-          lat: 35.0116,
-          lng: 135.7681,
-        ),
-        weatherId: 'breezy',
-        songTitle: 'autumn leaves',
-        songArtist: 'lofi girl',
-        songStartMs: 0,
-        songEndMs: 15000,
-      );
-
-      await tester.pumpWidget(
-        ChangeNotifierProvider<JournalProvider>.value(
-          value: journal,
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: const MixtapeScreen(),
-          ),
-        ),
-      );
-      expect(find.text('daeri mixtape'), findsOneWidget);
-      expect(find.text('autumn leaves'), findsWidgets);
-      expect(find.text('kamogawa river'), findsOneWidget);
-
-      await tester.pumpWidget(
-        ChangeNotifierProvider<JournalProvider>.value(
-          value: journal,
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: const MemoryPlacesScreen(),
-          ),
-        ),
-      );
-      expect(find.text('memory places (1)'), findsOneWidget);
-      expect(find.text('kamogawa river'), findsWidgets);
-      expect(find.text('travel pinboard · tap a pin'), findsOneWidget);
-    });
-
-    testWidgets('ScrapbookPaperBackground renders all themes in light & dark mode', (
-      tester,
-    ) async {
-      for (final theme in ScrapbookPaperTheme.values) {
         await tester.pumpWidget(
           _wrapTestApp(
-            ScrapbookPaperBackground(
-              theme: theme,
-              child: const Stack(
-                children: [
-                  Center(child: Text('page 1')),
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    child: WashiTapeStrip(color: AppColors.dustyRose),
-                  ),
-                ],
-              ),
+            DaetShareCardSheet(
+              entry: entry,
+              displayName: 'dinn',
+              nickname: '@dinn',
             ),
-            theme: AppTheme.dark,
           ),
         );
-        expect(find.text('page 1'), findsOneWidget);
-      }
-    });
+
+        expect(find.text('share daets card'), findsOneWidget);
+        expect(find.text('warm tea while listening to rain'), findsOneWidget);
+        expect(find.text('sparkle — radwimps'), findsOneWidget);
+        expect(find.text('daeri'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'MediaShareCardSheet switches between cinema ticket and library card',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrapTestApp(
+            const MediaShareCardSheet(
+              title: 'Your Name',
+              mediaType: 'film',
+              rating: 4.5,
+              review: 'made me tear up again',
+              status: 'completed',
+              dateLabel: 'dec 10, 2026',
+            ),
+          ),
+        );
+
+        expect(find.text('cinema ticket card'), findsOneWidget);
+        expect(find.text('daeri cinema · admit one'), findsOneWidget);
+
+        await tester.tap(find.text('library card'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('library loan card'), findsOneWidget);
+        expect(
+          find.text('daeri little library · checkout card'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'MixtapeScreen and MemoryPlacesScreen render populated queues',
+      (tester) async {
+        final journal = JournalProvider(inMemoryOnly: true);
+        await journal.addEntry(
+          'sunset walk by the river',
+          location: const LocationAttachment(
+            name: 'kamogawa river',
+            address: 'kyoto, japan',
+            lat: 35.0116,
+            lng: 135.7681,
+          ),
+          weatherId: 'breezy',
+          songTitle: 'autumn leaves',
+          songArtist: 'lofi girl',
+          songStartMs: 0,
+          songEndMs: 15000,
+        );
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<JournalProvider>.value(
+            value: journal,
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: const MixtapeScreen(),
+            ),
+          ),
+        );
+        expect(find.text('daeri mixtape'), findsOneWidget);
+        expect(find.text('autumn leaves'), findsWidgets);
+        expect(find.text('kamogawa river'), findsOneWidget);
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider<JournalProvider>.value(
+            value: journal,
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: const MemoryPlacesScreen(),
+            ),
+          ),
+        );
+        expect(find.text('memory places (1)'), findsOneWidget);
+        expect(find.text('kamogawa river'), findsWidgets);
+        expect(find.text('travel pinboard · tap a pin'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'ScrapbookPaperBackground renders all themes in light & dark mode',
+      (tester) async {
+        for (final theme in ScrapbookPaperTheme.values) {
+          await tester.pumpWidget(
+            _wrapTestApp(
+              ScrapbookPaperBackground(
+                theme: theme,
+                child: const Stack(
+                  children: [
+                    Center(child: Text('page 1')),
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      child: WashiTapeStrip(color: AppColors.dustyRose),
+                    ),
+                  ],
+                ),
+              ),
+              theme: AppTheme.dark,
+            ),
+          );
+          expect(find.text('page 1'), findsOneWidget);
+        }
+      },
+    );
   });
 }

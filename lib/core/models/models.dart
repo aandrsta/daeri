@@ -489,6 +489,7 @@ class HabitModel {
   final int targetCount;
   final String? unit;
   final List<int> scheduledDays; // 1=Mon .. 7=Sun
+  final String? reminderTime; // 'HH:mm' local time or null when off
   final bool isActive;
   final DateTime createdAt;
 
@@ -503,11 +504,14 @@ class HabitModel {
     this.targetCount = 1,
     this.unit,
     this.scheduledDays = const [1, 2, 3, 4, 5, 6, 7],
+    this.reminderTime,
     this.isActive = true,
     required this.createdAt,
   });
 
   bool isScheduledOn(DateTime date) => scheduledDays.contains(date.weekday);
+
+  int? get reminderMinutes => parseHmToMinutes(reminderTime);
 
   factory HabitModel.fromMap(Map<String, dynamic> map) => HabitModel(
     id: map['id'] as String,
@@ -520,6 +524,7 @@ class HabitModel {
     targetCount: (map['target_count'] as int? ?? 1).clamp(1, 999),
     unit: map['unit'] as String?,
     scheduledDays: _parseScheduledDays(map['scheduled_days'] as String?),
+    reminderTime: map['reminder_time'] as String?,
     isActive: (map['is_active'] as int) == 1,
     createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
   );
@@ -535,6 +540,7 @@ class HabitModel {
     'target_count': targetCount,
     'unit': unit,
     'scheduled_days': jsonEncode(scheduledDays),
+    'reminder_time': reminderTime,
     'is_active': isActive ? 1 : 0,
     'created_at': createdAt.millisecondsSinceEpoch,
   };
@@ -550,6 +556,8 @@ class HabitModel {
     String? unit,
     bool clearUnit = false,
     List<int>? scheduledDays,
+    String? reminderTime,
+    bool clearReminderTime = false,
     bool? isActive,
   }) => HabitModel(
     id: id,
@@ -562,6 +570,9 @@ class HabitModel {
     targetCount: targetCount ?? this.targetCount,
     unit: clearUnit ? null : (unit ?? this.unit),
     scheduledDays: scheduledDays ?? this.scheduledDays,
+    reminderTime: clearReminderTime
+        ? null
+        : (reminderTime ?? this.reminderTime),
     isActive: isActive ?? this.isActive,
     createdAt: createdAt,
   );

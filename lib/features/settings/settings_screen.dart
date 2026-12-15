@@ -740,44 +740,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     isLoading: _exporting,
                     onTap: _exporting ? null : _handleExportBackup,
                   ),
-              _SettingsGroupTile(
-                icon: CupertinoIcons.cloud_download,
-                iconBg: AppColors.lavender.withAlpha(80),
-                iconColor: AppColors.lavenderDark,
-                title: 'restore backup',
-                isLoading: _restoring,
-                onTap: _restoring ? null : _handleRestoreBackup,
-              ),
-              _SettingsGroupTile(
-                icon: CupertinoIcons.trash,
-                iconBg: AppColors.sky.withAlpha(80),
-                iconColor: AppColors.skyDark,
-                title: 'clean unused media',
-                isLoading: _scanningOrphans || _cleaningOrphans,
-                trailing: _orphanResult == null
-                    ? null
-                    : (_orphanResult!.files.isEmpty
-                          ? const _SettingsStatusPill(
-                              label: 'clean',
-                              bgColor: AppColors.sage,
-                              textColor: AppColors.sageDark,
-                            )
-                          : GestureDetector(
-                              onTap: _cleaningOrphans
-                                  ? null
-                                  : _handleCleanOrphans,
-                              child: _SettingsStatusPill(
-                                label: _cleaningOrphans
-                                    ? 'cleaning...'
-                                    : 'clean ${_orphanResult!.formattedSize}',
-                                bgColor: AppColors.roseDark,
-                                textColor: Colors.white,
-                              ),
-                            )),
-                onTap: _scanningOrphans ? null : _handleScanOrphans,
-              ),
-            ],
-          );
+                  _SettingsGroupTile(
+                    icon: CupertinoIcons.cloud_download,
+                    iconBg: AppColors.lavender.withAlpha(80),
+                    iconColor: AppColors.lavenderDark,
+                    title: 'restore backup',
+                    isLoading: _restoring,
+                    onTap: _restoring ? null : _handleRestoreBackup,
+                  ),
+                  _SettingsGroupTile(
+                    icon: Icons.delete_outline_rounded,
+                    iconBg: AppColors.sky.withAlpha(80),
+                    iconColor: AppColors.skyDark,
+                    title: 'clean unused media',
+                    isLoading: _scanningOrphans || _cleaningOrphans,
+                    trailing: _orphanResult == null
+                        ? null
+                        : (_orphanResult!.files.isEmpty
+                              ? const _SettingsStatusPill(
+                                  label: 'clean',
+                                  bgColor: AppColors.sage,
+                                  textColor: AppColors.sageDark,
+                                )
+                              : GestureDetector(
+                                  onTap: _cleaningOrphans
+                                      ? null
+                                      : _handleCleanOrphans,
+                                  child: _SettingsStatusPill(
+                                    label: _cleaningOrphans
+                                        ? 'cleaning...'
+                                        : 'clean ${_orphanResult!.formattedSize}',
+                                    bgColor: AppColors.roseDark,
+                                    textColor: Colors.white,
+                                  ),
+                                )),
+                    onTap: _scanningOrphans ? null : _handleScanOrphans,
+                  ),
+                ],
+              );
             },
           ),
 

@@ -113,11 +113,11 @@ Berikut seluruh dependensi native di `pubspec.yaml` yang memengaruhi build/runti
   - Tambahkan custom `DaeriScrollBehavior` di `MaterialApp.router` agar *horizontal list* (filter chips, attachment toolbar, scrapbook strip) bisa di-drag pakai mouse maupun scroll wheel.
 - [x] **2.2 Adaptive Shell Navigation (`lib/core/router.dart` & `lib/core/widgets/desktop_nav_sidebar.dart`)**
   - Lebar `< 720px`: tetap memakai `NavigationBar` bawah (100% sama seperti Android).
-  - Lebar `>= 720px`: beralih otomatis ke **sidebar kiri (`DesktopNavSidebar`)** (compact rail `76px` di `720–1039px`, expanded sidebar `216px` di `>= 1040px`) berisi wordmark `daeri`, tombol cepat `new daet`, 5 tab utama (`home`, `health`, `quest`, `media`, `profile`), dan pintasan `settings`.
+  - Lebar `>= 720px`: beralih otomatis ke **sidebar kiri (`DesktopNavSidebar`)** (compact rail `76px` di `720–1039px`, expanded sidebar `216px` di `>= 1040px`) berisi wordmark `daeri`, tombol cepat `new daets`, 5 tab utama (`home`, `health`, `quest`, `media`, `profile`), dan pintasan `settings`.
   - Batasi lebar area konten utama pada layar lebar (`DesktopContentFrame`: `maxWidth: 860px` untuk feed/detail & `1120px` untuk Scrapbook/Places, plus modal sheet `maxWidth: 640px`).
 - [x] **2.3 Desktop Interaction & Keyboard Shortcuts**
   - Tambah keyboard shortcuts global (`CallbackShortcuts`):
-    - `Ctrl + N`: buka compose daet baru
+    - `Ctrl + N`: buka compose daets baru
     - `Ctrl + 1..5`: pindah antar 5 tab utama
     - `Ctrl + ,`: buka settings
     - `Esc` & `ArrowLeft`/`ArrowRight`: tutup modal / navigasi foto di `FullscreenImageViewer` (plus tombol simpan langsung di top bar viewer).

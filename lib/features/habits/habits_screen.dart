@@ -247,15 +247,19 @@ class _HabitsScreenState extends State<HabitsScreen> {
                       );
                     case _HabitSort.undoneFirst:
                       visibleHabits.sort((a, b) {
-                        final aDone = (habits.todayStatus[a.id] ?? false) ? 1 : 0;
-                        final bDone = (habits.todayStatus[b.id] ?? false) ? 1 : 0;
+                        final aDone = (habits.todayStatus[a.id] ?? false)
+                            ? 1
+                            : 0;
+                        final bDone = (habits.todayStatus[b.id] ?? false)
+                            ? 1
+                            : 0;
                         return aDone.compareTo(bDone);
                       });
                     case _HabitSort.az:
                       visibleHabits.sort(
-                        (a, b) => a.name
-                            .toLowerCase()
-                            .compareTo(b.name.toLowerCase()),
+                        (a, b) => a.name.toLowerCase().compareTo(
+                          b.name.toLowerCase(),
+                        ),
                       );
                   }
 
@@ -288,8 +292,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                                 child: ChoiceChip(
                                   label: Text(f.name),
                                   selected: _filter == f,
-                                  selectedColor:
-                                      AppColors.sage.withAlpha(110),
+                                  selectedColor: AppColors.sage.withAlpha(110),
                                   onSelected: (_) =>
                                       setState(() => _filter = f),
                                 ),
@@ -449,7 +452,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
               ),
               ListTile(
                 leading: const Icon(
-                  CupertinoIcons.pencil,
+                  Icons.edit_rounded,
                   color: AppColors.roseDark,
                 ),
                 title: const Text('edit habit'),
@@ -673,6 +676,7 @@ class _HabitTile extends StatelessWidget {
                     Wrap(
                       spacing: 8,
                       runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         if (streak > 0)
                           Text(
@@ -681,6 +685,25 @@ class _HabitTile extends StatelessWidget {
                               color: context.daeriColors.roseText,
                               fontWeight: FontWeight.w700,
                             ),
+                          ),
+                        if (habit.reminderTime != null)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                CupertinoIcons.bell,
+                                size: 11,
+                                color: context.daeriColors.skyText,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                habit.reminderTime!,
+                                style: AppTextStyles.caption.copyWith(
+                                  color: context.daeriColors.skyText,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ),
                         if (isCounter)
                           Text(
@@ -816,11 +839,40 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
   late List<String> _selectedTags;
   late int _targetCount;
   late Set<int> _scheduledDays;
+  String? _reminderTime;
 
   bool get _isEditing => widget.existing != null;
 
   static const _colors = AppColors.pastelSwatches;
   static const _dayLabels = ['m', 't', 'w', 't', 'f', 's', 's'];
+  static const _dayShortNames = [
+    'mon',
+    'tue',
+    'wed',
+    'thu',
+    'fri',
+    'sat',
+    'sun',
+  ];
+  static const _reminderPresets = ['07:00', '09:00', '13:00', '20:00'];
+
+  String get _scheduleSummary {
+    if (_scheduledDays.length >= 7) return 'daily';
+    final sorted = _scheduledDays.toList()..sort();
+    return sorted.map((d) => _dayShortNames[(d - 1).clamp(0, 6)]).join(', ');
+  }
+
+  Future<void> _pickReminderTime() async {
+    final mins = parseHmToMinutes(_reminderTime);
+    final initial = mins != null
+        ? TimeOfDay(hour: mins ~/ 60, minute: mins % 60)
+        : const TimeOfDay(hour: 9, minute: 0);
+    final picked = await showTimePicker(context: context, initialTime: initial);
+    if (picked == null || !mounted) return;
+    final formatted =
+        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+    setState(() => _reminderTime = formatted);
+  }
 
   @override
   void initState() {
@@ -831,7 +883,10 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
     _icon = e?.icon ?? '✨';
     _selectedTags = List<String>.from(e?.tags ?? const []);
     _targetCount = e?.targetCount ?? 1;
-    _scheduledDays = Set<int>.from(e?.scheduledDays ?? const [1, 2, 3, 4, 5, 6, 7]);
+    _scheduledDays = Set<int>.from(
+      e?.scheduledDays ?? const [1, 2, 3, 4, 5, 6, 7],
+    );
+    _reminderTime = e?.reminderTime;
     final foundColor = e != null
         ? _colors.indexWhere((c) => c.toARGB32() == e.color)
         : 0;
@@ -1014,6 +1069,76 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
               }),
             ),
             const SizedBox(height: 14),
+            // Reminder
+            Row(
+              children: [
+                const Icon(
+                  CupertinoIcons.bell,
+                  size: 14,
+                  color: AppColors.roseDark,
+                ),
+                const SizedBox(width: 5),
+                Text('reminder', style: AppTextStyles.labelLarge),
+                const Spacer(),
+                if (_reminderTime != null)
+                  Text(
+                    '$_reminderTime · $_scheduleSummary',
+                    style: AppTextStyles.caption.copyWith(
+                      color: c.skyText,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  )
+                else
+                  Text(
+                    'off',
+                    style: AppTextStyles.caption.copyWith(color: c.textHint),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: const Text('off'),
+                      selected: _reminderTime == null,
+                      selectedColor: AppColors.sky.withAlpha(140),
+                      onSelected: (_) => setState(() => _reminderTime = null),
+                    ),
+                  ),
+                  ..._reminderPresets.map(
+                    (preset) => Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        label: Text(preset),
+                        selected: _reminderTime == preset,
+                        selectedColor: AppColors.sky.withAlpha(140),
+                        onSelected: (_) =>
+                            setState(() => _reminderTime = preset),
+                      ),
+                    ),
+                  ),
+                  ChoiceChip(
+                    avatar: const Icon(CupertinoIcons.clock, size: 14),
+                    label: Text(
+                      _reminderTime != null &&
+                              !_reminderPresets.contains(_reminderTime)
+                          ? _reminderTime!
+                          : 'custom',
+                    ),
+                    selected:
+                        _reminderTime != null &&
+                        !_reminderPresets.contains(_reminderTime),
+                    selectedColor: AppColors.sky.withAlpha(140),
+                    onSelected: (_) => _pickReminderTime(),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
             Builder(
               builder: (context) {
                 final healthTags = context.watch<HealthTagProvider>();
@@ -1111,6 +1236,8 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
           unit: unit.isEmpty ? null : unit,
           clearUnit: unit.isEmpty,
           scheduledDays: days,
+          reminderTime: _reminderTime,
+          clearReminderTime: _reminderTime == null,
         ),
       );
     } else {
@@ -1122,6 +1249,7 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
         targetCount: _targetCount,
         unit: unit.isEmpty ? null : unit,
         scheduledDays: days,
+        reminderTime: _reminderTime,
       );
     }
     if (mounted) Navigator.pop(context);

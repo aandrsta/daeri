@@ -386,10 +386,7 @@ class _AlbumFormSheetState extends State<_AlbumFormSheet> {
                           ),
                         ),
                         clipBehavior: Clip.antiAlias,
-                        child: Image.file(
-                          File(path),
-                          fit: BoxFit.cover,
-                        ),
+                        child: Image.file(File(path), fit: BoxFit.cover),
                       ),
                     );
                   },
@@ -399,9 +396,7 @@ class _AlbumFormSheetState extends State<_AlbumFormSheet> {
             ],
             Text(
               'pastel cover color',
-              style: AppTextStyles.labelLarge.copyWith(
-                color: c.textSecondary,
-              ),
+              style: AppTextStyles.labelLarge.copyWith(color: c.textSecondary),
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -430,9 +425,7 @@ class _AlbumFormSheetState extends State<_AlbumFormSheet> {
             const SizedBox(height: 14),
             Text(
               'paper style',
-              style: AppTextStyles.labelLarge.copyWith(
-                color: c.textSecondary,
-              ),
+              style: AppTextStyles.labelLarge.copyWith(color: c.textSecondary),
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -539,10 +532,7 @@ class _AlbumCoverPreview extends StatelessWidget {
             ],
           ),
         ),
-        Positioned(
-          top: -6,
-          child: WashiTapeStrip(color: color, width: 64),
-        ),
+        Positioned(top: -6, child: WashiTapeStrip(color: color, width: 64)),
       ],
     );
   }
@@ -631,8 +621,7 @@ class DaetAlbumsScreen extends StatelessWidget {
                           DaeriEmptyState(
                             emoji: '📖',
                             title: 'no scrapbook albums yet',
-                            subtitle:
-                                'group favorite daets by trip, concert, or season to read them sequentially',
+                            subtitle: 'group favorite daets by trip, concert, or season to read them sequentially',
                           ),
                           const SizedBox(height: 16),
                           ElevatedButton.icon(
@@ -657,10 +646,13 @@ class DaetAlbumsScreen extends StatelessWidget {
                       final album = albums[i];
                       final items = journal.itemsForAlbum(album.id);
                       final accent = Color(album.color);
-                      final autoCover = album.coverImagePath ??
+                      final autoCover =
+                          album.coverImagePath ??
                           items
                               .expand((e) => e.imagePaths)
-                              .where((p) => p.isNotEmpty && File(p).existsSync())
+                              .where(
+                                (p) => p.isNotEmpty && File(p).existsSync(),
+                              )
                               .firstOrNull;
                       final hasCover =
                           autoCover != null && File(autoCover).existsSync();
@@ -781,8 +773,9 @@ class DaetAlbumDetailScreen extends StatelessWidget {
               ...allReplies,
             ]..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
             _ScrapbookPickerFilter.daets => allDaets.toList(growable: false),
-            _ScrapbookPickerFilter.replies =>
-              allReplies.toList(growable: false),
+            _ScrapbookPickerFilter.replies => allReplies.toList(
+              growable: false,
+            ),
           };
           return Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
@@ -801,7 +794,7 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'tap to add · hold any daet to preview',
+                    'tap to add · hold any daets to preview',
                     style: AppTextStyles.captionOf(ctx),
                   ),
                   const SizedBox(height: 10),
@@ -822,8 +815,7 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                               horizontal: 12,
                               vertical: 6,
                             ),
-                            onTap: () =>
-                                setSheetState(() => pickerFilter = f),
+                            onTap: () => setSheetState(() => pickerFilter = f),
                           ),
                           const SizedBox(width: 6),
                         ],
@@ -834,7 +826,7 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                   if (pickable.isEmpty)
                     Text(
                       pickerFilter == _ScrapbookPickerFilter.replies
-                          ? 'no daet replies available yet'
+                          ? 'no daets replies available yet'
                           : 'no daets available yet',
                       style: AppTextStyles.caption,
                     )
@@ -848,11 +840,13 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                           final selected = item.isReply
                               ? journal.isReplyInAlbum(album.id, item.id)
                               : journal.isEntryInAlbum(album.id, item.id);
-                          final dateStr = DateFormat(
-                            'd MMM yyyy',
-                          ).format(item.createdAt).toLowerCase();
+                          final dateStr = DateFormat('d MMM yyyy')
+                              .format(item.createdAt)
+                              .toLowerCase();
                           final validImgCount = item.imagePaths
-                              .where((p) => p.isNotEmpty && File(p).existsSync())
+                              .where(
+                                (p) => p.isNotEmpty && File(p).existsSync(),
+                              )
                               .length;
                           final hasVideo = item.videoPaths.isNotEmpty;
                           final hasSong =
@@ -906,9 +900,8 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                               padding: const EdgeInsets.all(11),
                               decoration: BoxDecoration(
                                 color: selected
-                                    ? Color(album.color).withAlpha(
-                                        c.isDark ? 55 : 75,
-                                      )
+                                    ? Color(album.color)
+                                          .withAlpha(c.isDark ? 55 : 75)
                                     : c.surfaceAlt,
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
@@ -940,7 +933,8 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                                                 Expanded(
                                                   child: Text(
                                                     'to: ${item.parentEntry!.body}',
-                                                    style: AppTextStyles.caption,
+                                                    style:
+                                                        AppTextStyles.caption,
                                                     maxLines: 1,
                                                     overflow:
                                                         TextOverflow.ellipsis,
@@ -1015,8 +1009,9 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                                   Text(
                                     selected ? 'added' : '+ add',
                                     style: AppTextStyles.caption.copyWith(
-                                      color:
-                                          selected ? c.textPrimary : c.roseText,
+                                      color: selected
+                                          ? c.textPrimary
+                                          : c.roseText,
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
@@ -1075,9 +1070,9 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                       ? journal.isReplyInAlbum(album.id, item.id)
                       : journal.isEntryInAlbum(album.id, item.id);
                   final mood = findMoodMeta(item.moodId);
-                  final dateLabel = DateFormat(
-                    'EEE, d MMM yyyy · HH:mm',
-                  ).format(item.createdAt).toLowerCase();
+                  final dateLabel = DateFormat('EEE, d MMM yyyy · HH:mm')
+                      .format(item.createdAt)
+                      .toLowerCase();
                   final validImages = item.imagePaths
                       .where((p) => p.isNotEmpty && File(p).existsSync())
                       .toList();
@@ -1139,7 +1134,7 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                                         DaeriChip(
                                           label: item.isReply
                                               ? 'reply preview'
-                                              : 'daet preview',
+                                              : 'daets preview',
                                           color: accent.withAlpha(
                                             c.isDark ? 55 : 90,
                                           ),
@@ -1392,7 +1387,8 @@ class DaetAlbumDetailScreen extends StatelessWidget {
     final items = journal.itemsForAlbum(album.id);
     final c = context.daeriColors;
     final accent = Color(album.color);
-    final hasCover = album.coverImagePath != null &&
+    final hasCover =
+        album.coverImagePath != null &&
         File(album.coverImagePath!).existsSync();
 
     return Scaffold(
@@ -1405,7 +1401,7 @@ class DaetAlbumDetailScreen extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: 'edit cover',
-            icon: const Icon(CupertinoIcons.pencil, size: 19),
+            icon: const Icon(Icons.edit_rounded, size: 19),
             onPressed: () => _openAlbumFormSheet(context, existing: album),
           ),
           IconButton(
@@ -1430,13 +1426,12 @@ class DaetAlbumDetailScreen extends StatelessWidget {
           ),
           IconButton(
             tooltip: 'delete album',
-            icon: const Icon(CupertinoIcons.trash, size: 19),
+            icon: const Icon(Icons.delete_outline_rounded, size: 19),
             onPressed: () async {
               final ok = await showDaeriConfirmDialog(
                 context,
                 title: 'delete "${album.title}"?',
-                message:
-                    'this removes the album only; your daets remain safe in the timeline.',
+                message: 'this removes the album only; your daets remain safe in the timeline.',
                 confirmLabel: 'delete',
               );
               if (ok && context.mounted) {
@@ -1506,7 +1501,7 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                                 ),
                                 DaeriFilterChip(
                                   label: 'edit cover',
-                                  icon: CupertinoIcons.pencil,
+                                  icon: Icons.edit_rounded,
                                   selected: false,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 10,
@@ -1559,14 +1554,15 @@ class DaetAlbumDetailScreen extends StatelessWidget {
               ...items.asMap().entries.map((indexed) {
                 final pageNum = indexed.key + 1;
                 final item = indexed.value;
-                final dateLabel = DateFormat(
-                  'EEE, d MMM yyyy · HH:mm',
-                ).format(item.createdAt).toLowerCase();
+                final dateLabel = DateFormat('EEE, d MMM yyyy · HH:mm')
+                    .format(item.createdAt)
+                    .toLowerCase();
                 final validImages = item.imagePaths
                     .where((p) => p.isNotEmpty && File(p).existsSync())
                     .toList();
-                final tapeColor = AppColors
-                    .pastelSwatches[indexed.key % AppColors.pastelSwatches.length];
+                final tapeColor =
+                    AppColors.pastelSwatches[indexed.key %
+                        AppColors.pastelSwatches.length];
 
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 16),
@@ -1575,7 +1571,8 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                     alignment: Alignment.topCenter,
                     children: [
                       DaeriCard(
-                        onTap: () => context.push('/tweet/${item.parentEntryId}'),
+                        onTap: () =>
+                            context.push('/tweet/${item.parentEntryId}'),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -1739,9 +1736,8 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                   return DaeriFilterChip(
                     label: t.label,
                     selected: selected,
-                    activeColor: Color(album.color).withAlpha(
-                      c.isDark ? 120 : 160,
-                    ),
+                    activeColor: Color(album.color)
+                        .withAlpha(c.isDark ? 120 : 160),
                     activeTextColor: c.textPrimary,
                     unselectedColor: c.surfaceAlt,
                     onTap: () async {
@@ -1942,12 +1938,15 @@ class _ScrapbookCollageSheetState extends State<_ScrapbookCollageSheet> {
                                   physics: const NeverScrollableScrollPhysics(),
                                   gridDelegate:
                                       SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: photos.length == 1 ? 1 : 2,
-                                    mainAxisSpacing: 6,
-                                    crossAxisSpacing: 6,
-                                    childAspectRatio:
-                                        photos.length == 1 ? 1.5 : 1.0,
-                                  ),
+                                        crossAxisCount: photos.length == 1
+                                            ? 1
+                                            : 2,
+                                        mainAxisSpacing: 6,
+                                        crossAxisSpacing: 6,
+                                        childAspectRatio: photos.length == 1
+                                            ? 1.5
+                                            : 1.0,
+                                      ),
                                   itemCount: photos.length,
                                   itemBuilder: (_, idx) => ClipRRect(
                                     borderRadius: BorderRadius.circular(10),

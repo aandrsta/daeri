@@ -106,9 +106,9 @@ class _TodoTabState extends State<TodoTab> {
                         label: Text(
                           dueDate == null
                               ? 'due date'
-                              : DateFormat(
-                                  'MMM d',
-                                ).format(DateTime.parse(dueDate!)).toLowerCase(),
+                              : DateFormat('MMM d')
+                                    .format(DateTime.parse(dueDate!))
+                                    .toLowerCase(),
                         ),
                         onPressed: () async {
                           final picked = await showDatePicker(
@@ -362,23 +362,25 @@ class _TodoTabState extends State<TodoTab> {
     }
 
     int compareTodos(TodoModel a, TodoModel b) => switch (_sort) {
-          _TodoSort.priority => b.priority != a.priority
-              ? b.priority.compareTo(a.priority)
-              : b.createdAt.compareTo(a.createdAt),
-          _TodoSort.dueDate => (a.dueDate ?? '9999-99-99')
-              .compareTo(b.dueDate ?? '9999-99-99'),
-          _TodoSort.newest => b.createdAt.compareTo(a.createdAt),
-          _TodoSort.oldest => a.createdAt.compareTo(b.createdAt),
-          _TodoSort.az => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
-        };
+      _TodoSort.priority =>
+        b.priority != a.priority
+            ? b.priority.compareTo(a.priority)
+            : b.createdAt.compareTo(a.createdAt),
+      _TodoSort.dueDate => (a.dueDate ?? '9999-99-99').compareTo(
+        b.dueDate ?? '9999-99-99',
+      ),
+      _TodoSort.newest => b.createdAt.compareTo(a.createdAt),
+      _TodoSort.oldest => a.createdAt.compareTo(b.createdAt),
+      _TodoSort.az => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+    };
 
     final pending = todos.pendingTodos.where(matchesFilter).toList()
       ..sort(compareTodos);
-    final completed = _filter == _TodoFilter.pending ||
-            _filter == _TodoFilter.overdue
+    final completed =
+        _filter == _TodoFilter.pending || _filter == _TodoFilter.overdue
         ? const <TodoModel>[]
         : (todos.completedTodos.where(matchesFilter).toList()
-          ..sort(compareTodos));
+            ..sort(compareTodos));
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -671,8 +673,9 @@ class _TodoCard extends StatelessWidget {
                     width: 22,
                     height: 22,
                     decoration: BoxDecoration(
-                      color:
-                          todo.isDone ? AppColors.sageDark : Colors.transparent,
+                      color: todo.isDone
+                          ? AppColors.sageDark
+                          : Colors.transparent,
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: todo.isDone
@@ -720,7 +723,9 @@ class _TodoCard extends StatelessWidget {
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   icon: Icon(
-                    isImportant ? CupertinoIcons.star_fill : CupertinoIcons.star,
+                    isImportant
+                        ? CupertinoIcons.star_fill
+                        : CupertinoIcons.star,
                     size: 17,
                     color: isImportant
                         ? AppColors.amber
@@ -738,7 +743,7 @@ class _TodoCard extends StatelessWidget {
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   icon: Icon(
-                    CupertinoIcons.trash,
+                    Icons.delete_outline_rounded,
                     size: 16,
                     color: context.daeriColors.textHint,
                   ),

@@ -13,6 +13,7 @@ import '../models/models.dart';
 import '../theme/app_colors.dart';
 import '../theme/responsive.dart';
 import '../utils/daeri_cache.dart';
+import '../utils/notification_service.dart';
 import '../utils/video_compressor.dart';
 
 export 'badge_provider.dart';
@@ -77,7 +78,7 @@ class JournalProvider extends ChangeNotifier {
   List<DaetAlbum> get albums => List.unmodifiable(_albums);
   bool get isLoading => _isLoading;
 
-  /// All replies whose parent daet is unlocked, sorted newest-first.
+  /// All replies whose parent daets is unlocked, sorted newest-first.
   List<EntryReply> get allPickableReplies {
     final lockedIds = {
       for (final e in _entries)
@@ -193,10 +194,7 @@ class JournalProvider extends ChangeNotifier {
     }
     _replies = grouped;
 
-    final albumMaps = await db.query(
-      'daet_albums',
-      orderBy: 'created_at DESC',
-    );
+    final albumMaps = await db.query('daet_albums', orderBy: 'created_at DESC');
     _albums = albumMaps.map(DaetAlbum.fromMap).toList();
 
     final linkMaps = await db.query(
@@ -409,7 +407,10 @@ class JournalProvider extends ChangeNotifier {
         if (lockedIds.contains(r.entryId)) continue;
         final loc = r.location;
         if (loc != null) {
-          record(loc, ScrapbookItem.reply(r, parentEntry: getEntryById(r.entryId)));
+          record(
+            loc,
+            ScrapbookItem.reply(r, parentEntry: getEntryById(r.entryId)),
+          );
         }
       }
     }
@@ -627,7 +628,8 @@ class JournalProvider extends ChangeNotifier {
   }) async {
     final clean = title.trim().toLowerCase();
     if (clean.isEmpty) return null;
-    final albumColor = color ??
+    final albumColor =
+        color ??
         AppColors
             .pastelSwatches[_albums.length % AppColors.pastelSwatches.length]
             .toARGB32();
@@ -707,15 +709,11 @@ class JournalProvider extends ChangeNotifier {
     if (list.contains(entryId)) return;
     if (!inMemoryOnly) {
       final db = await _db.database;
-      await db.insert(
-        'daet_album_entries',
-        {
-          'album_id': albumId,
-          'entry_id': entryId,
-          'added_at': DateTime.now().millisecondsSinceEpoch,
-        },
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
+      await db.insert('daet_album_entries', {
+        'album_id': albumId,
+        'entry_id': entryId,
+        'added_at': DateTime.now().millisecondsSinceEpoch,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
     list.add(entryId);
     notifyListeners();
@@ -741,15 +739,11 @@ class JournalProvider extends ChangeNotifier {
     if (list.contains(replyId)) return;
     if (!inMemoryOnly) {
       final db = await _db.database;
-      await db.insert(
-        'daet_album_replies',
-        {
-          'album_id': albumId,
-          'reply_id': replyId,
-          'added_at': DateTime.now().millisecondsSinceEpoch,
-        },
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
+      await db.insert('daet_album_replies', {
+        'album_id': albumId,
+        'reply_id': replyId,
+        'added_at': DateTime.now().millisecondsSinceEpoch,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
     list.add(replyId);
     notifyListeners();
@@ -777,6 +771,7 @@ class JournalProvider extends ChangeNotifier {
 class HabitProvider extends ChangeNotifier {
   final _db = DatabaseHelper();
   List<HabitModel> _habits = [];
+  List<String> _inactiveHabitIds = [];
   Map<String, bool> _todayStatus = {};
   Map<String, int> _todayProgress = {};
   Map<String, bool> _todayFrozen = {};
@@ -786,6 +781,7 @@ class HabitProvider extends ChangeNotifier {
   Map<String, Set<String>> _frozenDates = {};
 
   List<HabitModel> get habits => _habits;
+  List<String> get inactiveHabitIds => _inactiveHabitIds;
   Map<String, bool> get todayStatus => _todayStatus;
   Map<String, int> get todayProgress => _todayProgress;
   Map<String, bool> get todayFrozen => _todayFrozen;
@@ -888,6 +884,15 @@ class HabitProvider extends ChangeNotifier {
       orderBy: 'created_at ASC',
     );
     _habits = maps.map(HabitModel.fromMap).toList();
+    final inactiveRows = await db.query(
+      'habits',
+      columns: ['id'],
+      where: 'is_active = 0',
+    );
+    _inactiveHabitIds = [
+      for (final row in inactiveRows)
+        if (row['id'] is String) row['id'] as String,
+    ];
     await _loadTodayStatus(db);
     await _loadCompletedDates(db);
     notifyListeners();
@@ -945,8 +950,10 @@ class HabitProvider extends ChangeNotifier {
     int targetCount = 1,
     String? unit,
     List<int> scheduledDays = const [1, 2, 3, 4, 5, 6, 7],
+    String? reminderTime,
   }) async {
     final now = DateTime.now();
+    final trimmedReminder = reminderTime?.trim();
     final habit = HabitModel(
       id: _uuid.v4(),
       name: name,
@@ -959,12 +966,22 @@ class HabitProvider extends ChangeNotifier {
       scheduledDays: scheduledDays.isEmpty
           ? const [1, 2, 3, 4, 5, 6, 7]
           : scheduledDays,
+      reminderTime:
+          trimmedReminder == null || trimmedReminder.isEmpty
+              ? null
+              : trimmedReminder,
       createdAt: now,
     );
     final db = await _db.database;
     await db.insert('habits', habit.toMap());
     _habits.add(habit);
     notifyListeners();
+    if (habit.reminderTime != null) {
+      await NotificationService.scheduleHabitReminder(
+        habit,
+        requestPermissionIfNeeded: true,
+      );
+    }
   }
 
   Future<void> updateHabit(HabitModel updated) async {
@@ -979,6 +996,10 @@ class HabitProvider extends ChangeNotifier {
     );
     _habits[idx] = updated;
     notifyListeners();
+    await NotificationService.scheduleHabitReminder(
+      updated,
+      requestPermissionIfNeeded: updated.reminderTime != null,
+    );
   }
 
   Future<void> deleteHabit(String habitId) async {
@@ -990,12 +1011,16 @@ class HabitProvider extends ChangeNotifier {
       whereArgs: [habitId],
     );
     _habits.removeWhere((h) => h.id == habitId);
+    if (!_inactiveHabitIds.contains(habitId)) {
+      _inactiveHabitIds.add(habitId);
+    }
     _todayStatus.remove(habitId);
     _todayProgress.remove(habitId);
     _todayFrozen.remove(habitId);
     _completedDates.remove(habitId);
     _frozenDates.remove(habitId);
     notifyListeners();
+    await NotificationService.cancelHabitReminder(habitId);
   }
 
   /// Toggles habit (if targetCount == 1) or increments progress by +1.
@@ -1212,7 +1237,9 @@ class SettingsProvider extends ChangeNotifier {
           int.tryParse(map['avatar_emoji_color']!) ?? 0xFFF2C4CE;
     }
     final savedTheme = map['theme_mode'];
-    if (savedTheme == 'light' || savedTheme == 'dark' || savedTheme == 'system') {
+    if (savedTheme == 'light' ||
+        savedTheme == 'dark' ||
+        savedTheme == 'system') {
       _themeModeStr = savedTheme!;
     }
     _uiScalePreset = UiScalePreset.fromKey(map['ui_scale']);
@@ -1411,10 +1438,7 @@ class SettingsProvider extends ChangeNotifier {
 // Media Provider (Anime / Manga / Film / Book)
 // ─────────────────────────────────────────────────────────────────────────────
 class MediaProvider extends ChangeNotifier {
-  MediaProvider({
-    this.inMemoryOnly = false,
-    List<MediaEntry>? initialItems,
-  }) {
+  MediaProvider({this.inMemoryOnly = false, List<MediaEntry>? initialItems}) {
     if (initialItems != null) {
       _items = List<MediaEntry>.from(initialItems)
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));

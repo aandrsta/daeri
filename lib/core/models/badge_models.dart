@@ -41,24 +41,22 @@ class UnlockedBadge {
   final bool isPinned;
 
   UnlockedBadge copyWith({bool? isPinned}) => UnlockedBadge(
-        badgeId: badgeId,
-        unlockedAt: unlockedAt,
-        isPinned: isPinned ?? this.isPinned,
-      );
+    badgeId: badgeId,
+    unlockedAt: unlockedAt,
+    isPinned: isPinned ?? this.isPinned,
+  );
 
   factory UnlockedBadge.fromMap(Map<String, dynamic> map) => UnlockedBadge(
-        badgeId: map['badge_id'] as String,
-        unlockedAt: DateTime.fromMillisecondsSinceEpoch(
-          map['unlocked_at'] as int,
-        ),
-        isPinned: (map['is_pinned'] as int? ?? 0) == 1,
-      );
+    badgeId: map['badge_id'] as String,
+    unlockedAt: DateTime.fromMillisecondsSinceEpoch(map['unlocked_at'] as int),
+    isPinned: (map['is_pinned'] as int? ?? 0) == 1,
+  );
 
   Map<String, dynamic> toMap() => {
-        'badge_id': badgeId,
-        'unlocked_at': unlockedAt.millisecondsSinceEpoch,
-        'is_pinned': isPinned ? 1 : 0,
-      };
+    'badge_id': badgeId,
+    'unlocked_at': unlockedAt.millisecondsSinceEpoch,
+    'is_pinned': isPinned ? 1 : 0,
+  };
 }
 
 class BadgeProgressInput {
@@ -161,7 +159,7 @@ const List<BadgeDefinition> kBadgeCatalog = [
   BadgeDefinition(
     id: 'dear_diary',
     name: 'dear diary',
-    description: 'post your very first daet.',
+    description: 'post your very first daets.',
     emoji: '✍️',
     category: BadgeCategory.journal,
     target: 1,

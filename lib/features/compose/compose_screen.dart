@@ -99,10 +99,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
         }
         if (savedLoc != null ||
             (savedWeather != null && savedWeather.isNotEmpty)) {
-          _media = _media.copyWith(
-            location: savedLoc,
-            weatherId: savedWeather,
-          );
+          _media = _media.copyWith(location: savedLoc, weatherId: savedWeather);
         }
       });
     }
@@ -242,7 +239,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
               Text('seal time capsule', style: AppTextStyles.titleLarge),
               const SizedBox(height: 4),
               Text(
-                'lock this daet like a sealed envelope until your chosen date.',
+                'lock this daets like a sealed envelope until your chosen date.',
                 style: AppTextStyles.caption,
               ),
               const SizedBox(height: 12),
@@ -353,7 +350,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
         context,
         message: _unlockAt != null
             ? 'time capsule sealed until ${DateFormat('MMM d, yyyy').format(_unlockAt!).toLowerCase()}'
-            : 'daet posted',
+            : 'daets posted',
       );
       context.pop();
     }
@@ -376,7 +373,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
           icon: const Icon(CupertinoIcons.back),
           onPressed: () => context.pop(),
         ),
-        title: Text(widget.quotedEntryId != null ? 'quote echo' : 'new daet'),
+        title: Text(widget.quotedEntryId != null ? 'quote echo' : 'new daets'),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
@@ -463,9 +460,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                         onPressed: () =>
                             setState(() => _isPreview = !_isPreview),
                         icon: Icon(
-                          _isPreview
-                              ? CupertinoIcons.pencil
-                              : CupertinoIcons.eye,
+                          _isPreview ? Icons.edit_rounded : CupertinoIcons.eye,
                           size: 16,
                         ),
                         label: Text(_isPreview ? 'edit' : 'preview'),
@@ -496,7 +491,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                                 );
                                 if (stripped.isEmpty) {
                                   return Text(
-                                    'linked daet preview below',
+                                    'linked daets preview below',
                                     style: AppTextStyles.captionOf(context),
                                   );
                                 }
@@ -639,7 +634,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                     ),
                   ],
 
-                  // Live Linked Daets Preview (pasted daeri://daet/<id> links)
+                  // Live Linked Daets Preview (pasted daeri://daets/<id> links)
                   ValueListenableBuilder<TextEditingValue>(
                     valueListenable: _controller,
                     builder: (_, val, _) {
@@ -657,7 +652,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                               nickname: settings.nickname,
                               avatarImagePath: settings.avatarImagePath,
                               missingLabel:
-                                  'linked daet is no longer available.',
+                                  'linked daets is no longer available.',
                               onRemove: () {
                                 final cleaned = DaetLinkParser.removeLink(
                                   _controller.text,

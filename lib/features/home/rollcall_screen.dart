@@ -165,10 +165,13 @@ class _RollcallScreenState extends State<RollcallScreen> {
     final currentWeekStart = rollcall.currentWeekStart;
     final isCurrentWeek =
         formatWeekKey(_selectedWeekStart) == rollcall.currentWeekKey;
-    final selectedRollcall =
-        rollcall.rollcallForWeekKey(formatWeekKey(_selectedWeekStart));
+    final selectedRollcall = rollcall.rollcallForWeekKey(
+      formatWeekKey(_selectedWeekStart),
+    );
     final prompt = _currentPromptFor(_selectedWeekStart);
-    final canEditSelectedWeek = rollcall.canCreateOrEditWeek(_selectedWeekStart);
+    final canEditSelectedWeek = rollcall.canCreateOrEditWeek(
+      _selectedWeekStart,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -199,9 +202,9 @@ class _RollcallScreenState extends State<RollcallScreen> {
             onJumpToday: isCurrentWeek
                 ? null
                 : () => setState(() {
-                      _selectedWeekStart = currentWeekStart;
-                      _promptOffset = 0;
-                    }),
+                    _selectedWeekStart = currentWeekStart;
+                    _promptOffset = 0;
+                  }),
           ),
           const SizedBox(height: 10),
 
@@ -296,7 +299,7 @@ class _RollcallScreenState extends State<RollcallScreen> {
                           ),
                           if (selectedRollcall.linkedEntryId != null)
                             DaeriFilterChip(
-                              label: 'open daet',
+                              label: 'open daets',
                               icon: CupertinoIcons.doc_text,
                               selected: false,
                               onTap: () => context.push(
@@ -305,7 +308,7 @@ class _RollcallScreenState extends State<RollcallScreen> {
                             ),
                           DaeriFilterChip(
                             label: 'delete',
-                            icon: CupertinoIcons.trash,
+                            icon: Icons.delete_outline_rounded,
                             selected: false,
                             onTap: () => _confirmDelete(selectedRollcall),
                           ),
@@ -414,9 +417,9 @@ class _RollcallScreenState extends State<RollcallScreen> {
                   ),
                   onTapEdit: canEditItem
                       ? () => _openEditor(
-                            weekStart: item.weekStart,
-                            existing: item,
-                          )
+                          weekStart: item.weekStart,
+                          existing: item,
+                        )
                       : null,
                 ),
               );
@@ -807,14 +810,15 @@ class _WeeklyPhotoStackCardState extends State<WeeklyPhotoStackCard>
   @override
   void initState() {
     super.initState();
-    _flickCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 220),
-    )..addStatusListener((status) {
-        if (status == AnimationStatus.completed && mounted) {
-          setState(() => _leavingPhotoPath = null);
-        }
-      });
+    _flickCtrl =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 220),
+        )..addStatusListener((status) {
+          if (status == AnimationStatus.completed && mounted) {
+            setState(() => _leavingPhotoPath = null);
+          }
+        });
   }
 
   @override
@@ -1297,8 +1301,8 @@ class _MonthlyWeeksArchiveCard extends StatelessWidget {
                         color: isCurrent
                             ? AppColors.roseDark
                             : (item != null
-                                ? AppColors.dustyRose.withAlpha(160)
-                                : c.divider),
+                                  ? AppColors.dustyRose.withAlpha(160)
+                                  : c.divider),
                         width: isCurrent ? 1.5 : 1,
                       ),
                     ),
@@ -1343,8 +1347,9 @@ class _MonthlyWeeksArchiveCard extends StatelessWidget {
                                     const SizedBox(width: 6),
                                     DaeriChip(
                                       label: 'this week',
-                                      color: AppColors.dustyRose
-                                          .withAlpha(c.isDark ? 65 : 95),
+                                      color: AppColors.dustyRose.withAlpha(
+                                        c.isDark ? 65 : 95,
+                                      ),
                                       textColor: c.roseText,
                                     ),
                                   ],
@@ -1354,13 +1359,13 @@ class _MonthlyWeeksArchiveCard extends StatelessWidget {
                               Text(
                                 item != null
                                     ? (item.caption?.isNotEmpty == true
-                                        ? item.caption!
-                                        : item.prompt)
+                                          ? item.caption!
+                                          : item.prompt)
                                     : (rollcallProvider.canCreateOrEditWeek(
                                             weekStart,
                                           )
-                                        ? 'no rollcall yet · tap to pick photos'
-                                        : 'opens on sunday'),
+                                          ? 'no rollcall yet · tap to pick photos'
+                                          : 'opens on sunday'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTextStyles.captionOf(context),
@@ -1372,8 +1377,9 @@ class _MonthlyWeeksArchiveCard extends StatelessWidget {
                         if (item != null)
                           DaeriChip(
                             label: '${item.photoCount}/$kRollcallMaxPhotos',
-                            color: AppColors.lavender
-                                .withAlpha(c.isDark ? 65 : 95),
+                            color: AppColors.lavender.withAlpha(
+                              c.isDark ? 65 : 95,
+                            ),
                             textColor: c.textPrimary,
                           )
                         else
@@ -1447,7 +1453,7 @@ class _WeeklyFeedItemCard extends StatelessWidget {
                   onPressed: onTapEdit,
                   visualDensity: VisualDensity.compact,
                   icon: Icon(
-                    CupertinoIcons.pencil,
+                    Icons.edit_rounded,
                     size: 16,
                     color: c.textSecondary,
                   ),
@@ -1472,10 +1478,7 @@ class _WeeklyFeedItemCard extends StatelessWidget {
                 ],
                 if (item.caption != null && item.caption!.isNotEmpty)
                   Expanded(
-                    child: Text(
-                      item.caption!,
-                      style: AppTextStyles.bodyMedium,
-                    ),
+                    child: Text(item.caption!, style: AppTextStyles.bodyMedium),
                   ),
               ],
             ),
@@ -1706,7 +1709,7 @@ class _WeeklyRollcallViewerDialogState
                   if (widget.onEdit != null)
                     DaeriFilterChip(
                       label: 'edit',
-                      icon: CupertinoIcons.pencil,
+                      icon: Icons.edit_rounded,
                       selected: false,
                       onTap: widget.onEdit!,
                     ),
@@ -1718,7 +1721,7 @@ class _WeeklyRollcallViewerDialogState
                   ),
                   DaeriFilterChip(
                     label: 'delete',
-                    icon: CupertinoIcons.trash,
+                    icon: Icons.delete_outline_rounded,
                     selected: false,
                     onTap: widget.onDelete,
                   ),

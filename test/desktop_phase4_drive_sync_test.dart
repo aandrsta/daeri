@@ -56,7 +56,7 @@ class _FakeDrive implements CloudDriveClient {
   int _seq = 1;
   String? _manifestId;
   final Map<String, ({String name, Uint8List bytes, Map<String, String> props})>
-      files = {};
+  files = {};
 
   @override
   Future<({String fileId, SyncManifest manifest})?> fetchManifest() async {
@@ -203,8 +203,7 @@ void main() {
   });
 
   group('Phase 4 — SyncEngine push, pull, Wi-Fi queue & on-demand video', () {
-    test('pushes on mobile data (deferring media), flushes on Wi-Fi, then pulls to another OS with on-demand video',
-        () async {
+    test('pushes on mobile data (deferring media), flushes on Wi-Fi, then pulls to another OS with on-demand video', () async {
       final tmp = await Directory.systemTemp.createTemp('daeri_sync_e2e_');
       addTearDown(() async {
         if (tmp.existsSync()) await tmp.delete(recursive: true);
@@ -312,7 +311,10 @@ void main() {
       expect(prefsB.getInt('rpg_gold'), 999);
       expect(prefsB.getDouble('desktop_window_width'), 1366.0);
       // Safety backup was written before overwrite
-      expect(File(p.join(devBDir.path, 'daeri_before_sync.db')).existsSync(), isTrue);
+      expect(
+        File(p.join(devBDir.path, 'daeri_before_sync.db')).existsSync(),
+        isTrue,
+      );
 
       // Inspect pulled DB on Windows
       final dbB = await openDatabase(dbBFile.path);
@@ -337,84 +339,87 @@ void main() {
       expect(File(remappedVideo).existsSync(), isTrue);
     });
 
-    test('detects offline conflict and resolves with keep-local or use-cloud',
-        () async {
-      final tmp = await Directory.systemTemp.createTemp('daeri_sync_conflict_');
-      addTearDown(() async {
-        if (tmp.existsSync()) await tmp.delete(recursive: true);
-      });
+    test(
+      'detects offline conflict and resolves with keep-local or use-cloud',
+      () async {
+        final tmp = await Directory.systemTemp.createTemp(
+          'daeri_sync_conflict_',
+        );
+        addTearDown(() async {
+          if (tmp.existsSync()) await tmp.delete(recursive: true);
+        });
 
-      final fakeDrive = _FakeDrive();
-      final auth = _FakeAuth(
-        account: const SyncAccountInfo(email: 'dini@gmail.com'),
-      );
+        final fakeDrive = _FakeDrive();
+        final auth = _FakeAuth(
+          account: const SyncAccountInfo(email: 'dini@gmail.com'),
+        );
 
-      final dbFile = File(p.join(tmp.path, 'daeri.db'));
-      final db = await _createMinimalDaeriDb(dbFile.path);
-      await db.insert('entries', {
-        'id': 'e_local',
-        'body': 'local offline edit',
-        'created_at': 2000,
-        'updated_at': 2000,
-      });
+        final dbFile = File(p.join(tmp.path, 'daeri.db'));
+        final db = await _createMinimalDaeriDb(dbFile.path);
+        await db.insert('entries', {
+          'id': 'e_local',
+          'body': 'local offline edit',
+          'created_at': 2000,
+          'updated_at': 2000,
+        });
 
-      // Seed remote at revision 3 while local is still at revision 1 + dirty
-      await fakeDrive.uploadManifest(
-        const SyncManifest(
-          schemaVersion: 20,
-          revision: 3,
-          updatedAtMs: 1765736400000,
-          deviceId: 'and-remote',
-          deviceName: 'android phone',
-          dbFileId: 'missing',
-          dbSha256: 'abc',
-          prefsFileId: 'missing',
-          prefsSha256: 'def',
-          originalPathToMediaKey: {},
-          media: {},
-        ),
-      );
+        // Seed remote at revision 3 while local is still at revision 1 + dirty
+        await fakeDrive.uploadManifest(
+          const SyncManifest(
+            schemaVersion: 20,
+            revision: 3,
+            updatedAtMs: 1765736400000,
+            deviceId: 'and-remote',
+            deviceName: 'android phone',
+            dbFileId: 'missing',
+            dbSha256: 'abc',
+            prefsFileId: 'missing',
+            prefsSha256: 'def',
+            originalPathToMediaKey: {},
+            media: {},
+          ),
+        );
 
-      SharedPreferences.setMockInitialValues({
-        'sync_local_last_revision': 1,
-        'sync_local_dirty': true,
-        'sync_local_dirty_at_ms': 1765736500000,
-      });
-      final prefs = await SharedPreferences.getInstance();
+        SharedPreferences.setMockInitialValues({
+          'sync_local_last_revision': 1,
+          'sync_local_dirty': true,
+          'sync_local_dirty_at_ms': 1765736500000,
+        });
+        final prefs = await SharedPreferences.getInstance();
 
-      final engine = SyncEngine(
-        auth: auth,
-        drive: fakeDrive,
-        isUnmeteredNetwork: () async => true,
-        mediaBaseDirOverride: tmp,
-        dbFileOverride: dbFile,
-        dbOverride: db,
-        prefsOverride: prefs,
-      );
+        final engine = SyncEngine(
+          auth: auth,
+          drive: fakeDrive,
+          isUnmeteredNetwork: () async => true,
+          mediaBaseDirOverride: tmp,
+          dbFileOverride: dbFile,
+          dbOverride: db,
+          prefsOverride: prefs,
+        );
 
-      final conflictRes = await engine.syncNow(
-        mediaQuality: SyncMediaQuality.balanced,
-        wifiOnly: true,
-        videoOnDemand: true,
-      );
-      expect(conflictRes.outcome, SyncOutcome.conflict);
-      expect(conflictRes.conflict, isNotNull);
-      expect(conflictRes.conflict!.remoteManifest.revision, 3);
+        final conflictRes = await engine.syncNow(
+          mediaQuality: SyncMediaQuality.balanced,
+          wifiOnly: true,
+          videoOnDemand: true,
+        );
+        expect(conflictRes.outcome, SyncOutcome.conflict);
+        expect(conflictRes.conflict, isNotNull);
+        expect(conflictRes.conflict!.remoteManifest.revision, 3);
 
-      // Resolve by keeping local -> advances to revision 4
-      final resolved = await engine.resolveConflictKeepLocal(
-        conflict: conflictRes.conflict!,
-        mediaQuality: SyncMediaQuality.balanced,
-        wifiOnly: true,
-      );
-      expect(resolved.outcome, SyncOutcome.pushed);
-      expect(await engine.getLastRevision(), 4);
-      expect(await engine.isLocalDirty(), isFalse);
-      await db.close();
-    });
+        // Resolve by keeping local -> advances to revision 4
+        final resolved = await engine.resolveConflictKeepLocal(
+          conflict: conflictRes.conflict!,
+          mediaQuality: SyncMediaQuality.balanced,
+          wifiOnly: true,
+        );
+        expect(resolved.outcome, SyncOutcome.pushed);
+        expect(await engine.getLastRevision(), 4);
+        expect(await engine.isLocalDirty(), isFalse);
+        await db.close();
+      },
+    );
 
-    test('ignores false dirty flag when DB/prefs did not change and pulls new remote daet',
-        () async {
+    test('ignores false dirty flag when DB/prefs did not change and pulls new remote daets', () async {
       final tmp = await Directory.systemTemp.createTemp('daeri_sync_nodirty_');
       Database? dbA;
       Database? dbBVerify;
@@ -449,7 +454,7 @@ void main() {
       );
       await dbA.insert('entries', {
         'id': 'e_1',
-        'body': 'initial daet',
+        'body': 'initial daets',
         'created_at': 1000,
         'updated_at': 1000,
       });
@@ -464,13 +469,20 @@ void main() {
       // Prepare rev 2 bytes on Device A before switching SharedPreferences mock to Device B
       await dbA.insert('entries', {
         'id': 'e_2',
-        'body': 'new daet from android',
+        'body': 'new daets from android',
         'created_at': 2000,
         'updated_at': 2000,
       });
       final rev2DbBytes = await dbFileA.readAsBytes();
-      final rev2PrefsBytes =
-          Uint8List.fromList(utf8.encode(jsonEncode({'prefs': {'display_name': {'t': 'string', 'v': 'daeri'}}})));
+      final rev2PrefsBytes = Uint8List.fromList(
+        utf8.encode(
+          jsonEncode({
+            'prefs': {
+              'display_name': {'t': 'string', 'v': 'daeri'},
+            },
+          }),
+        ),
+      );
 
       // Device B pulls rev 1 (records lastDbSha256 & lastPrefsSha256)
       SharedPreferences.setMockInitialValues({});
@@ -533,13 +545,17 @@ void main() {
 
       dbBVerify = await openDatabase(dbFileB.path);
       final rows = await dbBVerify.query('entries', orderBy: 'created_at ASC');
-      expect(rows.map((r) => r['body']), ['initial daet', 'new daet from android']);
+      expect(rows.map((r) => r['body']), [
+        'initial daets',
+        'new daets from android',
+      ]);
     });
   });
 
   group('Phase 4 — SyncSettingsSheet UI', () {
-    testWidgets('renders sync status, preferences, and toggles cleanly',
-        (tester) async {
+    testWidgets('renders sync status, preferences, and toggles cleanly', (
+      tester,
+    ) async {
       SharedPreferences.setMockInitialValues({});
       final settings = SettingsProvider();
       final auth = _FakeAuth();
@@ -583,48 +599,55 @@ void main() {
   });
 
   group('Phase 4 — GoogleAuthService OAuth config & desktop URI', () {
-    test('builds desktop PKCE auth URI with standard loopback redirect_uri', () {
-      final uri = GoogleAuthService.buildDesktopAuthUri(
-        clientId: '123456-abc.apps.googleusercontent.com',
-        redirectUri: 'http://127.0.0.1:43210',
-        codeChallenge: 'test_challenge_s256',
-        state: 'test_state',
-      );
-      expect(uri.host, 'accounts.google.com');
-      expect(uri.path, '/o/oauth2/v2/auth');
-      expect(uri.queryParameters['client_id'],
-          '123456-abc.apps.googleusercontent.com');
-      expect(uri.queryParameters['redirect_uri'], 'http://127.0.0.1:43210');
-      expect(uri.queryParameters['response_type'], 'code');
-      expect(uri.queryParameters['code_challenge'], 'test_challenge_s256');
-      expect(uri.queryParameters['code_challenge_method'], 'S256');
-      expect(uri.queryParameters['access_type'], 'offline');
-      expect(uri.queryParameters['prompt'], 'consent');
-      expect(
-        uri.queryParameters['scope'],
-        contains(GoogleAuthService.driveAppDataScope),
-      );
-    });
+    test(
+      'builds desktop PKCE auth URI with standard loopback redirect_uri',
+      () {
+        final uri = GoogleAuthService.buildDesktopAuthUri(
+          clientId: '123456-abc.apps.googleusercontent.com',
+          redirectUri: 'http://127.0.0.1:43210',
+          codeChallenge: 'test_challenge_s256',
+          state: 'test_state',
+        );
+        expect(uri.host, 'accounts.google.com');
+        expect(uri.path, '/o/oauth2/v2/auth');
+        expect(
+          uri.queryParameters['client_id'],
+          '123456-abc.apps.googleusercontent.com',
+        );
+        expect(uri.queryParameters['redirect_uri'], 'http://127.0.0.1:43210');
+        expect(uri.queryParameters['response_type'], 'code');
+        expect(uri.queryParameters['code_challenge'], 'test_challenge_s256');
+        expect(uri.queryParameters['code_challenge_method'], 'S256');
+        expect(uri.queryParameters['access_type'], 'offline');
+        expect(uri.queryParameters['prompt'], 'consent');
+        expect(
+          uri.queryParameters['scope'],
+          contains(GoogleAuthService.driveAppDataScope),
+        );
+      },
+    );
 
-    test('sanitizes whitespace and quotes when saving OAuth credentials',
-        () async {
-      SharedPreferences.setMockInitialValues({});
-      await GoogleAuthService.saveOAuthConfig(
-        clientId: ' "123456-desk\n .apps.googleusercontent.com" \n',
-        clientSecret: " 'GOCSPX-\u200Bsecret ' ",
-      );
+    test(
+      'sanitizes whitespace and quotes when saving OAuth credentials',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        await GoogleAuthService.saveOAuthConfig(
+          clientId: ' "123456-desk\n .apps.googleusercontent.com" \n',
+          clientSecret: " 'GOCSPX-\u200Bsecret ' ",
+        );
 
-      final cfg = await GoogleAuthService.loadOAuthConfig();
-      expect(cfg.clientId, '123456-desk.apps.googleusercontent.com');
-      expect(cfg.clientSecret, 'GOCSPX-secret');
-      expect(await GoogleAuthService.hasOAuthConfig(), isTrue);
+        final cfg = await GoogleAuthService.loadOAuthConfig();
+        expect(cfg.clientId, '123456-desk.apps.googleusercontent.com');
+        expect(cfg.clientSecret, 'GOCSPX-secret');
+        expect(await GoogleAuthService.hasOAuthConfig(), isTrue);
 
-      final parsed = GoogleAuthService.tryParseDesktopOAuthJson(
-        '{"installed":{"client_id":"999-abc.apps.googleusercontent.com","client_secret":"GOCSPX-xyz"}}',
-      );
-      expect(parsed, isNotNull);
-      expect(parsed!.clientId, '999-abc.apps.googleusercontent.com');
-      expect(parsed.clientSecret, 'GOCSPX-xyz');
-    });
+        final parsed = GoogleAuthService.tryParseDesktopOAuthJson(
+          '{"installed":{"client_id":"999-abc.apps.googleusercontent.com","client_secret":"GOCSPX-xyz"}}',
+        );
+        expect(parsed, isNotNull);
+        expect(parsed!.clientId, '999-abc.apps.googleusercontent.com');
+        expect(parsed.clientSecret, 'GOCSPX-xyz');
+      },
+    );
   });
 }

@@ -1264,7 +1264,7 @@ class RpgProvider extends ChangeNotifier {
   static const _easyBountyPool = [
     (
       id: 'bounty_journal',
-      title: 'write 1 daet entry',
+      title: 'write 1 daets entry',
       type: BountyType.journalEntry,
       target: 1,
       exp: 22,
@@ -1299,7 +1299,7 @@ class RpgProvider extends ChangeNotifier {
   static const _mediumBountyPool = [
     (
       id: 'bounty_media_daet',
-      title: 'post a daet with photo, song, or vn',
+      title: 'post a daets with photo, song, or vn',
       type: BountyType.mediaDaet,
       target: 1,
       exp: 30,

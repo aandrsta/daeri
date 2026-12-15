@@ -250,7 +250,7 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                   IconButton(
                     onPressed: _delete,
                     icon: const Icon(
-                      CupertinoIcons.trash,
+                      Icons.delete_outline_rounded,
                       color: AppColors.error,
                       size: 20,
                     ),
@@ -373,8 +373,9 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
                           cat.name,
                           style: AppTextStyles.labelSmall.copyWith(
                             color: c.textPrimary,
-                            fontWeight:
-                                selected ? FontWeight.w800 : FontWeight.w600,
+                            fontWeight: selected
+                                ? FontWeight.w800
+                                : FontWeight.w600,
                           ),
                         ),
                         if (isCustom) ...[

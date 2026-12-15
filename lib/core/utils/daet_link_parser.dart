@@ -1,13 +1,13 @@
 /// Utilities for formatting, parsing, and stripping internal Daet links
-/// (`daeri://daet/<id>`) so users can copy a Daet link and embed it inside
+/// (`daeri://daets/<id>`) so users can copy a Daet link and embed it inside
 /// new Daets or Replies.
 class DaetLinkParser {
   DaetLinkParser._();
 
-  static const String schemePrefix = 'daeri://daet/';
+  static const String schemePrefix = 'daeri://daets/';
 
   static final RegExp _linkRegex = RegExp(
-    r'daeri://daet/([A-Za-z0-9_-]+)',
+    r'daeri://daets/([A-Za-z0-9_-]+)',
     caseSensitive: false,
   );
 
@@ -60,7 +60,7 @@ class DaetLinkParser {
   static String removeLink(String text, String entryId) {
     if (text.isEmpty || entryId.isEmpty) return text;
     final specific = RegExp(
-      'daeri://daet/${RegExp.escape(entryId)}',
+      'daeri://daets/${RegExp.escape(entryId)}',
       caseSensitive: false,
     );
     final updated = text.replaceAll(specific, '');

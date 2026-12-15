@@ -325,7 +325,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                     child: OutlinedButton.icon(
                                       onPressed: _confirmRemovePhoto,
                                       icon: const Icon(
-                                        CupertinoIcons.trash,
+                                        Icons.delete_outline_rounded,
                                         size: 15,
                                         color: AppColors.error,
                                       ),

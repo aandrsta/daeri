@@ -9,7 +9,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 
 /// Compact pastel voice-note player pill used in compose preview, feed cards,
-/// and daet detail.
+/// and daets detail.
 class VoiceNotePlayer extends StatefulWidget {
   const VoiceNotePlayer({
     super.key,

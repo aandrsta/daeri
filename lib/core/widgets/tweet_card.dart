@@ -128,7 +128,8 @@ class TweetCard extends StatelessWidget {
     final linkedIds = DaetLinkParser.extractIds(entry.body)
         .where((id) => id != entry.quotedEntryId)
         .toList(growable: false);
-    final displayBody = linkedIds.isNotEmpty || DaetLinkParser.hasLinks(entry.body)
+    final displayBody =
+        linkedIds.isNotEmpty || DaetLinkParser.hasLinks(entry.body)
         ? DaetLinkParser.stripLinks(entry.body)
         : entry.body;
 
@@ -431,136 +432,141 @@ class TweetCard extends StatelessWidget {
                             ),
 
                           if (validImages.length == 1) ...[
-                          const SizedBox(height: 8),
-                          GestureDetector(
-                            onTap: () => FullscreenImageViewer.show(
-                              context,
-                              imagePaths: validImages,
-                              initialIndex: 0,
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(16),
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxHeight: 240,
-                                ),
-                                child: Image.file(
-                                  File(validImages.first),
-                                  width: double.infinity,
-                                  fit: BoxFit.cover,
-                                ),
+                            const SizedBox(height: 8),
+                            GestureDetector(
+                              onTap: () => FullscreenImageViewer.show(
+                                context,
+                                imagePaths: validImages,
+                                initialIndex: 0,
                               ),
-                            ),
-                          ),
-                        ] else if (validImages.length > 1) ...[
-                          const SizedBox(height: 8),
-                          SizedBox(
-                            height: 185,
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: validImages.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(width: 8),
-                              itemBuilder: (_, idx) => GestureDetector(
-                                onTap: () => FullscreenImageViewer.show(
-                                  context,
-                                  imagePaths: validImages,
-                                  initialIndex: idx,
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(16),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxHeight: 240,
+                                  ),
                                   child: Image.file(
-                                    File(validImages[idx]),
-                                    width: 185,
-                                    height: 185,
+                                    File(validImages.first),
+                                    width: double.infinity,
                                     fit: BoxFit.cover,
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        ],
-
-                        if (entry.videoPaths.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          VideoAttachmentPlayer(
-                            videoPath: entry.videoPaths.first,
-                            height: 200,
-                          ),
-                        ],
-
-                        if (entry.voiceNotePath != null &&
-                            File(entry.voiceNotePath!).existsSync()) ...[
-                          const SizedBox(height: 8),
-                          VoiceNotePlayer(
-                            filePath: entry.voiceNotePath!,
-                            durationMs: entry.voiceNoteDurationMs,
-                          ),
-                        ],
-
-                        if (entry.songTitle != null &&
-                            entry.songTitle!.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          SongAttachmentCard(
-                            title: entry.songTitle!,
-                            artist: entry.songArtist ?? 'unknown artist',
-                            artworkUrl: entry.songArtworkUrl,
-                            previewUrl: entry.songPreviewUrl,
-                            startMs: entry.songStartMs,
-                            endMs: entry.songEndMs,
-                          ),
-                        ],
-
-                        if (entry.quotedEntryId != null) ...[
-                          const SizedBox(height: 8),
-                          QuotedEntryPreview(
-                            quotedEntry: quotedEntry,
-                            displayName: displayName,
-                            nickname: nickname,
-                            avatarImagePath: avatarImagePath,
-                            onTap: onTapQuoted,
-                          ),
-                        ],
-                        for (final linkedId in linkedIds) ...[
-                          const SizedBox(height: 8),
-                          Builder(
-                            builder: (_) {
-                              final linked = resolveLinkedEntry?.call(linkedId);
-                              return QuotedEntryPreview(
-                                quotedEntry: linked,
-                                displayName: displayName,
-                                nickname: nickname,
-                                avatarImagePath: avatarImagePath,
-                                missingLabel:
-                                    'linked daet is no longer available.',
-                                onTap: onTapLinkedEntry != null && linked != null
-                                    ? () => onTapLinkedEntry!(linkedId)
-                                    : null,
-                              );
-                            },
-                          ),
-                        ],
-                        if (entry.location != null ||
-                            (entry.weatherId != null &&
-                                entry.weatherId!.isNotEmpty)) ...[
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              if (entry.location != null)
-                                LocationBadgePill(
-                                  location: entry.location!,
-                                  onTap: onLocationTap != null
-                                      ? () => onLocationTap!(entry.location!)
-                                      : null,
+                          ] else if (validImages.length > 1) ...[
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              height: 185,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: validImages.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(width: 8),
+                                itemBuilder: (_, idx) => GestureDetector(
+                                  onTap: () => FullscreenImageViewer.show(
+                                    context,
+                                    imagePaths: validImages,
+                                    initialIndex: idx,
+                                  ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(16),
+                                    child: Image.file(
+                                      File(validImages[idx]),
+                                      width: 185,
+                                      height: 185,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
                                 ),
-                              if (entry.weatherId != null &&
-                                  entry.weatherId!.isNotEmpty)
-                                WeatherStampBadge(weatherId: entry.weatherId!),
-                            ],
-                          ),
-                        ],
+                              ),
+                            ),
+                          ],
+
+                          if (entry.videoPaths.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            VideoAttachmentPlayer(
+                              videoPath: entry.videoPaths.first,
+                              height: 200,
+                            ),
+                          ],
+
+                          if (entry.voiceNotePath != null &&
+                              File(entry.voiceNotePath!).existsSync()) ...[
+                            const SizedBox(height: 8),
+                            VoiceNotePlayer(
+                              filePath: entry.voiceNotePath!,
+                              durationMs: entry.voiceNoteDurationMs,
+                            ),
+                          ],
+
+                          if (entry.songTitle != null &&
+                              entry.songTitle!.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            SongAttachmentCard(
+                              title: entry.songTitle!,
+                              artist: entry.songArtist ?? 'unknown artist',
+                              artworkUrl: entry.songArtworkUrl,
+                              previewUrl: entry.songPreviewUrl,
+                              startMs: entry.songStartMs,
+                              endMs: entry.songEndMs,
+                            ),
+                          ],
+
+                          if (entry.quotedEntryId != null) ...[
+                            const SizedBox(height: 8),
+                            QuotedEntryPreview(
+                              quotedEntry: quotedEntry,
+                              displayName: displayName,
+                              nickname: nickname,
+                              avatarImagePath: avatarImagePath,
+                              onTap: onTapQuoted,
+                            ),
+                          ],
+                          for (final linkedId in linkedIds) ...[
+                            const SizedBox(height: 8),
+                            Builder(
+                              builder: (_) {
+                                final linked = resolveLinkedEntry?.call(
+                                  linkedId,
+                                );
+                                return QuotedEntryPreview(
+                                  quotedEntry: linked,
+                                  displayName: displayName,
+                                  nickname: nickname,
+                                  avatarImagePath: avatarImagePath,
+                                  missingLabel:
+                                      'linked daets is no longer available.',
+                                  onTap:
+                                      onTapLinkedEntry != null && linked != null
+                                      ? () => onTapLinkedEntry!(linkedId)
+                                      : null,
+                                );
+                              },
+                            ),
+                          ],
+                          if (entry.location != null ||
+                              (entry.weatherId != null &&
+                                  entry.weatherId!.isNotEmpty)) ...[
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                if (entry.location != null)
+                                  LocationBadgePill(
+                                    location: entry.location!,
+                                    onTap: onLocationTap != null
+                                        ? () => onLocationTap!(entry.location!)
+                                        : null,
+                                  ),
+                                if (entry.weatherId != null &&
+                                    entry.weatherId!.isNotEmpty)
+                                  WeatherStampBadge(
+                                    weatherId: entry.weatherId!,
+                                  ),
+                              ],
+                            ),
+                          ],
                         ],
 
                         const SizedBox(height: 8),
@@ -611,7 +617,7 @@ class TweetCard extends StatelessWidget {
   }
 }
 
-/// Compact embedded preview of a quoted daet.
+/// Compact embedded preview of a quoted daets.
 class _AnimatedActionChip extends StatefulWidget {
   const _AnimatedActionChip({
     required this.icon,
@@ -702,7 +708,7 @@ class _AnimatedActionChipState extends State<_AnimatedActionChip> {
   }
 }
 
-/// Compact embedded preview of a quoted daet.
+/// Compact embedded preview of a quoted daets.
 class QuotedEntryPreview extends StatelessWidget {
   const QuotedEntryPreview({
     super.key,
@@ -712,7 +718,7 @@ class QuotedEntryPreview extends StatelessWidget {
     this.avatarImagePath = '',
     this.onTap,
     this.onRemove,
-    this.missingLabel = 'quoted daet is no longer available.',
+    this.missingLabel = 'quoted daets is no longer available.',
   });
 
   final EntryModel? quotedEntry;
@@ -740,9 +746,8 @@ class QuotedEntryPreview extends StatelessWidget {
             Expanded(
               child: Text(
                 missingLabel,
-                style: AppTextStyles.captionOf(context).copyWith(
-                  fontStyle: FontStyle.italic,
-                ),
+                style: AppTextStyles.captionOf(context)
+                    .copyWith(fontStyle: FontStyle.italic),
               ),
             ),
             if (onRemove != null)
@@ -768,8 +773,8 @@ class QuotedEntryPreview extends StatelessWidget {
     final validImages = entry.isLockedCapsule
         ? const <String>[]
         : entry.imagePaths
-            .where((p) => p.isNotEmpty && File(p).existsSync())
-            .toList();
+              .where((p) => p.isNotEmpty && File(p).existsSync())
+              .toList();
     final previewText = entry.isLockedCapsule
         ? 'sealed time capsule · opens ${DateFormat('MMM d, yyyy').format(entry.unlockAt!).toLowerCase()}'
         : DaetLinkParser.stripLinks(entry.body);

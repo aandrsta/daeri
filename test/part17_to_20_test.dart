@@ -87,119 +87,130 @@ RpgProvider _makeRpg({
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('Part 17 — DB v16 Migration, Scrapbook Replies & Compact Health Tag Filter', () {
-    test('runV16Migration creates daet_album_replies and adds rpg_gear.perk_id', () async {
-      final fakeDb = _FakeV16Db();
-      await DatabaseHelper.runV16Migration(fakeDb);
-      expect(
-        fakeDb.executedSql.any((s) => s.contains('daet_album_replies')),
-        isTrue,
-      );
-      expect(
-        fakeDb.executedSql.any((s) => s.contains('ADD COLUMN perk_id TEXT')),
-        isTrue,
-      );
-    });
-
-    test('JournalProvider mixes daets and replies chronologically in Scrapbook albums', () async {
-      final e1 = EntryModel(
-        id: 'e1',
-        body: 'morning train',
-        createdAt: DateTime(2026, 12, 1, 8, 0),
-        updatedAt: DateTime(2026, 12, 1, 8, 0),
-      );
-      final r1 = EntryReply(
-        id: 'r1',
-        entryId: 'e1',
-        body: 'forgot my umbrella lol',
-        createdAt: DateTime(2026, 12, 1, 8, 30),
-      );
-      final e2 = EntryModel(
-        id: 'e2',
-        body: 'arrived safely',
-        createdAt: DateTime(2026, 12, 1, 10, 0),
-        updatedAt: DateTime(2026, 12, 1, 10, 0),
-      );
-      final journal = JournalProvider(
-        inMemoryOnly: true,
-        initialEntries: [e2, e1],
-        initialReplies: {
-          'e1': [r1],
+  group(
+    'Part 17 — DB v16 Migration, Scrapbook Replies & Compact Health Tag Filter',
+    () {
+      test(
+        'runV16Migration creates daet_album_replies and adds rpg_gear.perk_id',
+        () async {
+          final fakeDb = _FakeV16Db();
+          await DatabaseHelper.runV16Migration(fakeDb);
+          expect(
+            fakeDb.executedSql.any((s) => s.contains('daet_album_replies')),
+            isTrue,
+          );
+          expect(
+            fakeDb.executedSql.any(
+              (s) => s.contains('ADD COLUMN perk_id TEXT'),
+            ),
+            isTrue,
+          );
         },
       );
 
-      final album = await journal.createAlbum(title: 'december trip');
-      expect(album, isNotNull);
-      await journal.addEntryToAlbum(album!.id, e2.id);
-      await journal.addReplyToAlbum(album.id, r1.id);
-      await journal.addEntryToAlbum(album.id, e1.id);
+      test('JournalProvider mixes daets and replies chronologically in Scrapbook albums', () async {
+        final e1 = EntryModel(
+          id: 'e1',
+          body: 'morning train',
+          createdAt: DateTime(2026, 12, 1, 8, 0),
+          updatedAt: DateTime(2026, 12, 1, 8, 0),
+        );
+        final r1 = EntryReply(
+          id: 'r1',
+          entryId: 'e1',
+          body: 'forgot my umbrella lol',
+          createdAt: DateTime(2026, 12, 1, 8, 30),
+        );
+        final e2 = EntryModel(
+          id: 'e2',
+          body: 'arrived safely',
+          createdAt: DateTime(2026, 12, 1, 10, 0),
+          updatedAt: DateTime(2026, 12, 1, 10, 0),
+        );
+        final journal = JournalProvider(
+          inMemoryOnly: true,
+          initialEntries: [e2, e1],
+          initialReplies: {
+            'e1': [r1],
+          },
+        );
 
-      final items = journal.itemsForAlbum(album.id);
-      expect(items.length, 3);
-      expect(items[0].id, 'e1');
-      expect(items[0].isReply, isFalse);
-      expect(items[1].id, 'r1');
-      expect(items[1].isReply, isTrue);
-      expect(items[1].parentEntryId, 'e1');
-      expect(items[2].id, 'e2');
-      expect(journal.isReplyInAlbum(album.id, 'r1'), isTrue);
+        final album = await journal.createAlbum(title: 'december trip');
+        expect(album, isNotNull);
+        await journal.addEntryToAlbum(album!.id, e2.id);
+        await journal.addReplyToAlbum(album.id, r1.id);
+        await journal.addEntryToAlbum(album.id, e1.id);
 
-      await journal.removeReplyFromAlbum(album.id, 'r1');
-      expect(journal.itemsForAlbum(album.id).length, 2);
-      expect(journal.isReplyInAlbum(album.id, 'r1'), isFalse);
-    });
+        final items = journal.itemsForAlbum(album.id);
+        expect(items.length, 3);
+        expect(items[0].id, 'e1');
+        expect(items[0].isReply, isFalse);
+        expect(items[1].id, 'r1');
+        expect(items[1].isReply, isTrue);
+        expect(items[1].parentEntryId, 'e1');
+        expect(items[2].id, 'e2');
+        expect(journal.isReplyInAlbum(album.id, 'r1'), isTrue);
 
-    testWidgets('HealthTagFilterPill renders compact tag dropdown and selects/resets tags', (tester) async {
-      String? selected;
-      final tags = [
-        HealthTag(
-          id: 't1',
-          name: 'study',
-          color: AppColors.lavender.toARGB32(),
-          createdAt: DateTime(2026, 12, 1),
-        ),
-        HealthTag(
-          id: 't2',
-          name: 'health',
-          color: AppColors.sage.toARGB32(),
-          createdAt: DateTime(2026, 12, 1),
-        ),
-      ];
+        await journal.removeReplyFromAlbum(album.id, 'r1');
+        expect(journal.itemsForAlbum(album.id).length, 2);
+        expect(journal.isReplyInAlbum(album.id, 'r1'), isFalse);
+      });
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light,
-          home: Scaffold(
-            body: StatefulBuilder(
-              builder: (context, setState) => Center(
-                child: HealthTagFilterPill(
-                  tags: tags,
-                  selectedTagId: selected,
-                  onChanged: (v) => setState(() => selected = v),
+      testWidgets(
+        'HealthTagFilterPill renders compact tag dropdown and selects/resets tags',
+        (tester) async {
+          String? selected;
+          final tags = [
+            HealthTag(
+              id: 't1',
+              name: 'study',
+              color: AppColors.lavender.toARGB32(),
+              createdAt: DateTime(2026, 12, 1),
+            ),
+            HealthTag(
+              id: 't2',
+              name: 'health',
+              color: AppColors.sage.toARGB32(),
+              createdAt: DateTime(2026, 12, 1),
+            ),
+          ];
+
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.light,
+              home: Scaffold(
+                body: StatefulBuilder(
+                  builder: (context, setState) => Center(
+                    child: HealthTagFilterPill(
+                      tags: tags,
+                      selectedTagId: selected,
+                      onChanged: (v) => setState(() => selected = v),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
+          );
+
+          expect(find.text('tag: all'), findsOneWidget);
+          await tester.tap(find.text('tag: all'));
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.text('#study'));
+          await tester.pumpAndSettle();
+          expect(selected, 't1');
+          expect(find.text('tag: #study'), findsOneWidget);
+
+          await tester.tap(find.text('tag: #study'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('all tags'));
+          await tester.pumpAndSettle();
+          expect(selected, isNull);
+          expect(find.text('tag: all'), findsOneWidget);
+        },
       );
-
-      expect(find.text('tag: all'), findsOneWidget);
-      await tester.tap(find.text('tag: all'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('#study'));
-      await tester.pumpAndSettle();
-      expect(selected, 't1');
-      expect(find.text('tag: #study'), findsOneWidget);
-
-      await tester.tap(find.text('tag: #study'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('all tags'));
-      await tester.pumpAndSettle();
-      expect(selected, isNull);
-      expect(find.text('tag: all'), findsOneWidget);
-    });
-  });
+    },
+  );
 
   group('Part 18 — Split-ABI UpdateChecker Asset Selection', () {
     test('findBestApkUrl prioritizes arm64-v8a split APK and falls back to universal APK', () {
@@ -309,7 +320,9 @@ void main() {
       );
       final rpg = _makeRpg(
         store: [epicGear],
-        random: _SeqRandom(ints: [0]), // picks first non-excluded perk -> bossSlayer
+        random: _SeqRandom(
+          ints: [0],
+        ), // picks first non-excluded perk -> bossSlayer
       );
       await rpg.load();
 
@@ -345,60 +358,63 @@ void main() {
       expect(CodexTab.fromQuery('bosses'), CodexTab.bosses);
     });
 
-    testWidgets('DayRecapSheet & ThrowbackMemorySheet render unlocked memories cleanly', (tester) async {
-      final date = DateTime(2026, 12, 9, 14, 0);
-      final e1 = EntryModel(
-        id: 'e1',
-        body: 'sunny matcha afternoon',
-        createdAt: date,
-        updatedAt: date,
-      );
-      final locked = EntryModel(
-        id: 'e_locked',
-        body: 'top secret future note',
-        unlockAt: DateTime(2030, 1, 1),
-        createdAt: date,
-        updatedAt: date,
-      );
-      final journal = JournalProvider(
-        inMemoryOnly: true,
-        initialEntries: [e1, locked],
-      );
+    testWidgets(
+      'DayRecapSheet & ThrowbackMemorySheet render unlocked memories cleanly',
+      (tester) async {
+        final date = DateTime(2026, 12, 9, 14, 0);
+        final e1 = EntryModel(
+          id: 'e1',
+          body: 'sunny matcha afternoon',
+          createdAt: date,
+          updatedAt: date,
+        );
+        final locked = EntryModel(
+          id: 'e_locked',
+          body: 'top secret future note',
+          unlockAt: DateTime(2030, 1, 1),
+          createdAt: date,
+          updatedAt: date,
+        );
+        final journal = JournalProvider(
+          inMemoryOnly: true,
+          initialEntries: [e1, locked],
+        );
 
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            ChangeNotifierProvider<JournalProvider>.value(value: journal),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: Scaffold(body: DayRecapSheet(date: date)),
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<JournalProvider>.value(value: journal),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: Scaffold(body: DayRecapSheet(date: date)),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('that day in daeri'), findsOneWidget);
-      expect(find.text('sunny matcha afternoon'), findsOneWidget);
-      expect(find.text('sealed time capsule'), findsOneWidget);
-      expect(find.text('top secret future note'), findsNothing);
+        expect(find.text('that day in daeri'), findsOneWidget);
+        expect(find.text('sunny matcha afternoon'), findsOneWidget);
+        expect(find.text('sealed time capsule'), findsOneWidget);
+        expect(find.text('top secret future note'), findsNothing);
 
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            ChangeNotifierProvider<JournalProvider>.value(value: journal),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: Scaffold(body: ThrowbackMemorySheet(random: _SeqRandom())),
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<JournalProvider>.value(value: journal),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: Scaffold(body: ThrowbackMemorySheet(random: _SeqRandom())),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('shuffle again'), findsOneWidget);
-      expect(find.text('open daet'), findsOneWidget);
-      expect(find.text('top secret future note'), findsNothing);
-    });
+        expect(find.text('shuffle again'), findsOneWidget);
+        expect(find.text('open daets'), findsOneWidget);
+        expect(find.text('top secret future note'), findsNothing);
+      },
+    );
   });
 }

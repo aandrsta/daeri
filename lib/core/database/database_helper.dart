@@ -27,7 +27,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 20,
+      version: 21,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -258,6 +258,21 @@ class DatabaseHelper {
     }
     if (oldVersion < 20) {
       await runV20Migration(db);
+    }
+    if (oldVersion < 21) {
+      await runV21Migration(db);
+    }
+  }
+
+  /// Migrates a v20 database to v21: adds optional per-habit `reminder_time`
+  /// (`'HH:mm'`) to the `habits` table.
+  static Future<void> runV21Migration(Database db) async {
+    final info = await db.rawQuery('PRAGMA table_info(habits)');
+    final existingCols = {
+      for (final col in info) col['name']?.toString(),
+    };
+    if (!existingCols.contains('reminder_time')) {
+      await db.execute('ALTER TABLE habits ADD COLUMN reminder_time TEXT');
     }
   }
 
@@ -767,6 +782,7 @@ class DatabaseHelper {
         target_count  INTEGER NOT NULL DEFAULT 1,
         unit          TEXT,
         scheduled_days TEXT NOT NULL DEFAULT '[1,2,3,4,5,6,7]',
+        reminder_time TEXT,
         is_active     INTEGER NOT NULL DEFAULT 1,
         created_at    INTEGER NOT NULL
       )

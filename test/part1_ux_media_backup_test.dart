@@ -34,14 +34,13 @@ void main() {
     });
 
     test('extractMediaTags merges selected tags and inline #hashtags', () {
-      final tags = extractMediaTags(
-        'Loved this so much! #Comfort #10/10',
-        ['cozy'],
-      );
+      final tags = extractMediaTags('Loved this so much! #Comfort #10/10', [
+        'cozy',
+      ]);
       expect(tags, containsAll(['cozy', 'comfort', '10/10']));
     });
 
-    testWidgets('MediaReviewDaetCard renders daet-style review & metadata', (
+    testWidgets('MediaReviewDaetCard renders daets-style review & metadata', (
       tester,
     ) async {
       final settings = SettingsProvider();

@@ -177,9 +177,11 @@ class _HomeScreenState extends State<HomeScreen> {
   };
 
   Future<void> _copyEntryLink(String entryId) async {
-    await Clipboard.setData(ClipboardData(text: DaetLinkParser.format(entryId)));
+    await Clipboard.setData(
+      ClipboardData(text: DaetLinkParser.format(entryId)),
+    );
     if (mounted) {
-      DaeriToast.show(context, message: 'daet link copied');
+      DaeriToast.show(context, message: 'daets link copied');
     }
   }
 
@@ -427,9 +429,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               children: [
                                 DaeriFilterChip(
                                   label: _jumpDate != null
-                                      ? DateFormat(
-                                          'd MMM yyyy',
-                                        ).format(_jumpDate!).toLowerCase()
+                                      ? DateFormat('d MMM yyyy')
+                                            .format(_jumpDate!)
+                                            .toLowerCase()
                                       : 'date',
                                   icon: CupertinoIcons.calendar,
                                   selected: _jumpDate != null,
@@ -539,8 +541,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ),
                                       selected: _moodFilter == m.id,
                                       onTap: () => setState(
-                                        () => _moodFilter =
-                                            _moodFilter == m.id ? null : m.id,
+                                        () => _moodFilter = _moodFilter == m.id
+                                            ? null
+                                            : m.id,
                                       ),
                                     ),
                                     const SizedBox(width: 6),
@@ -605,8 +608,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         subtitle: _searchQuery.isNotEmpty
                             ? 'try another keyword, #tag, or mood'
                             : (_filter == _FeedFilter.all
-                                  ? 'tap the + button below to write your first daet.'
-                                  : 'tap save on any daet to collect it here.'),
+                                  ? 'tap the + button below to write your first daets.'
+                                  : 'tap save on any daets to collect it here.'),
                       ),
                     ),
                   )
@@ -702,8 +705,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               onTapLinkedEntry: (id) =>
                                   _openEntry(journal.getEntryById(id)),
                               onLocationTap: (loc) => setState(
-                                () => _locationFilter =
-                                    loc.name.trim().toLowerCase(),
+                                () => _locationFilter = loc.name
+                                    .trim()
+                                    .toLowerCase(),
                               ),
                               onPin: () async {
                                 final wasPinned = entry.isPinned;
@@ -712,8 +716,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   DaeriToast.show(
                                     context,
                                     message: wasPinned
-                                        ? 'daet unpinned'
-                                        : 'daet pinned to top',
+                                        ? 'daets unpinned'
+                                        : 'daets pinned to top',
                                   );
                                 }
                               },
@@ -737,8 +741,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               onHashtagTap: (tag) {
                                 FocusScope.of(context).unfocus();
                                 setState(() {
-                                  _hashtagFilter =
-                                      _hashtagFilter == tag ? null : tag;
+                                  _hashtagFilter = _hashtagFilter == tag
+                                      ? null
+                                      : tag;
                                 });
                               },
                             ),
@@ -854,11 +859,7 @@ class _RollcallInviteBanner extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             child: Padding(
               padding: const EdgeInsets.all(4),
-              child: Icon(
-                CupertinoIcons.xmark,
-                size: 14,
-                color: c.textHint,
-              ),
+              child: Icon(CupertinoIcons.xmark, size: 14, color: c.textHint),
             ),
           ),
         ],
@@ -868,10 +869,7 @@ class _RollcallInviteBanner extends StatelessWidget {
 }
 
 class _OnThisDayBanner extends StatelessWidget {
-  const _OnThisDayBanner({
-    required this.memories,
-    required this.onTapEntry,
-  });
+  const _OnThisDayBanner({required this.memories, required this.onTapEntry});
 
   final List<EntryModel> memories;
   final ValueChanged<EntryModel> onTapEntry;
@@ -925,11 +923,7 @@ class _OnThisDayBanner extends StatelessWidget {
               ],
             ),
           ),
-          Icon(
-            CupertinoIcons.chevron_right,
-            size: 16,
-            color: c.roseText,
-          ),
+          Icon(CupertinoIcons.chevron_right, size: 16, color: c.roseText),
         ],
       ),
     );

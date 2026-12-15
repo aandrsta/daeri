@@ -75,13 +75,13 @@ class _PlanTabState extends State<PlanTab> {
   }
 
   String _filterLabel(_PlanTaskFilter f) => switch (f) {
-        _PlanTaskFilter.all => 'all',
-        _PlanTaskFilter.pending => 'pending',
-        _PlanTaskFilter.noDate => 'no date',
-        _PlanTaskFilter.today => 'today',
-        _PlanTaskFilter.overdue => 'overdue',
-        _PlanTaskFilter.important => 'important',
-      };
+    _PlanTaskFilter.all => 'all',
+    _PlanTaskFilter.pending => 'pending',
+    _PlanTaskFilter.noDate => 'no date',
+    _PlanTaskFilter.today => 'today',
+    _PlanTaskFilter.overdue => 'overdue',
+    _PlanTaskFilter.important => 'important',
+  };
 
   Future<void> _toggleTaskWithReward(TodoModel todo) async {
     final todos = context.read<TodoProvider>();
@@ -210,8 +210,7 @@ class _PlanTabState extends State<PlanTab> {
                       ),
                       decoration: BoxDecoration(
                         color: _showCycleOverlay
-                            ? AppColors.dustyRose
-                                .withAlpha(c.isDark ? 65 : 110)
+                            ? AppColors.dustyRose.withAlpha(c.isDark ? 65 : 110)
                             : c.cardBg,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
@@ -290,14 +289,10 @@ class _PlanTabState extends State<PlanTab> {
                       initialDate: _selectedDate,
                       initialStartTime: TimeOfDay(hour: hour, minute: 0),
                     ),
-                    onEditEvent: (e) => showPlanItemSheet(
-                      context,
-                      existingEvent: e,
-                    ),
-                    onEditTask: (t) => showPlanItemSheet(
-                      context,
-                      existingTodo: t,
-                    ),
+                    onEditEvent: (e) =>
+                        showPlanItemSheet(context, existingEvent: e),
+                    onEditTask: (t) =>
+                        showPlanItemSheet(context, existingTodo: t),
                     onToggleTask: _toggleTaskWithReward,
                   )
                 else
@@ -340,8 +335,11 @@ class _PlanTabState extends State<PlanTab> {
   }) {
     final c = context.daeriColors;
     final firstDay = DateTime(_focusedMonth.year, _focusedMonth.month, 1);
-    final daysInMonth =
-        DateTime(_focusedMonth.year, _focusedMonth.month + 1, 0).day;
+    final daysInMonth = DateTime(
+      _focusedMonth.year,
+      _focusedMonth.month + 1,
+      0,
+    ).day;
     final leadingEmpty = firstDay.weekday - 1;
     final totalCells = leadingEmpty + daysInMonth;
 
@@ -467,10 +465,7 @@ class _PlanTabState extends State<PlanTab> {
                             : (subtleBg ?? Colors.transparent),
                         borderRadius: BorderRadius.circular(12),
                         border: isToday && !isSelected
-                            ? Border.all(
-                                color: AppColors.roseDark,
-                                width: 1.6,
-                              )
+                            ? Border.all(color: AppColors.roseDark, width: 1.6)
                             : null,
                       ),
                       child: Column(
@@ -534,10 +529,7 @@ class _PlanTabState extends State<PlanTab> {
                 runSpacing: 4,
                 alignment: WrapAlignment.center,
                 children: [
-                  const _LegendDot(
-                    color: AppColors.dustyRose,
-                    label: 'event',
-                  ),
+                  const _LegendDot(color: AppColors.dustyRose, label: 'event'),
                   const _LegendDot(
                     color: AppColors.lavenderDark,
                     label: 'task',
@@ -545,10 +537,7 @@ class _PlanTabState extends State<PlanTab> {
                   if (_showCycleOverlay &&
                       cycle != null &&
                       cycle.logs.isNotEmpty) ...[
-                    const _LegendBar(
-                      color: AppColors.error,
-                      label: 'period',
-                    ),
+                    const _LegendBar(color: AppColors.error, label: 'period'),
                     const _LegendBar(
                       color: AppColors.sageDark,
                       label: 'fertile',
@@ -581,9 +570,7 @@ class _PlanTabState extends State<PlanTab> {
                   if (selectedPhase != CyclePhase.unknown)
                     DaeriChip(
                       label: selectedPhase.name,
-                      color: AppColors.dustyRose.withAlpha(
-                        c.isDark ? 60 : 95,
-                      ),
+                      color: AppColors.dustyRose.withAlpha(c.isDark ? 60 : 95),
                       textColor: c.textPrimary,
                     ),
                 ],
@@ -737,25 +724,29 @@ class _PlanTabState extends State<PlanTab> {
     }
 
     int compareTodos(TodoModel a, TodoModel b) => switch (_sort) {
-          _PlanTaskSort.priority => b.priority != a.priority
-              ? b.priority.compareTo(a.priority)
-              : b.createdAt.compareTo(a.createdAt),
-          _PlanTaskSort.dueDate => (a.dueDate ?? '9999-99-99')
-              .compareTo(b.dueDate ?? '9999-99-99'),
-          _PlanTaskSort.newest => b.createdAt.compareTo(a.createdAt),
-          _PlanTaskSort.oldest => a.createdAt.compareTo(b.createdAt),
-          _PlanTaskSort.az =>
-            a.title.toLowerCase().compareTo(b.title.toLowerCase()),
-        };
+      _PlanTaskSort.priority =>
+        b.priority != a.priority
+            ? b.priority.compareTo(a.priority)
+            : b.createdAt.compareTo(a.createdAt),
+      _PlanTaskSort.dueDate => (a.dueDate ?? '9999-99-99').compareTo(
+        b.dueDate ?? '9999-99-99',
+      ),
+      _PlanTaskSort.newest => b.createdAt.compareTo(a.createdAt),
+      _PlanTaskSort.oldest => a.createdAt.compareTo(b.createdAt),
+      _PlanTaskSort.az => a.title.toLowerCase().compareTo(
+        b.title.toLowerCase(),
+      ),
+    };
 
     final pending = todos.pendingTodos.where(matchesFilter).toList()
       ..sort(compareTodos);
-    final completed = _filter == _PlanTaskFilter.pending ||
+    final completed =
+        _filter == _PlanTaskFilter.pending ||
             _filter == _PlanTaskFilter.overdue ||
             _filter == _PlanTaskFilter.noDate
         ? const <TodoModel>[]
         : (todos.completedTodos.where(matchesFilter).toList()
-          ..sort(compareTodos));
+            ..sort(compareTodos));
 
     final noDateCount = todos.unscheduledTodos.length;
 
@@ -848,8 +839,10 @@ class _PlanTabState extends State<PlanTab> {
                   ),
                 ],
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: c.cardBg,
                     borderRadius: BorderRadius.circular(14),
@@ -881,10 +874,8 @@ class _PlanTabState extends State<PlanTab> {
               title: 'no tasks yet',
               subtitle: 'tap + to add a task with or without a deadline.',
               action: ElevatedButton(
-                onPressed: () => showPlanItemSheet(
-                  context,
-                  initialType: PlanItemType.task,
-                ),
+                onPressed: () =>
+                    showPlanItemSheet(context, initialType: PlanItemType.task),
                 child: const Text('add first task'),
               ),
             ),
@@ -964,9 +955,7 @@ class _ModeChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? AppColors.roseDark : c.cardBg,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: selected ? AppColors.roseDark : c.divider,
-          ),
+          border: Border.all(color: selected ? AppColors.roseDark : c.divider),
         ),
         child: Text(
           label,
@@ -1122,8 +1111,9 @@ class _PlanEventCard extends StatelessWidget {
                         _MetaBadge(
                           icon: CupertinoIcons.repeat,
                           label: event.recurrence!,
-                          bgColor:
-                              AppColors.lavender.withAlpha(c.isDark ? 55 : 95),
+                          bgColor: AppColors.lavender.withAlpha(
+                            c.isDark ? 55 : 95,
+                          ),
                           iconColor: AppColors.lavenderDark,
                         ),
                     ],
@@ -1139,7 +1129,7 @@ class _PlanEventCard extends StatelessWidget {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               icon: Icon(
-                CupertinoIcons.trash,
+                Icons.delete_outline_rounded,
                 size: 16,
                 color: c.textHint,
               ),
@@ -1177,10 +1167,7 @@ class _MetaBadge extends StatelessWidget {
         children: [
           Icon(icon, size: 11, color: iconColor),
           const SizedBox(width: 4),
-          Text(
-            label,
-            style: AppTextStyles.caption.copyWith(fontSize: 11),
-          ),
+          Text(label, style: AppTextStyles.caption.copyWith(fontSize: 11)),
         ],
       ),
     );
@@ -1237,15 +1224,16 @@ class _PlanTaskCard extends StatelessWidget {
                     width: 22,
                     height: 22,
                     decoration: BoxDecoration(
-                      color:
-                          todo.isDone ? AppColors.sageDark : Colors.transparent,
+                      color: todo.isDone
+                          ? AppColors.sageDark
+                          : Colors.transparent,
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: todo.isDone
                             ? AppColors.sageDark
                             : (isImportant
-                                ? AppColors.roseDark
-                                : AppColors.dustyRose),
+                                  ? AppColors.roseDark
+                                  : AppColors.dustyRose),
                         width: 2,
                       ),
                     ),
@@ -1276,8 +1264,10 @@ class _PlanTaskCard extends StatelessWidget {
                 IconButton(
                   onPressed: onTogglePriority,
                   padding: EdgeInsets.zero,
-                  constraints:
-                      const BoxConstraints.tightFor(width: 32, height: 32),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 32,
+                    height: 32,
+                  ),
                   style: IconButton.styleFrom(
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
@@ -1292,13 +1282,15 @@ class _PlanTaskCard extends StatelessWidget {
                 IconButton(
                   onPressed: onDelete,
                   padding: EdgeInsets.zero,
-                  constraints:
-                      const BoxConstraints.tightFor(width: 32, height: 32),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 32,
+                    height: 32,
+                  ),
                   style: IconButton.styleFrom(
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   icon: Icon(
-                    CupertinoIcons.trash,
+                    Icons.delete_outline_rounded,
                     size: 16,
                     color: c.textHint,
                   ),
@@ -1339,10 +1331,11 @@ class _PlanTaskCard extends StatelessWidget {
                               label: hasDueTime
                                   ? '${DateFormat('MMM d').format(DateTime.parse(todo.dueDate!)).toLowerCase()} · ${todo.dueTime}'
                                   : DateFormat('MMM d')
-                                      .format(DateTime.parse(todo.dueDate!))
-                                      .toLowerCase(),
-                              bgColor:
-                                  AppColors.sky.withAlpha(c.isDark ? 55 : 85),
+                                        .format(DateTime.parse(todo.dueDate!))
+                                        .toLowerCase(),
+                              bgColor: AppColors.sky.withAlpha(
+                                c.isDark ? 55 : 85,
+                              ),
                               iconColor: AppColors.skyDark,
                             ),
                           if (hasReminder)
@@ -1351,24 +1344,27 @@ class _PlanTaskCard extends StatelessWidget {
                               label: NotificationService.reminderOffsetLabel(
                                 todo.reminderMinutesBefore,
                               ),
-                              bgColor: AppColors.dustyRose
-                                  .withAlpha(c.isDark ? 55 : 85),
+                              bgColor: AppColors.dustyRose.withAlpha(
+                                c.isDark ? 55 : 85,
+                              ),
                               iconColor: AppColors.roseDark,
                             ),
                           if (hasRecurrence)
                             _MetaBadge(
                               icon: CupertinoIcons.repeat,
                               label: todo.recurrence!,
-                              bgColor: AppColors.lavender
-                                  .withAlpha(c.isDark ? 55 : 85),
+                              bgColor: AppColors.lavender.withAlpha(
+                                c.isDark ? 55 : 85,
+                              ),
                               iconColor: AppColors.lavenderDark,
                             ),
                           if (hasSubtasks)
                             _MetaBadge(
                               icon: CupertinoIcons.list_bullet,
                               label: '$doneSubtasks/${todo.subtasks.length}',
-                              bgColor:
-                                  AppColors.sage.withAlpha(c.isDark ? 55 : 85),
+                              bgColor: AppColors.sage.withAlpha(
+                                c.isDark ? 55 : 85,
+                              ),
                               iconColor: AppColors.sageDark,
                             ),
                         ],
@@ -1382,14 +1378,15 @@ class _PlanTaskCard extends StatelessWidget {
                             return InkWell(
                               onTap: () => onToggleSubtask!(st.id),
                               child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 2,
+                                ),
                                 child: Row(
                                   children: [
                                     Icon(
                                       st.isDone
                                           ? CupertinoIcons
-                                              .check_mark_circled_solid
+                                                .check_mark_circled_solid
                                           : CupertinoIcons.circle,
                                       size: 14,
                                       color: st.isDone

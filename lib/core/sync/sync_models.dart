@@ -143,7 +143,7 @@ class SyncManifest {
     final rawPaths = json['pathToMediaKey'] as Map<String, dynamic>? ?? const {};
     final rawMedia = json['media'] as Map<String, dynamic>? ?? const {};
     return SyncManifest(
-      schemaVersion: (json['schemaVersion'] as num?)?.toInt() ?? 20,
+      schemaVersion: (json['schemaVersion'] as num?)?.toInt() ?? 21,
       revision: (json['revision'] as num?)?.toInt() ?? 0,
       updatedAtMs: (json['updatedAtMs'] as num?)?.toInt() ?? 0,
       deviceId: (json['deviceId'] as String?) ?? '',

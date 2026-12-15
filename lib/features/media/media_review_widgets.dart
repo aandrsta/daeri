@@ -257,9 +257,7 @@ class MediaReviewDaetCard extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   '$dateVerb ${formatMediaDate(displayDate)}',
-                  style: AppTextStyles.caption.copyWith(
-                    color: c.textSecondary,
-                  ),
+                  style: AppTextStyles.caption.copyWith(color: c.textSecondary),
                 ),
                 const SizedBox(height: 10),
 
@@ -345,7 +343,7 @@ class MediaReviewDaetCard extends StatelessWidget {
                       onPressed: onDelete,
                       visualDensity: VisualDensity.compact,
                       icon: const Icon(
-                        CupertinoIcons.trash,
+                        Icons.delete_outline_rounded,
                         size: 17,
                         color: Colors.redAccent,
                       ),
@@ -809,9 +807,7 @@ class MediaReviewComposerCard extends StatelessWidget {
                             : c.surfaceAlt,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: selected
-                              ? AppColors.lavenderDark
-                              : c.divider,
+                          color: selected ? AppColors.lavenderDark : c.divider,
                         ),
                       ),
                       child: Text(

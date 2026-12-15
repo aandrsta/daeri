@@ -154,7 +154,7 @@ class _DaetShareCardSheetState extends State<DaetShareCardSheet> {
               const Center(child: DaeriSheetHandle()),
               const SizedBox(height: 12),
               Text(
-                'share daet card',
+                'share daets card',
                 style: AppTextStyles.titleLarge.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -212,7 +212,10 @@ class _DaetShareCardSheetState extends State<DaetShareCardSheet> {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: _busy ? null : _save,
-                      icon: const Icon(CupertinoIcons.arrow_down_to_line, size: 16),
+                      icon: const Icon(
+                        CupertinoIcons.arrow_down_to_line,
+                        size: 16,
+                      ),
                       label: const Text('save png'),
                     ),
                   ),
@@ -384,7 +387,10 @@ class _DaetCardCanvas extends StatelessWidget {
             if (entry.songTitle != null && entry.songTitle!.isNotEmpty) ...[
               const SizedBox(height: 10),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: palette.bgTop.withAlpha(180),
                   borderRadius: BorderRadius.circular(12),

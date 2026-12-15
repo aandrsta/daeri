@@ -62,10 +62,12 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
   }
 
   Future<void> _copyEntryLink(String entryId) async {
-    await Clipboard.setData(ClipboardData(text: DaetLinkParser.format(entryId)));
+    await Clipboard.setData(
+      ClipboardData(text: DaetLinkParser.format(entryId)),
+    );
     HapticFeedback.mediumImpact();
     if (mounted) {
-      DaeriToast.show(context, message: 'daet link copied');
+      DaeriToast.show(context, message: 'daets link copied');
     }
   }
 
@@ -135,8 +137,8 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
         .toList(growable: false);
     final displayEntryBody =
         entryLinkedIds.isNotEmpty || DaetLinkParser.hasLinks(entry.body)
-            ? DaetLinkParser.stripLinks(entry.body)
-            : entry.body;
+        ? DaetLinkParser.stripLinks(entry.body)
+        : entry.body;
     final hasAvatarFile =
         settings.avatarImagePath.isNotEmpty &&
         File(settings.avatarImagePath).existsSync();
@@ -154,7 +156,7 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
         title: const Text('daets'),
         actions: [
           IconButton(
-            tooltip: 'share daet card',
+            tooltip: 'share daets card',
             icon: const Icon(CupertinoIcons.share, size: 20),
             onPressed: () => DaetShareCardSheet.show(
               context,
@@ -400,7 +402,7 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                                 nickname: settings.nickname,
                                 avatarImagePath: settings.avatarImagePath,
                                 missingLabel:
-                                    'linked daet is no longer available.',
+                                    'linked daets is no longer available.',
                                 onTap: linked != null
                                     ? () => _openLinkedEntry(linked)
                                     : null,
@@ -595,10 +597,8 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                                         DaetLinkParser.extractIds(reply.body);
                                     final replyDisplayBody =
                                         replyLinkedIds.isNotEmpty
-                                            ? DaetLinkParser.stripLinks(
-                                                reply.body,
-                                              )
-                                            : reply.body;
+                                        ? DaetLinkParser.stripLinks(reply.body)
+                                        : reply.body;
                                     return [
                                       if (replyDisplayBody.isNotEmpty) ...[
                                         const SizedBox(height: 4),
@@ -608,23 +608,24 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                                           ),
                                         ),
                                       ],
-                                      for (final linkedId in replyLinkedIds) ...[
+                                      for (final linkedId
+                                          in replyLinkedIds) ...[
                                         const SizedBox(height: 8),
                                         Builder(
                                           builder: (_) {
-                                            final linked =
-                                                journal.getEntryById(linkedId);
+                                            final linked = journal.getEntryById(
+                                              linkedId,
+                                            );
                                             return QuotedEntryPreview(
                                               quotedEntry: linked,
                                               displayName: settings.displayName,
                                               nickname: settings.nickname,
                                               avatarImagePath:
                                                   settings.avatarImagePath,
-                                              missingLabel:
-                                                  'linked daet is no longer available.',
+                                              missingLabel: 'linked daets is no longer available.',
                                               onTap: linked != null
                                                   ? () =>
-                                                      _openLinkedEntry(linked)
+                                                        _openLinkedEntry(linked)
                                                   : null,
                                             );
                                           },
@@ -671,7 +672,8 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                                     ),
                                   ],
                                   if (reply.voiceNotePath != null &&
-                                      File(reply.voiceNotePath!).existsSync()) ...[
+                                      File(reply.voiceNotePath!)
+                                          .existsSync()) ...[
                                     const SizedBox(height: 8),
                                     VoiceNotePlayer(
                                       filePath: reply.voiceNotePath!,
@@ -683,7 +685,8 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                                     const SizedBox(height: 8),
                                     SongAttachmentCard(
                                       title: reply.songTitle!,
-                                      artist: reply.songArtist ?? 'unknown artist',
+                                      artist:
+                                          reply.songArtist ?? 'unknown artist',
                                       artworkUrl: reply.songArtworkUrl,
                                       previewUrl: reply.songPreviewUrl,
                                       startMs: reply.songStartMs,
@@ -755,7 +758,7 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                               nickname: settings.nickname,
                               avatarImagePath: settings.avatarImagePath,
                               missingLabel:
-                                  'linked daet is no longer available.',
+                                  'linked daets is no longer available.',
                               onRemove: () {
                                 final cleaned = DaetLinkParser.removeLink(
                                   _replyCtrl.text,

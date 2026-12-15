@@ -9,7 +9,7 @@ import '../theme/app_text_styles.dart';
 import '../utils/media_storage.dart';
 import 'daeri_cached_image.dart';
 
-/// Compact pastel song card used in compose preview, feed cards, and daet detail.
+/// Compact pastel song card used in compose preview, feed cards, and daets detail.
 class SongAttachmentCard extends StatefulWidget {
   const SongAttachmentCard({
     super.key,
@@ -147,8 +147,8 @@ class _SongAttachmentCardState extends State<SongAttachmentCard> {
     final subtitleText = hasRange
         ? '${widget.artist.toLowerCase()} · ${_formatStart(widget.startMs)} - ${_formatStart(widget.endMs!)}'
         : (widget.startMs > 0
-            ? '${widget.artist.toLowerCase()} · from ${_formatStart(widget.startMs)}'
-            : widget.artist.toLowerCase());
+              ? '${widget.artist.toLowerCase()} · from ${_formatStart(widget.startMs)}'
+              : widget.artist.toLowerCase());
 
     return Container(
       padding: const EdgeInsets.all(10),

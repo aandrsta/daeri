@@ -300,11 +300,14 @@ class _CycleTabState extends State<CycleTab> {
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton(
-                    onPressed: selectedSymptoms.isEmpty &&
+                    onPressed:
+                        selectedSymptoms.isEmpty &&
                             notesCtrl.text.trim().isEmpty
                         ? null
                         : () async {
-                            await context.read<CycleProvider>().logDailySymptoms(
+                            await context
+                                .read<CycleProvider>()
+                                .logDailySymptoms(
                                   date: DateFormat('yyyy-MM-dd')
                                       .format(targetDate),
                                   symptoms: selectedSymptoms.toList(),
@@ -407,8 +410,8 @@ class _CycleTabState extends State<CycleTab> {
                               visualDensity: VisualDensity.compact,
                               onPressed: () => BackupService.shareCycleSummary(
                                 logs: cycle.logs,
-                                avgCycleLength:
-                                    cycle.averageCycleLength.toDouble(),
+                                avgCycleLength: cycle.averageCycleLength
+                                    .toDouble(),
                                 nextPredicted: cycle.predictedNextPeriod,
                               ),
                               icon: const Icon(
@@ -566,9 +569,9 @@ class _CycleTabState extends State<CycleTab> {
                             ),
                           ),
                           Text(
-                            DateFormat(
-                              'MMMM yyyy',
-                            ).format(_focusedMonth).toLowerCase(),
+                            DateFormat('MMMM yyyy')
+                                .format(_focusedMonth)
+                                .toLowerCase(),
                             style: AppTextStyles.titleMedium.copyWith(
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
@@ -635,10 +638,7 @@ class _CycleTabState extends State<CycleTab> {
                                   : bg,
                               shape: BoxShape.circle,
                               border: isToday
-                                  ? Border.all(
-                                      color: c.textPrimary,
-                                      width: 2,
-                                    )
+                                  ? Border.all(color: c.textPrimary, width: 2)
                                   : isFertile
                                   ? Border.all(
                                       color: AppColors.sageDark,
@@ -757,8 +757,8 @@ class _CycleTabState extends State<CycleTab> {
                                   child: LinearProgressIndicator(
                                     value: ratio,
                                     minHeight: 8,
-                                    backgroundColor:
-                                        AppColors.dustyRose.withAlpha(55),
+                                    backgroundColor: AppColors.dustyRose
+                                        .withAlpha(55),
                                     valueColor: AlwaysStoppedAnimation(
                                       rec.cycleLengthDays != null
                                           ? AppColors.roseDark
@@ -819,7 +819,8 @@ class _CycleTabState extends State<CycleTab> {
                                     Text(
                                       log.notes!.toLowerCase(),
                                       style: AppTextStyles.caption.copyWith(
-                                        color: context.daeriColors.textSecondary,
+                                        color:
+                                            context.daeriColors.textSecondary,
                                       ),
                                     ),
                                   ],
@@ -828,7 +829,7 @@ class _CycleTabState extends State<CycleTab> {
                             ),
                             IconButton(
                               icon: Icon(
-                                CupertinoIcons.trash,
+                                Icons.delete_outline_rounded,
                                 size: 16,
                                 color: context.daeriColors.textHint,
                               ),
