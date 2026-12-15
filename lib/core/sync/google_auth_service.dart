@@ -5,9 +5,11 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../utils/platform_helper.dart';
 import 'sync_models.dart';
 
 /// Abstraction for Google Drive OAuth authentication across Android & Windows.
@@ -307,19 +309,29 @@ class GoogleAuthService implements SyncAuthProvider {
         onTimeout: () => throw TimeoutException('google sign-in timed out'),
       );
 
+      // On Android 12+ / Samsung One UI, the app is still in the background
+      // when Chrome hits the 127.0.0.1 callback, and Android's background
+      // network policy blocks DNS lookups (`failed host lookup`) until the user
+      // returns to Daeri. Wait for foreground resume before calling Google APIs.
+      if (PlatformHelper.isMobile) {
+        await _waitForForegroundResume();
+      }
+
       final Response<Map<String, dynamic>> tokenResp;
       try {
-        tokenResp = await _dio.post<Map<String, dynamic>>(
-          'https://oauth2.googleapis.com/token',
-          data: {
-            'client_id': cfg.clientId,
-            'client_secret': cfg.clientSecret,
-            'code': code,
-            'code_verifier': verifier,
-            'grant_type': 'authorization_code',
-            'redirect_uri': redirectUri,
-          },
-          options: Options(contentType: Headers.formUrlEncodedContentType),
+        tokenResp = await _retryOnConnectionError(
+          () => _dio.post<Map<String, dynamic>>(
+            'https://oauth2.googleapis.com/token',
+            data: {
+              'client_id': cfg.clientId,
+              'client_secret': cfg.clientSecret,
+              'code': code,
+              'code_verifier': verifier,
+              'grant_type': 'authorization_code',
+              'redirect_uri': redirectUri,
+            },
+            options: Options(contentType: Headers.formUrlEncodedContentType),
+          ),
         );
       } on DioException catch (e) {
         final body = e.response?.data;
@@ -346,9 +358,11 @@ class GoogleAuthService implements SyncAuthProvider {
       }
 
       // Fetch profile email/display name
-      final userResp = await _dio.get<Map<String, dynamic>>(
-        'https://www.googleapis.com/oauth2/v2/userinfo',
-        options: Options(headers: {'Authorization': 'Bearer $access'}),
+      final userResp = await _retryOnConnectionError(
+        () => _dio.get<Map<String, dynamic>>(
+          'https://www.googleapis.com/oauth2/v2/userinfo',
+          options: Options(headers: {'Authorization': 'Bearer $access'}),
+        ),
       );
       final user = userResp.data ?? const <String, dynamic>{};
       final email = (user['email'] as String?) ?? 'google account';
@@ -428,9 +442,69 @@ class GoogleAuthService implements SyncAuthProvider {
     }
   }
 
+  static Future<void> _waitForForegroundResume() async {
+    WidgetsBinding binding;
+    try {
+      binding = WidgetsBinding.instance;
+    } catch (_) {
+      return;
+    }
+    if (binding.lifecycleState == AppLifecycleState.resumed) {
+      return;
+    }
+    final resumed = Completer<void>();
+    final observer = _ResumeObserver(() {
+      if (!resumed.isCompleted) resumed.complete();
+    });
+    binding.addObserver(observer);
+    try {
+      await resumed.future.timeout(
+        const Duration(minutes: 2),
+        onTimeout: () {},
+      );
+      // Give Android's NetworkPolicyManager a brief moment after resume to lift
+      // background DNS/socket restrictions.
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+    } finally {
+      binding.removeObserver(observer);
+    }
+  }
+
+  static Future<T> _retryOnConnectionError<T>(
+    Future<T> Function() action, {
+    int maxAttempts = 4,
+  }) async {
+    for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        return await action();
+      } on DioException catch (e) {
+        final isTransient = e.type == DioExceptionType.connectionError ||
+            e.type == DioExceptionType.connectionTimeout ||
+            e.type == DioExceptionType.unknown;
+        if (!isTransient || attempt == maxAttempts) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 600 * attempt));
+      }
+    }
+    // Unreachable, satisfies return type.
+    return action();
+  }
+
   static String _randomBase64Url(int byteLength) {
     final rng = Random.secure();
     final bytes = List<int>.generate(byteLength, (_) => rng.nextInt(256));
     return base64UrlEncode(bytes).replaceAll('=', '');
+  }
+}
+
+class _ResumeObserver with WidgetsBindingObserver {
+  _ResumeObserver(this.onResumed);
+
+  final VoidCallback onResumed;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      onResumed();
+    }
   }
 }
