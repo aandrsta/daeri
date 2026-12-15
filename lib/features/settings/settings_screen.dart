@@ -191,11 +191,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _loadVersion() async {
     try {
       final info = await PackageInfo.fromPlatform();
-      final patchNum = await UpdateChecker.currentPatchNumber();
       if (!mounted) return;
-      final patchSuffix = patchNum != null ? ' · patch #$patchNum' : '';
       setState(() {
-        _versionLabel = 'daeri v${info.version.toLowerCase()}$patchSuffix';
+        _versionLabel = 'daeri v${info.version.toLowerCase()}';
       });
     } catch (_) {}
   }

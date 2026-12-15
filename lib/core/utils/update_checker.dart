@@ -1,13 +1,11 @@
 import 'dart:io';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:shorebird_code_push/shorebird_code_push.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/daeri_toast.dart';
@@ -19,60 +17,15 @@ class UpdateChecker {
   static const _apiUrl =
       'https://api.github.com/repos/$_repoOwner/$_repoName/releases/latest';
 
-  static final ShorebirdUpdater _shorebird = ShorebirdUpdater();
   static bool _hasCheckedThisSession = false;
   static bool disableAutoCheckForTest = false;
 
-  /// Returns the currently active Shorebird OTA patch number, or `null` when
-  /// running on the base release or when Shorebird is unavailable.
-  static Future<int?> currentPatchNumber() async {
-    if (!PlatformHelper.isMobile) return null;
-    try {
-      if (!_shorebird.isAvailable) return null;
-      final patch = await _shorebird.readCurrentPatch();
-      return patch?.number;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// Checks Shorebird for an OTA patch (or pending restart) and shows the
-  /// native restart prompt sheet when an update is ready.
-  static Future<bool> _checkOtaPatch(
-    BuildContext context, {
-    bool showDownloadingToast = false,
-  }) async {
-    if (!PlatformHelper.isMobile) return false;
-    try {
-      if (!_shorebird.isAvailable) return false;
-      final status = await _shorebird.checkForUpdate(track: UpdateTrack.stable);
-      if (status == UpdateStatus.outdated) {
-        if (showDownloadingToast && context.mounted) {
-          DaeriToast.show(
-            context,
-            message: 'downloading new patch...',
-            type: DaeriToastType.info,
-          );
-        }
-        await _shorebird.update(track: UpdateTrack.stable);
-        if (context.mounted) _showOtaReadySheet(context);
-        return true;
-      }
-      if (status == UpdateStatus.restartRequired) {
-        if (context.mounted) _showOtaReadySheet(context);
-        return true;
-      }
-    } catch (_) {}
-    return false;
-  }
-
-  /// Silent check on startup — opens modal if a newer GitHub Release APK or
-  /// Shorebird OTA patch is available/ready.
+  /// Silent check on startup — opens modal if a newer GitHub Release
+  /// (Android APK or Windows portable ZIP) is available.
   static Future<void> check(BuildContext context) async {
     if (_hasCheckedThisSession || disableAutoCheckForTest) return;
     _hasCheckedThisSession = true;
 
-    var apkUpdateShown = false;
     try {
       final dio = Dio();
       final response = await dio
@@ -89,7 +42,6 @@ class UpdateChecker {
         if (downloadUrl != null) {
           final info = await PackageInfo.fromPlatform();
           if (_isNewer(latestTag, info.version) && context.mounted) {
-            apkUpdateShown = true;
             _showUpdateDialog(
               context,
               latestTag,
@@ -100,14 +52,10 @@ class UpdateChecker {
         }
       }
     } catch (_) {}
-
-    if (!apkUpdateShown && context.mounted) {
-      await _checkOtaPatch(context);
-    }
   }
 
-  /// Manual check triggered by user — checks Base Release APK and Shorebird OTA
-  /// patch, showing toast feedback when already up to date.
+  /// Manual check triggered by user — checks latest GitHub Release and shows
+  /// toast feedback when already up to date.
   static Future<void> checkManual(BuildContext context) async {
     var githubReachable = false;
     try {
@@ -142,8 +90,6 @@ class UpdateChecker {
     } catch (_) {}
 
     if (!context.mounted) return;
-    final hasOta = await _checkOtaPatch(context, showDownloadingToast: true);
-    if (hasOta || !context.mounted) return;
 
     if (!githubReachable) {
       _showSnack(
@@ -156,12 +102,10 @@ class UpdateChecker {
 
     try {
       final info = await PackageInfo.fromPlatform();
-      final patchNum = await currentPatchNumber();
       if (!context.mounted) return;
-      final patchSuffix = patchNum != null ? ' · patch #$patchNum' : '';
       _showSnack(
         context,
-        'daeri is already up to date (v${info.version.toLowerCase()}$patchSuffix)',
+        'daeri is already up to date (v${info.version.toLowerCase()})',
       );
     } catch (_) {
       if (context.mounted) {
@@ -385,15 +329,6 @@ Remove-Item \$zipPath -Force -ErrorAction SilentlyContinue
     );
   }
 
-  static void _showOtaReadySheet(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isDismissible: true,
-      builder: (_) => const _OtaReadySheet(),
-    );
-  }
-
   static void _showUpdateDialog(
     BuildContext context,
     String version,
@@ -408,90 +343,6 @@ Remove-Item \$zipPath -Force -ErrorAction SilentlyContinue
         version: version,
         downloadUrl: downloadUrl,
         changelog: changelog,
-      ),
-    );
-  }
-}
-
-class _OtaReadySheet extends StatelessWidget {
-  const _OtaReadySheet();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.daeriColors;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.cardBg,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 40,
-            height: 4,
-            margin: const EdgeInsets.only(bottom: 20),
-            decoration: BoxDecoration(
-              color: c.divider,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: AppColors.dustyRose.withAlpha(90),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              CupertinoIcons.sparkles,
-              color: AppColors.roseDark,
-              size: 28,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text('new update ready', style: AppTextStyles.titleLarge),
-          const SizedBox(height: 8),
-          Text(
-            'a fresh patch has been downloaded. restart daeri to apply the latest changes.',
-            textAlign: TextAlign.center,
-            style: AppTextStyles.bodyMedium.copyWith(height: 1.5),
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => Navigator.pop(context),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                    side: BorderSide(color: c.divider),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: const Text('later'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 2,
-                child: ElevatedButton.icon(
-                  onPressed: () => SystemNavigator.pop(),
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  icon: const Icon(CupertinoIcons.refresh, size: 18),
-                  label: const Text('close to restart'),
-                ),
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }

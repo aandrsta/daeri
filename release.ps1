@@ -32,11 +32,10 @@ function Invoke-OptionalCommit {
 
 Write-Host "=== DAERI RELEASE & CI/CD LAUNCHER ===" -ForegroundColor Cyan
 Write-Host "[1] Verify Local + Push & Run CI (Analyze + Test)"
-Write-Host "[2] Verify Local + Deploy OTA Patch (Shorebird)"
-Write-Host "[3] Verify Local + Build Base Release APK & Windows (Git Tag + GitHub Releases)"
-Write-Host "[4] Verify Local + Build Windows Desktop Release (.zip lokal)"
+Write-Host "[2] Verify Local + Build Release APK & Windows (Git Tag + GitHub Releases)"
+Write-Host "[3] Verify Local + Build Windows Desktop Release (.zip lokal)"
 
-$pilihan = Read-Host "Pilih aksi (1/2/3/4)"
+$pilihan = Read-Host "Pilih aksi (1/2/3)"
 
 switch ($pilihan) {
     "1" {
@@ -53,26 +52,7 @@ switch ($pilihan) {
         Write-Host "Selesai! Cek tab Actions di GitHub untuk melihat hasil CI." -ForegroundColor Green
     }
     "2" {
-        Invoke-PreflightCheck
-        Write-Host "Mengecek perubahan dan mengirim ke GitHub..." -ForegroundColor Yellow
-        Invoke-OptionalCommit
-
-        git push
-        if ($LASTEXITCODE -ne 0) {
-            Write-Host "GAGAL: git push gagal. OTA patch dibatalkan." -ForegroundColor Red
-            exit 1
-        }
-
-        gh workflow run ota_patch.yml
-        if ($LASTEXITCODE -ne 0) {
-            Write-Host "GAGAL: tidak bisa memicu workflow ota_patch.yml." -ForegroundColor Red
-            exit 1
-        }
-
-        Write-Host "Selesai! OTA Patch sedang diverifikasi & diproses oleh GitHub Actions." -ForegroundColor Green
-    }
-    "3" {
-        Write-Host "=== PERSIAPAN BASE RELEASE BARU ===" -ForegroundColor Cyan
+        Write-Host "=== PERSIAPAN RELEASE BARU (ANDROID + WINDOWS) ===" -ForegroundColor Cyan
         Invoke-PreflightCheck
 
         $pubspec = Get-Content "pubspec.yaml" -Raw
@@ -110,14 +90,14 @@ switch ($pilihan) {
                 exit 1
             }
 
-            Write-Host "Tag v$newVer terkirim! Cek tab Actions di GitHub untuk memantau verify & build APK." -ForegroundColor Green
+            Write-Host "Tag v$newVer terkirim! Cek tab Actions di GitHub untuk memantau build Android APK & Windows ZIP." -ForegroundColor Green
         }
         else {
             Write-Host "Format versi tidak ditemukan di pubspec.yaml!" -ForegroundColor Red
             exit 1
         }
     }
-    "4" {
+    "3" {
         Write-Host "=== BUILD WINDOWS DESKTOP RELEASE ===" -ForegroundColor Cyan
         Invoke-PreflightCheck
 

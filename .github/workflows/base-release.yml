@@ -30,9 +30,6 @@ jobs:
         with:
           cache-read-only: false
 
-      - name: setup shorebird
-        uses: shorebirdtech/setup-shorebird@v1
-
       - name: decode keystore and create key.properties
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -48,11 +45,10 @@ jobs:
           storeFile=daeri-release.keystore
           EOF
 
-      - name: build shorebird base apk
-        env:
-          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+      - name: build release apk
         run: |
-          shorebird release android --artifact apk --target-platform android-arm64 -- --no-tree-shake-icons
+          flutter pub get
+          flutter build apk --release --target-platform android-arm64 --no-tree-shake-icons
           mv build/app/outputs/flutter-apk/app-release.apk daeri-${GITHUB_REF_NAME}-arm64-v8a.apk
 
       - name: upload android apk artifact
