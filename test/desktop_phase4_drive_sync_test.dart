@@ -487,14 +487,21 @@ void main() {
         () async {
       SharedPreferences.setMockInitialValues({});
       await GoogleAuthService.saveOAuthConfig(
-        clientId: ' "123456-desk.apps.googleusercontent.com" \n',
-        clientSecret: " 'GOCSPX-secret' ",
+        clientId: ' "123456-desk\n .apps.googleusercontent.com" \n',
+        clientSecret: " 'GOCSPX-\u200Bsecret ' ",
       );
 
       final cfg = await GoogleAuthService.loadOAuthConfig();
       expect(cfg.clientId, '123456-desk.apps.googleusercontent.com');
       expect(cfg.clientSecret, 'GOCSPX-secret');
       expect(await GoogleAuthService.hasOAuthConfig(), isTrue);
+
+      final parsed = GoogleAuthService.tryParseDesktopOAuthJson(
+        '{"installed":{"client_id":"999-abc.apps.googleusercontent.com","client_secret":"GOCSPX-xyz"}}',
+      );
+      expect(parsed, isNotNull);
+      expect(parsed!.clientId, '999-abc.apps.googleusercontent.com');
+      expect(parsed.clientSecret, 'GOCSPX-xyz');
     });
   });
 }

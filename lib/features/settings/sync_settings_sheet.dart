@@ -52,53 +52,80 @@ class _SyncSettingsSheetState extends State<SyncSettingsSheet> {
     if (!mounted) return;
     final idCtrl = TextEditingController(text: current.clientId);
     final secretCtrl = TextEditingController(text: current.clientSecret);
+    var obscureSecret = true;
 
     final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          'google oauth config',
-          style: AppTextStyles.titleLarge.copyWith(fontWeight: FontWeight.w800),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'paste your desktop app oauth client id & secret from google cloud console (the same credentials work on both android & windows; stored locally on this device only).',
-                style: AppTextStyles.captionOf(ctx),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: idCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'client id',
-                  hintText: 'xxxx.apps.googleusercontent.com',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(
+            'google oauth config',
+            style: AppTextStyles.titleLarge.copyWith(fontWeight: FontWeight.w800),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'paste your desktop app oauth client id & secret from google cloud console (or paste the full desktop json into client id to auto-fill both).',
+                  style: AppTextStyles.captionOf(ctx),
                 ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: secretCtrl,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'client secret',
-                  hintText: 'GOCSPX-...',
+                const SizedBox(height: 12),
+                TextField(
+                  controller: idCtrl,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  onChanged: (val) {
+                    final parsed =
+                        GoogleAuthService.tryParseDesktopOAuthJson(val);
+                    if (parsed != null) {
+                      idCtrl.text = parsed.clientId;
+                      secretCtrl.text = parsed.clientSecret;
+                    }
+                  },
+                  decoration: const InputDecoration(
+                    labelText: 'client id',
+                    hintText: 'xxxx.apps.googleusercontent.com',
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 10),
+                TextField(
+                  controller: secretCtrl,
+                  obscureText: obscureSecret,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: InputDecoration(
+                    labelText: 'client secret',
+                    hintText: 'GOCSPX-...',
+                    suffixIcon: IconButton(
+                      tooltip: obscureSecret ? 'show secret' : 'hide secret',
+                      icon: Icon(
+                        obscureSecret
+                            ? CupertinoIcons.eye
+                            : CupertinoIcons.eye_slash,
+                        size: 18,
+                      ),
+                      onPressed: () => setDialogState(
+                        () => obscureSecret = !obscureSecret,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('save'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('save'),
-          ),
-        ],
       ),
     );
 

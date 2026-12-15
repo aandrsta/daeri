@@ -79,13 +79,37 @@ class GoogleAuthService implements SyncAuthProvider {
   bool get isSignedIn => _account != null;
 
   static String _sanitizeCredential(String raw) {
-    final trimmed = raw.trim();
-    if (trimmed.length >= 2 &&
-        ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
-            (trimmed.startsWith("'") && trimmed.endsWith("'")))) {
-      return trimmed.substring(1, trimmed.length - 1).trim();
+    // Strip all whitespace, newlines, and zero-width characters (often injected
+    // when copying credentials via chat apps or notes on mobile), plus quotes.
+    var cleaned = raw.replaceAll(RegExp(r'[\s\u200B-\u200D\uFEFF]+'), '');
+    if (cleaned.length >= 2 &&
+        ((cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+            (cleaned.startsWith("'") && cleaned.endsWith("'")))) {
+      cleaned = cleaned.substring(1, cleaned.length - 1);
     }
-    return trimmed;
+    return cleaned;
+  }
+
+  /// Attempts to extract `(clientId, clientSecret)` from a Google Cloud
+  /// `client_secret_*.json` payload (Desktop `"installed"` block).
+  /// Returns `null` if [raw] is not valid Desktop OAuth JSON.
+  static ({String clientId, String clientSecret})? tryParseDesktopOAuthJson(
+    String raw,
+  ) {
+    try {
+      final decoded = jsonDecode(raw.trim());
+      if (decoded is! Map<String, dynamic>) return null;
+      final block = decoded['installed'] is Map<String, dynamic>
+          ? decoded['installed'] as Map<String, dynamic>
+          : decoded;
+      final id = _sanitizeCredential((block['client_id'] as String?) ?? '');
+      final secret =
+          _sanitizeCredential((block['client_secret'] as String?) ?? '');
+      if (id.isEmpty || secret.isEmpty) return null;
+      return (clientId: id, clientSecret: secret);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Loads Google OAuth Desktop App client credentials (prefers saved values,
@@ -283,18 +307,36 @@ class GoogleAuthService implements SyncAuthProvider {
         onTimeout: () => throw TimeoutException('google sign-in timed out'),
       );
 
-      final tokenResp = await _dio.post<Map<String, dynamic>>(
-        'https://oauth2.googleapis.com/token',
-        data: {
-          'client_id': cfg.clientId,
-          'client_secret': cfg.clientSecret,
-          'code': code,
-          'code_verifier': verifier,
-          'grant_type': 'authorization_code',
-          'redirect_uri': redirectUri,
-        },
-        options: Options(contentType: Headers.formUrlEncodedContentType),
-      );
+      final Response<Map<String, dynamic>> tokenResp;
+      try {
+        tokenResp = await _dio.post<Map<String, dynamic>>(
+          'https://oauth2.googleapis.com/token',
+          data: {
+            'client_id': cfg.clientId,
+            'client_secret': cfg.clientSecret,
+            'code': code,
+            'code_verifier': verifier,
+            'grant_type': 'authorization_code',
+            'redirect_uri': redirectUri,
+          },
+          options: Options(contentType: Headers.formUrlEncodedContentType),
+        );
+      } on DioException catch (e) {
+        final body = e.response?.data;
+        if (body is Map) {
+          final err = body['error']?.toString() ?? 'token_error';
+          final desc = body['error_description']?.toString() ?? '';
+          if (err == 'invalid_client') {
+            throw StateError(
+              'invalid_client — client secret does not match this desktop client id',
+            );
+          }
+          throw StateError(
+            desc.isNotEmpty ? '$err: $desc' : err,
+          );
+        }
+        rethrow;
+      }
       final data = tokenResp.data ?? const <String, dynamic>{};
       final access = data['access_token'] as String?;
       final refresh = data['refresh_token'] as String?;
