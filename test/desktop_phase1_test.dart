@@ -58,6 +58,31 @@ void main() {
       ];
       expect(UpdateChecker.findBestWindowsAssetUrl(assets), isNull);
     });
+
+    test('resolves portable vs flat Windows self-update targets cleanly', () {
+      final portable = UpdateChecker.resolveWindowsUpdateTarget(
+        r'C:\Users\kano\Apps\daeri\bin\daeri.exe',
+        fileExists: (p) =>
+            p.toLowerCase() == r'c:\users\kano\apps\daeri\daeri.exe',
+      );
+      expect(portable, isNotNull);
+      expect(portable!.isPortableLayout, isTrue);
+      expect(portable.targetDir, r'C:\Users\kano\Apps\daeri');
+      expect(portable.relaunchExe, r'C:\Users\kano\Apps\daeri\daeri.exe');
+
+      final flat = UpdateChecker.resolveWindowsUpdateTarget(
+        r'C:\Users\kano\Apps\daeri\daeri.exe',
+        fileExists: (_) => false,
+      );
+      expect(flat, isNotNull);
+      expect(flat!.isPortableLayout, isFalse);
+      expect(flat.targetDir, r'C:\Users\kano\Apps\daeri');
+
+      final devDebug = UpdateChecker.resolveWindowsUpdateTarget(
+        r'C:\dev\daeri\build\windows\x64\runner\Debug\daeri.exe',
+      );
+      expect(devDebug, isNull);
+    });
   });
 
   group('Desktop Phase 1 — SQLite FFI initialization', () {

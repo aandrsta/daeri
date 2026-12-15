@@ -115,10 +115,16 @@ class SyncSnapshotBuilder {
     Database? dbOverride,
     File? dbFileOverride,
   }) async {
-    final db = dbOverride ?? await DatabaseHelper().database;
-    try {
-      await db.rawQuery('PRAGMA wal_checkpoint(TRUNCATE)');
-    } catch (_) {}
+    if (dbOverride != null) {
+      try {
+        await dbOverride.rawQuery('PRAGMA wal_checkpoint(TRUNCATE)');
+      } catch (_) {}
+    } else if (dbFileOverride == null) {
+      final db = await DatabaseHelper().database;
+      try {
+        await db.rawQuery('PRAGMA wal_checkpoint(TRUNCATE)');
+      } catch (_) {}
+    }
 
     final File dbFile;
     if (dbFileOverride != null) {

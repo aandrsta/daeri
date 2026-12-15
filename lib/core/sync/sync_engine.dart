@@ -41,6 +41,8 @@ class SyncEngine {
 
   static const _kDeviceId = 'sync_local_device_id';
   static const _kLastRevision = 'sync_local_last_revision';
+  static const _kLastDbSha256 = 'sync_local_last_db_sha256';
+  static const _kLastPrefsSha256 = 'sync_local_last_prefs_sha256';
   static const _kDirty = 'sync_local_dirty';
   static const _kDirtyAtMs = 'sync_local_dirty_at_ms';
   static const _kLastSyncedMs = 'sync_local_last_synced_ms';
@@ -197,8 +199,25 @@ class SyncEngine {
     try {
       final prefs = await _prefs();
       final localRev = prefs.getInt(_kLastRevision) ?? 0;
-      final localDirty = prefs.getBool(_kDirty) ?? false;
+      var localDirty = prefs.getBool(_kDirty) ?? false;
       final localDirtyAtMs = prefs.getInt(_kDirtyAtMs) ?? 0;
+
+      // Verify whether `localDirty` reflects a real DB/prefs mutation or was
+      // merely triggered by a read-only provider reload (e.g. `loadEntries()`).
+      if (localDirty) {
+        final lastDbSha = prefs.getString(_kLastDbSha256);
+        final lastPrefsSha = prefs.getString(_kLastPrefsSha256);
+        if (lastDbSha != null && lastPrefsSha != null) {
+          try {
+            final currentHashes = await _computeCurrentContentHashes(prefs);
+            if (currentHashes.dbSha256 == lastDbSha &&
+                currentHashes.prefsSha256 == lastPrefsSha) {
+              localDirty = false;
+              await prefs.setBool(_kDirty, false);
+            }
+          } catch (_) {}
+        }
+      }
 
       final remotePair = await _drive.fetchManifest();
       final remote = remotePair?.manifest;
@@ -447,6 +466,8 @@ class SyncEngine {
     );
     await _cacheManifest(manifest);
     await prefs.setInt(_kLastRevision, targetRevision);
+    await prefs.setString(_kLastDbSha256, bundle.dbSha256);
+    await prefs.setString(_kLastPrefsSha256, bundle.prefsSha256);
     await prefs.setBool(_kDirty, false);
     await prefs.setInt(_kLastSyncedMs, DateTime.now().millisecondsSinceEpoch);
 
@@ -513,6 +534,17 @@ class SyncEngine {
       } catch (_) {}
     }
 
+    // Remove any leftover SQLite WAL/SHM journal files so SQLite never replays
+    // stale local frames over the freshly downloaded cloud database.
+    for (final suffix in const ['-wal', '-shm']) {
+      final walFile = File('${dbFile.path}$suffix');
+      if (walFile.existsSync()) {
+        try {
+          await walFile.delete();
+        } catch (_) {}
+      }
+    }
+
     await dbFile.writeAsBytes(rawDb, flush: true);
 
     // Remap incoming OS paths to this device's canonical daeri_media directory.
@@ -562,6 +594,15 @@ class SyncEngine {
     if (onLocalDataReplaced != null) {
       await onLocalDataReplaced();
     }
+
+    // Record the clean baseline hash AFTER providers reload so any automatic
+    // post-pull normalization never triggers a false local conflict later.
+    try {
+      final postPullHashes = await _computeCurrentContentHashes(prefs);
+      await prefs.setString(_kLastDbSha256, postPullHashes.dbSha256);
+      await prefs.setString(_kLastPrefsSha256, postPullHashes.prefsSha256);
+      await prefs.setBool(_kDirty, false);
+    } catch (_) {}
 
     return SyncCycleResult(
       outcome: SyncOutcome.pulled,
@@ -727,6 +768,24 @@ class SyncEngine {
       }
     }
     return (downloaded: downloaded, deferred: deferred);
+  }
+
+  Future<({String dbSha256, String prefsSha256})> _computeCurrentContentHashes(
+    SharedPreferences prefs,
+  ) async {
+    final dbBytes = await SyncSnapshotBuilder.checkpointAndReadDbBytes(
+      dbOverride: _dbOverride,
+      dbFileOverride: _dbFileOverride,
+    );
+    final prefsMap = await SyncSnapshotBuilder.exportPrefsMap(
+      prefsOverride: prefs,
+      includeDeviceLocal: false,
+    );
+    final prefsBytes = utf8.encode(jsonEncode({'prefs': prefsMap}));
+    return (
+      dbSha256: SyncSnapshotBuilder.sha256Hex(dbBytes),
+      prefsSha256: SyncSnapshotBuilder.sha256Hex(prefsBytes),
+    );
   }
 
   /// Keeps only the [_keepRevisionCount] most recent DB & prefs snapshots in

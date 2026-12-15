@@ -412,6 +412,129 @@ void main() {
       expect(await engine.isLocalDirty(), isFalse);
       await db.close();
     });
+
+    test('ignores false dirty flag when DB/prefs did not change and pulls new remote daet',
+        () async {
+      final tmp = await Directory.systemTemp.createTemp('daeri_sync_nodirty_');
+      Database? dbA;
+      Database? dbBVerify;
+      addTearDown(() async {
+        await dbA?.close();
+        await dbBVerify?.close();
+        if (tmp.existsSync()) await tmp.delete(recursive: true);
+      });
+
+      final dirA = Directory(p.join(tmp.path, 'android'))..createSync();
+      final dirB = Directory(p.join(tmp.path, 'windows'))..createSync();
+      final dbFileA = File(p.join(dirA.path, 'daeri.db'));
+      final dbFileB = File(p.join(dirB.path, 'daeri.db'));
+      dbA = await _createMinimalDaeriDb(dbFileA.path);
+
+      final fakeDrive = _FakeDrive();
+      final auth = _FakeAuth(
+        account: const SyncAccountInfo(email: 'neefynea@gmail.com'),
+      );
+
+      // Device A pushes rev 1
+      SharedPreferences.setMockInitialValues({'display_name': 'daeri'});
+      final prefsA = await SharedPreferences.getInstance();
+      final engineA = SyncEngine(
+        auth: auth,
+        drive: fakeDrive,
+        isUnmeteredNetwork: () async => true,
+        mediaBaseDirOverride: dirA,
+        dbFileOverride: dbFileA,
+        dbOverride: dbA,
+        prefsOverride: prefsA,
+      );
+      await dbA.insert('entries', {
+        'id': 'e_1',
+        'body': 'initial daet',
+        'created_at': 1000,
+        'updated_at': 1000,
+      });
+      await engineA.markLocalDirty();
+      final push1 = await engineA.syncNow(
+        mediaQuality: SyncMediaQuality.balanced,
+        wifiOnly: true,
+        videoOnDemand: true,
+      );
+      expect(push1.outcome, SyncOutcome.pushed);
+
+      // Prepare rev 2 bytes on Device A before switching SharedPreferences mock to Device B
+      await dbA.insert('entries', {
+        'id': 'e_2',
+        'body': 'new daet from android',
+        'created_at': 2000,
+        'updated_at': 2000,
+      });
+      final rev2DbBytes = await dbFileA.readAsBytes();
+      final rev2PrefsBytes =
+          Uint8List.fromList(utf8.encode(jsonEncode({'prefs': {'display_name': {'t': 'string', 'v': 'daeri'}}})));
+
+      // Device B pulls rev 1 (records lastDbSha256 & lastPrefsSha256)
+      SharedPreferences.setMockInitialValues({});
+      final prefsB = await SharedPreferences.getInstance();
+      final engineB = SyncEngine(
+        auth: auth,
+        drive: fakeDrive,
+        isUnmeteredNetwork: () async => true,
+        mediaBaseDirOverride: dirB,
+        dbFileOverride: dbFileB,
+        prefsOverride: prefsB,
+      );
+      final pull1 = await engineB.syncNow(
+        mediaQuality: SyncMediaQuality.balanced,
+        wifiOnly: true,
+        videoOnDemand: true,
+      );
+      expect(pull1.outcome, SyncOutcome.pulled);
+
+      // Simulate a read-only refresh on Windows falsely marking local dirty
+      await engineB.markLocalDirty();
+
+      // Meanwhile Android uploads rev 2 to Drive
+      final rev2DbId = await fakeDrive.uploadBytes(
+        name: 'db_rev_2.db.gz',
+        bytes: Uint8List.fromList(gzip.encode(rev2DbBytes)),
+        mimeType: 'application/gzip',
+      );
+      final rev2PrefsId = await fakeDrive.uploadBytes(
+        name: 'prefs_rev_2.json',
+        bytes: rev2PrefsBytes,
+        mimeType: 'application/json',
+      );
+      await fakeDrive.uploadManifest(
+        SyncManifest(
+          schemaVersion: 20,
+          revision: 2,
+          updatedAtMs: 2000,
+          deviceId: 'and-1',
+          deviceName: 'android phone',
+          dbFileId: rev2DbId,
+          dbSha256: 'rev2_db',
+          prefsFileId: rev2PrefsId,
+          prefsSha256: 'rev2_prefs',
+          originalPathToMediaKey: const {},
+          media: const {},
+        ),
+      );
+
+      // Device B refreshes — must pull rev 2 cleanly instead of false conflict!
+      var reloaded = false;
+      final pull2 = await engineB.syncNow(
+        mediaQuality: SyncMediaQuality.balanced,
+        wifiOnly: true,
+        videoOnDemand: true,
+        onLocalDataReplaced: () async => reloaded = true,
+      );
+      expect(pull2.outcome, SyncOutcome.pulled);
+      expect(reloaded, isTrue);
+
+      dbBVerify = await openDatabase(dbFileB.path);
+      final rows = await dbBVerify.query('entries', orderBy: 'created_at ASC');
+      expect(rows.map((r) => r['body']), ['initial daet', 'new daet from android']);
+    });
   });
 
   group('Phase 4 — SyncSettingsSheet UI', () {

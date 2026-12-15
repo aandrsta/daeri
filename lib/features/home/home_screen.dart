@@ -8,11 +8,14 @@ import 'package:provider/provider.dart';
 
 import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
+import '../../core/sync/sync_models.dart';
+import '../../core/sync/sync_provider.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/daet_link_parser.dart';
 import '../../core/utils/update_checker.dart';
 import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
+import '../settings/sync_settings_sheet.dart';
 import 'day_recap_sheet.dart';
 
 enum _FeedFilter { all, saved }
@@ -611,6 +614,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: AppColors.dustyRose,
                     backgroundColor: context.daeriColors.cardBg,
                     onRefresh: () async {
+                      SyncProvider? sync;
+                      try {
+                        sync = context.read<SyncProvider>();
+                      } on ProviderNotFoundException {
+                        sync = null;
+                      }
+                      if (sync != null && sync.isSignedIn) {
+                        final res = await sync.syncNow();
+                        if (context.mounted &&
+                            res.outcome == SyncOutcome.conflict) {
+                          await SyncSettingsSheet.show(context);
+                        }
+                      }
                       await journal.loadEntries();
                       if (mounted) setState(() {});
                     },

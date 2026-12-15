@@ -177,6 +177,133 @@ class UpdateChecker {
     return findBestApkUrl(assets);
   }
 
+  /// Resolves the target install root, relaunch executable, and whether the
+  /// running Windows binary uses the portable `daeri/bin/daeri.exe` layout.
+  ///
+  /// Returns `null` when running from a Flutter debug build directory so local
+  /// `flutter run` sessions fall back safely to opening the downloaded ZIP.
+  @visibleForTesting
+  static ({String targetDir, String relaunchExe, bool isPortableLayout})?
+      resolveWindowsUpdateTarget(
+    String resolvedExecutable, {
+    bool Function(String path)? fileExists,
+  }) {
+    final exists = fileExists ?? (path) => File(path).existsSync();
+    final normalized = resolvedExecutable.replaceAll('/', '\\');
+    final lower = normalized.toLowerCase();
+    if (lower.contains('\\build\\windows\\') && lower.contains('\\debug\\')) {
+      return null;
+    }
+
+    final exeDir = p.dirname(normalized);
+    final dirName = p.basename(exeDir).toLowerCase();
+    if (dirName == 'bin') {
+      final parentDir = p.dirname(exeDir);
+      final launcherExe = p.join(parentDir, 'daeri.exe');
+      if (exists(launcherExe)) {
+        return (
+          targetDir: parentDir,
+          relaunchExe: launcherExe,
+          isPortableLayout: true,
+        );
+      }
+    }
+
+    return (
+      targetDir: exeDir,
+      relaunchExe: normalized,
+      isPortableLayout: false,
+    );
+  }
+
+  static String _psSingleQuote(String value) =>
+      "'${value.replaceAll("'", "''")}'";
+
+  /// Launches a detached PowerShell updater that waits for this process to exit,
+  /// extracts [zipPath] over the current Daeri Windows folder, and relaunches
+  /// Daeri automatically. Returns `true` when handed off and ready to exit.
+  static Future<bool> applyWindowsZipUpdate(String zipPath) async {
+    final target = resolveWindowsUpdateTarget(Platform.resolvedExecutable);
+    if (target == null) return false;
+
+    // Verify write permission in the install directory before exiting.
+    final probe = File(p.join(target.targetDir, '.daeri_update_probe'));
+    try {
+      await probe.writeAsString('ok');
+      await probe.delete();
+    } catch (_) {
+      return false;
+    }
+
+    final workDir = Directory(
+      p.join(Directory.systemTemp.path, 'daeri_self_update'),
+    );
+    if (!workDir.existsSync()) {
+      await workDir.create(recursive: true);
+    }
+    final extractDir = p.join(workDir.path, 'extracted');
+    final scriptFile = File(p.join(workDir.path, 'apply_update.ps1'));
+
+    final script = '''
+\$ErrorActionPreference = 'Stop'
+\$appPid = $pid
+\$zipPath = ${_psSingleQuote(zipPath)}
+\$extractDir = ${_psSingleQuote(extractDir)}
+\$targetDir = ${_psSingleQuote(target.targetDir)}
+\$relaunchExe = ${_psSingleQuote(target.relaunchExe)}
+\$isPortable = \$${target.isPortableLayout ? 'true' : 'false'}
+
+# Wait for the running Daeri process to exit cleanly
+for (\$i = 0; \$i -lt 60; \$i++) {
+  if (-not (Get-Process -Id \$appPid -ErrorAction SilentlyContinue)) { break }
+  Start-Sleep -Milliseconds 250
+}
+Start-Sleep -Milliseconds 400
+
+if (Test-Path \$extractDir) {
+  Remove-Item \$extractDir -Recurse -Force
+}
+Expand-Archive -Path \$zipPath -DestinationPath \$extractDir -Force
+
+\$srcRoot = Join-Path \$extractDir 'daeri'
+if (-not (Test-Path \$srcRoot)) {
+  \$srcRoot = \$extractDir
+}
+if (-not \$isPortable) {
+  \$nestedBin = Join-Path \$srcRoot 'bin'
+  if (Test-Path \$nestedBin) {
+    \$srcRoot = \$nestedBin
+  }
+}
+
+Copy-Item -Path (Join-Path \$srcRoot '*') -Destination \$targetDir -Recurse -Force
+
+if (Test-Path \$relaunchExe) {
+  Start-Process -FilePath \$relaunchExe
+}
+
+Remove-Item \$extractDir -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item \$zipPath -Force -ErrorAction SilentlyContinue
+''';
+
+    await scriptFile.writeAsString(script, flush: true);
+
+    await Process.start(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-WindowStyle',
+        'Hidden',
+        '-File',
+        scriptFile.path,
+      ],
+      mode: ProcessStartMode.detached,
+    );
+    return true;
+  }
+
   /// Selects the best Windows release asset from a GitHub Release, prioritizing
   /// installer `.exe` and falling back to Windows `.zip` bundles.
   @visibleForTesting
@@ -445,6 +572,15 @@ class _UpdateSheetState extends State<_UpdateSheet> {
       );
 
       if (!mounted) return;
+      if (PlatformHelper.isWindows &&
+          savePath.toLowerCase().endsWith('.zip')) {
+        setState(() => _statusText = 'installing update & restarting...');
+        final applied = await UpdateChecker.applyWindowsZipUpdate(savePath);
+        if (applied) {
+          exit(0);
+        }
+      }
+
       setState(() => _statusText = 'opening installer...');
       await PlatformHelper.openFile(savePath);
       if (mounted) Navigator.pop(context);

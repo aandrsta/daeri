@@ -32,6 +32,8 @@ class SyncProvider extends ChangeNotifier {
   LocalReloadCallback? _onReloadAllProviders;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
   Timer? _debounceTimer;
+  Timer? _pollTimer;
+  DateTime? _lastSyncAttemptAt;
   bool _suppressMutationTracking = false;
 
   SyncAccountInfo? _account;
@@ -111,19 +113,33 @@ class SyncProvider extends ChangeNotifier {
     }
 
     if (isSignedIn && (_settings?.autoSyncEnabled ?? true)) {
+      _startPeriodicPoll();
       unawaited(syncNow());
     }
   }
 
+  void _startPeriodicPoll() {
+    if (!_enableConnectivityListener) return;
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (isSignedIn &&
+          !isSyncing &&
+          _conflict == null &&
+          (_settings?.autoSyncEnabled ?? true)) {
+        syncNow();
+      }
+    });
+  }
+
   /// Called by app-level provider listeners whenever local Daeri data changes.
-  /// Marks local DB dirty and schedules a 15-second debounced auto-sync.
+  /// Marks local DB dirty and schedules a 5-second debounced auto-sync.
   void markLocalDataChanged() {
     if (_suppressMutationTracking) return;
     unawaited(_engine.markLocalDirty());
     if (!isSignedIn || !(_settings?.autoSyncEnabled ?? true)) return;
 
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(seconds: 15), () {
+    _debounceTimer = Timer(const Duration(seconds: 5), () {
       if (isSignedIn && (_settings?.autoSyncEnabled ?? true)) {
         syncNow();
       }
@@ -139,6 +155,18 @@ class SyncProvider extends ChangeNotifier {
     }
   }
 
+  /// Triggers a pull/sync check when returning to the app from background.
+  Future<void> onAppResumed() async {
+    if (!isSignedIn || isSyncing || !(_settings?.autoSyncEnabled ?? true)) {
+      return;
+    }
+    final last = _lastSyncAttemptAt;
+    if (last != null && DateTime.now().difference(last).inSeconds < 5) {
+      return;
+    }
+    await syncNow();
+  }
+
   Future<bool> signIn() async {
     _state = SyncState.syncing;
     _statusMessage = 'signing in...';
@@ -148,6 +176,7 @@ class SyncProvider extends ChangeNotifier {
       _state = SyncState.idle;
       _statusMessage = 'connected as ${_account!.email}';
       notifyListeners();
+      _startPeriodicPoll();
       await syncNow();
       return true;
     } catch (e) {
@@ -160,6 +189,8 @@ class SyncProvider extends ChangeNotifier {
 
   Future<void> signOut() async {
     _debounceTimer?.cancel();
+    _pollTimer?.cancel();
+    _pollTimer = null;
     await _auth.signOut();
     _account = null;
     _conflict = null;
@@ -177,6 +208,7 @@ class SyncProvider extends ChangeNotifier {
     }
 
     _debounceTimer?.cancel();
+    _lastSyncAttemptAt = DateTime.now();
     _state = SyncState.syncing;
     _statusMessage = 'syncing...';
     notifyListeners();
@@ -295,6 +327,7 @@ class SyncProvider extends ChangeNotifier {
   @override
   void dispose() {
     _debounceTimer?.cancel();
+    _pollTimer?.cancel();
     _connectivitySub?.cancel();
     super.dispose();
   }

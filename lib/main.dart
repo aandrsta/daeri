@@ -126,6 +126,8 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
         setState(() => _isLocked = true);
       }
       _sync.onAppPaused();
+    } else if (state == AppLifecycleState.resumed) {
+      _sync.onAppResumed();
     }
   }
 
