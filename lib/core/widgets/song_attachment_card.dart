@@ -6,6 +6,7 @@ import 'package:just_audio/just_audio.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import '../utils/media_storage.dart';
 import 'daeri_cached_image.dart';
 
 /// Compact pastel song card used in compose preview, feed cards, and daet detail.
@@ -105,7 +106,11 @@ class _SongAttachmentCardState extends State<SongAttachmentCard> {
     try {
       if (!_loaded) {
         setState(() => _isLoading = true);
-        await _player!.setUrl(url);
+        if (MediaStorage.isRemoteUrl(url)) {
+          await _player!.setUrl(url);
+        } else {
+          await _player!.setFilePath(url);
+        }
         if (widget.startMs > 0) {
           await _player!.seek(Duration(milliseconds: widget.startMs));
         }

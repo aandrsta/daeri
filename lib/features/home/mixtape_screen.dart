@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/media_storage.dart';
 import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
 
@@ -107,7 +108,9 @@ class _MixtapeScreenState extends State<MixtapeScreen> {
     try {
       final player = _ensurePlayer();
       await player.stop();
-      final totalDur = await player.setUrl(track.previewUrl!);
+      final totalDur = MediaStorage.isRemoteUrl(track.previewUrl)
+          ? await player.setUrl(track.previewUrl!)
+          : await player.setFilePath(track.previewUrl!);
       final totalMs = totalDur?.inMilliseconds ?? 30000;
       final startMs =
           track.startMs.clamp(0, math.max(0, totalMs - 1000)).toInt();
@@ -128,7 +131,9 @@ class _MixtapeScreenState extends State<MixtapeScreen> {
         });
         DaeriToast.show(
           context,
-          message: 'could not stream preview — check internet connection',
+          message: MediaStorage.isRemoteUrl(track.previewUrl)
+              ? 'could not stream preview — check internet connection'
+              : 'could not play local audio file',
           type: DaeriToastType.info,
         );
       }

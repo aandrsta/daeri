@@ -76,7 +76,15 @@ class MediaStorage {
     '.wav',
     '.ogg',
     '.opus',
+    '.flac',
   };
+
+  /// Returns `true` when [source] is an `http://` or `https://` URL rather
+  /// than a local filesystem path.
+  static bool isRemoteUrl(String? source) {
+    if (source == null || source.isEmpty) return false;
+    return source.startsWith('http://') || source.startsWith('https://');
+  }
 
   static MediaKind classifyExtension(String ext) {
     final lower = ext.toLowerCase();
@@ -101,6 +109,8 @@ class MediaStorage {
       '.mp3' => 'audio/mpeg',
       '.wav' => 'audio/wav',
       '.ogg' => 'audio/ogg',
+      '.opus' => 'audio/opus',
+      '.flac' => 'audio/flac',
       _ => 'application/octet-stream',
     };
   }

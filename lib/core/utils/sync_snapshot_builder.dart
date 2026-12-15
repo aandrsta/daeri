@@ -254,29 +254,38 @@ class SyncSnapshotBuilder {
     return (value: raw, changed: false);
   }
 
+  static Future<Set<String>> _tableColumns(Database db, String table) async {
+    final info = await db.rawQuery('PRAGMA table_info($table)');
+    return {
+      for (final row in info)
+        if (row['name'] != null) row['name'].toString(),
+    };
+  }
+
   /// Collects every local file path referenced across all SQLite tables.
   static Future<Set<String>> collectReferencedMediaPaths(Database db) async {
     final paths = <String>{};
 
-    final entries = await db.query(
-      'entries',
-      columns: ['image_path', 'video_paths', 'voice_note_path'],
-    );
-    for (final row in entries) {
-      _addPathOrJsonList(paths, row['image_path'] as String?);
-      _addPathOrJsonList(paths, row['video_paths'] as String?);
-      _addPathOrJsonList(paths, row['voice_note_path'] as String?);
+    Future<void> collectFromMediaTable(String table) async {
+      final cols = await _tableColumns(db, table);
+      final targetCols = [
+        'image_path',
+        'video_paths',
+        'voice_note_path',
+        'song_preview_url',
+        'song_artwork_url',
+      ].where(cols.contains).toList();
+      if (targetCols.isEmpty) return;
+      final rows = await db.query(table, columns: targetCols);
+      for (final row in rows) {
+        for (final col in targetCols) {
+          _addPathOrJsonList(paths, row[col] as String?);
+        }
+      }
     }
 
-    final replies = await db.query(
-      'entry_replies',
-      columns: ['image_path', 'video_paths', 'voice_note_path'],
-    );
-    for (final row in replies) {
-      _addPathOrJsonList(paths, row['image_path'] as String?);
-      _addPathOrJsonList(paths, row['video_paths'] as String?);
-      _addPathOrJsonList(paths, row['voice_note_path'] as String?);
-    }
+    await collectFromMediaTable('entries');
+    await collectFromMediaTable('entry_replies');
 
     final media = await db.query('media_entries', columns: ['cover_url']);
     for (final row in media) {
@@ -324,24 +333,22 @@ class SyncSnapshotBuilder {
     if (remap.isEmpty) return;
 
     Future<void> remapMediaTable(String table) async {
-      final rows = await db.query(
-        table,
-        columns: ['id', 'image_path', 'video_paths', 'voice_note_path'],
-      );
+      final cols = await _tableColumns(db, table);
+      final targetCols = [
+        'image_path',
+        'video_paths',
+        'voice_note_path',
+        'song_preview_url',
+        'song_artwork_url',
+      ].where(cols.contains).toList();
+      if (targetCols.isEmpty) return;
+      final rows = await db.query(table, columns: ['id', ...targetCols]);
       for (final row in rows) {
         final updates = <String, Object?>{};
-        final img = _remapSingleOrJsonList(row['image_path'] as String?, remap);
-        if (img.changed) updates['image_path'] = img.value;
-        final vid = _remapSingleOrJsonList(
-          row['video_paths'] as String?,
-          remap,
-        );
-        if (vid.changed) updates['video_paths'] = vid.value;
-        final vn = _remapSingleOrJsonList(
-          row['voice_note_path'] as String?,
-          remap,
-        );
-        if (vn.changed) updates['voice_note_path'] = vn.value;
+        for (final col in targetCols) {
+          final res = _remapSingleOrJsonList(row[col] as String?, remap);
+          if (res.changed) updates[col] = res.value;
+        }
         if (updates.isNotEmpty) {
           await db.update(
             table,

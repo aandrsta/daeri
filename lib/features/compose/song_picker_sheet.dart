@@ -2,14 +2,20 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:dio/dio.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import '../../core/theme/theme.dart';
 import '../../core/utils/daeri_cache.dart';
-import '../../core/widgets/daeri_cached_image.dart';
+import '../../core/utils/media_storage.dart';
+import '../../core/widgets/widgets.dart';
+
+enum _SongPickerMode { search, local, manual }
 
 class SongSelection {
   final String title;
@@ -55,6 +61,28 @@ class SongPickerSheet extends StatefulWidget {
     );
   }
 
+  /// Extracts a readable `(title, artist)` pair from a local audio file path
+  /// such as `Yung Kai - Blue.mp3` or `01 - Laufey - From The Start.m4a`.
+  static ({String title, String artist}) parseAudioFileName(String filePath) {
+    final normalized = filePath.replaceAll('\\', '/');
+    var base = p.posix.basenameWithoutExtension(normalized).trim();
+    // Strip common leading track numbers like "01. " or "01 - "
+    base = base.replaceFirst(RegExp(r'^\d{1,3}\s*[-._)]\s*'), '').trim();
+    base = base.replaceAll('_', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (base.isEmpty) {
+      return (title: 'untitled song', artist: 'local audio');
+    }
+    final sepIdx = base.indexOf(' - ');
+    if (sepIdx > 0 && sepIdx + 3 < base.length) {
+      final left = base.substring(0, sepIdx).trim();
+      final right = base.substring(sepIdx + 3).trim();
+      if (left.isNotEmpty && right.isNotEmpty) {
+        return (title: right, artist: left);
+      }
+    }
+    return (title: base, artist: 'local audio');
+  }
+
   /// Opens directly into the Instagram-style start-second trimmer for an
   /// already attached song that has a preview URL.
   static Future<SongSelection?> editStartTime(
@@ -85,9 +113,15 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
   Timer? _debounce;
   int _searchSeq = 0;
   bool _isLoading = false;
-  bool _manualMode = false;
+  _SongPickerMode _mode = _SongPickerMode.search;
   String? _error;
   List<SongSelection> _results = [];
+
+  // Local full-audio import state
+  String? _localAudioPath;
+  String? _localAudioFileName;
+  String? _localArtworkPath;
+  bool _importingLocalAudio = false;
 
   AudioPlayer? _previewPlayer;
   StreamSubscription<PlayerState>? _playerSub;
@@ -179,9 +213,17 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
     _durSub ??= _previewPlayer!.durationStream.listen((dur) {
       if (!mounted || dur == null || dur.inMilliseconds <= 0) return;
       setState(() {
+        final previousTotal = _trimTotalMs;
         _trimTotalMs = dur.inMilliseconds;
-        if (_trimEndMs > _trimTotalMs || _trimEndMs <= _trimStartMs) {
-          _trimEndMs = (_trimStartMs + 15000).clamp(_minClipMs, _trimTotalMs);
+        final defaultSpan = _trimTotalMs > 60000 ? 30000 : 15000;
+        final hadNoExplicitEnd = _trimmingSong?.endMs == null &&
+            previousTotal == 30000 &&
+            _trimTotalMs > 30000;
+        if (hadNoExplicitEnd ||
+            _trimEndMs > _trimTotalMs ||
+            _trimEndMs <= _trimStartMs) {
+          _trimEndMs =
+              (_trimStartMs + defaultSpan).clamp(_minClipMs, _trimTotalMs);
         }
         final maxStart = (_trimEndMs - _minClipMs).clamp(0, _trimTotalMs);
         if (_trimStartMs > maxStart) {
@@ -247,7 +289,11 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
     });
 
     try {
-      await _previewPlayer!.setUrl(previewUrl);
+      if (MediaStorage.isRemoteUrl(previewUrl)) {
+        await _previewPlayer!.setUrl(previewUrl);
+      } else {
+        await _previewPlayer!.setFilePath(previewUrl);
+      }
       await _previewPlayer!.play();
     } catch (_) {
       if (!mounted) return;
@@ -285,10 +331,19 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
       _isPreviewPlaying = false;
     });
     try {
-      final loadedDur = await _previewPlayer!.setUrl(url);
+      final loadedDur = MediaStorage.isRemoteUrl(url)
+          ? await _previewPlayer!.setUrl(url)
+          : await _previewPlayer!.setFilePath(url);
       if (!mounted) return;
       if (loadedDur != null && loadedDur.inMilliseconds > 0) {
         _trimTotalMs = loadedDur.inMilliseconds;
+        final defaultSpan = _trimTotalMs > 60000 ? 30000 : 15000;
+        if (_trimmingSong?.endMs == null ||
+            _trimEndMs > _trimTotalMs ||
+            _trimEndMs <= _trimStartMs) {
+          _trimEndMs =
+              (startMs + defaultSpan).clamp(_minClipMs, _trimTotalMs);
+        }
       }
       final clamped = startMs.clamp(0, _maxStartMs);
       _trimStartMs = clamped;
@@ -445,6 +500,63 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
         _error = 'could not search right now — try manual input';
       });
     }
+  }
+
+  Future<void> _pickLocalAudioFile() async {
+    setState(() => _importingLocalAudio = true);
+    try {
+      final picked = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['mp3', 'm4a', 'wav', 'aac', 'ogg', 'flac', 'opus'],
+      );
+      final rawPath = picked.firstOrNull?.path;
+      if (rawPath == null || rawPath.isEmpty) {
+        if (mounted) setState(() => _importingLocalAudio = false);
+        return;
+      }
+      final persisted = await MediaStorage.persistFile(rawPath);
+      final parsed = SongPickerSheet.parseAudioFileName(rawPath);
+      if (!mounted) return;
+      setState(() {
+        _localAudioPath = persisted.path;
+        _localAudioFileName = p.basename(rawPath);
+        _titleCtrl.text = parsed.title;
+        _artistCtrl.text = parsed.artist;
+        _importingLocalAudio = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _importingLocalAudio = false);
+      DaeriToast.show(
+        context,
+        message: 'could not import audio file',
+        type: DaeriToastType.error,
+      );
+    }
+  }
+
+  Future<void> _pickLocalArtwork() async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      final persisted = await MediaStorage.persistFile(picked.path);
+      if (!mounted) return;
+      setState(() => _localArtworkPath = persisted.path);
+    } catch (_) {}
+  }
+
+  void _shiftTrimRange(int deltaMs) {
+    final span = _trimEndMs - _trimStartMs;
+    final nextStart = (_trimStartMs + deltaMs).clamp(0, _trimTotalMs - span);
+    setState(() {
+      _trimStartMs = nextStart;
+      _trimEndMs = nextStart + span;
+    });
+    _seekTrimStart(nextStart);
   }
 
   List<double> _waveformHeights(String seedText) {
@@ -782,18 +894,19 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                     style: AppTextStyles.caption.copyWith(fontSize: 11),
                   ),
                   const Spacer(),
+                  if (_trimTotalMs > 45000) ...[
+                    _StepSecondChip(
+                      label: '-5s',
+                      onTap: _trimStartMs >= 5000
+                          ? () => _shiftTrimRange(-5000)
+                          : null,
+                    ),
+                    const SizedBox(width: 5),
+                  ],
                   _StepSecondChip(
                     label: '-1s',
                     onTap: _trimStartMs >= 1000
-                        ? () {
-                            final span = _trimEndMs - _trimStartMs;
-                            final nextStart = (_trimStartMs - 1000).clamp(0, _trimTotalMs - span);
-                            setState(() {
-                              _trimStartMs = nextStart;
-                              _trimEndMs = nextStart + span;
-                            });
-                            _seekTrimStart(nextStart);
-                          }
+                        ? () => _shiftTrimRange(-1000)
                         : null,
                   ),
                   const SizedBox(width: 8),
@@ -808,21 +921,52 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
                   _StepSecondChip(
                     label: '+1s',
                     onTap: _trimEndMs + 1000 <= _trimTotalMs
-                        ? () {
-                            final span = _trimEndMs - _trimStartMs;
-                            final nextStart = (_trimStartMs + 1000).clamp(0, _trimTotalMs - span);
-                            setState(() {
-                              _trimStartMs = nextStart;
-                              _trimEndMs = nextStart + span;
-                            });
-                            _seekTrimStart(nextStart);
-                          }
+                        ? () => _shiftTrimRange(1000)
                         : null,
                   ),
+                  if (_trimTotalMs > 45000) ...[
+                    const SizedBox(width: 5),
+                    _StepSecondChip(
+                      label: '+5s',
+                      onTap: _trimEndMs + 5000 <= _trimTotalMs
+                          ? () => _shiftTrimRange(5000)
+                          : null,
+                    ),
+                  ],
                   const Spacer(),
                   Text(
                     _formatSec(totalSec * 1000),
                     style: AppTextStyles.caption.copyWith(fontSize: 11),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                alignment: WrapAlignment.center,
+                children: [
+                  if (_trimTotalMs > 30000)
+                    _StepSecondChip(
+                      label: '30s clip',
+                      onTap: () {
+                        final end = (_trimStartMs + 30000)
+                            .clamp(_minClipMs, _trimTotalMs);
+                        setState(() => _trimEndMs = end);
+                        _seekTrimStart(_trimStartMs);
+                      },
+                    ),
+                  _StepSecondChip(
+                    label: 'full song',
+                    onTap: (_trimStartMs != 0 || _trimEndMs != _trimTotalMs)
+                        ? () {
+                            setState(() {
+                              _trimStartMs = 0;
+                              _trimEndMs = _trimTotalMs;
+                            });
+                            _seekTrimStart(0);
+                          }
+                        : null,
                   ),
                 ],
               ),
@@ -849,9 +993,9 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
           child: Text(
-            startSec > 0
-                ? 'attach from ${_formatSec(startSec * 1000)}'
-                : 'attach from beginning',
+            (_trimStartMs == 0 && _trimEndMs >= _trimTotalMs)
+                ? 'attach full song (${_formatSec(_trimTotalMs)})'
+                : 'attach ${_formatSec(startSec * 1000)} - ${_formatSec(_trimEndMs)}',
           ),
         ),
       ],
@@ -889,23 +1033,148 @@ class _SongPickerSheetState extends State<SongPickerSheet> {
             Row(
               children: [
                 Text(
-                  'add song 🎵',
+                  'add song',
                   style: AppTextStyles.titleMedium.copyWith(
                     fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const Spacer(),
-                TextButton(
-                  onPressed: () => setState(() => _manualMode = !_manualMode),
-                  child: Text(
-                    _manualMode ? 'search online' : 'enter manually',
-                    style: const TextStyle(color: AppColors.roseDark),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 10),
-            if (_manualMode) ...[
+            DaeriSegmentBar<_SongPickerMode>(
+              options: const [
+                DaeriSegmentOption(
+                  value: _SongPickerMode.search,
+                  label: 'search (30s)',
+                ),
+                DaeriSegmentOption(
+                  value: _SongPickerMode.local,
+                  label: 'local full audio',
+                ),
+                DaeriSegmentOption(
+                  value: _SongPickerMode.manual,
+                  label: 'manual',
+                ),
+              ],
+              selected: _mode,
+              onChanged: (next) {
+                if (next != _SongPickerMode.search) _stopPreview();
+                setState(() => _mode = next);
+              },
+            ),
+            const SizedBox(height: 12),
+            if (_mode == _SongPickerMode.local) ...[
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'pick a full-length mp3, m4a, wav, flac, or ogg from your device — then trim any start & end clip.',
+                        style: AppTextStyles.captionOf(context),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed:
+                            _importingLocalAudio ? null : _pickLocalAudioFile,
+                        icon: _importingLocalAudio
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(CupertinoIcons.music_note_2, size: 17),
+                        label: Text(
+                          _localAudioFileName != null
+                              ? 'change audio (${_localAudioFileName!.toLowerCase()})'
+                              : 'choose audio file from device',
+                        ),
+                      ),
+                      if (_localAudioPath != null) ...[
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            GestureDetector(
+                              onTap: _pickLocalArtwork,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: _localArtworkPath != null
+                                    ? DaeriCachedImage(
+                                        source: _localArtworkPath!,
+                                        width: 52,
+                                        height: 52,
+                                        fit: BoxFit.cover,
+                                        placeholder: _ArtworkFallback(),
+                                      )
+                                    : Container(
+                                        width: 52,
+                                        height: 52,
+                                        color: AppColors.lavender.withAlpha(70),
+                                        child: const Icon(
+                                          CupertinoIcons.photo,
+                                          size: 20,
+                                          color: AppColors.lavenderDark,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                _localArtworkPath != null
+                                    ? 'cover photo attached (tap to change)'
+                                    : 'optional: tap to add cover artwork',
+                                style: AppTextStyles.captionOf(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: _titleCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'song title',
+                            hintText: 'song title...',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: _artistCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'artist name',
+                            hintText: 'artist name...',
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            final title = _titleCtrl.text.trim();
+                            final artist = _artistCtrl.text.trim();
+                            final song = SongSelection(
+                              title: title.isEmpty ? 'untitled song' : title,
+                              artist: artist.isEmpty ? 'local audio' : artist,
+                              artworkUrl: _localArtworkPath,
+                              previewUrl: _localAudioPath,
+                            );
+                            _enterTrimMode(song);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            shape: const StadiumBorder(),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                          ),
+                          icon: const Icon(
+                            CupertinoIcons.slider_horizontal_3,
+                            size: 17,
+                          ),
+                          label: const Text('trim & attach'),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ] else if (_mode == _SongPickerMode.manual) ...[
               TextField(
                 controller: _titleCtrl,
                 autofocus: true,
