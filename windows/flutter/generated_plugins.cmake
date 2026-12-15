@@ -5,7 +5,6 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   connectivity_plus
   file_selector_windows
-  fvp
   gal
   just_audio_windows
   local_auth_windows
@@ -13,6 +12,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   record_windows
   url_launcher_windows
   share_plus
+  video_player_win
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST

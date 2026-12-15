@@ -8,6 +8,7 @@ import '../theme/responsive.dart';
 export 'daeri_cached_image.dart';
 export 'daeri_toast.dart';
 export 'desktop_nav_sidebar.dart';
+export 'desktop_title_bar.dart';
 export 'emoji_picker_sheet.dart';
 export 'fullscreen_image_viewer.dart';
 export 'location_weather_widgets.dart';

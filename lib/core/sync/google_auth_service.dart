@@ -75,7 +75,7 @@ class GoogleAuthService implements SyncAuthProvider {
   String? _accessToken;
   String? _refreshToken;
   int _expiresAtMs = 0;
-  bool _mobileInitialized = false;
+  String? _initializedWebClientId;
   GoogleSignInAccount? _mobileAccount;
 
   @override
@@ -84,13 +84,24 @@ class GoogleAuthService implements SyncAuthProvider {
   @override
   bool get isSignedIn => _account != null;
 
+  static String _sanitizeCredential(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.length >= 2 &&
+        ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+            (trimmed.startsWith("'") && trimmed.endsWith("'")))) {
+      return trimmed.substring(1, trimmed.length - 1).trim();
+    }
+    return trimmed;
+  }
+
   /// Loads Desktop OAuth client credentials (prefers saved values, falls back
   /// to `--dart-define` compile-time constants).
   static Future<({String clientId, String clientSecret})>
       loadDesktopOAuthConfig() async {
     final prefs = await SharedPreferences.getInstance();
-    final savedId = (prefs.getString(_kClientId) ?? '').trim();
-    final savedSecret = (prefs.getString(_kClientSecret) ?? '').trim();
+    final savedId = _sanitizeCredential(prefs.getString(_kClientId) ?? '');
+    final savedSecret =
+        _sanitizeCredential(prefs.getString(_kClientSecret) ?? '');
     return (
       clientId: savedId.isNotEmpty ? savedId : _envDesktopClientId,
       clientSecret:
@@ -104,8 +115,8 @@ class GoogleAuthService implements SyncAuthProvider {
     required String clientSecret,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kClientId, clientId.trim());
-    await prefs.setString(_kClientSecret, clientSecret.trim());
+    await prefs.setString(_kClientId, _sanitizeCredential(clientId));
+    await prefs.setString(_kClientSecret, _sanitizeCredential(clientSecret));
   }
 
   static Future<bool> hasDesktopOAuthConfig() async {
@@ -117,13 +128,17 @@ class GoogleAuthService implements SyncAuthProvider {
   /// `google_sign_in` v7 on Android (required when not using Firebase).
   static Future<String> loadAndroidWebClientId() async {
     final prefs = await SharedPreferences.getInstance();
-    final saved = (prefs.getString(_kAndroidWebClientId) ?? '').trim();
+    final saved =
+        _sanitizeCredential(prefs.getString(_kAndroidWebClientId) ?? '');
     return saved.isNotEmpty ? saved : _envAndroidWebClientId;
   }
 
   static Future<void> saveAndroidWebClientId(String webClientId) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kAndroidWebClientId, webClientId.trim());
+    await prefs.setString(
+      _kAndroidWebClientId,
+      _sanitizeCredential(webClientId),
+    );
   }
 
   static Future<bool> hasAndroidOAuthConfig() async {
@@ -158,8 +173,9 @@ class GoogleAuthService implements SyncAuthProvider {
   Future<void> signOut() async {
     if (PlatformHelper.isMobile) {
       try {
-        await _ensureMobileInitialized();
-        await GoogleSignIn.instance.signOut();
+        if (_initializedWebClientId != null) {
+          await GoogleSignIn.instance.signOut();
+        }
       } catch (_) {}
       _mobileAccount = null;
     }
@@ -179,16 +195,23 @@ class GoogleAuthService implements SyncAuthProvider {
   // ── Mobile (Android / iOS) via google_sign_in v7 ──────────────────────────
 
   Future<void> _ensureMobileInitialized() async {
-    if (_mobileInitialized) return;
     final webClientId = await loadAndroidWebClientId();
-    await GoogleSignIn.instance.initialize(
-      serverClientId: webClientId.isNotEmpty ? webClientId : null,
-    );
-    _mobileInitialized = true;
+    if (webClientId.isEmpty) {
+      throw StateError(
+        'android web client id not configured — set it in cloud sync settings',
+      );
+    }
+    if (_initializedWebClientId == webClientId) return;
+    await GoogleSignIn.instance.initialize(serverClientId: webClientId);
+    _initializedWebClientId = webClientId;
   }
 
   Future<SyncAccountInfo?> _restoreMobileSession() async {
     try {
+      // Do not initialize GoogleSignIn with a null serverClientId before the
+      // user configures their Web Client ID in settings.
+      final webClientId = await loadAndroidWebClientId();
+      if (webClientId.isEmpty) return null;
       await _ensureMobileInitialized();
       final future = GoogleSignIn.instance.attemptLightweightAuthentication();
       final acc = future != null ? await future : null;
@@ -206,9 +229,20 @@ class GoogleAuthService implements SyncAuthProvider {
 
   Future<SyncAccountInfo> _signInMobile() async {
     await _ensureMobileInitialized();
-    final acc = await GoogleSignIn.instance.authenticate(
-      scopeHint: const [driveAppDataScope],
-    );
+    final GoogleSignInAccount acc;
+    try {
+      acc = await GoogleSignIn.instance.authenticate(
+        scopeHint: const [driveAppDataScope],
+      );
+    } catch (e) {
+      final msg = e.toString();
+      if (msg.contains('28444')) {
+        throw StateError(
+          'android oauth error 28444 — use your web client id here and verify your android client package name & sha-1 in google cloud console',
+        );
+      }
+      rethrow;
+    }
     final authz = await acc.authorizationClient.authorizationForScopes(
           const [driveAppDataScope],
         ) ??
@@ -264,11 +298,36 @@ class GoogleAuthService implements SyncAuthProvider {
     return _account;
   }
 
+  /// Builds the Google OAuth 2.0 authorization URL for Desktop loopback PKCE.
+  static Uri buildDesktopAuthUri({
+    required String clientId,
+    required String redirectUri,
+    required String codeChallenge,
+    required String state,
+  }) {
+    return Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
+      'client_id': clientId,
+      'redirect_uri': redirectUri,
+      'response_type': 'code',
+      'scope': _desktopScopes.join(' '),
+      'code_challenge': codeChallenge,
+      'code_challenge_method': 'S256',
+      'state': state,
+      'access_type': 'offline',
+      'prompt': 'consent',
+    });
+  }
+
   Future<SyncAccountInfo> _signInDesktopPkce() async {
     final cfg = await loadDesktopOAuthConfig();
     if (cfg.clientId.isEmpty) {
       throw StateError(
         'desktop oauth client id not configured — set it in cloud sync settings',
+      );
+    }
+    if (!cfg.clientId.endsWith('.apps.googleusercontent.com')) {
+      throw StateError(
+        'invalid desktop oauth client id — must end with .apps.googleusercontent.com',
       );
     }
 
@@ -279,23 +338,19 @@ class GoogleAuthService implements SyncAuthProvider {
     final state = _randomBase64Url(24);
 
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    final redirectUri = 'http://127.0.0.1:${server.port}/callback';
+    // Google OAuth Desktop App loopback format: http://127.0.0.1:<port>
+    final redirectUri = 'http://127.0.0.1:${server.port}';
 
-    final authUri = Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
-      'client_id': cfg.clientId,
-      'redirect_uri': redirectUri,
-      'response_type': 'code',
-      'scope': _desktopScopes.join(' '),
-      'code_challenge': challenge,
-      'code_challenge_method': 'S256',
-      'state': state,
-      'access_type': 'offline',
-      'prompt': 'consent',
-    });
+    final authUri = buildDesktopAuthUri(
+      clientId: cfg.clientId,
+      redirectUri: redirectUri,
+      codeChallenge: challenge,
+      state: state,
+    );
 
     final codeCompleter = Completer<String>();
     final sub = server.listen((HttpRequest req) async {
-      if (req.uri.path != '/callback') {
+      if (req.uri.path != '/' && req.uri.path != '/callback') {
         req.response.statusCode = HttpStatus.notFound;
         await req.response.close();
         return;

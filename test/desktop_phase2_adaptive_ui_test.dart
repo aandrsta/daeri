@@ -5,6 +5,7 @@ import 'package:daeri/core/router.dart';
 import 'package:daeri/core/theme/theme.dart';
 import 'package:daeri/core/utils/update_checker.dart';
 import 'package:daeri/core/widgets/desktop_nav_sidebar.dart';
+import 'package:daeri/core/widgets/desktop_title_bar.dart';
 import 'package:daeri/features/compose/compose_screen.dart';
 import 'package:daeri/features/health/health_screen.dart';
 import 'package:daeri/features/quest/quest_screen.dart';
@@ -181,6 +182,40 @@ void main() {
 
         expect(find.byType(DesktopNavSidebar), findsNothing);
         expect(find.byType(NavigationBar), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'DesktopTitleBar renders padded icon, title, and window controls',
+      (tester) async {
+        var minimized = false;
+        var toggled = false;
+        var closed = false;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: Scaffold(
+              body: DesktopTitleBar(
+                onMinimize: () => minimized = true,
+                onToggleMaximize: () => toggled = true,
+                onClose: () => closed = true,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('daeri'), findsOneWidget);
+        expect(find.byType(Image), findsOneWidget);
+        expect(tester.getSize(find.byType(DesktopTitleBar)).height, 42);
+
+        await tester.tap(find.byTooltip('minimize'));
+        await tester.tap(find.byTooltip('maximize'));
+        await tester.tap(find.byTooltip('close'));
+        expect(minimized, isTrue);
+        expect(toggled, isTrue);
+        expect(closed, isTrue);
       },
     );
   });

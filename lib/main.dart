@@ -9,6 +9,7 @@ import 'core/sync/sync_provider.dart';
 import 'core/utils/desktop_window_helper.dart';
 import 'core/utils/notification_service.dart';
 import 'core/utils/platform_helper.dart';
+import 'core/widgets/desktop_title_bar.dart';
 import 'features/settings/app_lock_screen.dart';
 
 void main() async {
@@ -212,9 +213,21 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
                       onUnlocked: () => setState(() => _isLocked = false),
                     )
                   : (child ?? const SizedBox.shrink());
+              final framed = ValueListenableBuilder<bool>(
+                valueListenable: DesktopWindowHelper.customTitleBarNotifier,
+                builder: (_, useCustomTitleBar, _) {
+                  if (!useCustomTitleBar) return content;
+                  return Column(
+                    children: [
+                      const DesktopTitleBar(),
+                      Expanded(child: content),
+                    ],
+                  );
+                },
+              );
               return ResponsiveViewport(
                 scaleFactor: settings.uiScaleFactor,
-                child: content,
+                child: framed,
               );
             },
           );

@@ -76,7 +76,7 @@ class _SyncSettingsSheetState extends State<SyncSettingsSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'paste your web application client id from google cloud console (used by google sign-in on android without firebase).',
+                'paste your web application client id (not android client id) from google cloud console. you also need an android oauth client in the same project with your package name & sha-1.',
                 style: AppTextStyles.captionOf(ctx),
               ),
               const SizedBox(height: 12),
@@ -132,7 +132,7 @@ class _SyncSettingsSheetState extends State<SyncSettingsSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'paste your desktop oauth client id & secret from google cloud console (stored locally on this pc only).',
+                'paste your desktop app oauth client id & secret from google cloud console (must be type desktop app, not web or android; stored locally on this pc only).',
                 style: AppTextStyles.captionOf(ctx),
               ),
               const SizedBox(height: 12),

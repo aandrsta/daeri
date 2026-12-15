@@ -458,4 +458,49 @@ void main() {
       expect(settings.syncMediaQuality, SyncMediaQuality.original);
     });
   });
+
+  group('Phase 4 — GoogleAuthService OAuth config & desktop URI', () {
+    test('builds desktop PKCE auth URI with standard loopback redirect_uri', () {
+      final uri = GoogleAuthService.buildDesktopAuthUri(
+        clientId: '123456-abc.apps.googleusercontent.com',
+        redirectUri: 'http://127.0.0.1:43210',
+        codeChallenge: 'test_challenge_s256',
+        state: 'test_state',
+      );
+      expect(uri.host, 'accounts.google.com');
+      expect(uri.path, '/o/oauth2/v2/auth');
+      expect(uri.queryParameters['client_id'],
+          '123456-abc.apps.googleusercontent.com');
+      expect(uri.queryParameters['redirect_uri'], 'http://127.0.0.1:43210');
+      expect(uri.queryParameters['response_type'], 'code');
+      expect(uri.queryParameters['code_challenge'], 'test_challenge_s256');
+      expect(uri.queryParameters['code_challenge_method'], 'S256');
+      expect(uri.queryParameters['access_type'], 'offline');
+      expect(uri.queryParameters['prompt'], 'consent');
+      expect(
+        uri.queryParameters['scope'],
+        contains(GoogleAuthService.driveAppDataScope),
+      );
+    });
+
+    test('sanitizes whitespace and quotes when saving OAuth credentials',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      await GoogleAuthService.saveDesktopOAuthConfig(
+        clientId: ' "123456-desk.apps.googleusercontent.com" \n',
+        clientSecret: " 'GOCSPX-secret' ",
+      );
+      await GoogleAuthService.saveAndroidWebClientId(
+        ' "123456-web.apps.googleusercontent.com" ',
+      );
+
+      final desktopCfg = await GoogleAuthService.loadDesktopOAuthConfig();
+      expect(desktopCfg.clientId, '123456-desk.apps.googleusercontent.com');
+      expect(desktopCfg.clientSecret, 'GOCSPX-secret');
+      expect(
+        await GoogleAuthService.loadAndroidWebClientId(),
+        '123456-web.apps.googleusercontent.com',
+      );
+    });
+  });
 }

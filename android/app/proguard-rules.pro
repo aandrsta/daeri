@@ -31,3 +31,8 @@
 -keep class dev.fluttercommunity.plus.** { *; }
 -keep class com.crazecoder.openfile.** { *; }
 -keep class studio.midoridesign.gal.** { *; }
+
+# Google Sign-In v7 & AndroidX Credential Manager
+-keep class io.flutter.plugins.googlesignin.** { *; }
+-keep class androidx.credentials.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
