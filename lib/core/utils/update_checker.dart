@@ -195,11 +195,11 @@ class UpdateChecker {
       return null;
     }
 
-    final exeDir = p.dirname(normalized);
-    final dirName = p.basename(exeDir).toLowerCase();
+    final exeDir = p.windows.dirname(normalized);
+    final dirName = p.windows.basename(exeDir).toLowerCase();
     if (dirName == 'bin') {
-      final parentDir = p.dirname(exeDir);
-      final launcherExe = p.join(parentDir, 'daeri.exe');
+      final parentDir = p.windows.dirname(exeDir);
+      final launcherExe = p.windows.join(parentDir, 'daeri.exe');
       if (exists(launcherExe)) {
         return (
           targetDir: parentDir,

@@ -36,3 +36,6 @@
 -keep class io.flutter.plugins.googlesignin.** { *; }
 -keep class androidx.credentials.** { *; }
 -keep class com.google.android.libraries.identity.googleid.** { *; }
+
+# Daeri Home Screen Widget
+-keep class com.dimsseung.daeri.** { *; }

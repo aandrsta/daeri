@@ -7,6 +7,7 @@ import 'core/router.dart';
 import 'core/providers/providers.dart';
 import 'core/sync/sync_provider.dart';
 import 'core/utils/desktop_window_helper.dart';
+import 'core/utils/home_widget_sync.dart';
 import 'core/utils/notification_service.dart';
 import 'core/utils/platform_helper.dart';
 import 'core/widgets/desktop_title_bar.dart';
@@ -88,12 +89,21 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
     _sync.markLocalDataChanged();
   }
 
+  void _onScheduleChanged() {
+    HomeWidgetSync.updateScheduleWidget(
+      events: _planEvents.events,
+      todos: _todos.todos,
+    );
+  }
+
   void _attachSyncListeners() {
     if (_listenersAttached) return;
     _listenersAttached = true;
     for (final p in _trackedDataProviders) {
       p.addListener(_onAnyProviderChanged);
     }
+    _planEvents.addListener(_onScheduleChanged);
+    _todos.addListener(_onScheduleChanged);
   }
 
   @override
@@ -113,6 +123,8 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
       for (final p in _trackedDataProviders) {
         p.removeListener(_onAnyProviderChanged);
       }
+      _planEvents.removeListener(_onScheduleChanged);
+      _todos.removeListener(_onScheduleChanged);
     }
     _sync.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -128,6 +140,10 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
       _sync.onAppPaused();
     } else if (state == AppLifecycleState.resumed) {
       _sync.onAppResumed();
+      HomeWidgetSync.updateScheduleWidget(
+        events: _planEvents.events,
+        todos: _todos.todos,
+      );
     }
   }
 
@@ -161,6 +177,14 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
       unlockedSpeciesCount: _plant.unlockedSpeciesCount,
       unlockedBadgesCount: _badges.unlockedCount,
     );
+    await NotificationService.syncPlanReminders(
+      todos: _todos.todos,
+      events: _planEvents.events,
+    );
+    await HomeWidgetSync.updateScheduleWidget(
+      events: _planEvents.events,
+      todos: _todos.todos,
+    );
   }
 
   Future<void> _initData() async {
@@ -170,10 +194,6 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
     }
     await NotificationService.syncAllReminders(
       predictedCycleStart: _cycle.predictedNextPeriod,
-    );
-    await NotificationService.syncPlanReminders(
-      todos: _todos.todos,
-      events: _planEvents.events,
     );
     _attachSyncListeners();
     await _sync.init();

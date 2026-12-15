@@ -224,13 +224,17 @@ class NotificationService {
     }
   }
 
-  static Future<AndroidScheduleMode> _bestAndroidScheduleMode() async {
+  static Future<AndroidScheduleMode> _bestAndroidScheduleMode({
+    bool preferAlarmClock = false,
+  }) async {
     try {
       final androidImpl = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
       final canExact = await androidImpl?.canScheduleExactNotifications();
       if (canExact == true) {
-        return AndroidScheduleMode.exactAllowWhileIdle;
+        return preferAlarmClock
+            ? AndroidScheduleMode.alarmClock
+            : AndroidScheduleMode.exactAllowWhileIdle;
       }
     } catch (_) {}
     return AndroidScheduleMode.inexactAllowWhileIdle;
@@ -552,6 +556,65 @@ class NotificationService {
     }
   }
 
+  /// Computes the local [DateTime] when a [TodoModel] reminder should fire,
+  /// returning `null` if done, undated, disabled, or already completely past.
+  ///
+  /// If `due - reminderMinutesBefore` has already passed but `due` itself is
+  /// still in the future (e.g. setting "30m before" for a task due in 15 min),
+  /// falls back to firing on time (`due`) so the reminder is never silently lost.
+  @visibleForTesting
+  static DateTime? computeTodoReminderTrigger(TodoModel todo, DateTime now) {
+    if (todo.isDone ||
+        todo.dueDate == null ||
+        todo.reminderMinutesBefore == null) {
+      return null;
+    }
+    final parsedDate = DateTime.tryParse(todo.dueDate!);
+    if (parsedDate == null) return null;
+    final dueMins = todo.dueTimeMinutes ?? (9 * 60);
+    final dueAt = DateTime(
+      parsedDate.year,
+      parsedDate.month,
+      parsedDate.day,
+      dueMins ~/ 60,
+      dueMins % 60,
+    );
+    final preferred = dueAt.subtract(
+      Duration(minutes: todo.reminderMinutesBefore!),
+    );
+    if (preferred.isAfter(now)) return preferred;
+    if (dueAt.isAfter(now)) return dueAt;
+    return null;
+  }
+
+  /// Computes the local [DateTime] when a [PlanEventModel] reminder should fire,
+  /// returning `null` if disabled or completely in the past.
+  ///
+  /// Falls back to the event's exact start time when `start - offset` just
+  /// passed while the event itself hasn't started yet.
+  @visibleForTesting
+  static DateTime? computeEventReminderTrigger(
+    PlanEventModel event,
+    DateTime now,
+  ) {
+    if (event.reminderMinutesBefore == null) return null;
+    final offset = Duration(minutes: event.reminderMinutesBefore!);
+    final nextOcc = event.nextOccurrenceAfter(now);
+    if (nextOcc != null) {
+      final trigger = nextOcc.subtract(offset);
+      if (trigger.isAfter(now)) return trigger;
+      if (nextOcc.isAfter(now)) return nextOcc;
+    }
+    // Fallback: if `start - offset <= now` caused `nextOccurrenceAfter` to skip
+    // an upcoming occurrence that hasn't started yet, fire on time at start.
+    final onTimeEvent = event.copyWith(reminderMinutesBefore: 0);
+    final onTimeOcc = onTimeEvent.nextOccurrenceAfter(now);
+    if (onTimeOcc != null && onTimeOcc.isAfter(now)) {
+      return onTimeOcc;
+    }
+    return null;
+  }
+
   static Future<void> scheduleTodoReminder(
     TodoModel todo, {
     bool requestPermissionIfNeeded = false,
@@ -561,29 +624,16 @@ class NotificationService {
     final id = _stablePlanId('todo', todo.id);
     try {
       await _plugin.cancel(id);
-      if (todo.isDone ||
-          todo.dueDate == null ||
-          todo.reminderMinutesBefore == null) {
-        return;
-      }
-      final parsedDate = DateTime.tryParse(todo.dueDate!);
-      if (parsedDate == null) return;
-      final dueMins = todo.dueTimeMinutes ?? (9 * 60);
-      final targetLocal = DateTime(
-        parsedDate.year,
-        parsedDate.month,
-        parsedDate.day,
-        dueMins ~/ 60,
-        dueMins % 60,
-      ).subtract(Duration(minutes: todo.reminderMinutesBefore!));
-      final scheduled = tz.TZDateTime.from(targetLocal, tz.local);
+      final trigger = computeTodoReminderTrigger(todo, DateTime.now());
+      if (trigger == null) return;
+      final scheduled = tz.TZDateTime.from(trigger, tz.local);
       if (!scheduled.isAfter(tz.TZDateTime.now(tz.local))) return;
 
       if (requestPermissionIfNeeded) {
         final granted = await requestPermissions();
         if (!granted) return;
       }
-      final mode = await _bestAndroidScheduleMode();
+      final mode = await _bestAndroidScheduleMode(preferAlarmClock: true);
       final timeSuffix = todo.dueTime != null ? ' · ${todo.dueTime}' : '';
       await _plugin.zonedSchedule(
         id,
@@ -619,13 +669,8 @@ class NotificationService {
     final id = _stablePlanId('event', event.id);
     try {
       await _plugin.cancel(id);
-      if (event.reminderMinutesBefore == null) return;
-      final now = DateTime.now();
-      final nextOcc = event.nextOccurrenceAfter(now);
-      if (nextOcc == null) return;
-      final trigger = nextOcc.subtract(
-        Duration(minutes: event.reminderMinutesBefore!),
-      );
+      final trigger = computeEventReminderTrigger(event, DateTime.now());
+      if (trigger == null) return;
       final scheduled = tz.TZDateTime.from(trigger, tz.local);
       if (!scheduled.isAfter(tz.TZDateTime.now(tz.local))) return;
 
@@ -633,7 +678,10 @@ class NotificationService {
         final granted = await requestPermissions();
         if (!granted) return;
       }
-      final mode = await _bestAndroidScheduleMode();
+      final mode = await _bestAndroidScheduleMode(preferAlarmClock: true);
+      final timeSuffix = !event.isAllDay && event.startTime != null
+          ? ' · ${event.startTime}'
+          : '';
       final locSuffix =
           event.location != null && event.location!.trim().isNotEmpty
               ? ' · ${event.location!.trim().toLowerCase()}'
@@ -641,7 +689,7 @@ class NotificationService {
       await _plugin.zonedSchedule(
         id,
         'daeri event',
-        '${event.title.toLowerCase()}$locSuffix',
+        '${event.title.toLowerCase()}$timeSuffix$locSuffix',
         scheduled,
         _details,
         androidScheduleMode: mode,
@@ -664,11 +712,15 @@ class NotificationService {
           todo.dueDate != null &&
           todo.reminderMinutesBefore != null) {
         await scheduleTodoReminder(todo);
+      } else {
+        await cancelTodoReminder(todo.id);
       }
     }
     for (final event in events) {
       if (event.reminderMinutesBefore != null) {
         await schedulePlanEventReminder(event);
+      } else {
+        await cancelPlanEventReminder(event.id);
       }
     }
   }

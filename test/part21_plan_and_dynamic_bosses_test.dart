@@ -4,6 +4,8 @@ import 'package:daeri/core/database/database_helper.dart';
 import 'package:daeri/core/models/models.dart';
 import 'package:daeri/core/providers/providers.dart';
 import 'package:daeri/core/theme/app_colors.dart';
+import 'package:daeri/core/utils/home_widget_sync.dart';
+import 'package:daeri/core/utils/notification_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
@@ -253,5 +255,104 @@ void main() {
         expect(nextWeekPowers, isNot(equals(firstWeekSeedSnapshot)));
       },
     );
+  });
+
+  group('Plan Event Notifications & Android Home Widget Schedule', () {
+    test('falls back to on-time trigger when reminder offset just passed', () {
+      final now = DateTime(2026, 12, 15, 18, 45);
+      final event = PlanEventModel(
+        id: 'ev1',
+        title: 'Dinner',
+        startDate: '2026-12-15',
+        startTime: '19:00',
+        endTime: '20:00',
+        isAllDay: false,
+        color: AppColors.dustyRose.toARGB32(),
+        reminderMinutesBefore: 30, // 18:30 already passed, 19:00 still ahead
+        createdAt: now,
+      );
+
+      final trigger = NotificationService.computeEventReminderTrigger(event, now);
+      expect(trigger, DateTime(2026, 12, 15, 19, 0));
+
+      final futureEvent = event.copyWith(startTime: '20:00');
+      expect(
+        NotificationService.computeEventReminderTrigger(futureEvent, now),
+        DateTime(2026, 12, 15, 19, 30),
+      );
+    });
+
+    test('HomeWidgetSync builds GCal-ordered daily timetable payload', () {
+      final anchor = DateTime(2026, 12, 15, 10, 0);
+      final events = [
+        PlanEventModel(
+          id: 'e_timed',
+          title: 'Team Sync',
+          location: 'Zoom',
+          startDate: '2026-12-15',
+          startTime: '14:00',
+          endTime: '15:00',
+          isAllDay: false,
+          color: AppColors.sky.toARGB32(),
+          createdAt: anchor,
+        ),
+        PlanEventModel(
+          id: 'e_allday',
+          title: 'Anniversary',
+          startDate: '2026-12-15',
+          isAllDay: true,
+          color: AppColors.dustyRose.toARGB32(),
+          createdAt: anchor,
+        ),
+      ];
+      final todos = [
+        TodoModel(
+          id: 't_timed',
+          title: 'Submit Report',
+          dueDate: '2026-12-15',
+          dueTime: '11:30',
+          priority: 1,
+          createdAt: anchor,
+        ),
+        TodoModel(
+          id: 't_untimed_done',
+          title: 'Buy Milk',
+          dueDate: '2026-12-15',
+          isDone: true,
+          createdAt: anchor,
+        ),
+        TodoModel(
+          id: 't_untimed_pending',
+          title: 'Call Mom',
+          dueDate: '2026-12-15',
+          createdAt: anchor,
+        ),
+      ];
+
+      final payload = HomeWidgetSync.buildSchedulePayload(
+        events: events,
+        todos: todos,
+        anchorDate: anchor,
+      );
+      final days = payload['days'] as Map<String, dynamic>;
+      final todayItems = days['2026-12-15'] as List<dynamic>;
+
+      expect(todayItems.length, 5);
+      // 1. All-day event
+      expect(todayItems[0]['title'], 'anniversary');
+      expect(todayItems[0]['time'], 'all day');
+      // 2. Timed task (11:30) before timed event (14:00)
+      expect(todayItems[1]['title'], 'submit report');
+      expect(todayItems[1]['time'], '11:30');
+      expect(todayItems[1]['kind'], 'task');
+      // 3. Timed event (14:00–15:00)
+      expect(todayItems[2]['title'], 'team sync');
+      expect(todayItems[2]['time'], '14:00–15:00');
+      expect(todayItems[2]['subtitle'], 'zoom');
+      // 4. Untimed pending task before untimed done task
+      expect(todayItems[3]['title'], 'call mom');
+      expect(todayItems[4]['title'], 'buy milk');
+      expect(todayItems[4]['isDone'], isTrue);
+    });
   });
 }
