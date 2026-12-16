@@ -451,7 +451,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 20),
 
-          // 3. Privacy (App Lock PIN & Biometric)
+          // 3. Journal
+          const _SettingsSectionLabel('journal'),
+          const SizedBox(height: 8),
+          _SettingsGroupCard(
+            children: [
+              _SettingsGroupTile(
+                icon: CupertinoIcons.pencil_circle_fill,
+                iconBg: AppColors.dustyRose.withAlpha(80),
+                iconColor: AppColors.roseDark,
+                title: 'edit daets',
+                trailing: Switch.adaptive(
+                  value: settings.allowEditDaets,
+                  activeTrackColor: AppColors.roseDark,
+                  onChanged: (v) async {
+                    await settings.setAllowEditDaets(v);
+                    if (context.mounted) {
+                      DaeriToast.show(
+                        context,
+                        message: v
+                            ? 'edit daets enabled'
+                            : 'edit daets disabled',
+                        type: v ? DaeriToastType.success : DaeriToastType.info,
+                      );
+                    }
+                  },
+                ),
+                onTap: () async {
+                  final next = !settings.allowEditDaets;
+                  await settings.setAllowEditDaets(next);
+                  if (context.mounted) {
+                    DaeriToast.show(
+                      context,
+                      message: next
+                          ? 'edit daets enabled'
+                          : 'edit daets disabled',
+                      type: next
+                          ? DaeriToastType.success
+                          : DaeriToastType.info,
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 20),
+
+          // 4. Privacy (App Lock PIN & Biometric)
           const _SettingsSectionLabel('privacy'),
           const SizedBox(height: 8),
           _SettingsGroupCard(

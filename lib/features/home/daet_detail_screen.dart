@@ -155,6 +155,12 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
         ),
         title: const Text('daets'),
         actions: [
+          if (settings.allowEditDaets && !entry.isLockedCapsule)
+            IconButton(
+              tooltip: 'edit daets',
+              icon: const Icon(Icons.edit_rounded, size: 20),
+              onPressed: () => context.push('/compose?editId=${entry.id}'),
+            ),
           IconButton(
             tooltip: 'share daets card',
             icon: const Icon(CupertinoIcons.share, size: 20),
@@ -412,9 +418,11 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                         ],
                         const SizedBox(height: 14),
                         Text(
-                          DateFormat('h:mm a · MMM d, yyyy')
-                              .format(entry.createdAt)
-                              .toLowerCase(),
+                          entry.isEdited
+                              ? '${DateFormat('h:mm a · MMM d, yyyy').format(entry.createdAt).toLowerCase()} · edited'
+                              : DateFormat('h:mm a · MMM d, yyyy')
+                                    .format(entry.createdAt)
+                                    .toLowerCase(),
                           style: AppTextStyles.caption,
                         ),
                         const SizedBox(height: 12),

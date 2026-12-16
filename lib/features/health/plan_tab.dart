@@ -38,7 +38,6 @@ class _PlanTabState extends State<PlanTab> {
   final Set<_PlanViewMode> _visitedModes = {_PlanViewMode.month};
   late DateTime _selectedDate;
   late DateTime _focusedMonth;
-  bool _showCycleOverlay = true;
   bool _showUnscheduled = true;
 
   // Tasks list mode state
@@ -137,7 +136,6 @@ class _PlanTabState extends State<PlanTab> {
     final c = context.daeriColors;
     final todos = context.watch<TodoProvider>();
     final planEvents = _maybeWatch<PlanEventProvider>(context);
-    final cycle = _maybeWatch<CycleProvider>(context);
     final healthTags = _maybeWatch<HealthTagProvider>(context);
 
     final now = DateTime.now();
@@ -152,7 +150,7 @@ class _PlanTabState extends State<PlanTab> {
       backgroundColor: Colors.transparent,
       body: Column(
         children: [
-          // ── Compact Mode Switch + Cycle Overlay & Today Jump ─────────────
+          // ── Compact Mode Switch & Today Jump ─────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Row(
@@ -175,7 +173,7 @@ class _PlanTabState extends State<PlanTab> {
                   onTap: () => _selectMode(_PlanViewMode.tasks),
                 ),
                 const Spacer(),
-                if (_mode != _PlanViewMode.tasks && !isTodaySelected) ...[
+                if (_mode != _PlanViewMode.tasks && !isTodaySelected)
                   GestureDetector(
                     onTap: () => _selectDate(today),
                     child: Container(
@@ -196,58 +194,6 @@ class _PlanTabState extends State<PlanTab> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                ],
-                if (_mode != _PlanViewMode.tasks && cycle != null)
-                  GestureDetector(
-                    onTap: () =>
-                        setState(() => _showCycleOverlay = !_showCycleOverlay),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 160),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _showCycleOverlay
-                            ? AppColors.dustyRose.withAlpha(c.isDark ? 65 : 110)
-                            : c.cardBg,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: _showCycleOverlay
-                              ? AppColors.roseDark
-                              : c.divider,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: _showCycleOverlay
-                                  ? AppColors.error
-                                  : c.textHint,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            'cycle',
-                            style: AppTextStyles.labelSmall.copyWith(
-                              color: _showCycleOverlay
-                                  ? c.textPrimary
-                                  : c.textSecondary,
-                              fontWeight: _showCycleOverlay
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),
@@ -262,7 +208,6 @@ class _PlanTabState extends State<PlanTab> {
                   today: today,
                   todos: todos,
                   planEvents: planEvents,
-                  cycle: cycle,
                   dayEvents: dayEvents,
                   dayTasks: dayTasks,
                   unscheduled: unscheduled,
@@ -273,9 +218,6 @@ class _PlanTabState extends State<PlanTab> {
                     selectedDate: _selectedDate,
                     events: dayEvents,
                     tasks: dayTasks,
-                    showCycleOverlay: _showCycleOverlay && cycle != null,
-                    cyclePhaseForDate: (d) =>
-                        cycle?.phaseForDate(d) ?? CyclePhase.unknown,
                     hasItemsOnDate: (d) {
                       final hasE =
                           (planEvents?.eventsForDate(d).isNotEmpty ?? false);
@@ -328,7 +270,6 @@ class _PlanTabState extends State<PlanTab> {
     required DateTime today,
     required TodoProvider todos,
     required PlanEventProvider? planEvents,
-    required CycleProvider? cycle,
     required List<PlanEventModel> dayEvents,
     required List<TodoModel> dayTasks,
     required List<TodoModel> unscheduled,
@@ -342,10 +283,6 @@ class _PlanTabState extends State<PlanTab> {
     ).day;
     final leadingEmpty = firstDay.weekday - 1;
     final totalCells = leadingEmpty + daysInMonth;
-
-    final selectedPhase = (_showCycleOverlay && cycle != null)
-        ? cycle.phaseForDate(_selectedDate)
-        : CyclePhase.unknown;
 
     return ListView(
       key: const PageStorageKey('plan_month_list'),
@@ -429,25 +366,6 @@ class _PlanTabState extends State<PlanTab> {
                   final eventsOnDay =
                       planEvents?.eventsForDate(d) ?? const <PlanEventModel>[];
                   final tasksOnDay = todos.todosForDate(d);
-                  final phase = (_showCycleOverlay && cycle != null)
-                      ? cycle.phaseForDate(d)
-                      : CyclePhase.unknown;
-                  final isFertile = (_showCycleOverlay && cycle != null)
-                      ? cycle.isFertileDate(d)
-                      : false;
-
-                  Color? cycleUnderline;
-                  Color? subtleBg;
-                  if (phase == CyclePhase.menstruation) {
-                    cycleUnderline = AppColors.error.withAlpha(200);
-                    subtleBg = AppColors.error.withAlpha(c.isDark ? 36 : 28);
-                  } else if (phase == CyclePhase.ovulation) {
-                    cycleUnderline = AppColors.amberDark.withAlpha(190);
-                  } else if (isFertile) {
-                    cycleUnderline = AppColors.sageDark.withAlpha(170);
-                  } else if (phase == CyclePhase.luteal) {
-                    cycleUnderline = AppColors.roseDark.withAlpha(130);
-                  }
 
                   final dotColors = <Color>[
                     for (final e in eventsOnDay.take(2)) Color(e.color),
@@ -462,7 +380,7 @@ class _PlanTabState extends State<PlanTab> {
                       decoration: BoxDecoration(
                         color: isSelected
                             ? AppColors.roseDark
-                            : (subtleBg ?? Colors.transparent),
+                            : Colors.transparent,
                         borderRadius: BorderRadius.circular(12),
                         border: isToday && !isSelected
                             ? Border.all(color: AppColors.roseDark, width: 1.6)
@@ -504,19 +422,6 @@ class _PlanTabState extends State<PlanTab> {
                             )
                           else
                             const SizedBox(height: 4.5),
-                          if (cycleUnderline != null) ...[
-                            const SizedBox(height: 2),
-                            Container(
-                              width: 14,
-                              height: 2,
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? Colors.white.withAlpha(200)
-                                    : cycleUnderline,
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -524,25 +429,13 @@ class _PlanTabState extends State<PlanTab> {
                 },
               ),
               const SizedBox(height: 8),
-              Wrap(
+              const Wrap(
                 spacing: 12,
                 runSpacing: 4,
                 alignment: WrapAlignment.center,
                 children: [
-                  const _LegendDot(color: AppColors.dustyRose, label: 'event'),
-                  const _LegendDot(
-                    color: AppColors.lavenderDark,
-                    label: 'task',
-                  ),
-                  if (_showCycleOverlay &&
-                      cycle != null &&
-                      cycle.logs.isNotEmpty) ...[
-                    const _LegendBar(color: AppColors.error, label: 'period'),
-                    const _LegendBar(
-                      color: AppColors.sageDark,
-                      label: 'fertile',
-                    ),
-                  ],
+                  _LegendDot(color: AppColors.dustyRose, label: 'event'),
+                  _LegendDot(color: AppColors.lavenderDark, label: 'task'),
                 ],
               ),
             ],
@@ -554,26 +447,11 @@ class _PlanTabState extends State<PlanTab> {
         Row(
           children: [
             Expanded(
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    DateFormat('EEE, d MMM')
-                        .format(_selectedDate)
-                        .toLowerCase(),
-                    style: AppTextStyles.titleMedium.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  if (selectedPhase != CyclePhase.unknown)
-                    DaeriChip(
-                      label: selectedPhase.name,
-                      color: AppColors.dustyRose.withAlpha(c.isDark ? 60 : 95),
-                      textColor: c.textPrimary,
-                    ),
-                ],
+              child: Text(
+                DateFormat('EEE, d MMM').format(_selectedDate).toLowerCase(),
+                style: AppTextStyles.titleMedium.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
             TextButton(
@@ -983,31 +861,6 @@ class _LegendDot extends StatelessWidget {
           width: 6,
           height: 6,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 4),
-        Text(label, style: AppTextStyles.caption.copyWith(fontSize: 10.5)),
-      ],
-    );
-  }
-}
-
-class _LegendBar extends StatelessWidget {
-  const _LegendBar({required this.color, required this.label});
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 11,
-          height: 2.5,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(2),
-          ),
         ),
         const SizedBox(width: 4),
         Text(label, style: AppTextStyles.caption.copyWith(fontSize: 10.5)),

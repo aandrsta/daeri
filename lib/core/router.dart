@@ -83,6 +83,7 @@ GoRouter createAppRouter({
               GoRoute(
                 path: '/',
                 pageBuilder: (_, state) => NoTransitionPage(
+                  key: const ValueKey('page_tab_home'),
                   child: HomeScreen(
                     key: const PageStorageKey('tab_home'),
                     scrollTopTrigger: scrollTopTrigger,
@@ -96,6 +97,7 @@ GoRouter createAppRouter({
               GoRoute(
                 path: '/health',
                 pageBuilder: (_, state) => NoTransitionPage(
+                  key: const ValueKey('page_tab_health'),
                   child: HealthScreen(
                     key: const PageStorageKey('tab_health'),
                     initialTab: state.uri.queryParameters['tab'],
@@ -109,6 +111,7 @@ GoRouter createAppRouter({
               GoRoute(
                 path: '/quest',
                 pageBuilder: (_, state) => const NoTransitionPage(
+                  key: ValueKey('page_tab_quest'),
                   child: QuestScreen(key: PageStorageKey('tab_quest')),
                 ),
               ),
@@ -119,6 +122,7 @@ GoRouter createAppRouter({
               GoRoute(
                 path: '/media',
                 pageBuilder: (_, state) => const NoTransitionPage(
+                  key: ValueKey('page_tab_media'),
                   child: AnimeScreen(key: PageStorageKey('tab_media')),
                 ),
               ),
@@ -129,6 +133,7 @@ GoRouter createAppRouter({
               GoRoute(
                 path: '/profile',
                 pageBuilder: (_, state) => const NoTransitionPage(
+                  key: ValueKey('page_tab_profile'),
                   child: ProfileScreen(key: PageStorageKey('tab_profile')),
                 ),
               ),
@@ -143,7 +148,10 @@ GoRouter createAppRouter({
         parentNavigatorKey: rootNavigatorKey,
         pageBuilder: (_, state) => _slideFadePage(
           state,
-          ComposeScreen(quotedEntryId: state.uri.queryParameters['quoteId']),
+          ComposeScreen(
+            quotedEntryId: state.uri.queryParameters['quoteId'],
+            editEntryId: state.uri.queryParameters['editId'],
+          ),
         ),
       ),
       GoRoute(

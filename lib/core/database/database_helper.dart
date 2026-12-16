@@ -27,7 +27,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 21,
+      version: 22,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -261,6 +261,21 @@ class DatabaseHelper {
     }
     if (oldVersion < 21) {
       await runV21Migration(db);
+    }
+    if (oldVersion < 22) {
+      await runV22Migration(db);
+    }
+  }
+
+  /// Migrates a v21 database to v22: adds nullable `edited_at` epoch ms column
+  /// to `entries` so edited Daets can be marked without conflating likes/pins.
+  static Future<void> runV22Migration(Database db) async {
+    final info = await db.rawQuery('PRAGMA table_info(entries)');
+    final existingCols = {
+      for (final col in info) col['name']?.toString(),
+    };
+    if (!existingCols.contains('edited_at')) {
+      await db.execute('ALTER TABLE entries ADD COLUMN edited_at INTEGER');
     }
   }
 
@@ -710,6 +725,7 @@ class DatabaseHelper {
         location_lat    REAL,
         location_lng    REAL,
         weather_id      TEXT,
+        edited_at     INTEGER,
         created_at    INTEGER NOT NULL,
         updated_at    INTEGER NOT NULL
       )

@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models/models.dart';
-import '../../core/providers/cycle_provider.dart';
 import '../../core/theme/theme.dart';
 import '../../core/widgets/widgets.dart';
 
@@ -33,8 +32,6 @@ class PlanDayGrid extends StatefulWidget {
     required this.selectedDate,
     required this.events,
     required this.tasks,
-    required this.showCycleOverlay,
-    required this.cyclePhaseForDate,
     required this.hasItemsOnDate,
     required this.onSelectDate,
     required this.onTapEmptyHour,
@@ -46,8 +43,6 @@ class PlanDayGrid extends StatefulWidget {
   final DateTime selectedDate;
   final List<PlanEventModel> events;
   final List<TodoModel> tasks;
-  final bool showCycleOverlay;
-  final CyclePhase Function(DateTime) cyclePhaseForDate;
   final bool Function(DateTime) hasItemsOnDate;
   final ValueChanged<DateTime> onSelectDate;
   final ValueChanged<int> onTapEmptyHour;
@@ -154,14 +149,6 @@ class _PlanDayGridState extends State<PlanDayGrid> {
     return blocks;
   }
 
-  Color? _cycleTint(CyclePhase phase) => switch (phase) {
-        CyclePhase.menstruation => AppColors.error,
-        CyclePhase.ovulation => AppColors.amberDark,
-        CyclePhase.luteal => AppColors.roseDark,
-        CyclePhase.follicular => AppColors.skyDark,
-        CyclePhase.unknown => null,
-      };
-
   @override
   Widget build(BuildContext context) {
     final c = context.daeriColors;
@@ -226,10 +213,6 @@ class _PlanDayGridState extends State<PlanDayGrid> {
                     final isSel = _isSameDay(d, selected);
                     final isT = _isSameDay(d, today);
                     final hasItems = widget.hasItemsOnDate(d);
-                    final phase = widget.showCycleOverlay
-                        ? widget.cyclePhaseForDate(d)
-                        : CyclePhase.unknown;
-                    final cycleColor = _cycleTint(phase);
                     final wk = DateFormat('E').format(d)[0].toLowerCase();
                     return Expanded(
                       child: GestureDetector(
@@ -273,37 +256,19 @@ class _PlanDayGridState extends State<PlanDayGrid> {
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  if (hasItems)
-                                    Container(
-                                      width: 5,
-                                      height: 5,
-                                      decoration: BoxDecoration(
-                                        color: isSel
-                                            ? Colors.white
-                                            : AppColors.lavenderDark,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                  if (hasItems && cycleColor != null)
-                                    const SizedBox(width: 3),
-                                  if (cycleColor != null)
-                                    Container(
-                                      width: 5,
-                                      height: 5,
-                                      decoration: BoxDecoration(
-                                        color: isSel
-                                            ? Colors.white.withAlpha(190)
-                                            : cycleColor.withAlpha(185),
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                  if (!hasItems && cycleColor == null)
-                                    const SizedBox(height: 5),
-                                ],
-                              ),
+                              if (hasItems)
+                                Container(
+                                  width: 5,
+                                  height: 5,
+                                  decoration: BoxDecoration(
+                                    color: isSel
+                                        ? Colors.white
+                                        : AppColors.lavenderDark,
+                                    shape: BoxShape.circle,
+                                  ),
+                                )
+                              else
+                                const SizedBox(height: 5),
                             ],
                           ),
                         ),

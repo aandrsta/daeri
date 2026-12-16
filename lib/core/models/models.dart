@@ -253,6 +253,7 @@ class EntryModel {
   final double? locationLat;
   final double? locationLng;
   final String? weatherId;
+  final DateTime? editedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -262,6 +263,8 @@ class EntryModel {
     lat: locationLat,
     lng: locationLng,
   );
+
+  bool get isEdited => editedAt != null;
 
   bool get isTimeCapsule => unlockAt != null;
 
@@ -298,6 +301,7 @@ class EntryModel {
     this.locationLat,
     this.locationLng,
     this.weatherId,
+    this.editedAt,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -336,6 +340,9 @@ class EntryModel {
     locationLat: (map['location_lat'] as num?)?.toDouble(),
     locationLng: (map['location_lng'] as num?)?.toDouble(),
     weatherId: map['weather_id'] as String?,
+    editedAt: map['edited_at'] != null
+        ? DateTime.fromMillisecondsSinceEpoch(map['edited_at'] as int)
+        : null,
     createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
     updatedAt: DateTime.fromMillisecondsSinceEpoch(map['updated_at'] as int),
   );
@@ -368,6 +375,7 @@ class EntryModel {
     'location_lat': locationLat,
     'location_lng': locationLng,
     'weather_id': weatherId,
+    'edited_at': editedAt?.millisecondsSinceEpoch,
     'created_at': createdAt.millisecondsSinceEpoch,
     'updated_at': updatedAt.millisecondsSinceEpoch,
   };
@@ -375,6 +383,7 @@ class EntryModel {
   EntryModel copyWith({
     String? body,
     String? moodId,
+    bool clearMoodId = false,
     List<String>? imagePaths,
     List<String>? videoPaths,
     List<String>? tags,
@@ -388,13 +397,16 @@ class EntryModel {
     bool clearEchoedAt = false,
     String? voiceNotePath,
     int? voiceNoteDurationMs,
+    bool clearVoiceNote = false,
     String? songTitle,
     String? songArtist,
     String? songArtworkUrl,
     String? songPreviewUrl,
     int? songStartMs,
     int? songEndMs,
+    bool clearSong = false,
     DateTime? unlockAt,
+    bool clearUnlockAt = false,
     String? locationName,
     String? locationAddress,
     double? locationLat,
@@ -402,10 +414,13 @@ class EntryModel {
     bool clearLocation = false,
     String? weatherId,
     bool clearWeatherId = false,
+    DateTime? editedAt,
+    bool clearEditedAt = false,
+    DateTime? updatedAt,
   }) => EntryModel(
     id: id,
     body: body ?? this.body,
-    moodId: moodId ?? this.moodId,
+    moodId: clearMoodId ? null : (moodId ?? this.moodId),
     imagePaths: imagePaths ?? this.imagePaths,
     videoPaths: videoPaths ?? this.videoPaths,
     tags: tags ?? this.tags,
@@ -416,23 +431,27 @@ class EntryModel {
     isPinned: isPinned ?? this.isPinned,
     retweetCount: retweetCount ?? this.retweetCount,
     echoedAt: clearEchoedAt ? null : (echoedAt ?? this.echoedAt),
-    voiceNotePath: voiceNotePath ?? this.voiceNotePath,
-    voiceNoteDurationMs: voiceNoteDurationMs ?? this.voiceNoteDurationMs,
-    songTitle: songTitle ?? this.songTitle,
-    songArtist: songArtist ?? this.songArtist,
-    songArtworkUrl: songArtworkUrl ?? this.songArtworkUrl,
-    songPreviewUrl: songPreviewUrl ?? this.songPreviewUrl,
-    songStartMs: songStartMs ?? this.songStartMs,
-    songEndMs: songEndMs ?? this.songEndMs,
-    unlockAt: unlockAt ?? this.unlockAt,
+    voiceNotePath:
+        clearVoiceNote ? null : (voiceNotePath ?? this.voiceNotePath),
+    voiceNoteDurationMs: clearVoiceNote
+        ? null
+        : (voiceNoteDurationMs ?? this.voiceNoteDurationMs),
+    songTitle: clearSong ? null : (songTitle ?? this.songTitle),
+    songArtist: clearSong ? null : (songArtist ?? this.songArtist),
+    songArtworkUrl: clearSong ? null : (songArtworkUrl ?? this.songArtworkUrl),
+    songPreviewUrl: clearSong ? null : (songPreviewUrl ?? this.songPreviewUrl),
+    songStartMs: clearSong ? 0 : (songStartMs ?? this.songStartMs),
+    songEndMs: clearSong ? null : (songEndMs ?? this.songEndMs),
+    unlockAt: clearUnlockAt ? null : (unlockAt ?? this.unlockAt),
     locationName: clearLocation ? null : (locationName ?? this.locationName),
     locationAddress:
         clearLocation ? null : (locationAddress ?? this.locationAddress),
     locationLat: clearLocation ? null : (locationLat ?? this.locationLat),
     locationLng: clearLocation ? null : (locationLng ?? this.locationLng),
     weatherId: clearWeatherId ? null : (weatherId ?? this.weatherId),
+    editedAt: clearEditedAt ? null : (editedAt ?? this.editedAt),
     createdAt: createdAt,
-    updatedAt: DateTime.now(),
+    updatedAt: updatedAt ?? this.updatedAt,
   );
 }
 

@@ -90,6 +90,7 @@ class TweetCard extends StatelessWidget {
     this.resolveLinkedEntry,
     this.onTapLinkedEntry,
     this.onPin,
+    this.onEdit,
     this.onDelete,
     this.onHashtagTap,
     this.onLocationTap,
@@ -114,6 +115,7 @@ class TweetCard extends StatelessWidget {
   final EntryModel? Function(String id)? resolveLinkedEntry;
   final ValueChanged<String>? onTapLinkedEntry;
   final VoidCallback? onPin;
+  final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
   @override
@@ -296,7 +298,9 @@ class TweetCard extends StatelessWidget {
                                     ),
                                   ),
                                   Text(
-                                    '· ${formatRelativeTime(entry.createdAt)}',
+                                    entry.isEdited
+                                        ? '· ${formatRelativeTime(entry.createdAt)} · edited'
+                                        : '· ${formatRelativeTime(entry.createdAt)}',
                                     style: AppTextStyles.caption.copyWith(
                                       color: c.textHint,
                                     ),
@@ -304,6 +308,19 @@ class TweetCard extends StatelessWidget {
                                 ],
                               ),
                             ),
+                            if (onEdit != null && !entry.isLockedCapsule)
+                              InkWell(
+                                onTap: onEdit,
+                                borderRadius: BorderRadius.circular(12),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: Icon(
+                                    Icons.edit_rounded,
+                                    size: 16,
+                                    color: c.textHint,
+                                  ),
+                                ),
+                              ),
                             if (onPin != null)
                               InkWell(
                                 onTap: onPin,

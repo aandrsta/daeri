@@ -280,6 +280,76 @@ class JournalProvider extends ChangeNotifier {
     return entry;
   }
 
+  Future<EntryModel?> updateEntry(
+    String id,
+    String body, {
+    String? moodId,
+    List<String> imagePaths = const [],
+    List<String> videoPaths = const [],
+    List<String> tags = const [],
+    String? voiceNotePath,
+    int? voiceNoteDurationMs,
+    String? songTitle,
+    String? songArtist,
+    String? songArtworkUrl,
+    String? songPreviewUrl,
+    int songStartMs = 0,
+    int? songEndMs,
+    DateTime? unlockAt,
+    LocationAttachment? location,
+    String? weatherId,
+  }) async {
+    final idx = _entries.indexWhere((e) => e.id == id);
+    if (idx < 0) return null;
+    final current = _entries[idx];
+    if (current.isLockedCapsule) return null;
+    final now = DateTime.now();
+    final hasSong = songTitle != null && songTitle.trim().isNotEmpty;
+    final hasVoice = voiceNotePath != null && voiceNotePath.trim().isNotEmpty;
+    final hasWeather = weatherId != null && weatherId.trim().isNotEmpty;
+    final updated = current.copyWith(
+      body: body,
+      moodId: moodId,
+      clearMoodId: moodId == null || moodId.isEmpty,
+      imagePaths: List<String>.from(imagePaths),
+      videoPaths: List<String>.from(videoPaths),
+      tags: List<String>.from(tags),
+      voiceNotePath: hasVoice ? voiceNotePath : null,
+      voiceNoteDurationMs: hasVoice ? voiceNoteDurationMs : null,
+      clearVoiceNote: !hasVoice,
+      songTitle: hasSong ? songTitle : null,
+      songArtist: hasSong ? songArtist : null,
+      songArtworkUrl: hasSong ? songArtworkUrl : null,
+      songPreviewUrl: hasSong ? songPreviewUrl : null,
+      songStartMs: hasSong ? songStartMs : 0,
+      songEndMs: hasSong ? songEndMs : null,
+      clearSong: !hasSong,
+      unlockAt: unlockAt,
+      clearUnlockAt: unlockAt == null,
+      locationName: location?.name,
+      locationAddress: location?.address,
+      locationLat: location?.lat,
+      locationLng: location?.lng,
+      clearLocation: location == null,
+      weatherId: hasWeather ? weatherId : null,
+      clearWeatherId: !hasWeather,
+      editedAt: now,
+      updatedAt: now,
+    );
+    if (!inMemoryOnly) {
+      final db = await _db.database;
+      await db.update(
+        'entries',
+        updated.toMap(),
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    }
+    _entries[idx] = updated;
+    notifyListeners();
+    return updated;
+  }
+
   Future<void> deleteEntry(String id) async {
     if (!inMemoryOnly) {
       final db = await _db.database;
@@ -1159,6 +1229,7 @@ class SettingsProvider extends ChangeNotifier {
   bool _appLockEnabled = false;
   String _appLockPin = '';
   bool _biometricEnabled = false;
+  bool _allowEditDaets = false;
 
   // Device-local cloud sync preferences (stored in SharedPreferences under
   // `sync_local_*` so each device keeps its own bandwidth/storage rules).
@@ -1188,6 +1259,7 @@ class SettingsProvider extends ChangeNotifier {
   double get uiScaleFactor => _uiScalePreset.factor;
   bool get appLockEnabled => _appLockEnabled && _appLockPin.length == 4;
   bool get biometricEnabled => _biometricEnabled;
+  bool get allowEditDaets => _allowEditDaets;
   bool get autoSyncEnabled => _autoSyncEnabled;
   bool get syncMediaWifiOnly => _syncMediaWifiOnly;
   bool get syncVideoOnDemand => _syncVideoOnDemand;
@@ -1246,6 +1318,7 @@ class SettingsProvider extends ChangeNotifier {
     _appLockEnabled = map['app_lock_enabled'] == 'true';
     _appLockPin = map['app_lock_pin'] ?? '';
     _biometricEnabled = map['biometric_enabled'] == 'true';
+    _allowEditDaets = map['allow_edit_daets'] == 'true';
     try {
       final prefs = await SharedPreferences.getInstance();
       _autoSyncEnabled = prefs.getBool(_kAutoSync) ?? true;
@@ -1331,6 +1404,15 @@ class SettingsProvider extends ChangeNotifier {
     _biometricEnabled = enabled;
     await _setSetting('biometric_enabled', enabled.toString());
     notifyListeners();
+  }
+
+  Future<void> setAllowEditDaets(bool enabled, {bool persist = true}) async {
+    if (_allowEditDaets == enabled) return;
+    _allowEditDaets = enabled;
+    notifyListeners();
+    if (persist) {
+      await _setSetting('allow_edit_daets', enabled.toString());
+    }
   }
 
   bool verifyPin(String pin) => _appLockPin.isNotEmpty && pin == _appLockPin;

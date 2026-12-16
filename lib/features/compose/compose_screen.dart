@@ -18,11 +18,13 @@ import '../../core/widgets/simple_markdown.dart';
 import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
 import 'photobooth_strip_sheet.dart';
+import 'song_picker_sheet.dart';
 
 class ComposeScreen extends StatefulWidget {
-  const ComposeScreen({super.key, this.quotedEntryId});
+  const ComposeScreen({super.key, this.quotedEntryId, this.editEntryId});
 
   final String? quotedEntryId;
+  final String? editEntryId;
 
   @override
   State<ComposeScreen> createState() => _ComposeScreenState();
@@ -55,6 +57,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
 
   final _controller = TextEditingController();
   late int _promptIndex;
+  EntryModel? _editingEntry;
   String? _selectedMoodId;
   DateTime? _unlockAt;
   MediaAttachmentDraft _media = const MediaAttachmentDraft();
@@ -62,16 +65,98 @@ class _ComposeScreenState extends State<ComposeScreen> {
   Timer? _draftTimer;
   bool _draftCleared = false;
 
+  bool get _isEditMode => widget.editEntryId != null;
+  String? get _effectiveQuotedEntryId =>
+      _editingEntry?.quotedEntryId ?? widget.quotedEntryId;
   String get _hintPrompt => _prompts[_promptIndex % _prompts.length];
 
   @override
   void initState() {
     super.initState();
     _promptIndex = Random().nextInt(_prompts.length);
-    if (widget.quotedEntryId == null) {
+    if (_isEditMode) {
+      _initEditMode();
+    } else if (widget.quotedEntryId == null) {
       _loadDraft();
       _controller.addListener(_scheduleDraftSave);
     }
+  }
+
+  void _initEditMode() {
+    final settings = context.read<SettingsProvider>();
+    final journal = context.read<JournalProvider>();
+    final entry = journal.getEntryById(widget.editEntryId!);
+    if (!settings.allowEditDaets || entry == null || entry.isLockedCapsule) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        DaeriToast.show(
+          context,
+          message: !settings.allowEditDaets
+              ? 'enable edit daets in settings first'
+              : 'this daets cannot be edited',
+          type: DaeriToastType.info,
+        );
+        context.pop();
+      });
+      return;
+    }
+    _editingEntry = entry;
+    _controller.text = entry.body;
+    _controller.selection = TextSelection.collapsed(offset: entry.body.length);
+    _selectedMoodId = entry.moodId;
+    _unlockAt = entry.unlockAt;
+    final hasSong = entry.songTitle != null && entry.songTitle!.trim().isNotEmpty;
+    _media = MediaAttachmentDraft(
+      imagePaths: List<String>.from(entry.imagePaths),
+      videoPaths: List<String>.from(entry.videoPaths),
+      voiceNotePath: entry.voiceNotePath,
+      voiceNoteDurationMs: entry.voiceNoteDurationMs,
+      song: hasSong
+          ? SongSelection(
+              title: entry.songTitle!,
+              artist: entry.songArtist ?? 'unknown artist',
+              artworkUrl: entry.songArtworkUrl,
+              previewUrl: entry.songPreviewUrl,
+              startMs: entry.songStartMs,
+              endMs: entry.songEndMs,
+            )
+          : null,
+      location: entry.location,
+      weatherId: entry.weatherId,
+    );
+  }
+
+  bool _listEquals(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  bool _hasEditChanges(String body) {
+    final orig = _editingEntry;
+    if (orig == null) return true;
+    if (body != orig.body) return true;
+    if (_selectedMoodId != orig.moodId) return true;
+    if (_unlockAt != orig.unlockAt) return true;
+    if (!_listEquals(_media.imagePaths, orig.imagePaths)) return true;
+    if (!_listEquals(_media.videoPaths, orig.videoPaths)) return true;
+    if (_media.voiceNotePath != orig.voiceNotePath ||
+        _media.voiceNoteDurationMs != orig.voiceNoteDurationMs) {
+      return true;
+    }
+    if (_media.song?.title != orig.songTitle ||
+        _media.song?.artist != orig.songArtist ||
+        _media.song?.artworkUrl != orig.songArtworkUrl ||
+        _media.song?.previewUrl != orig.songPreviewUrl ||
+        (_media.song?.startMs ?? 0) != orig.songStartMs ||
+        _media.song?.endMs != orig.songEndMs) {
+      return true;
+    }
+    if (_media.location != orig.location) return true;
+    if (_media.weatherId != orig.weatherId) return true;
+    return false;
   }
 
   Future<void> _loadDraft() async {
@@ -106,13 +191,13 @@ class _ComposeScreenState extends State<ComposeScreen> {
   }
 
   void _scheduleDraftSave() {
-    if (widget.quotedEntryId != null || _draftCleared) return;
+    if (_isEditMode || widget.quotedEntryId != null || _draftCleared) return;
     _draftTimer?.cancel();
     _draftTimer = Timer(const Duration(milliseconds: 300), _saveDraftNow);
   }
 
   Future<void> _saveDraftNow() async {
-    if (widget.quotedEntryId != null || _draftCleared) return;
+    if (_isEditMode || widget.quotedEntryId != null || _draftCleared) return;
     final prefs = await SharedPreferences.getInstance();
     final text = _controller.text;
     final hasAnyDraft =
@@ -311,6 +396,42 @@ class _ComposeScreenState extends State<ComposeScreen> {
       return;
     }
 
+    if (_isEditMode) {
+      final editing = _editingEntry;
+      if (editing == null) {
+        context.pop();
+        return;
+      }
+      if (!_hasEditChanges(body)) {
+        context.pop();
+        return;
+      }
+      await context.read<JournalProvider>().updateEntry(
+        editing.id,
+        body,
+        moodId: _selectedMoodId,
+        imagePaths: List<String>.from(_media.imagePaths),
+        videoPaths: List<String>.from(_media.videoPaths),
+        tags: _extractTags(body),
+        voiceNotePath: _media.voiceNotePath,
+        voiceNoteDurationMs: _media.voiceNoteDurationMs,
+        songTitle: _media.song?.title,
+        songArtist: _media.song?.artist,
+        songArtworkUrl: _media.song?.artworkUrl,
+        songPreviewUrl: _media.song?.previewUrl,
+        songStartMs: _media.song?.startMs ?? 0,
+        songEndMs: _media.song?.endMs,
+        unlockAt: _unlockAt,
+        location: _media.location,
+        weatherId: _media.weatherId,
+      );
+      if (mounted) {
+        DaeriToast.show(context, message: 'daets updated');
+        context.pop();
+      }
+      return;
+    }
+
     await context.read<JournalProvider>().addEntry(
       body,
       moodId: _selectedMoodId,
@@ -360,8 +481,9 @@ class _ComposeScreenState extends State<ComposeScreen> {
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
     final journal = context.watch<JournalProvider>();
-    final quotedEntry = widget.quotedEntryId != null
-        ? journal.getEntryById(widget.quotedEntryId!)
+    final quotedId = _effectiveQuotedEntryId;
+    final quotedEntry = quotedId != null
+        ? journal.getEntryById(quotedId)
         : null;
     final hasAvatarFile =
         settings.avatarImagePath.isNotEmpty &&
@@ -373,7 +495,11 @@ class _ComposeScreenState extends State<ComposeScreen> {
           icon: const Icon(CupertinoIcons.back),
           onPressed: () => context.pop(),
         ),
-        title: Text(widget.quotedEntryId != null ? 'quote echo' : 'new daets'),
+        title: Text(
+          _isEditMode
+              ? 'edit daets'
+              : (widget.quotedEntryId != null ? 'quote echo' : 'new daets'),
+        ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
@@ -390,7 +516,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                     ),
                     shape: const StadiumBorder(),
                   ),
-                  child: const Text('post'),
+                  child: Text(_isEditMode ? 'save' : 'post'),
                 );
               },
             ),
@@ -624,7 +750,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                   ],
 
                   // Quoted Echo Preview
-                  if (widget.quotedEntryId != null) ...[
+                  if (quotedId != null) ...[
                     const SizedBox(height: 12),
                     QuotedEntryPreview(
                       quotedEntry: quotedEntry,
@@ -639,7 +765,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                     valueListenable: _controller,
                     builder: (_, val, _) {
                       final linkedIds = DaetLinkParser.extractIds(val.text)
-                          .where((id) => id != widget.quotedEntryId)
+                          .where((id) => id != quotedId)
                           .toList(growable: false);
                       if (linkedIds.isEmpty) return const SizedBox.shrink();
                       return Column(

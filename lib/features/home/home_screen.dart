@@ -709,6 +709,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                     .trim()
                                     .toLowerCase(),
                               ),
+                              onEdit:
+                                  settings.allowEditDaets &&
+                                      !entry.isLockedCapsule
+                                  ? () =>
+                                        context.push('/compose?editId=${entry.id}')
+                                  : null,
                               onPin: () async {
                                 final wasPinned = entry.isPinned;
                                 await journal.togglePin(entry.id);

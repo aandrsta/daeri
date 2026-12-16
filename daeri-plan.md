@@ -16,7 +16,8 @@
 > - **Part 26** (Weekly Rollcall — Multi-Photo Weekly Recap maks. 10 foto bebas dari Galeri atau Media Terupload, Collage Card, Weekly Streak, Weekly Reminder & Arsip Mingguan): **SELESAI** *(detail lengkap diarsipkan di [daeri-history.md](daeri-history.md))*.
 > - **Part 27** (Scrapbook Editable Cover Page, Penghapusan Fitur Mood di Health & Sunday-Only Interactive Photo Stack Rollcall): **SELESAI** *(detail lengkap diarsipkan di [daeri-history.md](daeri-history.md))*.
 > - **Part 28** (Theme-Synced & Dynamic-Size Android Home Screen Widgets Suite + Context-Aware Dynamic Daily Bounties): **SELESAI**.
-> - Database saat ini berada di `version: 20` *(mencakup tabel `rollcalls` dengan kolom `photo_paths` untuk multi-photo weekly rollcall serta kolom lokasi & weather pada `entries`/`entry_replies` dan `daet_albums.paper_theme`)*.
+> - **Part 29** (Toggleable Edit Daet [default OFF], Hapus Garis Cycle di Plan Calendar & Pertahankan View Saat Pindah Tab): **SELESAI** *(Proposal fitur baru A/B/C disimpan sebagai backlog opsional untuk nanti)*.
+> - Database saat ini berada di `version: 22` *(menambahkan `entries.edited_at` untuk penanda Daet yang diedit tanpa bentrok dengan aksi like/save/pin)*.
 
 > [!IMPORTANT]
 > **UI Copy & Typography Rules (Wajib untuk Seluruh Fitur Baru & Refactor):**
@@ -187,3 +188,159 @@ Seluruh widget berikut menggunakan sistem tema (`DaeriWidgetTheme`), ukuran dina
   - Ketika high-priority task dihapus saat `progress == 0`, bounty otomatis ter-swap ke kandidat eligible lain.
   - Tidak ada duplikat `BountyType` di antara 3 bounty harian, dan `reroll` hanya mengubah slot dengan `progress == 0` maksimal 1x/hari.
 - Verifikasi build & analisis: `flutter analyze`, `flutter test`, dan kompilasi Android Kotlin (`gradlew :app:compileDebugKotlin` / `flutter build apk --debug`).
+
+---
+
+## Part 29 — Toggleable Edit Daet, Hapus Garis Cycle di Plan Calendar & Pertahankan View Saat Pindah Tab [SELESAI]
+
+### 1. Fitur Edit Daet dengan Toggle Pengaturan (`edit daets`)
+
+**Tujuan & UX:**
+- Memberi kebebasan penuh kepada user: apakah ingin mempertahankan gaya *micro-journal* autentik tanpa edit (toggle **OFF**), atau mengaktifkan kemampuan mengedit Daet yang sudah diposting untuk memperbaiki typo, menambah/mengganti foto, video, voice note, lagu, lokasi, weather, mood, atau tag (toggle **ON**).
+- Saat toggle **OFF**, seluruh titik masuk tombol `edit` di feed maupun halaman detail disembunyikan total agar UI tetap bersih.
+
+**Rencana Implementasi:**
+
+#### 1.1. Toggle Preferensi di `SettingsProvider` & `SettingsScreen`
+- **Files:** `lib/core/providers/providers.dart` (`SettingsProvider`), `lib/features/settings/settings_screen.dart`
+- **Persistensi (`SettingsProvider`):**
+  - Simpan key `'allow_edit_daets'` (`'true'` / `'false'`) di tabel SQLite `settings` sehingga otomatis ikut ter-backup (`BackupService`) dan sinkron lintas perangkat (`SyncEngine`).
+  - Default: `false` *(opt-in untuk menjaga nuansa diary autentik; bisa diubah ke `true` bila diinginkan)*.
+  - Tambahkan getter `bool get allowEditDaets` dan method `Future<void> setAllowEditDaets(bool enabled)`.
+- **UI (`SettingsScreen`):**
+  - Tambahkan seksi ringkas **`journal`** (tepat di bawah `appearance` dan di atas `privacy`) menggunakan `_SettingsGroupCard` + `_SettingsGroupTile` yang sudah ada:
+    - Ikon `CupertinoIcons.pencil_circle_fill`, `iconBg: AppColors.dustyRose.withAlpha(80)`, `iconColor: AppColors.roseDark`.
+    - Title: `'edit daets'` *(seluruh copy wajib lowercase, tanpa emoji+teks)*.
+    - Trailing: `Switch.adaptive(value: settings.allowEditDaets, activeTrackColor: AppColors.roseDark, onChanged: ...)` dengan feedback `DaeriToast.show` (`'edit daets enabled'` / `'edit daets disabled'`).
+
+#### 1.2. Database & Model (`version: 21 -> 22`)
+- **Files:** `lib/core/database/database_helper.dart`, `lib/core/models/models.dart`
+- **Migrasi Idempoten (`runV22Migration` & `_onCreate`):**
+  - Cek kolom `entries` via `PRAGMA table_info(entries)` lalu tambahkan `ALTER TABLE entries ADD COLUMN edited_at INTEGER` *(nullable epoch ms)*.
+  - Alasan memakai kolom terpisah `edited_at` (bukan sekadar `updated_at > created_at`): aksi non-konten seperti `like`, `save`, `pin`, atau `echo` tidak pernah secara keliru memunculkan label `edited`.
+- **Model `EntryModel` (`lib/core/models/models.dart`):**
+  - Tambahkan `final DateTime? editedAt;` dan getter `bool get isEdited => editedAt != null;`.
+  - Perluas `EntryModel.fromMap` & `toMap` dengan `'edited_at'`.
+  - Perbaiki `EntryModel.copyWith`:
+    - Tambahkan flag penghapusan eksplisit saat user menghapus lampiran/metadata ketika mengedit: `clearMoodId`, `clearVoiceNote`, `clearSong`, `clearUnlockAt`, `clearLocation`, `clearWeatherId`.
+    - Ubah `updatedAt` default di `copyWith` dari `DateTime.now()` menjadi `updatedAt ?? this.updatedAt` dan tambahkan parameter `DateTime? editedAt`, sehingga timestamp hanya maju saat benar-benar diperbarui.
+
+#### 1.3. Mutasi Update di `JournalProvider`
+- **Files:** `lib/core/providers/providers.dart` (`JournalProvider`)
+- Tambahkan method **`updateEntry(...)`**:
+  - Menerima `id`, `body`, `moodId`, `imagePaths`, `videoPaths`, `tags`, `voiceNotePath`, `voiceNoteDurationMs`, `songTitle`, `songArtist`, `songArtworkUrl`, `songPreviewUrl`, `songStartMs`, `songEndMs`, `unlockAt`, `location`, `weatherId`.
+  - **Aturan Integritas:**
+    - Mempertahankan `id`, `createdAt` *(urutan kronologis timeline tidak berubah/melompat)*, `quotedEntryId`, `isLiked`, `isRetweeted`, `isSaved`, `isPinned`, `retweetCount`, dan `echoedAt`.
+    - Menolak aman bila entry tidak ditemukan atau masih terkunci sebagai Time Capsule (`entry.isLockedCapsule == true`).
+    - Mengisi `updatedAt = now` dan `editedAt = now`, lalu `db.update('entries', updated.toMap(), where: 'id = ?', whereArgs: [id])`, memperbarui `_entries[idx]`, dan `notifyListeners()`.
+    - **Tidak** memicu reward EXP RPG / Daily Bounty baru saat menyimpan edit (mencegah farming EXP via edit berulang).
+
+#### 1.4. Reuse `ComposeScreen` sebagai Mode Edit & Routing
+- **Files:** `lib/features/compose/compose_screen.dart`, `lib/core/router.dart`
+- **Router (`lib/core/router.dart`):**
+  - Perluas route `/compose` untuk menerima query parameter `editId` (`ComposeScreen(quotedEntryId: state.uri.queryParameters['quoteId'], editEntryId: state.uri.queryParameters['editId'])`).
+- **`ComposeScreen` (`lib/features/compose/compose_screen.dart`):**
+  - Tambah parameter opsional `final String? editEntryId;`, helper `bool get _isEditMode => widget.editEntryId != null;`.
+  - **Guard & Pre-fill saat `_isEditMode`:**
+    - Nonaktifkan `_loadDraft()` dan `_scheduleDraftSave()` agar draft Daet baru milik user tidak tertimpa/terhapus saat mengedit Daet lama.
+    - Muat `EntryModel` dari `JournalProvider.getEntryById(widget.editEntryId!)` di `initState`:
+      - Jika `!settings.allowEditDaets` atau entry null / `isLockedCapsule`, langsung pop aman dengan toast info.
+      - Pre-fill `_controller.text` (`entry.body`), `_selectedMoodId` (`entry.moodId`), `_unlockAt` (`entry.unlockAt`), dan `_media` (`MediaAttachmentDraft` lengkap: `imagePaths`, `videoPaths`, `voiceNotePath`, `voiceNoteDurationMs`, `song`, `location`, `weatherId`).
+      - Tampilkan preview `quotedEntry` jika `entry.quotedEntryId != null`.
+    - AppBar title: `'edit daets'`; label tombol kanan: `'save'`.
+    - Dirty check sebelum simpan: jika seluruh field sama persis dengan kondisi awal, cukup `context.pop()` tanpa mengubah `editedAt`.
+    - Jika ada perubahan: panggil `journal.updateEntry(...)`, tampilkan `DaeriToast.show(context, message: 'daets updated')`, lalu `context.pop()`.
+
+#### 1.5. Titik Masuk UI & Indikator `edited`
+- **Files:** `lib/core/widgets/tweet_card.dart`, `lib/features/home/home_screen.dart`, `lib/features/home/daet_detail_screen.dart`
+- **`TweetCard` (`lib/core/widgets/tweet_card.dart`):**
+  - Tambah callback opsional `final VoidCallback? onEdit;`.
+  - Tampilkan ikon kecil `Icons.edit_rounded` (`size: 16`, warna `c.textHint`, sejajar dengan ikon `pin` & `delete` di pojok kanan header kartu) hanya saat `onEdit != null && !entry.isLockedCapsule`.
+  - Jika `entry.isEdited`, tampilkan penanda halus `'· edited'` di baris metadata waktu (`'· ${formatRelativeTime(entry.createdAt)} · edited'`).
+- **`HomeScreen` (`lib/features/home/home_screen.dart`):**
+  - Oper `onEdit: settings.allowEditDaets && !entry.isLockedCapsule ? () => context.push('/compose?editId=${entry.id}') : null` ke `TweetCard`.
+- **`TweetDetailScreen` (`lib/features/home/daet_detail_screen.dart`):**
+  - Jika `settings.allowEditDaets && !entry.isLockedCapsule`, tampilkan `IconButton` `Icons.edit_rounded` (tooltip `'edit daets'`) di AppBar `actions`.
+  - Pada baris timestamp detail di bawah isi Daet, tambahkan `' · edited'` jika `entry.isEdited`.
+
+---
+
+### 2. Hapus Garis Cycle di Plan Calendar
+
+**Masalah Saat Ini:**
+- Di `PlanTab` (`lib/features/health/plan_tab.dart`), kalender bulanan menampilkan garis horizontal berwarna (`cycleUnderline`: `width: 14, height: 2`) di bawah hampir setiap tanggal (menstruation, ovulation, fertile, luteal), disertai background tint, legenda `_LegendBar` (`period`, `fertile`), pill toggle `cycle`, dan titik cycle di `PlanDayGrid`. Karena Cycle Tracker sudah punya tab khusus (`cycle`) tepat di sebelah `plan` pada `HealthScreen`, garis cycle di Plan Calendar membuat grid agenda terasa ramai.
+
+**Rencana Penghapusan Bersih (Zero Dead Code):**
+- **Files:** `lib/features/health/plan_tab.dart`, `lib/features/health/plan_day_grid.dart`, `test/part21_plan_and_dynamic_bosses_test.dart`
+- **`lib/features/health/plan_tab.dart`:**
+  - Hapus state `bool _showCycleOverlay = true;`.
+  - Hapus tombol pill toggle `cycle` dari baris header `month | day | tasks | today`.
+  - Hapus `cycle` watch (`_maybeWatch<CycleProvider>(context)`), `phase`, `isFertile`, `cycleUnderline`, `subtleBg`, blok render `Container(width: 14, height: 2, ...)` di sel kalender bulanan, `selectedPhase` chip di header agenda tanggal terpilih, legenda `_LegendBar` (`period`, `fertile`), serta class `_LegendBar` agar tidak ada dead code.
+  - Pertahankan legenda bersih hanya untuk dot `event` & `task` dan fokus kalender murni pada jadwal & tugas.
+- **`lib/features/health/plan_day_grid.dart`:**
+  - Hapus parameter `showCycleOverlay` dan `cyclePhaseForDate`, hapus helper `_cycleTint`, import `cycle_provider.dart` yang tidak terpakai, serta dot indikator cycle pada week strip 7 hari.
+- **Tab `cycle` di `HealthScreen` (`lib/features/health/cycle_tab.dart`):** Tidak diubah sama sekali — seluruh kalender, log gejala, dan prediksi siklus tetap utuh di tab `cycle`.
+- Perbarui test terkait di `test/part21_plan_and_dynamic_bosses_test.dart` agar sesuai signature `PlanDayGrid` yang baru.
+
+---
+
+### 3. Pertahankan View / Sub-Tab Saat Berpindah Tab Utama (`router.dart`)
+
+**Akar Masalah Saat Ini:**
+- Di `createAppRouter()` (`lib/core/router.dart`), branch `HomeScreen` (`/`) dan `HealthScreen` (`/health`) membangun `NoTransitionPage(...)` non-`const` **tanpa `key` eksplisit** (`Page.key == null`). Akibatnya, saat user berpindah antar tab utama (mis. `home` → `health` → `habits` → `profile` → `health`), `Navigator` mengganti instance `Page` sehingga `State` `HealthScreen` dan `HomeScreen` ter-dispose & dibuat ulang (kembali ke sub-tab default `plan` / `all`).
+
+**Perbaikan yang Dilakukan:**
+- **Files:** `lib/core/router.dart`
+- Pasang `ValueKey` tetap pada seluruh 5 branch `NoTransitionPage` di `StatefulShellRoute.indexedStack` (`page_tab_home`, `page_tab_health`, `page_tab_quest`, `page_tab_media`, `page_tab_profile`).
+- Seluruh state sub-tab (`HealthScreen`: `plan | habits | cycle`, `PlanTab`: `month | day | tasks`, `HomeScreen`: `all | saved` & filter/scroll, `QuestScreen`: `battle | gear | forge`, `AnimeScreen`: `watchs | reads`) kini terjaga utuh saat berpindah-pindah tab utama.
+
+---
+
+### 4. Backlog Proposal Fitur Baru (Ditunda — Opsional untuk Part Selanjutnya)
+
+Berikut **3 kandidat fitur modular** yang benar-benar mengisi celah penggunaan harian di luar seluruh fitur Part 1–28 (dan di luar fitur yang pernah dipangkas di Part 19). User bisa memilih menerapkan seluruhnya atau memilih sebagian terlebih dahulu:
+
+#### Proposal A — **Quick Notes & Reusable Checklists (`notes`)** *(Rekomendasi Utama #1)*
+- **Kenapa pasti kepake:** Daets bersifat kronologis (sekali tulis untuk cerita hari itu), sedangkan Tasks di `plan` bersifat sekali centang selesai. Dalam keseharian, user selalu butuh ruang catatan fleksibel yang sering dibuka ulang & diedit terus — misalnya *daftar belanja, packing list liburan, skincare routine, ide kado, resep minuman, wishlist, atau catatan kuliah/kerja singkat*.
+- **Konsep & UI Cozy:**
+  - Akses 1 tap dari kartu shortcut baru di `ProfileScreen` (atau tombol ikon catatan di `HomeScreen` / `DesktopNavSidebar`) — **tanpa menambah tab baru** di bottom navigation bar.
+  - Layout **2-kolom pastel cards** (`Masonry` / staggered grid) dengan pilihan warna dari `AppColors.pastelSwatches`, fitur **pin ke atas**, dan **instant search**.
+  - Mendukung 2 mode catatan:
+    1. **Freeform Note:** teks bebas dengan format `SimpleMarkdownText` (`B / I / U / S`).
+    2. **Reusable Checklist:** daftar item yang bisa dicentang/geser urutannya, dilengkapi tombol 1-tap **`uncheck all`** (sangat kepake untuk *packing list*, *weekly grocery*, atau *routine checklist* yang dipakai berulang!).
+  - **Integrasi Ekosistem Daeri:** Tombol cepat **`post as daets`** (mengirim isi catatan ke `ComposeScreen`) dan **`send to plan`** (mengubah checklist item menjadi Task di `TodoProvider`).
+- **Teknis Ringan:**
+  - **DB (`runV22Migration`):** 1 tabel baru `quick_notes (id TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', items_json TEXT, is_checklist INTEGER NOT NULL DEFAULT 0, color INTEGER NOT NULL, is_pinned INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`.
+  - **Files:** `lib/core/models/note_models.dart` (baru), `lib/core/providers/note_provider.dart` (baru), `lib/features/notes/notes_screen.dart` (baru), `lib/features/notes/note_editor_sheet.dart` (baru), `lib/core/router.dart` (`/notes`), `lib/main.dart`, `lib/features/profile/profile_screen.dart`.
+  - Otomatis ikut Backup `.zip` dan Google Drive Sync karena tersimpan di `daeri.db`.
+
+#### Proposal B — **Smart Global Search (`search everywhere`) + Expense Subtotal** *(Rekomendasi Utama #2)*
+- **Kenapa pasti kepake:** Data user di Daeri tersebar di 5–6 modul (Daets & Replies, Plan Events & Tasks, Media Diary, Expenses, Scrapbook Albums, dan Quick Notes). Saat ingin mencari *"kapan terakhir makan ramen dan habis berapa?"* atau *"buku apa yang kutulis bulan lalu?"*, saat ini user harus membuka setiap tab dan mencari satu per satu.
+- **Konsep & UI Cozy:**
+  - Satu layar/sheet pencarian terpadu (**`/search`**) yang dapat dibuka dari bar search `HomeScreen` (pill **`search everywhere`**) atau shortcut **`Ctrl/Cmd + K`** di Desktop.
+  - Filter pill horizontal: `all | daets | plan | media | expenses | albums` *(+ `notes` jika Proposal A diaktifkan)* dengan hasil real-time 100% offline.
+  - **Keunggulan Praktis — Expense Subtotal Instan:** Setiap kali hasil pencarian cocok dengan transaksi di `ExpenseProvider` (mis. ketik `"matcha"` atau `"grab"`), header grup `expenses` otomatis menampilkan **jumlah transaksi + total nominal** (`6 items · rp 184.000`), sehingga user bisa langsung tahu total pengeluaran untuk kata kunci apa pun!
+  - **Privasi Aman:** Time Capsule yang masih terkunci tetap tidak pernah membocorkan isi di hasil pencarian global.
+  - Tap hasil langsung menavigasi ke halaman tujuan (`/tweet/:id`, `/health?tab=plan`, `/media`, `/expenses`, `/albums`).
+- **Teknis Ringan:**
+  - **0 perubahan DB** (100% pure Dart query ke provider yang sudah ada di memory).
+  - **Files:** `lib/core/utils/global_search_engine.dart` (baru, pure unit-testable), `lib/features/home/global_search_screen.dart` (baru), `lib/core/router.dart` (`/search`), `lib/features/home/home_screen.dart`.
+
+#### Proposal C — **D-Day Countdowns & Milestones di `plan`** *(Rekomendasi Utama #3)*
+- **Kenapa pasti kepake:** Event besar seperti *liburan, konser, ujian/sidang, ulang tahun teman, anniversary, atau tanggal gajian* sering tenggelam di kalender bulanan. Strip hitung mundur **`d-14`** / **`day 120`** di atas `plan` membuat momen penting selalu terlihat jelas dan memotivasi setiap hari.
+- **Konsep & UI Cozy:**
+  - Strip horizontal kompak **`milestones`** di bagian atas `PlanTab` (hanya muncul bila ada minimal 1 countdown aktif — **0 clutter** jika kosong!).
+  - Mendukung 2 mode:
+    - **Count Down (`d-14` / `today`):** target tanggal mendatang, mendukung **repeat yearly** (otomatis bergulir tiap tahun untuk ulang tahun & anniversary) + opsi pengingat H-7 / H-1 / hari-H lewat `NotificationService`.
+    - **Count Up (`day 128`):** menghitung hari sejak tanggal bersejarah (*since moving in*, *since graduation*, dll.).
+  - Terintegrasi mulus dengan **`PlanItemSheet`**: cukup nyalakan switch **`pin as countdown`** saat membuat/mengedit event, atau buat milestone mandiri dengan emoji standalone & warna pastel dari `AppColors.pastelSwatches`.
+  - Bonus tombol **`share card`** via `CardCaptureHelper` yang sudah ada.
+- **Teknis Ringan:**
+  - **DB (`runV22Migration`):** 1 tabel baru `countdowns (id TEXT PRIMARY KEY, title TEXT NOT NULL, target_date TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'countdown', emoji TEXT, color INTEGER NOT NULL, repeat_yearly INTEGER NOT NULL DEFAULT 0, linked_event_id TEXT, reminder_days_before INTEGER, created_at INTEGER NOT NULL)`.
+  - **Files:** `lib/core/models/countdown_models.dart` (baru), `lib/core/providers/countdown_provider.dart` (baru), `lib/features/health/countdown_strip.dart` (baru), `lib/features/health/countdown_sheet.dart` (baru), `lib/features/health/plan_tab.dart`, `lib/features/health/plan_item_sheet.dart`, `lib/main.dart`.
+
+---
+
+### 5. Verifikasi & Unit/Widget Test (`Part 29`)
+- **Files:** `test/part29_edit_daet_plan_cleanup_tab_state_test.dart`
+- Memverifikasi `SettingsProvider.allowEditDaets` (default `false`), `EntryModel.editedAt` & `copyWith`, `JournalProvider.updateEntry` (menjaga `createdAt`/pin/save & menolak Time Capsule terkunci), alur UI edit di `HomeScreen`/`ComposeScreen`/`TweetDetailScreen`, penghapusan garis/overlay cycle di `PlanTab`, serta ketahanan state sub-tab saat berpindah `home` → `health` (`habits`) → `profile` → `health` dan `home` (`saved`) → `profile` → `home`.
