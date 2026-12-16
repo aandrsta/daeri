@@ -2,4 +2,12 @@
 <resources>
     <string name="daeri_schedule_widget_label">daeri schedule</string>
     <string name="daeri_schedule_widget_desc">daily timetable of your daeri events and tasks</string>
+    <string name="daeri_media_widget_label">today media</string>
+    <string name="daeri_media_widget_desc">currently watching and reading tracker with quick +1</string>
+    <string name="daeri_habits_widget_label">daeri habits</string>
+    <string name="daeri_habits_widget_desc">today\'s habits progress and daily streaks</string>
+    <string name="daeri_memory_widget_label">memory frame</string>
+    <string name="daeri_memory_widget_desc">polaroid throwback frame from your daets and rollcalls</string>
+    <string name="daeri_companion_widget_label">garden &amp; quest</string>
+    <string name="daeri_companion_widget_desc">daily plant watering status and daeri quest bounties</string>
 </resources>

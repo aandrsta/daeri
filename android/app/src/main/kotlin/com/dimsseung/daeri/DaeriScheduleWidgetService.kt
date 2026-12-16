@@ -26,6 +26,7 @@ private class DaeriScheduleRemoteViewsFactory(
 ) : RemoteViewsService.RemoteViewsFactory {
 
     private var items: JSONArray = JSONArray()
+    private var sizeMode: DaeriWidgetSizeMode = DaeriWidgetSizeMode.EXPANDED
 
     override fun onCreate() {
         reload()
@@ -39,6 +40,7 @@ private class DaeriScheduleRemoteViewsFactory(
         val offset = DaeriScheduleWidgetProvider.getDayOffset(context, widgetId)
         val dateKey = DaeriScheduleWidgetProvider.dateKeyForOffset(offset)
         items = DaeriScheduleWidgetProvider.loadItemsForDate(context, dateKey)
+        sizeMode = DaeriWidgetSizing.getPersistedSizeMode(context, widgetId)
     }
 
     override fun onDestroy() {
@@ -48,7 +50,15 @@ private class DaeriScheduleRemoteViewsFactory(
     override fun getCount(): Int = items.length()
 
     override fun getViewAt(position: Int): RemoteViews {
-        val rv = RemoteViews(context.packageName, R.layout.widget_daeri_schedule_item)
+        val palette = DaeriWidgetStore.palette(context)
+        val isNarrow = sizeMode == DaeriWidgetSizeMode.COMPACT ||
+            sizeMode == DaeriWidgetSizeMode.TALL
+        val layoutRes = if (isNarrow) {
+            R.layout.widget_daeri_schedule_item_compact
+        } else {
+            R.layout.widget_daeri_schedule_item
+        }
+        val rv = RemoteViews(context.packageName, layoutRes)
         if (position < 0 || position >= items.length()) return rv
 
         val obj: JSONObject = items.optJSONObject(position) ?: return rv
@@ -59,9 +69,12 @@ private class DaeriScheduleRemoteViewsFactory(
         val isDone = obj.optBoolean("isDone", false)
         val colorInt = obj.optLong("color", 0xFFD98FA0L).toInt()
 
+        rv.setInt(R.id.widget_item_root, "setBackgroundResource", palette.cardDrawable)
         rv.setInt(R.id.item_accent_bar, "setColorFilter", colorInt)
         rv.setTextViewText(R.id.item_time, time)
+        rv.setTextColor(R.id.item_time, palette.textSecondary)
         rv.setTextViewText(R.id.item_title, title)
+        rv.setTextColor(R.id.item_title, palette.textPrimary)
 
         if (isDone) {
             rv.setInt(
@@ -70,18 +83,25 @@ private class DaeriScheduleRemoteViewsFactory(
                 Paint.STRIKE_THRU_TEXT_FLAG or Paint.ANTI_ALIAS_FLAG
             )
             rv.setFloat(R.id.item_title, "setAlpha", 0.55f)
-            rv.setTextViewText(R.id.item_badge, "done")
         } else {
             rv.setInt(R.id.item_title, "setPaintFlags", Paint.ANTI_ALIAS_FLAG)
             rv.setFloat(R.id.item_title, "setAlpha", 1.0f)
-            rv.setTextViewText(R.id.item_badge, if (kind == "task") "task" else "event")
         }
 
-        if (subtitle.isNotEmpty()) {
-            rv.setViewVisibility(R.id.item_subtitle, View.VISIBLE)
-            rv.setTextViewText(R.id.item_subtitle, subtitle)
-        } else {
-            rv.setViewVisibility(R.id.item_subtitle, View.GONE)
+        if (!isNarrow) {
+            rv.setInt(R.id.item_badge, "setBackgroundResource", palette.pillDrawable)
+            rv.setTextColor(R.id.item_badge, if (isDone) palette.sage else palette.accent)
+            rv.setTextViewText(
+                R.id.item_badge,
+                if (isDone) "done" else if (kind == "task") "task" else "event"
+            )
+            if (subtitle.isNotEmpty() && sizeMode == DaeriWidgetSizeMode.EXPANDED) {
+                rv.setViewVisibility(R.id.item_subtitle, View.VISIBLE)
+                rv.setTextViewText(R.id.item_subtitle, subtitle)
+                rv.setTextColor(R.id.item_subtitle, palette.textSecondary)
+            } else {
+                rv.setViewVisibility(R.id.item_subtitle, View.GONE)
+            }
         }
 
         rv.setOnClickFillInIntent(R.id.widget_item_root, Intent())
@@ -90,7 +110,7 @@ private class DaeriScheduleRemoteViewsFactory(
 
     override fun getLoadingView(): RemoteViews? = null
 
-    override fun getViewTypeCount(): Int = 1
+    override fun getViewTypeCount(): Int = 2
 
     override fun getItemId(position: Int): Long = position.toLong()
 

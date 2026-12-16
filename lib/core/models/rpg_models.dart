@@ -1642,6 +1642,39 @@ enum BountyType {
   clearHighPriorityTodo,
 }
 
+/// Real-time snapshot of the user's daily context used to gate and scale
+/// Daily Bounties so uncompletable bounties (like clearing a high-priority
+/// to-do when none exist) are never assigned.
+class BountyContextSnapshot {
+  const BountyContextSnapshot({
+    this.pendingHighPriorityTodosCount = 0,
+    this.pendingTodosCount = 0,
+    this.scheduledHabitsTodayCount = 0,
+    this.fertilizerTicketsCount = 0,
+  });
+
+  final int pendingHighPriorityTodosCount;
+  final int pendingTodosCount;
+  final int scheduledHabitsTodayCount;
+  final int fertilizerTicketsCount;
+
+  @override
+  bool operator ==(Object other) =>
+      other is BountyContextSnapshot &&
+      other.pendingHighPriorityTodosCount == pendingHighPriorityTodosCount &&
+      other.pendingTodosCount == pendingTodosCount &&
+      other.scheduledHabitsTodayCount == scheduledHabitsTodayCount &&
+      other.fertilizerTicketsCount == fertilizerTicketsCount;
+
+  @override
+  int get hashCode => Object.hash(
+    pendingHighPriorityTodosCount,
+    pendingTodosCount,
+    scheduledHabitsTodayCount,
+    fertilizerTicketsCount,
+  );
+}
+
 class DailyBounty {
   const DailyBounty({
     required this.id,

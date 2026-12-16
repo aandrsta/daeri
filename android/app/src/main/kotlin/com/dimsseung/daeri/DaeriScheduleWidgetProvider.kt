@@ -7,6 +7,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
+import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONArray
 import org.json.JSONObject
@@ -24,6 +26,16 @@ class DaeriScheduleWidgetProvider : AppWidgetProvider() {
         for (appWidgetId in appWidgetIds) {
             updateSingleWidget(context, appWidgetManager, appWidgetId)
         }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        updateSingleWidget(context, appWidgetManager, appWidgetId, newOptions)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -53,6 +65,7 @@ class DaeriScheduleWidgetProvider : AppWidgetProvider() {
         for (id in appWidgetIds) {
             editor.remove("offset_$id")
             editor.remove("offset_day_$id")
+            DaeriWidgetSizing.clearSizeMode(context, id)
         }
         editor.apply()
     }
@@ -71,6 +84,14 @@ class DaeriScheduleWidgetProvider : AppWidgetProvider() {
                 .edit()
                 .putString(KEY_PAYLOAD, payloadJson)
                 .apply()
+            try {
+                val root = JSONObject(payloadJson)
+                val themeMode = root.optString("themeMode", "")
+                if (themeMode.isNotEmpty()) {
+                    DaeriWidgetStore.saveThemeMode(context, themeMode)
+                }
+            } catch (_: Exception) {
+            }
         }
 
         fun refreshAllWidgets(context: Context) {
@@ -92,7 +113,6 @@ class DaeriScheduleWidgetProvider : AppWidgetProvider() {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val storedDay = prefs.getString("offset_day_$widgetId", null)
             val today = todayDateKey()
-            // Automatically reset to today when calendar date rolls over
             if (storedDay != null && storedDay != today) {
                 prefs.edit()
                     .putInt("offset_$widgetId", 0)
@@ -118,6 +138,11 @@ class DaeriScheduleWidgetProvider : AppWidgetProvider() {
         }
 
         fun loadItemsForDate(context: Context, dateKey: String): JSONArray {
+            val unified = DaeriWidgetStore.loadJsonObject(context, DaeriWidgetStore.KEY_SCHEDULE)
+            if (unified != null) {
+                val days = unified.optJSONObject("days")
+                if (days != null) return days.optJSONArray(dateKey) ?: JSONArray()
+            }
             val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getString(KEY_PAYLOAD, null) ?: return JSONArray()
             return try {
@@ -132,15 +157,29 @@ class DaeriScheduleWidgetProvider : AppWidgetProvider() {
         fun updateSingleWidget(
             context: Context,
             appWidgetManager: AppWidgetManager,
-            appWidgetId: Int
+            appWidgetId: Int,
+            optionsOverride: Bundle? = null
         ) {
+            val palette = DaeriWidgetStore.palette(context)
+            val sizeMode = DaeriWidgetSizing.resolveAndPersist(
+                context,
+                appWidgetManager,
+                appWidgetId,
+                optionsOverride,
+                defaultWidthDp = 250,
+                defaultHeightDp = 180
+            )
+            val isNarrow = sizeMode == DaeriWidgetSizeMode.COMPACT ||
+                sizeMode == DaeriWidgetSizeMode.TALL
+
             val offset = getDayOffset(context, appWidgetId)
             val cal = Calendar.getInstance()
             cal.add(Calendar.DAY_OF_YEAR, offset)
             val dateKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
-            val headerDate = SimpleDateFormat("EEE, d MMM", Locale.US)
-                .format(cal.time)
-                .lowercase(Locale.US)
+            val headerDate = SimpleDateFormat(
+                if (isNarrow) "d MMM" else "EEE, d MMM",
+                Locale.US
+            ).format(cal.time).lowercase(Locale.US)
 
             val items = loadItemsForDate(context, dateKey)
             val count = items.length()
@@ -153,27 +192,45 @@ class DaeriScheduleWidgetProvider : AppWidgetProvider() {
             val countLabel = if (count == 1) "1 item" else "$count items"
 
             val views = RemoteViews(context.packageName, R.layout.widget_daeri_schedule)
+
+            // Apply synced Daeri app theme palette explicitly
+            views.setInt(R.id.widget_root, "setBackgroundResource", palette.bgDrawable)
+            views.setInt(R.id.widget_divider, "setBackgroundColor", palette.dividerColor)
+            views.setTextColor(R.id.widget_date_title, palette.textPrimary)
+            views.setTextColor(R.id.widget_subtitle, palette.textSecondary)
+            views.setInt(R.id.widget_btn_prev, "setBackgroundResource", palette.pillDrawable)
+            views.setInt(R.id.widget_btn_today, "setBackgroundResource", palette.pillDrawable)
+            views.setInt(R.id.widget_btn_next, "setBackgroundResource", palette.pillDrawable)
+            views.setTextColor(R.id.widget_btn_prev, palette.textPrimary)
+            views.setTextColor(R.id.widget_btn_today, palette.accent)
+            views.setTextColor(R.id.widget_btn_next, palette.textPrimary)
+            views.setTextColor(R.id.widget_empty_title, palette.textSecondary)
+            views.setTextColor(R.id.widget_empty_sub, palette.accent)
+
+            // Responsive header controls
             views.setTextViewText(R.id.widget_date_title, headerDate)
-            views.setTextViewText(R.id.widget_subtitle, "$relLabel · $countLabel")
+            views.setTextViewText(
+                R.id.widget_subtitle,
+                if (isNarrow) "$relLabel · $count" else "$relLabel · $countLabel"
+            )
+            views.setViewVisibility(
+                R.id.widget_btn_today,
+                if (isNarrow) View.GONE else View.VISIBLE
+            )
 
             // Bind scrollable RemoteViewsService
             val serviceIntent = Intent(context, DaeriScheduleWidgetService::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                // Unique URI per widgetId so Android keeps separate factories
                 data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
             }
             views.setRemoteAdapter(R.id.widget_schedule_list, serviceIntent)
             views.setEmptyView(R.id.widget_schedule_list, R.id.widget_empty_view)
 
-            // Open Daeri when tapping header, empty view, or any timetable row
-            val launchIntent = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-            val openAppPi = PendingIntent.getActivity(
+            // Deep-link directly to Daeri Plan tab
+            val openAppPi = DaeriWidgetStore.createOpenRouteIntent(
                 context,
                 appWidgetId * 10 + 1,
-                launchIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                "/health?tab=plan"
             )
             views.setOnClickPendingIntent(R.id.widget_title_area, openAppPi)
             views.setOnClickPendingIntent(R.id.widget_empty_view, openAppPi)

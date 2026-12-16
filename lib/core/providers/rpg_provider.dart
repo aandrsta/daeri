@@ -316,6 +316,9 @@ class RpgProvider extends ChangeNotifier {
   String _bountyDate = '';
   Map<String, int> _bountyProgress = {};
   Set<String> _bountyClaimed = {};
+  List<({String id, int target})> _bountyAssigned = [];
+  bool _bountyRerolled = false;
+  BountyContextSnapshot _bountyContext = const BountyContextSnapshot();
 
   int get exp => _exp;
   int get level => _level;
@@ -1364,10 +1367,99 @@ class RpgProvider extends ChangeNotifier {
       exp: 44,
       shards: 34,
     ),
+    (
+      id: 'bounty_hard_journal',
+      title: 'write 2 daets entries',
+      type: BountyType.journalEntry,
+      target: 2,
+      exp: 42,
+      shards: 32,
+    ),
+    (
+      id: 'bounty_hard_habits_all',
+      title: 'check off all today\'s habits',
+      type: BountyType.completeHabit,
+      target: 3,
+      exp: 46,
+      shards: 36,
+    ),
+  ];
+
+  static const _allBountyPools = [
+    _easyBountyPool,
+    _mediumBountyPool,
+    _hardBountyPool,
   ];
 
   static int get totalBountyPoolCount =>
       _easyBountyPool.length + _mediumBountyPool.length + _hardBountyPool.length;
+
+  bool get _hasUpgradeableOrMergeableGear {
+    for (final g in _gear) {
+      if (g.level < RpgGear.maxLevel && _starShards >= g.upgradeCostShards) {
+        return true;
+      }
+      if (mergeableDuplicatesFor(g.id).isNotEmpty) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool get _canChallengeRaidToday => _raidKeys > 0 || canCraftRaidKey;
+
+  bool _isBountySpecEligible(String id) => switch (id) {
+    'bounty_high_todo' => _bountyContext.pendingHighPriorityTodosCount > 0,
+    'bounty_todos' => _bountyContext.pendingTodosCount > 0,
+    'bounty_habit' => _bountyContext.scheduledHabitsTodayCount > 0,
+    'bounty_garden_item' => _bountyContext.fertilizerTicketsCount > 0,
+    'bounty_upgrade_gear' => _hasUpgradeableOrMergeableGear,
+    'bounty_raid' => _canChallengeRaidToday,
+    'bounty_hard_habits_all' => _bountyContext.scheduledHabitsTodayCount >= 3,
+    _ => true,
+  };
+
+  int _resolveDynamicTarget(String id, int baseTarget) => switch (id) {
+    'bounty_todos' => math.min(3, math.max(1, _bountyContext.pendingTodosCount)),
+    'bounty_habit' =>
+      math.min(3, math.max(1, _bountyContext.scheduledHabitsTodayCount)),
+    'bounty_hard_habits_all' =>
+      math.max(3, _bountyContext.scheduledHabitsTodayCount),
+    _ => baseTarget,
+  };
+
+  String _resolveBountyTitle(String id, String baseTitle, int target) =>
+      switch (id) {
+        'bounty_todos' =>
+          target == 1 ? 'complete 1 to-do' : 'complete $target to-dos',
+        'bounty_habit' =>
+          target == 1 ? 'check off 1 habit' : 'check off $target habits',
+        _ => baseTitle,
+      };
+
+  ({
+    String id,
+    String title,
+    BountyType type,
+    int target,
+    int exp,
+    int shards,
+  })?
+  _findBountySpec(String id) {
+    for (final pool in _allBountyPools) {
+      for (final spec in pool) {
+        if (spec.id == id) return spec;
+      }
+    }
+    return null;
+  }
+
+  int _tierIndexForBountyId(String id) {
+    for (var i = 0; i < _allBountyPools.length; i++) {
+      if (_allBountyPools[i].any((s) => s.id == id)) return i;
+    }
+    return 0;
+  }
 
   void _loadDailyBountiesFromPrefs(SharedPreferences prefs) {
     final today = _todayDateKey;
@@ -1380,8 +1472,20 @@ class RpgProvider extends ChangeNotifier {
           final decoded = jsonDecode(raw) as Map<String, dynamic>;
           final prog = decoded['progress'] as Map<String, dynamic>? ?? {};
           final claimed = decoded['claimed'] as List<dynamic>? ?? [];
+          final assignedRaw = decoded['assigned'] as List<dynamic>? ?? [];
           _bountyProgress = prog.map((k, v) => MapEntry(k, (v as num).toInt()));
           _bountyClaimed = claimed.map((e) => e.toString()).toSet();
+          _bountyRerolled = decoded['rerolled'] == true;
+          _bountyAssigned = assignedRaw
+              .whereType<Map<String, dynamic>>()
+              .map(
+                (m) => (
+                  id: (m['id'] ?? '').toString(),
+                  target: (m['target'] as num?)?.toInt() ?? 1,
+                ),
+              )
+              .where((a) => _findBountySpec(a.id) != null)
+              .toList();
           return;
         } catch (_) {}
       }
@@ -1389,6 +1493,8 @@ class RpgProvider extends ChangeNotifier {
     _bountyDate = today;
     _bountyProgress = {};
     _bountyClaimed = {};
+    _bountyAssigned = [];
+    _bountyRerolled = false;
   }
 
   Future<void> _saveBountyPrefs() async {
@@ -1399,38 +1505,213 @@ class RpgProvider extends ChangeNotifier {
       jsonEncode({
         'progress': _bountyProgress,
         'claimed': _bountyClaimed.toList(),
+        'rerolled': _bountyRerolled,
+        'assigned': _bountyAssigned
+            .map((a) => {'id': a.id, 'target': a.target})
+            .toList(),
       }),
     );
   }
 
-  /// 3 deterministic daily bounties selected for today: 1 easy, 1 medium, 1 hard.
-  List<DailyBounty> get dailyBounties {
+  ({String id, int target}) _pickEligibleFromTier(
+    int tierIndex,
+    math.Random rng, {
+    required Set<BountyType> usedTypes,
+    Set<String> excludeIds = const {},
+  }) {
+    final pool = _allBountyPools[tierIndex.clamp(0, _allBountyPools.length - 1)];
+    var candidates = pool
+        .where(
+          (s) =>
+              _isBountySpecEligible(s.id) &&
+              !usedTypes.contains(s.type) &&
+              !excludeIds.contains(s.id),
+        )
+        .toList();
+    if (candidates.isEmpty) {
+      candidates = pool
+          .where((s) => _isBountySpecEligible(s.id) && !usedTypes.contains(s.type))
+          .toList();
+    }
+    if (candidates.isEmpty) {
+      candidates = pool.where((s) => _isBountySpecEligible(s.id)).toList();
+    }
+    if (candidates.isEmpty) {
+      candidates = pool.toList();
+    }
+    final picked = candidates[rng.nextInt(candidates.length)];
+    return (
+      id: picked.id,
+      target: _resolveDynamicTarget(picked.id, picked.target),
+    );
+  }
+
+  bool _reconcileDailyBounties() {
     final today = _todayDateKey;
+    var changed = false;
     if (_bountyDate != today) {
       _bountyDate = today;
       _bountyProgress = {};
       _bountyClaimed = {};
+      _bountyAssigned = [];
+      _bountyRerolled = false;
+      changed = true;
     }
-    final seed = today.codeUnits.fold<int>(0, (s, c) => s * 31 + c);
+
+    final baseSeed = today.codeUnits.fold<int>(0, (s, c) => s * 31 + c);
+
+    if (_bountyAssigned.length != 3) {
+      final rng = math.Random(baseSeed);
+      final usedTypes = <BountyType>{};
+      final next = <({String id, int target})>[];
+      for (var tier = 0; tier < 3; tier++) {
+        final pick = _pickEligibleFromTier(tier, rng, usedTypes: usedTypes);
+        final spec = _findBountySpec(pick.id);
+        if (spec != null) usedTypes.add(spec.type);
+        next.add(pick);
+      }
+      _bountyAssigned = next;
+      return true;
+    }
+
+    // Keep any bounty that already has progress > 0 or is claimed so the user
+    // can still claim it even if completing their last high-priority task drops
+    // the pending count to 0. Auto-swap unstarted bounties that are no longer
+    // eligible (or scale their dynamic target).
+    final updated = List<({String id, int target})>.from(_bountyAssigned);
+    for (var i = 0; i < updated.length; i++) {
+      final slot = updated[i];
+      final spec = _findBountySpec(slot.id);
+      if (spec == null) continue;
+      final progress = _bountyProgress[slot.id] ?? 0;
+      final claimed = _bountyClaimed.contains(slot.id);
+      if (progress > 0 || claimed) continue;
+
+      final tier = _tierIndexForBountyId(slot.id);
+      final otherTypes = <BountyType>{};
+      for (var j = 0; j < updated.length; j++) {
+        if (j == i) continue;
+        final otherSpec = _findBountySpec(updated[j].id);
+        if (otherSpec != null) otherTypes.add(otherSpec.type);
+      }
+
+      if (!_isBountySpecEligible(slot.id) || otherTypes.contains(spec.type)) {
+        final swapRng = math.Random(baseSeed ^ ((i + 1) * 7919));
+        final replacement = _pickEligibleFromTier(
+          tier,
+          swapRng,
+          usedTypes: otherTypes,
+          excludeIds: {slot.id},
+        );
+        if (replacement.id != slot.id || replacement.target != slot.target) {
+          updated[i] = replacement;
+          changed = true;
+        }
+      } else {
+        final dynamicTarget = _resolveDynamicTarget(slot.id, spec.target);
+        if (dynamicTarget != slot.target) {
+          updated[i] = (id: slot.id, target: dynamicTarget);
+          changed = true;
+        }
+      }
+    }
+
+    if (changed) {
+      _bountyAssigned = updated;
+    }
+    return changed;
+  }
+
+  /// Syncs the user's real-time tasks, habits, and garden state so Daily
+  /// Bounties remain context-aware and completable.
+  void updateBountyContext(BountyContextSnapshot snapshot) {
+    _bountyContext = snapshot;
+    final bountiesChanged = _reconcileDailyBounties();
+    if (bountiesChanged) {
+      _saveBountyPrefs();
+      notifyListeners();
+    }
+  }
+
+  bool get canRerollDailyBounties {
+    _reconcileDailyBounties();
+    if (_bountyRerolled) return false;
+    return dailyBounties.any((b) => b.progress == 0 && !b.claimed);
+  }
+
+  /// Rerolls unstarted daily bounties (`progress == 0 && !claimed`) once per
+  /// day from eligible candidates without duplicating `BountyType`.
+  Future<bool> rerollDailyBounties() async {
+    _reconcileDailyBounties();
+    if (_bountyRerolled) return false;
+
+    final updated = List<({String id, int target})>.from(_bountyAssigned);
+    final lockedTypes = <BountyType>{};
+    var hasUnstarted = false;
+    for (final slot in updated) {
+      final progress = _bountyProgress[slot.id] ?? 0;
+      final claimed = _bountyClaimed.contains(slot.id);
+      if (progress > 0 || claimed) {
+        final spec = _findBountySpec(slot.id);
+        if (spec != null) lockedTypes.add(spec.type);
+      } else {
+        hasUnstarted = true;
+      }
+    }
+    if (!hasUnstarted) return false;
+
+    final usedTypes = Set<BountyType>.from(lockedTypes);
+    final seed =
+        _todayDateKey.codeUnits.fold<int>(0, (s, c) => s * 31 + c) ^ 0x5A17;
     final rng = math.Random(seed);
-    final selected = [
-      _easyBountyPool[rng.nextInt(_easyBountyPool.length)],
-      _mediumBountyPool[rng.nextInt(_mediumBountyPool.length)],
-      _hardBountyPool[rng.nextInt(_hardBountyPool.length)],
-    ];
-    return selected.map((b) {
-      final p = (_bountyProgress[b.id] ?? 0).clamp(0, b.target);
-      return DailyBounty(
-        id: b.id,
-        title: b.title,
-        type: b.type,
-        target: b.target,
-        progress: p,
-        rewardExp: b.exp,
-        rewardShards: b.shards,
-        claimed: _bountyClaimed.contains(b.id),
+
+    for (var i = 0; i < updated.length; i++) {
+      final slot = updated[i];
+      final progress = _bountyProgress[slot.id] ?? 0;
+      final claimed = _bountyClaimed.contains(slot.id);
+      if (progress > 0 || claimed) continue;
+      final tier = _tierIndexForBountyId(slot.id);
+      final replacement = _pickEligibleFromTier(
+        tier,
+        rng,
+        usedTypes: usedTypes,
+        excludeIds: {slot.id},
       );
-    }).toList();
+      final spec = _findBountySpec(replacement.id);
+      if (spec != null) usedTypes.add(spec.type);
+      updated[i] = replacement;
+    }
+
+    _bountyAssigned = updated;
+    _bountyRerolled = true;
+    await _saveBountyPrefs();
+    notifyListeners();
+    return true;
+  }
+
+  /// 3 context-aware daily bounties selected for today: 1 easy, 1 medium, 1 hard.
+  List<DailyBounty> get dailyBounties {
+    _reconcileDailyBounties();
+    final result = <DailyBounty>[];
+    for (final slot in _bountyAssigned) {
+      final spec = _findBountySpec(slot.id);
+      if (spec == null) continue;
+      final target = math.max(1, slot.target);
+      final p = (_bountyProgress[spec.id] ?? 0).clamp(0, target);
+      result.add(
+        DailyBounty(
+          id: spec.id,
+          title: _resolveBountyTitle(spec.id, spec.title, target),
+          type: spec.type,
+          target: target,
+          progress: p,
+          rewardExp: spec.exp,
+          rewardShards: spec.shards,
+          claimed: _bountyClaimed.contains(spec.id),
+        ),
+      );
+    }
+    return result;
   }
 
   Future<void> incrementBountyProgress(BountyType type, {int amount = 1}) async {

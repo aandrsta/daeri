@@ -35,8 +35,30 @@ class _QuestScreenState extends State<QuestScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         syncAndEvaluateBadges(context, showToast: false);
+        _syncBountyContext();
       }
     });
+  }
+
+  void _syncBountyContext() {
+    try {
+      final rpg = context.read<RpgProvider>();
+      final todos = context.read<TodoProvider>();
+      final habits = context.read<HabitProvider>();
+      final plant = context.read<PlantProvider>();
+      final pending = todos.pendingTodos;
+      final highPriorityCount = pending.where((t) => t.priority >= 1).length;
+      rpg.updateBountyContext(
+        BountyContextSnapshot(
+          pendingHighPriorityTodosCount: highPriorityCount,
+          pendingTodosCount: pending.length,
+          scheduledHabitsTodayCount: habits.totalToday,
+          fertilizerTicketsCount: plant.fertilizerTickets,
+        ),
+      );
+    } on ProviderNotFoundException {
+      // Allow isolated widget tests without all providers mounted.
+    }
   }
 
   Future<void> _openShop(BuildContext context) async {
@@ -665,10 +687,36 @@ class _QuestScreenState extends State<QuestScreen> {
           const SizedBox(height: 16),
 
           if (_activeTab == _QuestTab.battle) ...[
-            // ── Daily Bounty Board (3 Random Daily Quests) ─────────────────
-            Text(
-              'daily bounties',
-              style: PixelText.style(fontSize: 13),
+            // ── Daily Bounty Board (3 Context-Aware Daily Quests) ──────────
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'daily bounties',
+                    style: PixelText.style(fontSize: 13),
+                  ),
+                ),
+                if (rpg.canRerollDailyBounties)
+                  PixelButton(
+                    label: 'reroll',
+                    backgroundColor: context.daeriColors.surfaceAlt,
+                    foregroundColor: context.daeriColors.textSecondary,
+                    fontSize: 9.5,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    onTap: () async {
+                      final ok = await rpg.rerollDailyBounties();
+                      if (ok && context.mounted) {
+                        DaeriToast.show(
+                          context,
+                          message: 'bounties rerolled',
+                        );
+                      }
+                    },
+                  ),
+              ],
             ),
             const SizedBox(height: 8),
             PixelBox(

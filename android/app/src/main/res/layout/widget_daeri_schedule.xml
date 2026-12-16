@@ -3,7 +3,7 @@
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg"
+    android:background="@drawable/widget_bg_light"
     android:orientation="vertical">
 
     <!-- Header bar -->
@@ -13,10 +13,10 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingTop="12dp"
+        android:paddingStart="12dp"
+        android:paddingTop="10dp"
         android:paddingEnd="10dp"
-        android:paddingBottom="10dp">
+        android:paddingBottom="8dp">
 
         <LinearLayout
             android:id="@+id/widget_title_area"
@@ -32,8 +32,8 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="today"
-                android:textColor="@color/widget_text_primary"
-                android:textSize="15sp"
+                android:textColor="#3D2B3D"
+                android:textSize="14sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -44,53 +44,55 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="daeri schedule"
-                android:textColor="@color/widget_text_secondary"
-                android:textSize="11sp" />
+                android:textColor="#7A5C7A"
+                android:textSize="10.5sp" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/widget_btn_prev"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:background="@drawable/widget_pill_bg"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:background="@drawable/widget_pill_bg_light"
             android:gravity="center"
             android:text="&lt;"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="13sp"
+            android:textColor="#3D2B3D"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_btn_today"
             android:layout_width="wrap_content"
-            android:layout_height="28dp"
-            android:layout_marginStart="5dp"
-            android:layout_marginEnd="5dp"
-            android:background="@drawable/widget_pill_bg"
+            android:layout_height="26dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/widget_pill_bg_light"
             android:gravity="center"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
             android:text="today"
-            android:textColor="@color/widget_accent"
-            android:textSize="11sp"
+            android:textColor="#D98FA0"
+            android:textSize="10.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_btn_next"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:background="@drawable/widget_pill_bg"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/widget_pill_bg_light"
             android:gravity="center"
             android:text="&gt;"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="13sp"
+            android:textColor="#3D2B3D"
+            android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 
     <!-- Hairline divider -->
     <ImageView
+        android:id="@+id/widget_divider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="@color/widget_divider"
+        android:background="#F0E6F0"
         android:contentDescription="@null" />
 
     <!-- Scrollable daily timetable list + empty state -->
@@ -98,10 +100,10 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:paddingStart="10dp"
-        android:paddingTop="8dp"
-        android:paddingEnd="10dp"
-        android:paddingBottom="10dp">
+        android:paddingStart="8dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="8dp">
 
         <ListView
             android:id="@+id/widget_schedule_list"
@@ -109,7 +111,7 @@
             android:layout_height="match_parent"
             android:clipToPadding="false"
             android:divider="@android:color/transparent"
-            android:dividerHeight="6dp"
+            android:dividerHeight="5dp"
             android:scrollbars="none" />
 
         <LinearLayout
@@ -118,23 +120,27 @@
             android:layout_height="match_parent"
             android:gravity="center"
             android:orientation="vertical"
-            android:padding="12dp">
+            android:padding="10dp">
 
             <TextView
+                android:id="@+id/widget_empty_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:gravity="center"
                 android:text="no events or tasks"
-                android:textColor="@color/widget_text_secondary"
-                android:textSize="13sp"
+                android:textColor="#7A5C7A"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/widget_empty_sub"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
+                android:layout_marginTop="2dp"
+                android:gravity="center"
                 android:text="tap to open daeri plan"
-                android:textColor="@color/widget_accent"
-                android:textSize="11sp" />
+                android:textColor="#D98FA0"
+                android:textSize="10.5sp" />
         </LinearLayout>
     </FrameLayout>
 </LinearLayout>

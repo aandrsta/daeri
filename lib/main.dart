@@ -85,15 +85,98 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
         _rollcall,
       ];
 
+  String _lastSyncedThemeMode = '';
+
   void _onAnyProviderChanged() {
     _sync.markLocalDataChanged();
   }
 
-  void _onScheduleChanged() {
-    HomeWidgetSync.updateScheduleWidget(
+  void _syncBountyContext() {
+    final pending = _todos.pendingTodos;
+    final highPriorityCount = pending.where((t) => t.priority >= 1).length;
+    _rpg.updateBountyContext(
+      BountyContextSnapshot(
+        pendingHighPriorityTodosCount: highPriorityCount,
+        pendingTodosCount: pending.length,
+        scheduledHabitsTodayCount: _habits.totalToday,
+        fertilizerTicketsCount: _plant.fertilizerTickets,
+      ),
+    );
+  }
+
+  Future<void> _pushAllHomeWidgets() {
+    return HomeWidgetSync.updateAllWidgets(
+      themeMode: _settings.themeModeKey,
       events: _planEvents.events,
       todos: _todos.todos,
+      mediaItems: _media.items,
+      habits: _habits.habits,
+      habitTodayStatus: _habits.todayStatus,
+      habitTodayProgress: _habits.todayProgress,
+      habitStreakFor: _habits.currentStreak,
+      entries: _journal.entries,
+      rollcalls: _rollcall.rollcalls,
+      plantSpeciesName: _plant.currentSpecies.name,
+      plantStageLabel: _plant.stageLabel,
+      plantStageEmoji: _plant.stageEmoji,
+      plantWateredToday: _plant.wateredToday,
+      plantIsWilted: _plant.isWilted,
+      plantWaterPoints: _plant.waterPoints,
+      plantHarvestThreshold: PlantProvider.harvestThreshold,
+      plantStreak: _plant.streak,
+      heroLevel: _rpg.level,
+      dungeonKeys: _rpg.dungeonKeys,
+      raidKeys: _rpg.raidKeys,
+      dailyBounties: _rpg.dailyBounties,
     );
+  }
+
+  void _onHomeWidgetDataChanged() {
+    HomeWidgetSync.scheduleUpdateAllWidgets(push: _pushAllHomeWidgets);
+  }
+
+  void _onSettingsChangedForWidgets() {
+    if (_settings.themeModeKey != _lastSyncedThemeMode) {
+      _lastSyncedThemeMode = _settings.themeModeKey;
+      HomeWidgetSync.scheduleUpdateAllWidgets(
+        push: _pushAllHomeWidgets,
+        immediate: true,
+      );
+    }
+  }
+
+  void _onBountyRelevantChanged() {
+    _syncBountyContext();
+    _onHomeWidgetDataChanged();
+  }
+
+  Future<void> _consumePendingWidgetActionsAndRoute() async {
+    final actions = await HomeWidgetSync.consumePendingActions();
+    var mediaChanged = false;
+    for (final action in actions) {
+      if (action.type == 'media_increment') {
+        await _media.stepProgress(action.id, action.delta);
+        await _rpg.incrementBountyProgress(BountyType.logMediaReview);
+        mediaChanged = true;
+      }
+    }
+    if (mediaChanged) {
+      await _pushAllHomeWidgets();
+    }
+
+    final route = await HomeWidgetSync.consumeInitialWidgetRoute();
+    if (route != null) {
+      _handleWidgetRoute(route);
+    }
+  }
+
+  void _handleWidgetRoute(String route) {
+    final trimmed = route.trim();
+    if (trimmed.isEmpty || !trimmed.startsWith('/')) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      appRouter.go(trimmed);
+    });
   }
 
   void _attachSyncListeners() {
@@ -102,8 +185,16 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
     for (final p in _trackedDataProviders) {
       p.addListener(_onAnyProviderChanged);
     }
-    _planEvents.addListener(_onScheduleChanged);
-    _todos.addListener(_onScheduleChanged);
+    _lastSyncedThemeMode = _settings.themeModeKey;
+    _settings.addListener(_onSettingsChangedForWidgets);
+    _planEvents.addListener(_onHomeWidgetDataChanged);
+    _todos.addListener(_onBountyRelevantChanged);
+    _habits.addListener(_onBountyRelevantChanged);
+    _plant.addListener(_onBountyRelevantChanged);
+    _media.addListener(_onHomeWidgetDataChanged);
+    _journal.addListener(_onHomeWidgetDataChanged);
+    _rollcall.addListener(_onHomeWidgetDataChanged);
+    _rpg.addListener(_onHomeWidgetDataChanged);
   }
 
   @override
@@ -123,8 +214,15 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
       for (final p in _trackedDataProviders) {
         p.removeListener(_onAnyProviderChanged);
       }
-      _planEvents.removeListener(_onScheduleChanged);
-      _todos.removeListener(_onScheduleChanged);
+      _settings.removeListener(_onSettingsChangedForWidgets);
+      _planEvents.removeListener(_onHomeWidgetDataChanged);
+      _todos.removeListener(_onBountyRelevantChanged);
+      _habits.removeListener(_onBountyRelevantChanged);
+      _plant.removeListener(_onBountyRelevantChanged);
+      _media.removeListener(_onHomeWidgetDataChanged);
+      _journal.removeListener(_onHomeWidgetDataChanged);
+      _rollcall.removeListener(_onHomeWidgetDataChanged);
+      _rpg.removeListener(_onHomeWidgetDataChanged);
     }
     _sync.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -140,9 +238,11 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
       _sync.onAppPaused();
     } else if (state == AppLifecycleState.resumed) {
       _sync.onAppResumed();
-      HomeWidgetSync.updateScheduleWidget(
-        events: _planEvents.events,
-        todos: _todos.todos,
+      _syncBountyContext();
+      _consumePendingWidgetActionsAndRoute();
+      HomeWidgetSync.scheduleUpdateAllWidgets(
+        push: _pushAllHomeWidgets,
+        immediate: true,
       );
     }
   }
@@ -177,6 +277,7 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
       unlockedSpeciesCount: _plant.unlockedSpeciesCount,
       unlockedBadgesCount: _badges.unlockedCount,
     );
+    _syncBountyContext();
     await NotificationService.syncPlanReminders(
       todos: _todos.todos,
       events: _planEvents.events,
@@ -185,14 +286,14 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
       habits: _habits.habits,
       cancelledHabitIds: _habits.inactiveHabitIds,
     );
-    await HomeWidgetSync.updateScheduleWidget(
-      events: _planEvents.events,
-      todos: _todos.todos,
-    );
+    _lastSyncedThemeMode = _settings.themeModeKey;
+    await _pushAllHomeWidgets();
   }
 
   Future<void> _initData() async {
+    HomeWidgetSync.attachRouteListener(_handleWidgetRoute);
     await _reloadAllData();
+    await _consumePendingWidgetActionsAndRoute();
     if (_settings.appLockEnabled && mounted) {
       setState(() => _isLocked = true);
     }

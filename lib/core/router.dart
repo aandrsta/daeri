@@ -95,8 +95,11 @@ GoRouter createAppRouter({
             routes: [
               GoRoute(
                 path: '/health',
-                pageBuilder: (_, state) => const NoTransitionPage(
-                  child: HealthScreen(key: PageStorageKey('tab_health')),
+                pageBuilder: (_, state) => NoTransitionPage(
+                  child: HealthScreen(
+                    key: const PageStorageKey('tab_health'),
+                    initialTab: state.uri.queryParameters['tab'],
+                  ),
                 ),
               ),
             ],

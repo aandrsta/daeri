@@ -9,15 +9,39 @@ import 'plan_tab.dart';
 enum _HealthSection { plan, habits, cycle }
 
 class HealthScreen extends StatefulWidget {
-  const HealthScreen({super.key});
+  const HealthScreen({super.key, this.initialTab});
+
+  final String? initialTab;
 
   @override
   State<HealthScreen> createState() => _HealthScreenState();
 }
 
 class _HealthScreenState extends State<HealthScreen> {
-  _HealthSection _section = _HealthSection.plan;
-  final Set<_HealthSection> _visitedSections = {_HealthSection.plan};
+  late _HealthSection _section;
+  late final Set<_HealthSection> _visitedSections;
+
+  static _HealthSection _parseSection(String? tab) => switch (tab) {
+    'habits' => _HealthSection.habits,
+    'cycle' => _HealthSection.cycle,
+    _ => _HealthSection.plan,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _section = _parseSection(widget.initialTab);
+    _visitedSections = {_section};
+  }
+
+  @override
+  void didUpdateWidget(covariant HealthScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialTab != oldWidget.initialTab &&
+        widget.initialTab != null) {
+      _selectSection(_parseSection(widget.initialTab));
+    }
+  }
 
   void _selectSection(_HealthSection section) {
     if (_section == section) return;
