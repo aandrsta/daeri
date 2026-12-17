@@ -8,6 +8,7 @@ import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/achievement_hooks.dart';
 import '../../core/utils/notification_service.dart';
+import '../../core/utils/provider_ext.dart';
 import '../../core/widgets/widgets.dart';
 import 'plan_day_grid.dart';
 import 'plan_item_sheet.dart';
@@ -17,14 +18,6 @@ enum _PlanViewMode { month, day, tasks }
 enum _PlanTaskFilter { all, pending, noDate, today, overdue, important }
 
 enum _PlanTaskSort { priority, dueDate, newest, oldest, az }
-
-T? _maybeWatch<T>(BuildContext context) {
-  try {
-    return context.watch<T>();
-  } on ProviderNotFoundException {
-    return null;
-  }
-}
 
 class PlanTab extends StatefulWidget {
   const PlanTab({super.key});
@@ -135,8 +128,8 @@ class _PlanTabState extends State<PlanTab> {
   Widget build(BuildContext context) {
     final c = context.daeriColors;
     final todos = context.watch<TodoProvider>();
-    final planEvents = _maybeWatch<PlanEventProvider>(context);
-    final healthTags = _maybeWatch<HealthTagProvider>(context);
+    final planEvents = context.maybeWatch<PlanEventProvider>();
+    final healthTags = context.maybeWatch<HealthTagProvider>();
 
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);

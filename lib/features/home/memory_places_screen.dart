@@ -382,7 +382,7 @@ class _TravelPinCanvas extends StatelessWidget {
     return Container(
       height: 210,
       decoration: BoxDecoration(
-        color: c.isDark ? const Color(0xFF281F30) : const Color(0xFFFDF8EE),
+        color: c.isDark ? AppColors.pinboardDarkBg : AppColors.pinboardLightBg,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: c.divider, width: 1.2),
       ),

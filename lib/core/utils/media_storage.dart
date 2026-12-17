@@ -43,8 +43,8 @@ class PersistedMediaResult {
 
 /// Content-addressed local media storage (`<appDocs>/daeri_media/<hash>.<ext>`).
 ///
-/// Guarantees deterministic filenames across Android & Windows and automatic
-/// deduplication so identical photos/videos/voice notes are uploaded only once.
+/// Guarantees deterministic filenames and automatic deduplication so identical
+/// photos, videos, and voice notes are stored only once.
 class MediaStorage {
   MediaStorage._();
 

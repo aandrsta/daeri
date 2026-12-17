@@ -64,10 +64,7 @@ class CardCaptureHelper {
       );
       if (!saved) return false;
       if (context.mounted) {
-        DaeriToast.show(
-          context,
-          message: PlatformHelper.isDesktop ? 'image saved' : 'saved to gallery',
-        );
+        DaeriToast.show(context, message: 'saved to gallery');
       }
       return true;
     } catch (_) {
@@ -91,15 +88,10 @@ class CardCaptureHelper {
     try {
       final file = await captureToPngFile(repaintKey, prefix: prefix);
       if (file == null) return false;
-      final shared = await PlatformHelper.shareOrSaveFile(
+      return await PlatformHelper.shareOrSaveFile(
         file.path,
         text: text,
-        dialogTitle: 'save image',
       );
-      if (shared && PlatformHelper.isDesktop && context.mounted) {
-        DaeriToast.show(context, message: 'image saved');
-      }
-      return shared;
     } catch (_) {
       if (context.mounted) {
         DaeriToast.show(

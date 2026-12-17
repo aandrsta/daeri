@@ -152,7 +152,7 @@ class NotificationService {
 
   static Future<void> init() async {
     if (_initialized) return;
-    if (PlatformHelper.isDesktop) return;
+    if (!PlatformHelper.isMobile) return;
     try {
       final localLoc = resolveLocalLocation();
       tz.setLocalLocation(localLoc);

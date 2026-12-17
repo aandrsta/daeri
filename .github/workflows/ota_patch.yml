@@ -1,0 +1,77 @@
+name: shorebird ota patch
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Target Shorebird release version (e.g. 6.5.0+40 or latest)'
+        required: false
+        default: 'latest'
+        type: string
+      allow_native_diffs:
+        description: 'Allow patching if R8/native diffs are detected (use only when no native/plugin changes were made)'
+        required: false
+        default: false
+        type: boolean
+      allow_asset_diffs:
+        description: 'Allow patching if asset diffs are detected'
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+
+  patch:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout code
+        uses: actions/checkout@v4
+
+      - name: setup flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: setup gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: setup shorebird
+        uses: shorebirdtech/setup-shorebird@v1
+
+      - name: decode keystore and create key.properties
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_STORE_PASSWORD: ${{ secrets.KEYSTORE_STORE_PASSWORD }}
+          KEYSTORE_KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
+          KEYSTORE_KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/daeri-release.keystore
+          cat <<EOF > android/key.properties
+          storePassword=${KEYSTORE_STORE_PASSWORD}
+          keyPassword=${KEYSTORE_KEY_PASSWORD}
+          keyAlias=${KEYSTORE_KEY_ALIAS:-daeri}
+          storeFile=daeri-release.keystore
+          EOF
+
+      - name: run shorebird patch
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: |
+          RELEASE_VER="${{ inputs.release_version }}"
+          if [ -z "$RELEASE_VER" ]; then
+            RELEASE_VER="latest"
+          fi
+          EXTRA_FLAGS=""
+          if [ "${{ inputs.allow_native_diffs }}" = "true" ]; then
+            EXTRA_FLAGS="$EXTRA_FLAGS --allow-native-diffs"
+          fi
+          if [ "${{ inputs.allow_asset_diffs }}" = "true" ]; then
+            EXTRA_FLAGS="$EXTRA_FLAGS --allow-asset-diffs"
+          fi
+          shorebird patch android --track=stable --release-version="$RELEASE_VER" $EXTRA_FLAGS -- --no-tree-shake-icons

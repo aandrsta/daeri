@@ -1,12 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
-import 'sync/sync_provider.dart';
 import 'theme/theme.dart';
-import 'widgets/desktop_nav_sidebar.dart';
-import '../features/settings/sync_settings_sheet.dart';
 
 import '../features/badges/badges_screen.dart';
 import '../features/codex/codex_screen.dart';
@@ -31,14 +26,13 @@ import '../features/settings/settings_screen.dart';
 
 CustomTransitionPage<void> _slideFadePage(
   GoRouterState state,
-  Widget child, {
-  double maxWidth = ResponsiveViewport.kDesktopContentMaxWidth,
-}) {
+  Widget child,
+) {
   return CustomTransitionPage<void>(
     key: state.pageKey,
     transitionDuration: const Duration(milliseconds: 260),
     reverseTransitionDuration: const Duration(milliseconds: 220),
-    child: DesktopContentFrame(maxWidth: maxWidth, child: child),
+    child: child,
     transitionsBuilder: (_, animation, _, child) {
       final curved = CurvedAnimation(
         parent: animation,
@@ -165,11 +159,8 @@ GoRouter createAppRouter({
       GoRoute(
         path: '/albums',
         parentNavigatorKey: rootNavigatorKey,
-        pageBuilder: (_, state) => _slideFadePage(
-          state,
-          const DaetAlbumsScreen(),
-          maxWidth: ResponsiveViewport.kDesktopWideCanvasMaxWidth,
-        ),
+        pageBuilder: (_, state) =>
+            _slideFadePage(state, const DaetAlbumsScreen()),
       ),
       GoRoute(
         path: '/mixtape',
@@ -180,11 +171,8 @@ GoRouter createAppRouter({
       GoRoute(
         path: '/places',
         parentNavigatorKey: rootNavigatorKey,
-        pageBuilder: (_, state) => _slideFadePage(
-          state,
-          const MemoryPlacesScreen(),
-          maxWidth: ResponsiveViewport.kDesktopWideCanvasMaxWidth,
-        ),
+        pageBuilder: (_, state) =>
+            _slideFadePage(state, const MemoryPlacesScreen()),
       ),
       GoRoute(
         path: '/rollcall',
@@ -275,7 +263,7 @@ GoRouter createAppRouter({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// App Shell — Adaptive Bottom Navigation (mobile) / Left Sidebar (desktop)
+// App Shell — Bottom Navigation Bar
 // ─────────────────────────────────────────────────────────────────────────────
 class AppShell extends StatelessWidget {
   const AppShell({
@@ -288,35 +276,14 @@ class AppShell extends StatelessWidget {
   final VoidCallback? onReselectHome;
 
   static const _tabs = [
-    _NavTab(
-      path: '/',
-      icon: CupertinoIcons.house_fill,
-      label: 'home',
-      shortcutHint: 'ctrl+1',
-    ),
-    _NavTab(
-      path: '/health',
-      icon: CupertinoIcons.heart_fill,
-      label: 'health',
-      shortcutHint: 'ctrl+2',
-    ),
-    _NavTab(
-      path: '/quest',
-      icon: CupertinoIcons.shield_fill,
-      label: 'quest',
-      shortcutHint: 'ctrl+3',
-    ),
-    _NavTab(
-      path: '/media',
-      icon: CupertinoIcons.film,
-      label: 'media',
-      shortcutHint: 'ctrl+4',
-    ),
+    _NavTab(path: '/', icon: CupertinoIcons.house_fill, label: 'home'),
+    _NavTab(path: '/health', icon: CupertinoIcons.heart_fill, label: 'health'),
+    _NavTab(path: '/quest', icon: CupertinoIcons.shield_fill, label: 'quest'),
+    _NavTab(path: '/media', icon: CupertinoIcons.film, label: 'media'),
     _NavTab(
       path: '/profile',
       icon: CupertinoIcons.person_fill,
       label: 'profile',
-      shortcutHint: 'ctrl+5',
     ),
   ];
 
@@ -330,98 +297,24 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDesktop = context.isDesktopLayout;
     final c = context.daeriColors;
-    SyncProvider? sync;
-    try {
-      sync = context.watch<SyncProvider>();
-    } on ProviderNotFoundException {
-      sync = null;
-    }
-
-    void handleSyncTap() {
-      if (sync == null) return;
-      if (!sync.isSignedIn || sync.conflict != null) {
-        SyncSettingsSheet.show(context);
-      } else {
-        sync.syncNow();
-      }
-    }
-
-    final Widget shellBody;
-    if (isDesktop) {
-      shellBody = Scaffold(
-        backgroundColor: c.scaffoldBg,
-        body: Row(
-          children: [
-            DesktopNavSidebar(
-              items: _tabs
-                  .map(
-                    (t) => DesktopNavItem(
-                      icon: t.icon,
-                      label: t.label,
-                      shortcutHint: t.shortcutHint,
-                    ),
-                  )
-                  .toList(),
-              selectedIndex: navigationShell.currentIndex,
-              expanded: context.isExpandedDesktopSidebar,
-              onSelect: _onTabTap,
-              onCompose: () => context.push('/compose'),
-              onOpenSettings: () => context.push('/settings'),
-              syncState: sync?.state,
-              onTapSync: sync != null ? handleSyncTap : null,
-            ),
-            Expanded(
-              child: DesktopContentFrame(child: navigationShell),
-            ),
-          ],
+    return Scaffold(
+      body: navigationShell,
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: c.divider, width: 1)),
         ),
-      );
-    } else {
-      shellBody = Scaffold(
-        body: navigationShell,
-        bottomNavigationBar: Container(
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: c.divider, width: 1)),
-          ),
-          child: NavigationBar(
-            height: context.textScaledHeight(72),
-            selectedIndex: navigationShell.currentIndex,
-            onDestinationSelected: _onTabTap,
-            destinations: _tabs
-                .map(
-                  (t) =>
-                      NavigationDestination(icon: Icon(t.icon), label: t.label),
-                )
-                .toList(),
-          ),
+        child: NavigationBar(
+          height: context.textScaledHeight(72),
+          selectedIndex: navigationShell.currentIndex,
+          onDestinationSelected: _onTabTap,
+          destinations: _tabs
+              .map(
+                (t) =>
+                    NavigationDestination(icon: Icon(t.icon), label: t.label),
+              )
+              .toList(),
         ),
-      );
-    }
-
-    return CallbackShortcuts(
-      bindings: <ShortcutActivator, VoidCallback>{
-        const SingleActivator(LogicalKeyboardKey.keyN, control: true): () =>
-            context.push('/compose'),
-        const SingleActivator(LogicalKeyboardKey.keyS, control: true):
-            handleSyncTap,
-        const SingleActivator(LogicalKeyboardKey.comma, control: true): () =>
-            context.push('/settings'),
-        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
-            _onTabTap(0),
-        const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
-            _onTabTap(1),
-        const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
-            _onTabTap(2),
-        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
-            _onTabTap(3),
-        const SingleActivator(LogicalKeyboardKey.digit5, control: true): () =>
-            _onTabTap(4),
-      },
-      child: Focus(
-        autofocus: isDesktop,
-        child: shellBody,
       ),
     );
   }
@@ -431,11 +324,9 @@ class _NavTab {
   final String path;
   final IconData icon;
   final String label;
-  final String shortcutHint;
   const _NavTab({
     required this.path,
     required this.icon,
     required this.label,
-    required this.shortcutHint,
   });
 }

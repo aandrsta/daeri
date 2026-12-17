@@ -506,7 +506,7 @@ class _AnimatedFighterCard extends StatelessWidget {
                           style: PixelText.style(
                             fontSize: isCritHit ? 11 : 10,
                             color: isCritHit
-                                ? const Color(0xFFB87A00)
+                                ? AppColors.battleCritText
                                 : AppColors.error,
                             fontWeight: FontWeight.w800,
                           ),
@@ -608,13 +608,7 @@ class _PixelConfettiPainter extends CustomPainter {
   const _PixelConfettiPainter({required this.progress});
   final double progress;
 
-  static const _colors = [
-    Color(0xFFF3B5C8),
-    Color(0xFFCBB2E8),
-    Color(0xFFA8D5BA),
-    Color(0xFFF6D365),
-    Color(0xFFA7D3F5),
-  ];
+  static const _colors = AppColors.confettiColors;
 
   @override
   void paint(Canvas canvas, Size size) {

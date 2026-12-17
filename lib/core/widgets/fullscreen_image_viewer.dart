@@ -60,11 +60,7 @@ class _FullscreenImageViewerState extends State<FullscreenImageViewer> {
         album: 'Daeri',
       );
       if (saved && mounted) {
-        DaeriToast.show(
-          context,
-          message:
-              PlatformHelper.isDesktop ? 'photo saved' : 'photo saved to gallery',
-        );
+        DaeriToast.show(context, message: 'photo saved to gallery');
       }
     } catch (_) {
       if (mounted) {

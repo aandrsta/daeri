@@ -117,7 +117,7 @@ class _DaeriToastWidgetState extends State<_DaeriToastWidget>
         c.sageText,
       ),
       DaeriToastType.error => (
-        c.isDark ? const Color(0xFF3E1F29) : const Color(0xFFFFF0F2),
+        c.isDark ? AppColors.toastErrorDark : AppColors.toastErrorLight,
         CupertinoIcons.exclamationmark_circle_fill,
         AppColors.error,
       ),

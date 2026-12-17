@@ -32,8 +32,8 @@ function Invoke-OptionalCommit {
 
 Write-Host "=== DAERI RELEASE & CI/CD LAUNCHER ===" -ForegroundColor Cyan
 Write-Host "[1] Verify Local + Push & Run CI (Analyze + Test)"
-Write-Host "[2] Verify Local + Build Release APK & Windows (Git Tag + GitHub Releases)"
-Write-Host "[3] Verify Local + Build Windows Desktop Release (.zip lokal)"
+Write-Host "[2] Verify Local + Deploy OTA Patch (Shorebird Android)"
+Write-Host "[3] Verify Local + Build Base Release APK (Shorebird + GitHub Releases)"
 
 $pilihan = Read-Host "Pilih aksi (1/2/3)"
 
@@ -52,7 +52,45 @@ switch ($pilihan) {
         Write-Host "Selesai! Cek tab Actions di GitHub untuk melihat hasil CI." -ForegroundColor Green
     }
     "2" {
-        Write-Host "=== PERSIAPAN RELEASE BARU (ANDROID + WINDOWS) ===" -ForegroundColor Cyan
+        Write-Host "=== DEPLOY SHOREBIRD OTA PATCH (ANDROID) ===" -ForegroundColor Cyan
+        Invoke-PreflightCheck
+
+        $modeInput = (Read-Host "Mode deploy? (remote = GitHub Actions [default] / local = Shorebird CLI PC)").Trim().ToLower()
+        $mode = if ($modeInput -eq "local") { "local" } else { "remote" }
+
+        $targetVer = (Read-Host "Target release version Shorebird (kosongkan untuk 'latest')").Trim()
+        if ([string]::IsNullOrWhiteSpace($targetVer)) { $targetVer = "latest" }
+
+        $allowNative = ((Read-Host "Izinkan native diffs? (y/N)").Trim().ToLower() -eq "y")
+        $allowAssets = ((Read-Host "Izinkan asset diffs? (y/N)").Trim().ToLower() -eq "y")
+
+        if ($mode -eq "remote") {
+            Write-Host "Mengecek perubahan dan mengirim ke GitHub..." -ForegroundColor Yellow
+            Invoke-OptionalCommit
+
+            git push
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host "GAGAL: git push gagal. OTA patch dibatalkan." -ForegroundColor Red
+                exit 1
+            }
+        }
+
+        $patchParams = @{
+            Mode = $mode
+            ReleaseVersion = $targetVer
+            SkipPreflight = $true
+        }
+        if ($allowNative) { $patchParams["AllowNativeDiffs"] = $true }
+        if ($allowAssets) { $patchParams["AllowAssetDiffs"] = $true }
+
+        & ".\scripts\shorebird_patch.ps1" @patchParams
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "GAGAL: deploy Shorebird OTA patch gagal." -ForegroundColor Red
+            exit 1
+        }
+    }
+    "3" {
+        Write-Host "=== PERSIAPAN BASE RELEASE BARU (SHOREBIRD ANDROID) ===" -ForegroundColor Cyan
         Invoke-PreflightCheck
 
         $pubspec = Get-Content "pubspec.yaml" -Raw
@@ -108,40 +146,12 @@ switch ($pilihan) {
                 exit 1
             }
 
-            Write-Host "Tag v$newVer terkirim! Cek tab Actions di GitHub untuk memantau build Android APK & Windows ZIP." -ForegroundColor Green
+            Write-Host "Tag v$newVer terkirim! Cek tab Actions di GitHub untuk memantau Shorebird Base APK." -ForegroundColor Green
         }
         else {
             Write-Host "Format versi tidak ditemukan di pubspec.yaml!" -ForegroundColor Red
             exit 1
         }
-    }
-    "3" {
-        Write-Host "=== BUILD WINDOWS DESKTOP RELEASE ===" -ForegroundColor Cyan
-        Invoke-PreflightCheck
-
-        $pubspec = Get-Content "pubspec.yaml" -Raw
-        $verTag = "dev"
-        if ($pubspec -match 'version:\s*(\d+\.\d+\.\d+)') {
-            $verTag = "v$($Matches[1])"
-        }
-
-        Write-Host "[Build] Menjalankan flutter build windows --release..." -ForegroundColor Cyan
-        flutter build windows --release --no-tree-shake-icons
-        if ($LASTEXITCODE -ne 0) {
-            Write-Host "GAGAL: flutter build windows --release gagal." -ForegroundColor Red
-            exit 1
-        }
-
-        if (-not (Test-Path "releases")) {
-            New-Item -ItemType Directory -Path "releases" | Out-Null
-        }
-        $zipPath = "releases\daeri-$verTag-windows-x64.zip"
-        & ".\scripts\package_windows_zip.ps1" -OutputZip $zipPath
-        if ($LASTEXITCODE -ne 0) {
-            Write-Host "GAGAL: packaging Windows ZIP gagal." -ForegroundColor Red
-            exit 1
-        }
-        Write-Host "Selesai! Build Windows siap di $zipPath" -ForegroundColor Green
     }
     default {
         Write-Host "Pilihan tidak valid." -ForegroundColor Red

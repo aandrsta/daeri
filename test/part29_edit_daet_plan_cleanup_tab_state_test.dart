@@ -11,6 +11,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'test_db_helper.dart';
+
 Widget _buildRouterApp({
   required SettingsProvider settings,
   required JournalProvider journal,
@@ -43,6 +45,10 @@ Widget _buildRouterApp({
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() {
+    initTestDatabase();
+  });
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});

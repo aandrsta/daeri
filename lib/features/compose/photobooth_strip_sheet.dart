@@ -30,7 +30,7 @@ class _StripTheme {
 const List<_StripTheme> _kStripThemes = [
   _StripTheme(
     label: 'blush',
-    frameBg: Color(0xFFFBE4EA),
+    frameBg: AppColors.stripBlushBg,
     borderColor: AppColors.dustyRose,
     textColor: AppColors.textPrimary,
     accentColor: AppColors.roseDark,
@@ -38,29 +38,29 @@ const List<_StripTheme> _kStripThemes = [
   _StripTheme(
     label: 'cream',
     frameBg: AppColors.cream,
-    borderColor: Color(0xFFE5D7B8),
+    borderColor: AppColors.stripCreamBorder,
     textColor: AppColors.textPrimary,
     accentColor: AppColors.amberDark,
   ),
   _StripTheme(
     label: 'lavender',
-    frameBg: Color(0xFFECE5FA),
+    frameBg: AppColors.stripLavenderBg,
     borderColor: AppColors.lavender,
     textColor: AppColors.textPrimary,
     accentColor: AppColors.lavenderDark,
   ),
   _StripTheme(
     label: 'sage',
-    frameBg: Color(0xFFE5F0E6),
+    frameBg: AppColors.stripSageBg,
     borderColor: AppColors.sage,
     textColor: AppColors.textPrimary,
     accentColor: AppColors.sageDark,
   ),
   _StripTheme(
     label: 'midnight',
-    frameBg: Color(0xFF241B2B),
-    borderColor: Color(0xFF4B3556),
-    textColor: Color(0xFFF7EFFA),
+    frameBg: AppColors.stripMidnightBg,
+    borderColor: AppColors.darkDivider,
+    textColor: AppColors.darkText,
     accentColor: AppColors.dustyRose,
   ),
 ];

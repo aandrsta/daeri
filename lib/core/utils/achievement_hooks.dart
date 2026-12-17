@@ -1,24 +1,16 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import '../providers/providers.dart';
 import '../widgets/daeri_toast.dart';
 import '../widgets/raid_key_popup.dart';
-
-T? _maybeRead<T>(BuildContext context) {
-  try {
-    return Provider.of<T>(context, listen: false);
-  } on ProviderNotFoundException {
-    return null;
-  }
-}
+import 'provider_ext.dart';
 
 BadgeProgressInput buildBadgeSnapshot(BuildContext context) {
-  final plant = _maybeRead<PlantProvider>(context);
-  final journal = _maybeRead<JournalProvider>(context);
-  final todos = _maybeRead<TodoProvider>(context);
-  final habits = _maybeRead<HabitProvider>(context);
-  final rpg = _maybeRead<RpgProvider>(context);
+  final plant = context.maybeRead<PlantProvider>();
+  final journal = context.maybeRead<JournalProvider>();
+  final todos = context.maybeRead<TodoProvider>();
+  final habits = context.maybeRead<HabitProvider>();
+  final rpg = context.maybeRead<RpgProvider>();
 
   final entries = journal?.entries ?? const [];
   final withSong = entries
@@ -69,9 +61,9 @@ Future<void> syncAndEvaluateBadges(
   BuildContext context, {
   bool showToast = true,
 }) async {
-  final badges = _maybeRead<BadgeProvider>(context);
-  final rpg = _maybeRead<RpgProvider>(context);
-  final plant = _maybeRead<PlantProvider>(context);
+  final badges = context.maybeRead<BadgeProvider>();
+  final rpg = context.maybeRead<RpgProvider>();
+  final plant = context.maybeRead<PlantProvider>();
 
   if (badges == null) return;
   final snapshot = buildBadgeSnapshot(context);
@@ -104,21 +96,21 @@ Future<void> syncAndEvaluateBadges(
 }
 
 Future<void> trackBounty(BuildContext context, BountyType type) async {
-  final rpg = _maybeRead<RpgProvider>(context);
+  final rpg = context.maybeRead<RpgProvider>();
   if (rpg != null) {
     await rpg.incrementBountyProgress(type);
   }
 }
 
 Future<void> recordCodexGear(BuildContext context, RpgGear gear) async {
-  final codex = _maybeRead<CodexProvider>(context);
+  final codex = context.maybeRead<CodexProvider>();
   if (codex != null) {
     await codex.recordGear(gear);
   }
 }
 
 Future<void> recordCodexPlant(BuildContext context, HarvestedPlant harvest) async {
-  final codex = _maybeRead<CodexProvider>(context);
+  final codex = context.maybeRead<CodexProvider>();
   if (codex != null) {
     await codex.recordPlant(harvest);
   }
@@ -129,14 +121,14 @@ Future<void> recordCodexItem(
   String itemId, {
   int amount = 1,
 }) async {
-  final codex = _maybeRead<CodexProvider>(context);
+  final codex = context.maybeRead<CodexProvider>();
   if (codex != null && amount > 0) {
     await codex.recordItem(itemId, amount: amount);
   }
 }
 
 Future<void> recordCodexBoss(BuildContext context, String bossId) async {
-  final codex = _maybeRead<CodexProvider>(context);
+  final codex = context.maybeRead<CodexProvider>();
   if (codex != null) {
     await codex.recordBossDefeat(bossId);
   }
@@ -144,7 +136,7 @@ Future<void> recordCodexBoss(BuildContext context, String bossId) async {
 
 /// Grants a weekly bonus EXP (+25 xp) on the user's first saved Rollcall of the week.
 Future<void> grantRollcallBonusExp(BuildContext context) async {
-  final rpg = _maybeRead<RpgProvider>(context);
+  final rpg = context.maybeRead<RpgProvider>();
   var leveledUp = false;
   if (rpg != null) {
     leveledUp = await rpg.grantBonusExp(25);
@@ -161,8 +153,8 @@ Future<void> handleTaskCompletionRewards(
   String claimKey, {
   bool isHighPriorityTodo = false,
 }) async {
-  final rpg = _maybeRead<RpgProvider>(context);
-  final codex = _maybeRead<CodexProvider>(context);
+  final rpg = context.maybeRead<RpgProvider>();
+  final codex = context.maybeRead<CodexProvider>();
   RpgRewardResult? reward;
   if (rpg != null) {
     reward = await rpg.claimTaskReward(claimKey);

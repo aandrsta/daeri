@@ -423,16 +423,14 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
               padding: const EdgeInsets.only(right: 12),
               child: Row(
                 children: [
-                  if (!PlatformHelper.isDesktop) ...[
-                    _pillButton(
-                      tooltip: 'camera',
-                      icon: CupertinoIcons.camera,
-                      enabled: canAddPhoto || canAddVideo,
-                      highlighted: false,
-                      onTap: _openCameraOptions,
-                    ),
-                    const SizedBox(width: 6),
-                  ],
+                  _pillButton(
+                    tooltip: 'camera',
+                    icon: CupertinoIcons.camera,
+                    enabled: canAddPhoto || canAddVideo,
+                    highlighted: false,
+                    onTap: _openCameraOptions,
+                  ),
+                  const SizedBox(width: 6),
                   _pillButton(
                     tooltip: 'add video',
                     icon: CupertinoIcons.videocam_fill,

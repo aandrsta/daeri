@@ -74,14 +74,6 @@ android {
     }
 
     packaging {
-        jniLibs {
-            // Desktop-only FFI libraries (Android uses sqflite's system SQLite
-            // and never loads window_manager / cnativeapi).
-            excludes += listOf(
-                "**/libsqlite3.so",
-                "**/libcnativeapi.so",
-            )
-        }
         resources {
             excludes += listOf(
                 "/META-INF/{AL2.0,LGPL2.1}",

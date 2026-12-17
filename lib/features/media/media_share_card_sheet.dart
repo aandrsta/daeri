@@ -203,7 +203,7 @@ class _CinemaTicketCanvas extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFFCE6EC), Color(0xFFEBE2F8)],
+          colors: [AppColors.shareBlushTop, AppColors.ticketLavenderEnd],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -356,7 +356,7 @@ class _LibraryCardCanvas extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [AppColors.cream, Color(0xFFEDE3CE)],
+          colors: [AppColors.cream, AppColors.libraryCreamEnd],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -590,7 +590,7 @@ class _TicketStubPainter extends CustomPainter {
       ..quadraticBezierTo(0, 0, radius, 0)
       ..close();
 
-    final fillPaint = Paint()..color = const Color(0xFFFFFCFD);
+    final fillPaint = Paint()..color = AppColors.shareBlushCard;
     canvas.drawShadow(path, AppColors.textPrimary.withAlpha(35), 8, false);
     canvas.drawPath(path, fillPaint);
 
@@ -622,18 +622,18 @@ class _LibraryCardPainter extends CustomPainter {
       Offset.zero & size,
       const Radius.circular(14),
     );
-    canvas.drawRRect(rect, Paint()..color = const Color(0xFFFFFEF8));
+    canvas.drawRRect(rect, Paint()..color = AppColors.libraryPaperBg);
     canvas.drawRRect(
       rect,
       Paint()
-        ..color = const Color(0xFFDCCBA8)
+        ..color = AppColors.libraryPaperBorder
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2,
     );
 
     // Horizontal ruled ledger lines
     final linePaint = Paint()
-      ..color = const Color(0xFFEAE0C8)
+      ..color = AppColors.libraryRuleLine
       ..strokeWidth = 0.9;
     for (double y = 34; y < size.height - 12; y += 22) {
       canvas.drawLine(Offset(14, y), Offset(size.width - 14, y), linePaint);

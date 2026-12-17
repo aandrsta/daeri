@@ -8,13 +8,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:sqflite/sqflite.dart';
 
 import '../database/database_helper.dart';
 import '../models/models.dart';
 import '../providers/providers.dart';
 import 'media_storage.dart';
 import 'platform_helper.dart';
-import 'sync_snapshot_builder.dart';
+import 'backup_snapshot_helper.dart';
+import 'provider_ext.dart';
 
 class OrphanScanResult {
   final List<File> files;
@@ -68,15 +70,13 @@ class BackupService {
     final archive = Archive();
 
     // 1. Checkpoint WAL & add SQLite database
-    final dbBytes = await SyncSnapshotBuilder.checkpointAndReadDbBytes(
+    final dbBytes = await BackupSnapshotHelper.checkpointAndReadDbBytes(
       dbOverride: db,
     );
     archive.addFile(ArchiveFile('daeri.db', dbBytes.length, dbBytes));
 
-    // 2. Dump syncable SharedPreferences losslessly
-    final prefsMap = await SyncSnapshotBuilder.exportPrefsMap(
-      includeDeviceLocal: false,
-    );
+    // 2. Dump SharedPreferences losslessly
+    final prefsMap = await BackupSnapshotHelper.exportPrefsMap();
     final prefsJson = utf8.encode(
       jsonEncode({
         'version': 1,
@@ -90,7 +90,7 @@ class BackupService {
 
     // 3. Pack local media files
     final referencedPaths =
-        await SyncSnapshotBuilder.collectReferencedMediaPaths(db);
+        await BackupSnapshotHelper.collectReferencedMediaPaths(db);
     final mediaMap = <String, String>{};
     final usedNames = <String>{};
     var idx = 0;
@@ -130,7 +130,7 @@ class BackupService {
     return outFile;
   }
 
-  /// Creates and shares (mobile) or saves (desktop) the `.zip` backup.
+  /// Creates and shares the `.zip` backup.
   static Future<File> exportAndShareBackup() async {
     final zipFile = await createBackupZip();
     await PlatformHelper.shareOrSaveFile(
@@ -185,7 +185,7 @@ class BackupService {
     }
 
     final dbContent = dbEntry.content as List<int>;
-    if (!SyncSnapshotBuilder.isValidSqliteBytes(dbContent)) {
+    if (!BackupSnapshotHelper.isValidSqliteBytes(dbContent)) {
       return const RestoreResult(
         success: false,
         message: 'invalid backup: corrupted database header',
@@ -196,7 +196,7 @@ class BackupService {
     final dbHelper = DatabaseHelper();
     await dbHelper.close();
 
-    final dbDir = await PlatformHelper.resolveDatabaseDirectory();
+    final dbDir = await getDatabasesPath();
     final dbFile = File(p.join(dbDir, 'daeri.db'));
     await dbFile.writeAsBytes(dbContent, flush: true);
 
@@ -237,10 +237,10 @@ class BackupService {
     // Remap paths inside restored SQLite DB if needed
     if (pathRemap.isNotEmpty) {
       final db = await dbHelper.database;
-      await SyncSnapshotBuilder.remapDbPaths(db, pathRemap);
+      await BackupSnapshotHelper.remapDbPaths(db, pathRemap);
     }
 
-    // Restore SharedPreferences (preserving device-local desktop/sync settings)
+    // Restore SharedPreferences
     final prefsEntry = archive.findFile('prefs_backup.json');
     if (prefsEntry != null) {
       try {
@@ -249,10 +249,7 @@ class BackupService {
                 as Map<String, dynamic>;
         final rawPrefs = decoded['prefs'] as Map<String, dynamic>?;
         if (rawPrefs != null) {
-          await SyncSnapshotBuilder.importPrefsMap(
-            rawPrefs,
-            preserveDeviceLocal: true,
-          );
+          await BackupSnapshotHelper.importPrefsMap(rawPrefs);
         }
       } catch (_) {}
     }
@@ -278,19 +275,11 @@ class BackupService {
     final plant = context.read<PlantProvider>();
     final badges = context.read<BadgeProvider>();
     final rpg = context.read<RpgProvider>();
-    T? tryRead<T>() {
-      try {
-        return context.read<T>();
-      } on ProviderNotFoundException {
-        return null;
-      }
-    }
-
-    final codex = tryRead<CodexProvider>();
-    final rollcall = tryRead<RollcallProvider>();
-    final planEvents = tryRead<PlanEventProvider>();
-    final expenses = tryRead<ExpenseProvider>();
-    final healthTags = tryRead<HealthTagProvider>();
+    final codex = context.maybeRead<CodexProvider>();
+    final rollcall = context.maybeRead<RollcallProvider>();
+    final planEvents = context.maybeRead<PlanEventProvider>();
+    final expenses = context.maybeRead<ExpenseProvider>();
+    final healthTags = context.maybeRead<HealthTagProvider>();
 
     await Future.wait([
       settings.load(),
@@ -329,7 +318,7 @@ class BackupService {
   static Future<OrphanScanResult> scanOrphanMedia() async {
     final db = await DatabaseHelper().database;
     final referenced =
-        await SyncSnapshotBuilder.collectReferencedMediaPaths(db);
+        await BackupSnapshotHelper.collectReferencedMediaPaths(db);
     final docsDir = await getApplicationDocumentsDirectory();
 
     final orphans = <File>[];

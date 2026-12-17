@@ -3,6 +3,36 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 
+/// Wraps the current selection in [controller] with [prefix] and [suffix],
+/// inserting [placeholder] when nothing is selected.
+void wrapMarkdownSelection(
+  TextEditingController controller,
+  String prefix,
+  String suffix,
+  String placeholder,
+) {
+  final text = controller.text;
+  final sel = controller.selection;
+  final start = sel.isValid ? sel.start : text.length;
+  final end = sel.isValid ? sel.end : text.length;
+
+  final selected = start != end ? text.substring(start, end) : placeholder;
+  final nextText =
+      text.substring(0, start) +
+      prefix +
+      selected +
+      suffix +
+      text.substring(end);
+
+  controller.value = TextEditingValue(
+    text: nextText,
+    selection: TextSelection(
+      baseOffset: start + prefix.length,
+      extentOffset: start + prefix.length + selected.length,
+    ),
+  );
+}
+
 /// Renders simple markdown:
 /// - Bold: `**text**`
 /// - Italic: `*text*`

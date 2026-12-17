@@ -22,17 +22,17 @@ class ScrapbookPaperBackground extends StatelessWidget {
   static Color baseColorFor(ScrapbookPaperTheme theme, bool isDark) {
     if (isDark) {
       return switch (theme) {
-        ScrapbookPaperTheme.cream => const Color(0xFF28202B),
-        ScrapbookPaperTheme.blushGrid => const Color(0xFF2B1D29),
-        ScrapbookPaperTheme.lavenderDot => const Color(0xFF251E30),
-        ScrapbookPaperTheme.sageLined => const Color(0xFF1E2825),
+        ScrapbookPaperTheme.cream => AppColors.paperCreamDark,
+        ScrapbookPaperTheme.blushGrid => AppColors.paperBlushDark,
+        ScrapbookPaperTheme.lavenderDot => AppColors.paperLavenderDark,
+        ScrapbookPaperTheme.sageLined => AppColors.paperSageDark,
       };
     }
     return switch (theme) {
-      ScrapbookPaperTheme.cream => const Color(0xFFFCF7EC),
-      ScrapbookPaperTheme.blushGrid => const Color(0xFFFDF3F6),
-      ScrapbookPaperTheme.lavenderDot => const Color(0xFFF7F4FC),
-      ScrapbookPaperTheme.sageLined => const Color(0xFFF3F8F3),
+      ScrapbookPaperTheme.cream => AppColors.paperCreamLight,
+      ScrapbookPaperTheme.blushGrid => AppColors.paperBlushLight,
+      ScrapbookPaperTheme.lavenderDot => AppColors.paperLavenderLight,
+      ScrapbookPaperTheme.sageLined => AppColors.paperSageLight,
     };
   }
 

@@ -250,26 +250,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
   }
 
   void _wrapSelection(String prefix, String suffix, String placeholder) {
-    final text = _controller.text;
-    final sel = _controller.selection;
-    final start = sel.isValid ? sel.start : text.length;
-    final end = sel.isValid ? sel.end : text.length;
-
-    final selected = start != end ? text.substring(start, end) : placeholder;
-    final nextText =
-        text.substring(0, start) +
-        prefix +
-        selected +
-        suffix +
-        text.substring(end);
-
-    _controller.value = TextEditingValue(
-      text: nextText,
-      selection: TextSelection(
-        baseOffset: start + prefix.length,
-        extentOffset: start + prefix.length + selected.length,
-      ),
-    );
+    wrapMarkdownSelection(_controller, prefix, suffix, placeholder);
   }
 
   List<String> _extractTags(String text) {

@@ -270,7 +270,7 @@ class _MixtapeScreenState extends State<MixtapeScreen> {
                       gradient: LinearGradient(
                         colors: c.isDark
                             ? [AppColors.darkCard, AppColors.darkSurfaceAlt]
-                            : [const Color(0xFFFDEAF0), AppColors.cream],
+                            : [AppColors.mixtapeBlushStart, AppColors.cream],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
@@ -607,7 +607,7 @@ class _CassettePainter extends CustomPainter {
     );
     canvas.drawRRect(
       bodyRect,
-      Paint()..color = isDark ? const Color(0xFF392844) : Colors.white.withAlpha(220),
+      Paint()..color = isDark ? AppColors.mixtapeBodyDark : Colors.white.withAlpha(220),
     );
     canvas.drawRRect(
       bodyRect,
@@ -626,7 +626,7 @@ class _CassettePainter extends CustomPainter {
       windowRect,
       Paint()
         ..color = isDark
-            ? const Color(0xFF23182B)
+            ? AppColors.mixtapeWindowDark
             : AppColors.dustyRose.withAlpha(65),
     );
 

@@ -17,7 +17,8 @@
 > - **Part 27** (Scrapbook Editable Cover Page, Penghapusan Fitur Mood di Health & Sunday-Only Interactive Photo Stack Rollcall): **SELESAI** *(detail lengkap diarsipkan di [daeri-history.md](daeri-history.md))*.
 > - **Part 28** (Theme-Synced & Dynamic-Size Android Home Screen Widgets Suite + Context-Aware Dynamic Daily Bounties): **SELESAI**.
 > - **Part 29** (Toggleable Edit Daet [default OFF], Hapus Garis Cycle di Plan Calendar & Pertahankan View Saat Pindah Tab): **SELESAI** *(Proposal fitur baru A/B/C disimpan sebagai backlog opsional untuk nanti)*.
-> - Database saat ini berada di `version: 22` *(menambahkan `entries.edited_at` untuk penanda Daet yang diedit tanpa bentrok dengan aksi like/save/pin)*.
+> - **Part 30** (Restore Shorebird OTA Patch Scripts & Workflows, Penghapusan Total Google Drive Sync & Windows Desktop App, Edit Daets untuk Replies & Major Codebase Refactor): **SELESAI**.
+> - Database saat ini berada di `version: 23` *(menambahkan `entry_replies.edited_at` untuk penanda Reply yang diedit secara konsisten dengan Daet)*.
 
 > [!IMPORTANT]
 > **UI Copy & Typography Rules (Wajib untuk Seluruh Fitur Baru & Refactor):**
@@ -344,3 +345,238 @@ Berikut **3 kandidat fitur modular** yang benar-benar mengisi celah penggunaan h
 ### 5. Verifikasi & Unit/Widget Test (`Part 29`)
 - **Files:** `test/part29_edit_daet_plan_cleanup_tab_state_test.dart`
 - Memverifikasi `SettingsProvider.allowEditDaets` (default `false`), `EntryModel.editedAt` & `copyWith`, `JournalProvider.updateEntry` (menjaga `createdAt`/pin/save & menolak Time Capsule terkunci), alur UI edit di `HomeScreen`/`ComposeScreen`/`TweetDetailScreen`, penghapusan garis/overlay cycle di `PlanTab`, serta ketahanan state sub-tab saat berpindah `home` → `health` (`habits`) → `profile` → `health` dan `home` (`saved`) → `profile` → `home`.
+
+---
+
+## Part 30 — Restore Shorebird OTA Patch Scripts, Hapus Total Google Drive Sync, Edit Replies & Major Codebase Refactor [SELESAI]
+
+> [!NOTE]
+> **Urutan Eksekusi yang Disarankan:**
+> 1. **Tahap 1 — Hapus Total Google Drive Sync & Bersihkan Dependensi** (pangkas ~3.300+ baris kode sync & 3 package eksternal dulu agar codebase jauh lebih ringan sebelum refactor).
+> 2. **Tahap 2 — Restore Shorebird OTA Patch Scripts, Workflows & In-App Updater** (kembalikan konfigurasi Shorebird, workflow GitHub Actions, script lokal/remote, dan deteksi patch Android).
+> 3. **Tahap 3 — Aktifkan Fitur `edit daets` untuk Replies (`DB v23`)** (tambahkan `entry_replies.edited_at`, `JournalProvider.updateReply`, serta `EditReplySheet`).
+> 4. **Tahap 4 — Major Codebase Refactor (4 Gelombang Aman & Non-Breaking)** (hapus dead code, sentralisasi helper/warna/widget, pecah file monolitik core & features, sambil menjaga `flutter analyze` & `flutter test` hijau di setiap gelombang).
+
+---
+
+### 1. Penghapusan Total Fitur Google Drive Sync & Pembersihan Codebase
+
+**Tujuan:** Mengembalikan Daeri menjadi 100% *offline / local-first* dengan backup manual `.zip` yang ringan, bebas dari kompleksitas OAuth, antrean Wi-Fi, dan dependensi berat (`google_sign_in`, `connectivity_plus`, `url_launcher`).
+
+#### 1.1. Ekstrak Helper Backup Lokal Sebelum Menghapus `sync_snapshot_builder.dart`
+- **Masalah:** `BackupService` (`lib/core/utils/backup_service.dart`) saat ini memanggil 6 helper murni dari `SyncSnapshotBuilder` (`checkpointAndReadDbBytes`, `exportPrefsMap`, `importPrefsMap`, `collectReferencedMediaPaths`, `isValidSqliteBytes`, `remapDbPaths`).
+- **Solusi:**
+  - Buat **`lib/core/utils/backup_snapshot_helper.dart`** (baru) yang hanya berisi 6 helper murni untuk backup/restore `.zip` & pemindaian orphan media.
+  - Hapus seluruh kode khusus cloud sync (`SyncMediaRef`, `SyncSnapshotBundle`, `buildSyncSnapshot`, `buildLocalRemapForMediaKeys`, `gzipCompress`, `gzipDecompress`, `sha256Hex`, serta prefix `sync_local_` / `sync_oauth_`, cukup pertahankan `'desktop_window_'` untuk preferensi lokal Windows).
+  - Perbarui `lib/core/utils/backup_service.dart` agar memakai `BackupSnapshotHelper`.
+
+#### 1.2. File & Folder yang Dihapus Permanen
+- `lib/core/sync/drive_sync_client.dart` *(337 baris)*
+- `lib/core/sync/google_auth_service.dart` *(458 baris)*
+- `lib/core/sync/sync_engine.dart` *(742 baris)*
+- `lib/core/sync/sync_models.dart` *(216 baris)*
+- `lib/core/sync/sync_provider.dart` *(299 baris)*
+- Direktori `lib/core/sync/`
+- `lib/core/utils/sync_snapshot_builder.dart` *(490 baris — digantikan `backup_snapshot_helper.dart`)*
+- `lib/core/utils/video_compressor.dart` *(159 baris — khusus kompresi upload Drive)*
+- `lib/features/settings/sync_settings_sheet.dart` *(603 baris)*
+- `test/desktop_phase4_drive_sync_test.dart`
+
+#### 1.3. Pembersihan Dependensi di `pubspec.yaml`
+- **Hapus:** `google_sign_in`, `connectivity_plus`, `url_launcher` *(ketiganya 100% hanya digunakan oleh Google Drive Sync)*.
+- **Pertahankan:** `crypto` *(masih aktif digunakan oleh `lib/core/utils/media_storage.dart` untuk deduplikasi file media lokal berbasis SHA-256 di folder `daeri_media/`)*.
+
+#### 1.4. Pembersihan Referensi di File Existing
+- **`lib/main.dart`:** Hapus import `SyncProvider`, field `_sync`, `_trackedDataProviders`, `_onAnyProviderChanged`, `_sync.attachDependencies(...)`, `_sync.init()`, `_sync.onAppPaused()`, `_sync.onAppResumed()`, `_sync.dispose()`, dan `ChangeNotifierProvider.value(value: _sync)`. Ganti nama `_attachSyncListeners()` → `_attachReactiveListeners()`.
+- **`SettingsProvider` (`lib/core/providers/settings_provider.dart`):** Hapus import `video_compressor.dart`, konstanta `_kAutoSync`, `_kMediaWifiOnly`, `_kVideoOnDemand`, `_kMediaQuality`, seluruh getter/setter terkait sync, serta pembacaan key `sync_local_*` di `load()`.
+- **`lib/core/router.dart`:** Hapus import `SyncProvider` & `SyncSettingsSheet`, hapus `handleSyncTap`, hapus argumen `syncState` & `onTapSync` pada `DesktopNavSidebar`, serta hapus keyboard shortcut `Ctrl+S`.
+- **`lib/core/widgets/desktop_nav_sidebar.dart`:** Hapus import `sync_models.dart`, properti `syncState` & `onTapSync`, dan class `_SidebarSyncTile`.
+- **`lib/features/settings/settings_screen.dart`:** Hapus import `sync_models.dart`, `sync_provider.dart`, `sync_settings_sheet.dart`, serta hapus tile `'google drive sync'` di bagian `data & storage` *(tetap pertahankan `export backup`, `restore backup`, dan `clean unused media`)*.
+- **`lib/features/home/home_screen.dart`:** Hapus import & pemanggilan `SyncProvider.syncNow()` / `SyncSettingsSheet.show` di `RefreshIndicator.onRefresh`.
+- **`lib/core/widgets/video_attachment_player.dart`:** Hapus import `SyncProvider`, state `_missingLocally` / `_downloadingFromCloud`, method `_downloadFromCloud()`, dan tombol `'download video from drive'` *(tampilkan fallback bersih `'video unavailable'`)*.
+- **`test/desktop_phase3_sync_foundation_test.dart`:** Bersihkan & ganti nama menjadi **`test/backup_and_media_storage_test.dart`** — pertahankan seluruh test `MediaStorage` deduplication dan `BackupSnapshotHelper` DB/prefs/path remapping; hapus test `VideoCompressor` & `SyncSnapshotBundle`.
+- **`daeri-desktop.md`:** Perbarui status dokumen bahwa Windows Desktop Port tetap aktif (Phase 1, 2, 5), sedangkan Google Drive Sync (Phase 4) telah dihapus.
+
+---
+
+### 2. Restore Script & Workflow Release OTA Patch dengan Shorebird
+
+**Tujuan:** Menghidupkan kembali pipeline rilis **Shorebird OTA Patch** (khusus Android) melalui script PowerShell yang praktis dan GitHub Actions, tanpa mengganggu build Windows portable ZIP.
+
+#### 2.1. Konfigurasi Proyek Shorebird
+- **`shorebird.yaml` (baru / restore di root repo):**
+  - Kembalikan `app_id: a2fe544a-8fe6-407f-812e-a21a177d4c24` (ID aplikasi Daeri yang sudah terdaftar sebelumnya di Shorebird Console).
+- **`pubspec.yaml`:**
+  - Tambahkan kembali `shorebird_code_push: ^2.0.7` pada `dependencies`.
+  - Tambahkan kembali `- shorebird.yaml` pada `flutter: assets:`.
+
+#### 2.2. GitHub Actions Workflows
+- **`.github/workflows/ota_patch.yml` (baru / restore):**
+  - Trigger `workflow_dispatch` dengan input opsional:
+    - `release_version` (`string`, default `'latest'` — target versi rilis Shorebird yang akan di-patch)
+    - `allow_native_diffs` (`boolean`, default `false`)
+    - `allow_asset_diffs` (`boolean`, default `false`)
+  - Job `verify` memanggil `./.github/workflows/ci.yml` (`flutter analyze` + `flutter test`).
+  - Job `patch` (`needs: verify`, `runs-on: ubuntu-latest`):
+    - Checkout, `subosito/flutter-action@v2`, `gradle/actions/setup-gradle@v4`, `shorebirdtech/setup-shorebird@v1`.
+    - Decode keystore & tulis `android/key.properties` dari GitHub Secrets (`KEYSTORE_BASE64`, `KEYSTORE_STORE_PASSWORD`, `KEYSTORE_KEY_PASSWORD`, `KEYSTORE_KEY_ALIAS`).
+    - Jalankan:
+      ```bash
+      shorebird patch android --track=stable --release-version="$RELEASE_VER" $EXTRA_FLAGS -- --no-tree-shake-icons
+      ```
+      dengan `SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}`.
+- **`.github/workflows/base-release.yml` (update):**
+  - Tambahkan step `shorebirdtech/setup-shorebird@v1` pada job `release` (Android).
+  - Ubah perintah build APK Android menjadi:
+    ```bash
+    shorebird release android --artifact apk --target-platform android-arm64 -- --no-tree-shake-icons
+    ```
+    dengan `SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}` agar setiap rilis tag `v*` menghasilkan Base APK yang siap menerima OTA patch.
+  - Pertahankan job `release-windows` dan `publish` (APK Android + Windows ZIP di GitHub Releases).
+
+#### 2.3. Script PowerShell Lokal & CI Launcher
+- **`scripts/shorebird_patch.ps1` (baru — script dedicated OTA patch):**
+  - Parameter:
+    - `-Mode` (`'remote'` default via `gh workflow run ota_patch.yml` | `'local'` via `shorebird patch android` langsung di mesin lokal)
+    - `-ReleaseVersion` (default `'latest'`)
+    - `-AllowNativeDiffs` (`[switch]`)
+    - `-AllowAssetDiffs` (`[switch]`)
+    - `-SkipPreflight` (`[switch]`, default `false`)
+  - Validasi otomatis: memastikan `shorebird.yaml` ada, menjalankan `flutter analyze` & `flutter test`, memeriksa ketersediaan `gh` CLI (mode `remote`) atau `shorebird` CLI + `android/key.properties` (mode `local`), dan meneruskan flag dengan aman.
+- **`release.ps1` (update menu interaktif):**
+  - `[1] Verify Local + Push & Run CI (Analyze + Test)`
+  - `[2] Verify Local + Deploy OTA Patch (Shorebird — Remote GitHub Actions / Local)` *(memanggil `scripts/shorebird_patch.ps1` dengan pilihan cepat mode & opsi `allow_native_diffs` / `allow_asset_diffs`)*
+  - `[3] Verify Local + Build Base Release APK (Shorebird) & Windows (Git Tag + GitHub Releases)`
+  - `[4] Verify Local + Build Windows Desktop Release (.zip lokal)`
+
+#### 2.4. Integrasi Shorebird di Aplikasi Android (`UpdateChecker` & `SettingsScreen`)
+- **Files:** `lib/core/utils/update_checker.dart`, `lib/features/settings/settings_screen.dart`
+- Tambahkan kembali `ShorebirdUpdater` dengan guard ketat `if (PlatformHelper.isAndroid)` (no-op aman di Windows & unit test):
+  - `UpdateChecker.currentPatchNumber()` → menampilkan `'daeri v6.x.x · patch #N'` di `SettingsScreen` jika patch aktif terpasang.
+  - Silent startup check (`UpdateChecker.check`): cek GitHub Release lebih dulu; jika tidak ada rilis baru, cek Shorebird OTA patch di background (`UpdateStatus.outdated` → `updater.update()` → toast `'patch downloaded — restart daeri to apply'`).
+  - Manual check (`UpdateChecker.checkManual`): cek GitHub Release dan Shorebird OTA patch secara eksplisit dengan feedback toast lowercase (`'patch ready — restart daeri to apply'`, `'restart daeri to apply downloaded patch'`, atau `'daeri is already up to date (v... · patch #...)'`).
+
+---
+
+### 3. Aktifkan Fitur `edit daets` untuk Replies
+
+**Tujuan:** Saat toggle **`edit daets`** di `SettingsScreen` aktif (`SettingsProvider.allowEditDaets == true`), user dapat mengedit bukan hanya Daet utama, tetapi juga seluruh **Replies** pada Daet yang tidak terkunci (teks, format markdown, link daets, foto, video, voice note, lagu, lokasi, dan weather) dengan penanda `'· edited'` yang konsisten.
+
+#### 3.1. Database & Model (`version: 22 -> 23`)
+- **Files:** `lib/core/database/database_helper.dart`, `lib/core/database/database_migrations.dart`, `lib/core/models/journal_models.dart`
+- **Migrasi Idempoten (`runV23Migration` & `_onCreate`):**
+  - Cek kolom `entry_replies` melalui `PRAGMA table_info(entry_replies)` lalu tambahkan `ALTER TABLE entry_replies ADD COLUMN edited_at INTEGER` *(nullable epoch ms)*.
+- **Model `EntryReply`:**
+  - Tambah `final DateTime? editedAt;` dan getter `bool get isEdited => editedAt != null;`.
+  - Perluas `EntryReply.fromMap` & `toMap` dengan `'edited_at'`.
+  - Tambahkan method **`EntryReply.copyWith(...)`** lengkap dengan clear flags eksplisit (`clearVoiceNote`, `clearSong`, `clearLocation`, `clearWeatherId`) agar penghapusan lampiran saat mengedit reply bekerja deterministik.
+
+#### 3.2. Mutasi Update di `JournalProvider`
+- **Files:** `lib/core/providers/journal_provider.dart`
+- Tambahkan helper **`EntryReply? getReplyById(String entryId, String replyId)`**.
+- Tambahkan method **`Future<EntryReply?> updateReply(...)`**:
+  - Menerima `entryId`, `replyId`, `body`, `imagePaths`, `videoPaths`, `voiceNotePath`, `voiceNoteDurationMs`, `songTitle`, `songArtist`, `songArtworkUrl`, `songPreviewUrl`, `songStartMs`, `songEndMs`, `location`, `weatherId`.
+  - **Aturan Integritas:**
+    - Mempertahankan `id`, `entryId`, dan `createdAt` *(urutan kronologis replies tidak berubah)*.
+    - Menolak aman bila parent entry tidak ditemukan, parent entry adalah Time Capsule terkunci (`parent.isLockedCapsule == true`), reply tidak ditemukan, atau seluruh isi + lampiran kosong.
+    - Mengisi `editedAt = DateTime.now()`, update tabel `entry_replies` di SQLite, update `_replies[entryId][idx]`, dan panggil `notifyListeners()`.
+    - Tidak memicu reward EXP/bounty baru.
+    - Otomatis memperbarui data di Scrapbook Albums (`ScrapbookItem.reply`), Memory Places (`placeMemoryGroups`), dan Mixtape (`mixtapeTracks`) karena ketiganya membaca langsung dari `_replies`.
+
+#### 3.3. Modal Editor `EditReplySheet` & Titik Masuk UI
+- **Files:** `lib/features/home/edit_reply_sheet.dart` (baru), `lib/features/home/daet_reply_card.dart` (ekstrak dari `daet_detail_screen.dart`), `lib/features/home/daet_detail_screen.dart`
+- **`EditReplySheet` (dibuka via `showDaeriBottomSheet`):**
+  - Pre-fill teks reply (`reply.body`) dan `MediaAttachmentDraft` lengkap (`imagePaths`, `videoPaths`, `voiceNotePath`, `voiceNoteDurationMs`, `song`, `location`, `weatherId`).
+  - Menyediakan preview linked Daets (`DaetLinkParser` + `QuotedEntryPreview`), `MediaAttachmentPreviewList`, dan `MediaAttachmentToolbar(compact: true)` lengkap dengan tombol format markdown (`B / I / U / S`).
+  - Header lowercase `'edit reply'`, tombol `'cancel'` dan `'save'`.
+  - **Dirty Check:** Jika seluruh field identik dengan kondisi awal, tutup sheet tanpa menulis DB maupun mengubah `editedAt`.
+  - Jika ada perubahan: panggil `journal.updateReply(...)`, tampilkan `DaeriToast.show(context, message: 'reply updated')`, lalu tutup sheet.
+  - Tidak menimpa draft reply baru yang mungkin sedang diketik user pada input bar di bagian bawah `TweetDetailScreen`.
+- **Titik Masuk UI & Indikator `edited` (`DaetReplyCard`):**
+  - Tampilkan tombol ikon kecil `Icons.edit_rounded` (`size: 15`, warna `c.textHint`, sejajar di sebelah ikon `book` dan `xmark`) **hanya saat** `settings.allowEditDaets && !entry.isLockedCapsule`.
+  - Saat `settings.allowEditDaets` OFF, ikon `edit` pada reply disembunyikan total.
+  - Jika `reply.isEdited`, tampilkan `'${formatRelativeTime(reply.createdAt)} · edited'` pada baris metadata waktu reply.
+
+---
+
+### 4. Major Codebase Refactor (4 Gelombang Terstruktur & Non-Breaking)
+
+Hasil audit codebase saat ini menemukan beberapa titik penumpukan: file monolitik hingga `1.500–3.454` baris, 1 file dead code (`todo_tab.dart`, 879 baris), 1 folder kosong (`lib/features/study`), duplikasi helper provider (`_maybeRead`/`_maybeWatch`/`tryRead` di 4+ file), duplikasi widget avatar & markdown wrap, serta `40+` hardcoded `Color(0x...)` di luar `AppColors`.
+
+Seluruh refactor berikut menjaga **kompatibilitas 100% (barrel export & Dart `part` files)** agar tidak merusak API publik maupun test yang sudah ada.
+
+#### Gelombang A — Dead Code & Hygiene Cleanup
+- Hapus **`lib/features/health/todo_tab.dart`** *(879 baris dead code yang tidak lagi diimport di seluruh `lib/` setelah `PlanTab` menggantikannya di Part 21)*.
+- Perbarui **`test/part1_song_todo_test.dart`** agar menguji `PlanTab` / `TodoProvider` (menghapus ketergantungan pada `TodoTab` yang usang).
+- Hapus direktori kosong **`lib/features/study/`**.
+- Jalankan audit import & lint agar `flutter analyze` nol warning/info.
+
+#### Gelombang B — Sentralisasi Utility, Widget Bersama & Palet Warna
+- **`lib/core/utils/provider_ext.dart` (baru):**
+  - Extension `BuildContext.maybeRead<T>()` dan `BuildContext.maybeWatch<T>()` — menggantikan seluruh duplikasi `_maybeRead`, `_maybeWatch`, `tryRead`, dan blok `try/catch ProviderNotFoundException` di `achievement_hooks.dart`, `backup_service.dart`, `plan_tab.dart`, `day_recap_sheet.dart`, dll.
+- **Helper Markdown Wrap Bersama (`lib/core/widgets/simple_markdown.dart`):**
+  - Tambahkan fungsi terpusat `wrapMarkdownSelection(TextEditingController ctrl, String prefix, String suffix, String placeholder)` — menggantikan duplikasi `_wrapSelection` / `_wrapReplySelection` di `compose_screen.dart`, `daet_detail_screen.dart`, dan dipakai oleh `edit_reply_sheet.dart`.
+- **`lib/core/widgets/daeri_avatar.dart` (baru, diekspor via `widgets.dart`):**
+  - Widget reusable `DaeriAvatar` untuk avatar foto/gradien inisial — menggantikan duplikasi di `daet_detail_screen.dart` (2 tempat), `daet_reply_card.dart`, `tweet_card.dart`, dan `daet_albums_screen.dart`.
+- **Pindahkan Hardcoded Hex Colors ke `AppColors` (`lib/core/theme/app_colors.dart`):**
+  - Konsolidasikan konstanta `Color(0x...)` yang tersebar di `daet_share_card_sheet.dart` (11), `scrapbook_paper.dart` (8), `photobooth_strip_sheet.dart` (7), `media_share_card_sheet.dart` (6), `boss_battle_sheet.dart` (6), `mixtape_screen.dart` (3), `video_attachment_player.dart` (1), `daeri_toast.dart` (1), dan `memory_places_screen.dart` (1) ke grup warna terstruktur di `AppColors` *(khusus palet sprite internal `pixel_sprites.dart` tetap terisolasi di file sprite)*.
+
+#### Gelombang C — Pemecahan File Monolitik Core (`models/`, `providers/`, `database/`)
+- **`lib/core/models/models.dart` (1.428 baris → barrel file):**
+  - Pecah per domain:
+    - `lib/core/models/journal_models.dart` (`LocationAttachment`, `ScrapbookPaperTheme`, `EntryReply`, `EntryModel`, `DaetAlbum`, `ScrapbookItem`, `PlaceMemoryGroup`, `MixtapeTrack`)
+    - `lib/core/models/health_models.dart` (`HealthTag`, `HabitModel`, `CycleLog`)
+    - `lib/core/models/media_models.dart` (`MediaEntry`)
+    - `lib/core/models/plan_models.dart` (`TodoSubtask`, `TodoModel`, `PlanEventModel`)
+    - `lib/core/models/rollcall_models.dart` (`RollcallModel`)
+  - `models.dart` menjadi pure barrel export → **0 perubahan import di feature files**.
+- **`lib/core/providers/providers.dart` (2.215 baris → barrel file):**
+  - Pecah menjadi:
+    - `lib/core/providers/journal_provider.dart`
+    - `lib/core/providers/habit_provider.dart`
+    - `lib/core/providers/settings_provider.dart`
+    - `lib/core/providers/media_provider.dart`
+    - `lib/core/providers/health_tag_provider.dart`
+  - `providers.dart` menjadi pure barrel export → **0 perubahan import di feature files**.
+- **`lib/core/providers/rpg_provider.dart` (3.454 baris → modular `part` files):**
+  - `lib/core/providers/rpg_provider.dart` (core state, `load`/`save`, hero stats & passive bonuses)
+  - `lib/core/providers/rpg_combat_part.dart` (dungeon, raid, tower & battle simulation)
+  - `lib/core/providers/rpg_gear_forge_part.dart` (gear drops, equip, salvage, upgrade, merge, fusion & perks)
+  - `lib/core/providers/rpg_bounty_expedition_part.dart` (dynamic daily bounties, reroll, expeditions & companion bond)
+  - `lib/core/providers/rpg_job_shop_part.dart` (job rolls, shop & key crafting)
+- **`lib/core/models/rpg_models.dart` (1.941 baris → modular domain/part files):**
+  - Pecah menjadi `rpg_gear_models.dart`, `rpg_boss_models.dart`, `rpg_job_models.dart`, `rpg_bounty_models.dart` dan re-export di `rpg_models.dart`.
+- **`lib/core/database/database_helper.dart` (1.145 baris):**
+  - Ekstrak seluruh migrasi `v2..v23` ke **`lib/core/database/database_migrations.dart`** (dengan wrapper static forwarding di `DatabaseHelper` jika ada test yang memanggil `DatabaseHelper.runV*Migration` langsung agar 100% kompatibel).
+
+#### Gelombang D — Pemecahan Feature Screens Monolitik (`> 900` baris)
+- **`lib/features/home/daet_albums_screen.dart` (2.019 baris):**
+  - Ekstrak ke `daet_album_detail_screen.dart`, `album_form_sheet.dart`, dan `scrapbook_collage_sheet.dart` (re-export `DaetAlbumDetailScreen` & `showAlbumPickerSheet` di `daet_albums_screen.dart`).
+- **`lib/features/home/rollcall_screen.dart` (1.819 baris):**
+  - Ekstrak ke `rollcall_photo_stack_card.dart`, `rollcall_archive_widgets.dart`, dan `rollcall_viewer_sheet.dart` (re-export `WeeklyPhotoStackCard` di `rollcall_screen.dart`).
+- **`lib/features/quest/quest_screen.dart` (1.644 baris):**
+  - Ekstrak tab & kartu ke `quest_battle_tab.dart`, `quest_gear_tab.dart`, `quest_forge_tab.dart`, dan `quest_widgets.dart`.
+- **`lib/features/habits/habits_screen.dart` (1.519 baris):**
+  - Ekstrak ke `habit_tile.dart`, `add_habit_sheet.dart`, dan `habit_calendar_sheet.dart`.
+- **`lib/features/home/daet_detail_screen.dart` (918 baris):**
+  - Ekstrak `daet_reply_card.dart` + tambahkan `edit_reply_sheet.dart`.
+- **`lib/features/settings/settings_screen.dart` (1.059 baris):**
+  - Setelah penghapusan Drive Sync, ekstrak komponen reminder & sheet jadwal rollcall ke `reminder_settings_section.dart`.
+
+---
+
+### 5. Verifikasi & Test Suite (`Part 30`)
+- **Files:** `test/part30_edit_replies_and_cleanup_test.dart` (baru), `test/backup_and_media_storage_test.dart` (refactor dari `desktop_phase3_sync_foundation_test.dart`), `test/part1_song_todo_test.dart` (update), plus seluruh test suite existing.
+- **Cakupan Verifikasi:**
+  1. **Zero Google Drive Sync:** Pastikan tidak ada lagi referensi `SyncProvider`, `SyncEngine`, `GoogleAuthService`, `DriveSyncClient`, `SyncSettingsSheet`, `google_sign_in`, `connectivity_plus`, atau `url_launcher` di `lib/`, `test/`, dan `pubspec.yaml`; pastikan `BackupService` export/restore `.zip` & `MediaStorage` tetap lulus 100%.
+  2. **Shorebird Scripts & Workflows:** Validasi sintaks PowerShell (`release.ps1` & `scripts/shorebird_patch.ps1`), validasi struktur YAML (`shorebird.yaml`, `.github/workflows/ota_patch.yml`, `.github/workflows/base-release.yml`), dan pastikan `UpdateChecker` aman di Windows/test environment.
+  3. **Edit Replies (`DB v23`):**
+     - Migrasi `runV23Migration` bersifat idempoten dan menambah kolom `entry_replies.edited_at`.
+     - `EntryReply.fromMap` / `toMap` / `copyWith` (termasuk clear lampiran foto, video, voice note, lagu, lokasi, weather).
+     - `JournalProvider.updateReply` mempertahankan `createdAt`, mengisi `editedAt`, menolak edit pada Time Capsule terkunci, menolak reply kosong total, dan langsung memperbarui `itemsForAlbum` / `mixtapeTracks` / `placeMemoryGroups`.
+     - Widget test `TweetDetailScreen`: tombol edit reply tersembunyi saat `allowEditDaets == false`, muncul saat `allowEditDaets == true`, membuka `EditReplySheet`, menyimpan perubahan, dan menampilkan indikator `'· edited'`.
+  4. **Codebase Quality Gate:**
+     - `flutter pub get`
+     - `flutter analyze` → **0 errors, 0 warnings, 0 infos**
+     - `flutter test` → **seluruh test lulus 100%**
+     - Arsipkan Part 28 & Part 29 ke `daeri-history.md` setelah Part 30 selesai.

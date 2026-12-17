@@ -604,23 +604,21 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
                       label: const Text('uploaded'),
                     ),
                   ),
-                  if (!PlatformHelper.isDesktop) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: c.surfaceAlt,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: c.divider),
-                      ),
-                      child: IconButton(
-                        tooltip: 'take photo',
-                        onPressed: _snapFromCamera,
-                        visualDensity: VisualDensity.compact,
-                        color: c.roseText,
-                        icon: const Icon(CupertinoIcons.camera, size: 18),
-                      ),
+                  const SizedBox(width: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: c.surfaceAlt,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: c.divider),
                     ),
-                  ],
+                    child: IconButton(
+                      tooltip: 'take photo',
+                      onPressed: _snapFromCamera,
+                      visualDensity: VisualDensity.compact,
+                      color: c.roseText,
+                      icon: const Icon(CupertinoIcons.camera, size: 18),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),

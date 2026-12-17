@@ -11,12 +11,13 @@ import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/daet_link_parser.dart';
-import '../../core/utils/time_formatter.dart';
 import '../../core/widgets/simple_markdown.dart';
 import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
 import 'daet_albums_screen.dart';
+import 'daet_reply_card.dart';
 import 'daet_share_card_sheet.dart';
+import 'edit_reply_sheet.dart';
 
 class TweetDetailScreen extends StatefulWidget {
   const TweetDetailScreen({super.key, required this.entryId});
@@ -39,26 +40,7 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
   }
 
   void _wrapReplySelection(String prefix, String suffix, String placeholder) {
-    final text = _replyCtrl.text;
-    final sel = _replyCtrl.selection;
-    final start = sel.isValid ? sel.start : text.length;
-    final end = sel.isValid ? sel.end : text.length;
-
-    final selected = start != end ? text.substring(start, end) : placeholder;
-    final nextText =
-        text.substring(0, start) +
-        prefix +
-        selected +
-        suffix +
-        text.substring(end);
-
-    _replyCtrl.value = TextEditingValue(
-      text: nextText,
-      selection: TextSelection(
-        baseOffset: start + prefix.length,
-        extentOffset: start + prefix.length + selected.length,
-      ),
-    );
+    wrapMarkdownSelection(_replyCtrl, prefix, suffix, placeholder);
   }
 
   Future<void> _copyEntryLink(String entryId) async {
@@ -139,9 +121,6 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
         entryLinkedIds.isNotEmpty || DaetLinkParser.hasLinks(entry.body)
         ? DaetLinkParser.stripLinks(entry.body)
         : entry.body;
-    final hasAvatarFile =
-        settings.avatarImagePath.isNotEmpty &&
-        File(settings.avatarImagePath).existsSync();
     final validImages = entry.imagePaths
         .where((p) => p.isNotEmpty && File(p).existsSync())
         .toList();
@@ -205,41 +184,11 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                       children: [
                         Row(
                           children: [
-                            Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    AppColors.dustyRose,
-                                    AppColors.lavender,
-                                  ],
-                                ),
-                                border: Border.all(
-                                  color: AppColors.dustyRose,
-                                  width: 1.5,
-                                ),
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: hasAvatarFile
-                                  ? Image.file(
-                                      File(settings.avatarImagePath),
-                                      fit: BoxFit.cover,
-                                    )
-                                  : Center(
-                                      child: Text(
-                                        (settings.displayName.isEmpty
-                                                ? 'D'
-                                                : settings.displayName[0])
-                                            .toUpperCase(),
-                                        style: AppTextStyles.titleMedium
-                                            .copyWith(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                      ),
-                                    ),
+                            DaeriAvatar(
+                              displayName: settings.displayName,
+                              avatarImagePath: settings.avatarImagePath,
+                              size: 48,
+                              showBorder: true,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -491,244 +440,45 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                       ),
                     )
                   else
-                    ...replies.map((reply) {
-                      final replyImages = reply.imagePaths
-                          .where((p) => p.isNotEmpty && File(p).existsSync())
-                          .toList();
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: c.cardBg,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: c.divider),
+                    ...replies.map(
+                      (reply) => DaetReplyCard(
+                        reply: reply,
+                        displayName: settings.displayName,
+                        nickname: settings.nickname,
+                        avatarImagePath: settings.avatarImagePath,
+                        resolveLinkedEntry: journal.getEntryById,
+                        onOpenLinkedEntry: _openLinkedEntry,
+                        onEdit: settings.allowEditDaets && !entry.isLockedCapsule
+                            ? () => EditReplySheet.show(
+                                context,
+                                entryId: entry.id,
+                                reply: reply,
+                              )
+                            : null,
+                        onAddToAlbum: () => showAlbumPickerSheet(
+                          context,
+                          null,
+                          replyId: reply.id,
                         ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: 34,
-                              height: 34,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: LinearGradient(
-                                  colors: [
-                                    AppColors.dustyRose,
-                                    AppColors.lavender,
-                                  ],
-                                ),
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: hasAvatarFile
-                                  ? Image.file(
-                                      File(settings.avatarImagePath),
-                                      fit: BoxFit.cover,
-                                    )
-                                  : Center(
-                                      child: Text(
-                                        (settings.displayName.isEmpty
-                                                ? 'D'
-                                                : settings.displayName[0])
-                                            .toUpperCase(),
-                                        style: AppTextStyles.labelLarge
-                                            .copyWith(color: Colors.white),
-                                      ),
-                                    ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Text(
-                                        settings.displayName,
-                                        style: AppTextStyles.labelLarge
-                                            .copyWith(fontSize: 13),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        formatRelativeTime(reply.createdAt),
-                                        style: AppTextStyles.caption,
-                                      ),
-                                      const Spacer(),
-                                      InkWell(
-                                        onTap: () => showAlbumPickerSheet(
-                                          context,
-                                          null,
-                                          replyId: reply.id,
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.only(
-                                            right: 8,
-                                          ),
-                                          child: Icon(
-                                            CupertinoIcons.book,
-                                            size: 15,
-                                            color: c.textHint,
-                                          ),
-                                        ),
-                                      ),
-                                      InkWell(
-                                        onTap: () async {
-                                          final confirmed =
-                                              await showDaeriConfirmDialog(
-                                                context,
-                                                title: 'delete this reply?',
-                                                message: 'this reply will be permanently removed.',
-                                              );
-                                          if (confirmed && context.mounted) {
-                                            await journal.deleteReply(
-                                              entry.id,
-                                              reply.id,
-                                            );
-                                            if (context.mounted) {
-                                              DaeriToast.show(
-                                                context,
-                                                message: 'reply deleted',
-                                                type: DaeriToastType.info,
-                                              );
-                                            }
-                                          }
-                                        },
-                                        child: Icon(
-                                          CupertinoIcons.xmark,
-                                          size: 15,
-                                          color: c.textHint,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  ...() {
-                                    final replyLinkedIds =
-                                        DaetLinkParser.extractIds(reply.body);
-                                    final replyDisplayBody =
-                                        replyLinkedIds.isNotEmpty
-                                        ? DaetLinkParser.stripLinks(reply.body)
-                                        : reply.body;
-                                    return [
-                                      if (replyDisplayBody.isNotEmpty) ...[
-                                        const SizedBox(height: 4),
-                                        SelectionArea(
-                                          child: SimpleMarkdownText(
-                                            content: replyDisplayBody,
-                                          ),
-                                        ),
-                                      ],
-                                      for (final linkedId
-                                          in replyLinkedIds) ...[
-                                        const SizedBox(height: 8),
-                                        Builder(
-                                          builder: (_) {
-                                            final linked = journal.getEntryById(
-                                              linkedId,
-                                            );
-                                            return QuotedEntryPreview(
-                                              quotedEntry: linked,
-                                              displayName: settings.displayName,
-                                              nickname: settings.nickname,
-                                              avatarImagePath:
-                                                  settings.avatarImagePath,
-                                              missingLabel: 'linked daets is no longer available.',
-                                              onTap: linked != null
-                                                  ? () =>
-                                                        _openLinkedEntry(linked)
-                                                  : null,
-                                            );
-                                          },
-                                        ),
-                                      ],
-                                    ];
-                                  }(),
-                                  if (replyImages.isNotEmpty) ...[
-                                    const SizedBox(height: 8),
-                                    SizedBox(
-                                      height: 110,
-                                      child: ListView.separated(
-                                        scrollDirection: Axis.horizontal,
-                                        itemCount: replyImages.length,
-                                        separatorBuilder: (_, _) =>
-                                            const SizedBox(width: 8),
-                                        itemBuilder: (_, idx) =>
-                                            GestureDetector(
-                                              onTap: () =>
-                                                  FullscreenImageViewer.show(
-                                                    context,
-                                                    imagePaths: replyImages,
-                                                    initialIndex: idx,
-                                                  ),
-                                              child: ClipRRect(
-                                                borderRadius:
-                                                    BorderRadius.circular(12),
-                                                child: Image.file(
-                                                  File(replyImages[idx]),
-                                                  width: 110,
-                                                  height: 110,
-                                                  fit: BoxFit.cover,
-                                                ),
-                                              ),
-                                            ),
-                                      ),
-                                    ),
-                                  ],
-                                  if (reply.videoPaths.isNotEmpty) ...[
-                                    const SizedBox(height: 8),
-                                    VideoAttachmentPlayer(
-                                      videoPath: reply.videoPaths.first,
-                                      height: 165,
-                                    ),
-                                  ],
-                                  if (reply.voiceNotePath != null &&
-                                      File(reply.voiceNotePath!)
-                                          .existsSync()) ...[
-                                    const SizedBox(height: 8),
-                                    VoiceNotePlayer(
-                                      filePath: reply.voiceNotePath!,
-                                      durationMs: reply.voiceNoteDurationMs,
-                                    ),
-                                  ],
-                                  if (reply.songTitle != null &&
-                                      reply.songTitle!.isNotEmpty) ...[
-                                    const SizedBox(height: 8),
-                                    SongAttachmentCard(
-                                      title: reply.songTitle!,
-                                      artist:
-                                          reply.songArtist ?? 'unknown artist',
-                                      artworkUrl: reply.songArtworkUrl,
-                                      previewUrl: reply.songPreviewUrl,
-                                      startMs: reply.songStartMs,
-                                      endMs: reply.songEndMs,
-                                    ),
-                                  ],
-                                  if (reply.location != null ||
-                                      (reply.weatherId != null &&
-                                          reply.weatherId!.isNotEmpty)) ...[
-                                    const SizedBox(height: 8),
-                                    Wrap(
-                                      spacing: 6,
-                                      runSpacing: 6,
-                                      children: [
-                                        if (reply.location != null)
-                                          LocationBadgePill(
-                                            location: reply.location!,
-                                            showAddress: true,
-                                          ),
-                                        if (reply.weatherId != null &&
-                                            reply.weatherId!.isNotEmpty)
-                                          WeatherStampBadge(
-                                            weatherId: reply.weatherId!,
-                                          ),
-                                      ],
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
+                        onDelete: () async {
+                          final confirmed = await showDaeriConfirmDialog(
+                            context,
+                            title: 'delete this reply?',
+                            message: 'this reply will be permanently removed.',
+                          );
+                          if (confirmed && context.mounted) {
+                            await journal.deleteReply(entry.id, reply.id);
+                            if (context.mounted) {
+                              DaeriToast.show(
+                                context,
+                                message: 'reply deleted',
+                                type: DaeriToastType.info,
+                              );
+                            }
+                          }
+                        },
+                      ),
+                    ),
                 ],
               ),
             ),

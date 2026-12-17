@@ -99,6 +99,58 @@ class AppColors {
   static const Color moodOverwhelm  = Color(0xFF9EB8D4);
   static const Color moodFocused    = Color(0xFF9ED4B8);
   static const Color moodSad        = Color(0xFFB8C8D4);
+
+  // ── Share Cards, Photobooth & Paper Themes ────────────────────
+  static const Color paperCreamLight    = Color(0xFFFCF7EC);
+  static const Color paperBlushLight    = Color(0xFFFDF3F6);
+  static const Color paperLavenderLight = Color(0xFFF7F4FC);
+  static const Color paperSageLight     = Color(0xFFF3F8F3);
+  static const Color paperCreamDark     = Color(0xFF28202B);
+  static const Color paperBlushDark     = Color(0xFF2B1D29);
+  static const Color paperLavenderDark  = Color(0xFF251E30);
+  static const Color paperSageDark      = Color(0xFF1E2825);
+
+  static const Color shareBlushTop      = Color(0xFFFCE6EC);
+  static const Color shareBlushBottom   = Color(0xFFF6D4DF);
+  static const Color shareBlushCard     = Color(0xFFFFFCFD);
+  static const Color shareCreamBottom   = Color(0xFFF3E6C9);
+  static const Color shareCreamCard     = Color(0xFFFFFEFA);
+  static const Color shareLavenderTop   = Color(0xFFEDE6FA);
+  static const Color shareLavenderBottom = Color(0xFFDCD0F4);
+  static const Color shareLavenderCard  = Color(0xFFFDFBFF);
+  static const Color shareSageTop       = Color(0xFFE6F0E7);
+  static const Color shareSageBottom    = Color(0xFFD0E3D2);
+  static const Color shareSageCard      = Color(0xFFFCFFFC);
+
+  static const Color stripBlushBg       = Color(0xFFFBE4EA);
+  static const Color stripCreamBorder   = Color(0xFFE5D7B8);
+  static const Color stripLavenderBg    = Color(0xFFECE5FA);
+  static const Color stripSageBg        = Color(0xFFE5F0E6);
+  static const Color stripMidnightBg    = Color(0xFF241B2B);
+
+  static const Color ticketLavenderEnd  = Color(0xFFEBE2F8);
+  static const Color libraryCreamEnd    = Color(0xFFEDE3CE);
+  static const Color libraryPaperBg     = Color(0xFFFFFEF8);
+  static const Color libraryPaperBorder = Color(0xFFDCCBA8);
+  static const Color libraryRuleLine    = Color(0xFFEAE0C8);
+
+  // ── Media Surfaces, Feedback & Battle VFX ─────────────────────
+  static const Color toastErrorLight    = Color(0xFFFFF0F2);
+  static const Color toastErrorDark     = Color(0xFF3E1F29);
+  static const Color videoSurfaceBg     = Color(0xFF1E1A22);
+  static const Color mixtapeBlushStart  = Color(0xFFFDEAF0);
+  static const Color mixtapeBodyDark    = Color(0xFF392844);
+  static const Color mixtapeWindowDark  = Color(0xFF23182B);
+  static const Color pinboardLightBg    = Color(0xFFFDF8EE);
+  static const Color pinboardDarkBg     = Color(0xFF281F30);
+  static const Color battleCritText     = Color(0xFFB87A00);
+  static const List<Color> confettiColors = [
+    Color(0xFFF3B5C8),
+    Color(0xFFCBB2E8),
+    Color(0xFFA8D5BA),
+    Color(0xFFF6D365),
+    Color(0xFFA7D3F5),
+  ];
 }
 
 /// Brightness-aware semantic palette so light & dark mode both keep WCAG AA

@@ -9,17 +9,10 @@ import 'package:provider/provider.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import '../../core/utils/provider_ext.dart';
 import '../../core/widgets/simple_markdown.dart';
 import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
-
-T? _maybeWatch<T>(BuildContext context) {
-  try {
-    return context.watch<T>();
-  } on ProviderNotFoundException {
-    return null;
-  }
-}
 
 /// "That Day in Daeri" — cross-module summary sheet for a chosen calendar date.
 class DayRecapSheet extends StatelessWidget {
@@ -49,13 +42,13 @@ class DayRecapSheet extends StatelessWidget {
     final dateKey = DateFormat('yyyy-MM-dd').format(date);
     final dateTitle = DateFormat('EEE, d MMM yyyy').format(date).toLowerCase();
 
-    final journal = _maybeWatch<JournalProvider>(context);
-    final todos = _maybeWatch<TodoProvider>(context);
-    final planEvents = _maybeWatch<PlanEventProvider>(context);
-    final habits = _maybeWatch<HabitProvider>(context);
-    final expenses = _maybeWatch<ExpenseProvider>(context);
-    final cycle = _maybeWatch<CycleProvider>(context);
-    final rollcall = _maybeWatch<RollcallProvider>(context);
+    final journal = context.maybeWatch<JournalProvider>();
+    final todos = context.maybeWatch<TodoProvider>();
+    final planEvents = context.maybeWatch<PlanEventProvider>();
+    final habits = context.maybeWatch<HabitProvider>();
+    final expenses = context.maybeWatch<ExpenseProvider>();
+    final cycle = context.maybeWatch<CycleProvider>();
+    final rollcall = context.maybeWatch<RollcallProvider>();
 
     final dayRollcall = rollcall?.rollcallForDate(date);
     final dayEntries = (journal?.entries ?? const <EntryModel>[])
