@@ -387,7 +387,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 20),
 
-          // 2. Appearance (Theme Mode & UI Scale)
+          // 2. Appearance
           const _SettingsSectionLabel('appearance'),
           const SizedBox(height: 8),
           DaeriCard(
@@ -410,6 +410,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                   selected: settings.themeModeKey,
                   onChanged: (mode) => settings.setThemeMode(mode),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'font style',
+                  style: AppTextStyles.labelLarge.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final font in AppFont.values)
+                      DaeriFilterChip(
+                        label: font.name,
+                        labelStyle: AppTextStyles.labelLarge.copyWith(
+                          fontFamily: font.family,
+                        ),
+                        selected: settings.font == font,
+                        onTap: () => settings.setFont(font),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 14),
                 Row(

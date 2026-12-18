@@ -46,7 +46,7 @@ void main() {
       expect(darkColors.textPrimary, AppColors.darkText);
       expect(AppTextStyles.titleMedium.color, isNull);
       expect(PixelText.style().color, isNull);
-      expect(AppTextStyles.bodyLarge.fontFamily, 'Nunito');
+      expect(AppTheme.light.textTheme.bodyLarge?.fontFamily, 'Inter');
       expect(AppTextStyles.bodyLarge.fontFamilyFallback, contains('DaeriEmoji'));
       expect(PixelText.style().fontFamily, 'DepartureMono');
       expect(PixelText.style().fontFamilyFallback, contains('DaeriEmoji'));

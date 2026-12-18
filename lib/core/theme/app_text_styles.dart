@@ -1,16 +1,24 @@
 import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 
+enum AppFont {
+  inter('Inter'),
+  nunito('Nunito'),
+  quicksand('Quicksand'),
+  lora('Lora');
+
+  const AppFont(this.family);
+  final String family;
+}
+
 class AppTextStyles {
   AppTextStyles._();
 
-  static const String _font = 'Nunito';
   static const List<String> emojiFallback = ['DaeriEmoji'];
 
   // Primary styles omit hardcoded `color` so they inherit `DefaultTextStyle`
   // (`colorScheme.onSurface`), staying accessible in both light & dark modes.
   static const TextStyle displayLarge = TextStyle(
-    fontFamily: _font,
     fontFamilyFallback: emojiFallback,
     fontSize: 28,
     fontWeight: FontWeight.w800,
@@ -18,28 +26,24 @@ class AppTextStyles {
   );
 
   static const TextStyle displayMedium = TextStyle(
-    fontFamily: _font,
     fontFamilyFallback: emojiFallback,
     fontSize: 22,
     fontWeight: FontWeight.w700,
   );
 
   static const TextStyle titleLarge = TextStyle(
-    fontFamily: _font,
     fontFamilyFallback: emojiFallback,
     fontSize: 18,
     fontWeight: FontWeight.w700,
   );
 
   static const TextStyle titleMedium = TextStyle(
-    fontFamily: _font,
     fontFamilyFallback: emojiFallback,
     fontSize: 16,
     fontWeight: FontWeight.w600,
   );
 
   static const TextStyle bodyLarge = TextStyle(
-    fontFamily: _font,
     fontFamilyFallback: emojiFallback,
     fontSize: 15,
     fontWeight: FontWeight.w400,
@@ -47,7 +51,6 @@ class AppTextStyles {
   );
 
   static const TextStyle bodyMedium = TextStyle(
-    fontFamily: _font,
     fontFamilyFallback: emojiFallback,
     fontSize: 13,
     fontWeight: FontWeight.w400,
@@ -57,7 +60,6 @@ class AppTextStyles {
   /// Unified bold body typography shared by Daet/Reply composers and rendered
   /// timeline cards so typing feels identical to published Daets.
   static const TextStyle daetBody = TextStyle(
-    fontFamily: _font,
     fontFamilyFallback: emojiFallback,
     fontSize: 14.5,
     fontWeight: FontWeight.w700,
@@ -65,7 +67,6 @@ class AppTextStyles {
   );
 
   static const TextStyle labelLarge = TextStyle(
-    fontFamily: _font,
     fontFamilyFallback: emojiFallback,
     fontSize: 13,
     fontWeight: FontWeight.w600,
@@ -73,7 +74,6 @@ class AppTextStyles {
   );
 
   static const TextStyle labelSmall = TextStyle(
-    fontFamily: _font,
     fontFamilyFallback: emojiFallback,
     fontSize: 11,
     fontWeight: FontWeight.w600,
@@ -83,7 +83,6 @@ class AppTextStyles {
   // Contrast-safe muted caption style (`#9E87AE` / `#B89BB8` is legible on
   // light & dark cards; prefer `captionOf(context)` for exact theme tuning).
   static const TextStyle caption = TextStyle(
-    fontFamily: _font,
     fontFamilyFallback: emojiFallback,
     fontSize: 11,
     fontWeight: FontWeight.w400,

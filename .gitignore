@@ -58,3 +58,7 @@ app.*.map.json
 android/key.properties
 *.keystore
 *.jks
+
+# Agent
+/skills
+AGENT.md

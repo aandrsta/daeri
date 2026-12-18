@@ -271,11 +271,12 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
       ],
       child: Consumer<SettingsProvider>(
         builder: (context, settings, _) {
+          final theme = AppTheme(settings.font);
           return MaterialApp.router(
             title: 'daeri',
             debugShowCheckedModeBanner: false,
-            theme: AppTheme.light,
-            darkTheme: AppTheme.dark,
+            theme: theme.lightTheme,
+            darkTheme: theme.darkTheme,
             themeMode: settings.themeMode,
             routerConfig: appRouter,
             builder: (context, child) {

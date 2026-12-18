@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../database/database_helper.dart';
+import '../theme/app_text_styles.dart';
 import '../theme/responsive.dart';
+
 class SettingsProvider extends ChangeNotifier {
   final _db = DatabaseHelper();
   String _displayName = 'dini';
@@ -25,6 +27,7 @@ class SettingsProvider extends ChangeNotifier {
   List<String> _musicInterests = ['conan gray', 'niki', 'cozy lo-fi'];
   int _avatarEmojiColorValue = 0xFFF2C4CE; // default dustyRose
   String _themeModeStr = 'light'; // 'light' | 'dark' | 'system'
+  AppFont _font = AppFont.inter;
   UiScalePreset _uiScalePreset = UiScalePreset.cozy;
   bool _appLockEnabled = false;
   String _appLockPin = '';
@@ -43,6 +46,7 @@ class SettingsProvider extends ChangeNotifier {
   List<String> get interests => _interests;
   List<String> get musicInterests => _musicInterests;
   String get themeModeKey => _themeModeStr;
+  AppFont get font => _font;
   UiScalePreset get uiScalePreset => _uiScalePreset;
   double get uiScaleFactor => _uiScalePreset.factor;
   bool get appLockEnabled => _appLockEnabled && _appLockPin.length == 4;
@@ -98,6 +102,10 @@ class SettingsProvider extends ChangeNotifier {
         savedTheme == 'system') {
       _themeModeStr = savedTheme!;
     }
+    _font = AppFont.values.firstWhere(
+      (font) => font.name == map['font_style'],
+      orElse: () => AppFont.inter,
+    );
     _uiScalePreset = UiScalePreset.fromKey(map['ui_scale']);
     _appLockEnabled = map['app_lock_enabled'] == 'true';
     _appLockPin = map['app_lock_pin'] ?? '';
@@ -110,6 +118,13 @@ class SettingsProvider extends ChangeNotifier {
     _themeModeStr = mode;
     await _setSetting('theme_mode', mode);
     notifyListeners();
+  }
+
+  Future<void> setFont(AppFont font) async {
+    if (_font == font) return;
+    _font = font;
+    notifyListeners();
+    await _setSetting('font_style', font.name);
   }
 
   Future<void> setUiScale(UiScalePreset preset) async {

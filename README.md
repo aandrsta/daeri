@@ -1,3 +1,5 @@
+<img src="assets/images/app_icon.png" width="96" alt="daeri app icon">
+
 # daeri
 
 > your personal little world.
@@ -5,6 +7,12 @@
 **daeri** is a cozy, offline-first micro-journaling and life companion app where you can write down your thoughts, organize your days, track media & habits, and level up a 16-bit rpg hero just by living your life.
 
 think of it as your own tiny corner of the internet, 100% local and private on your device.
+
+<p align="center">
+  <img src="docs/images/home.png" width="30%" alt="home feed with journal entries, tags, and a saved post">
+  <img src="docs/images/health.png" width="30%" alt="monthly planner with a book club meeting and a family dinner">
+  <img src="docs/images/quest.png" width="30%" alt="daeri quest with hero stats, daily bounties, and a weekly raid">
+</p>
 
 ## features
 

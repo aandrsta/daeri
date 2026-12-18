@@ -733,3 +733,25 @@ Seluruh refactor berikut menjaga **kompatibilitas 100% (barrel export & Dart `pa
      - `QuestShopSheet` menampilkan badge sisa harian dan label `'sold out'` setelah batas harian tercapai.
      - `QuestScreen` Battle Tab menampilkan sisa kuota mingguan Dungeon/Raid/Tower dan menonaktifkan tombol saat limit habis.
   5. **Quality Gate:** `flutter analyze` (0 errors, 0 warnings, 0 infos) dan `flutter test` lulus 100%.
+
+## Part 32 — Font style di Appearance (SELESAI)
+
+Tujuan: ganti Nunito yang ditetapkan langsung dengan pilihan Inter (bawaan) atau Nunito, tanpa mengubah tipografi piksel dan fallback emoji.
+
+Files: pubspec.yaml, assets/fonts/Inter.ttf dan assets/fonts/Inter-OFL.txt (baru), lib/core/theme/{app_text_styles,app_theme}.dart, lib/core/providers/settings_provider.dart, lib/main.dart, lib/features/settings/settings_screen.dart, test/{part9_polish_dark_mode,part25_home_filter_typography_scrapbook_preview}_test.dart, test/font_style_test.dart (baru).
+
+1. Bundel Inter lokal dan simpan font_style di tabel settings yang ada.
+2. Muat pilihan di SettingsProvider dan terapkan ke kedua tema.
+3. Tambahkan pilihan font style dengan DaeriSegmentBar.
+4. Verifikasi pewarisan font, persistensi, fallback dan pergantian tema dengan flutter test dan flutter analyze.
+
+Hasil verifikasi Part 32: 173 tes lulus, flutter analyze tanpa temuan.
+
+## Part 33 — Quicksand dan Lora
+
+Tujuan: tambahkan dua pilihan font lokal untuk Appearance.
+Files: assets/fonts/{Quicksand,Lora}.ttf dan assets/fonts/{Quicksand,Lora}-OFL.txt (baru), pubspec.yaml, lib/core/theme/app_text_styles.dart, lib/features/settings/settings_screen.dart.
+1. Bundel font dan lisensi, lalu perluas AppFont untuk pemuatan dan penyimpanan melalui SettingsProvider.
+2. Pastikan pilihan terbaca di Appearance dan pertahankan Inter sebagai bawaan.
+3. Periksa aset dan deklarasi tanpa menjalankan tes sesuai permintaan.
+Aset dan deklarasi diperiksa. Nama font tampil sebagai pratinjau dengan DaeriFilterChip. Tes dilewati sesuai permintaan.

@@ -111,9 +111,9 @@ void main() {
 
   group('Part 25 — Typography Parity', () {
     test(
-      'AppTextStyles.daetBody uses bold Nunito with DaeriEmoji fallback',
+      'AppTextStyles.daetBody inherits the selected font in bold with DaeriEmoji fallback',
       () {
-        expect(AppTextStyles.daetBody.fontFamily, 'Nunito');
+        expect(AppTextStyles.daetBody.fontFamily, isNull);
         expect(AppTextStyles.daetBody.fontWeight, FontWeight.w700);
         expect(
           AppTextStyles.daetBody.fontFamilyFallback,

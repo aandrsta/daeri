@@ -1,12 +1,17 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
 import 'app_colors.dart';
 import 'app_text_styles.dart';
 
 class AppTheme {
-  AppTheme._();
+  const AppTheme(this.font);
+  final AppFont font;
 
-  static ThemeData get light => ThemeData(
+  static ThemeData get light => const AppTheme(AppFont.inter).lightTheme;
+  static ThemeData get dark => const AppTheme(AppFont.inter).darkTheme;
+
+  ThemeData get lightTheme => ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
     scaffoldBackgroundColor: AppColors.scaffoldBg,
@@ -23,32 +28,40 @@ class AppTheme {
       onSurfaceVariant: AppColors.textSecondary,
       outline: AppColors.divider,
     ),
-    fontFamily: 'Nunito',
+    fontFamily: font.family,
     fontFamilyFallback: AppTextStyles.emojiFallback,
     iconTheme: const IconThemeData(color: AppColors.textPrimary),
     textTheme: TextTheme(
       displayLarge: AppTextStyles.displayLarge.copyWith(
+        fontFamily: font.family,
         color: AppColors.textPrimary,
       ),
       displayMedium: AppTextStyles.displayMedium.copyWith(
+        fontFamily: font.family,
         color: AppColors.textPrimary,
       ),
       titleLarge: AppTextStyles.titleLarge.copyWith(
+        fontFamily: font.family,
         color: AppColors.textPrimary,
       ),
       titleMedium: AppTextStyles.titleMedium.copyWith(
+        fontFamily: font.family,
         color: AppColors.textPrimary,
       ),
       bodyLarge: AppTextStyles.bodyLarge.copyWith(
+        fontFamily: font.family,
         color: AppColors.textPrimary,
       ),
       bodyMedium: AppTextStyles.bodyMedium.copyWith(
+        fontFamily: font.family,
         color: AppColors.textSecondary,
       ),
       labelLarge: AppTextStyles.labelLarge.copyWith(
+        fontFamily: font.family,
         color: AppColors.textPrimary,
       ),
       labelSmall: AppTextStyles.labelSmall.copyWith(
+        fontFamily: font.family,
         color: AppColors.textHint,
       ),
     ),
@@ -63,9 +76,11 @@ class AppTheme {
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       titleTextStyle: AppTextStyles.titleMedium.copyWith(
+        fontFamily: font.family,
         color: AppColors.textPrimary,
       ),
       contentTextStyle: AppTextStyles.bodyMedium.copyWith(
+        fontFamily: font.family,
         color: AppColors.textSecondary,
       ),
     ),
@@ -85,6 +100,7 @@ class AppTheme {
         statusBarBrightness: Brightness.light,
       ),
       titleTextStyle: AppTextStyles.displayMedium.copyWith(
+        fontFamily: font.family,
         color: AppColors.textPrimary,
       ),
       iconTheme: const IconThemeData(color: AppColors.roseDark),
@@ -96,9 +112,15 @@ class AppTheme {
       indicatorColor: AppColors.dustyRose,
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
-          return AppTextStyles.labelLarge.copyWith(color: AppColors.roseDark);
+          return AppTextStyles.labelLarge.copyWith(
+            fontFamily: font.family,
+            color: AppColors.roseDark,
+          );
         }
-        return AppTextStyles.labelSmall.copyWith(color: AppColors.textHint);
+        return AppTextStyles.labelSmall.copyWith(
+          fontFamily: font.family,
+          color: AppColors.textHint,
+        );
       }),
       iconTheme: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
@@ -130,7 +152,10 @@ class AppTheme {
         borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(color: AppColors.roseDark, width: 1.5),
       ),
-      hintStyle: AppTextStyles.bodyMedium.copyWith(color: AppColors.textHint),
+      hintStyle: AppTextStyles.bodyMedium.copyWith(
+        fontFamily: font.family,
+        color: AppColors.textHint,
+      ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
@@ -139,7 +164,10 @@ class AppTheme {
         foregroundColor: Colors.white,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: AppTextStyles.labelLarge.copyWith(color: Colors.white),
+        textStyle: AppTextStyles.labelLarge.copyWith(
+          fontFamily: font.family,
+          color: Colors.white,
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
       ),
     ),
@@ -153,6 +181,7 @@ class AppTheme {
       backgroundColor: AppColors.divider,
       selectedColor: AppColors.dustyRose,
       labelStyle: AppTextStyles.labelSmall.copyWith(
+        fontFamily: font.family,
         color: AppColors.textPrimary,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -161,7 +190,7 @@ class AppTheme {
     ),
   );
 
-  static ThemeData get dark => ThemeData(
+  ThemeData get darkTheme => ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: AppColors.darkBg,
@@ -178,26 +207,40 @@ class AppTheme {
       onSurfaceVariant: AppColors.darkTextSub,
       outline: AppColors.darkDivider,
     ),
-    fontFamily: 'Nunito',
+    fontFamily: font.family,
     fontFamilyFallback: AppTextStyles.emojiFallback,
     iconTheme: const IconThemeData(color: AppColors.darkText),
     textTheme: TextTheme(
       displayLarge: AppTextStyles.displayLarge.copyWith(
+        fontFamily: font.family,
         color: AppColors.darkText,
       ),
       displayMedium: AppTextStyles.displayMedium.copyWith(
+        fontFamily: font.family,
         color: AppColors.darkText,
       ),
-      titleLarge: AppTextStyles.titleLarge.copyWith(color: AppColors.darkText),
+      titleLarge: AppTextStyles.titleLarge.copyWith(
+        fontFamily: font.family,
+        color: AppColors.darkText,
+      ),
       titleMedium: AppTextStyles.titleMedium.copyWith(
+        fontFamily: font.family,
         color: AppColors.darkText,
       ),
-      bodyLarge: AppTextStyles.bodyLarge.copyWith(color: AppColors.darkText),
+      bodyLarge: AppTextStyles.bodyLarge.copyWith(
+        fontFamily: font.family,
+        color: AppColors.darkText,
+      ),
       bodyMedium: AppTextStyles.bodyMedium.copyWith(
+        fontFamily: font.family,
         color: AppColors.darkTextSub,
       ),
-      labelLarge: AppTextStyles.labelLarge.copyWith(color: AppColors.darkText),
+      labelLarge: AppTextStyles.labelLarge.copyWith(
+        fontFamily: font.family,
+        color: AppColors.darkText,
+      ),
       labelSmall: AppTextStyles.labelSmall.copyWith(
+        fontFamily: font.family,
         color: AppColors.darkTextSub,
       ),
     ),
@@ -212,9 +255,11 @@ class AppTheme {
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       titleTextStyle: AppTextStyles.titleMedium.copyWith(
+        fontFamily: font.family,
         color: AppColors.darkText,
       ),
       contentTextStyle: AppTextStyles.bodyMedium.copyWith(
+        fontFamily: font.family,
         color: AppColors.darkTextSub,
       ),
     ),
@@ -234,6 +279,7 @@ class AppTheme {
         statusBarBrightness: Brightness.dark,
       ),
       titleTextStyle: AppTextStyles.displayMedium.copyWith(
+        fontFamily: font.family,
         color: AppColors.darkText,
       ),
       iconTheme: const IconThemeData(color: AppColors.darkRoseText),
@@ -246,10 +292,14 @@ class AppTheme {
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
           return AppTextStyles.labelLarge.copyWith(
+            fontFamily: font.family,
             color: AppColors.darkRoseText,
           );
         }
-        return AppTextStyles.labelSmall.copyWith(color: AppColors.darkTextSub);
+        return AppTextStyles.labelSmall.copyWith(
+          fontFamily: font.family,
+          color: AppColors.darkTextSub,
+        );
       }),
       iconTheme: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
@@ -282,6 +332,7 @@ class AppTheme {
         borderSide: const BorderSide(color: AppColors.dustyRose, width: 1.5),
       ),
       hintStyle: AppTextStyles.bodyMedium.copyWith(
+        fontFamily: font.family,
         color: AppColors.darkTextHint,
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -292,7 +343,10 @@ class AppTheme {
         foregroundColor: Colors.white,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: AppTextStyles.labelLarge.copyWith(color: Colors.white),
+        textStyle: AppTextStyles.labelLarge.copyWith(
+          fontFamily: font.family,
+          color: Colors.white,
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
       ),
     ),
@@ -305,7 +359,10 @@ class AppTheme {
     chipTheme: ChipThemeData(
       backgroundColor: AppColors.darkSurfaceAlt,
       selectedColor: AppColors.roseDark.withAlpha(140),
-      labelStyle: AppTextStyles.labelSmall.copyWith(color: AppColors.darkText),
+      labelStyle: AppTextStyles.labelSmall.copyWith(
+        fontFamily: font.family,
+        color: AppColors.darkText,
+      ),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       side: BorderSide.none,

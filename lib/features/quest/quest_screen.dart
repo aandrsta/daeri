@@ -335,6 +335,7 @@ class _QuestScreenState extends State<QuestScreen> {
                 TextSpan(
                   text: 'daeri',
                   style: AppTextStyles.displayMedium.copyWith(
+                    fontFamily: Theme.of(context).textTheme.displayMedium?.fontFamily,
                     color: AppColors.roseDark,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.5,
