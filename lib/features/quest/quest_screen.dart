@@ -91,10 +91,28 @@ class _QuestScreenState extends State<QuestScreen> {
     RpgProvider rpg,
     BossDefinition boss,
   ) async {
+    if (boss.isWeeklyRaid && !rpg.canEnterWeeklyRaid) {
+      DaeriToast.show(
+        context,
+        message:
+            'weekly raid limit reached (${RpgProvider.maxWeeklyRaidAttempts}/${RpgProvider.maxWeeklyRaidAttempts}) — resets monday',
+        type: DaeriToastType.info,
+      );
+      return;
+    }
     if (boss.isWeeklyRaid && rpg.raidKeys <= 0) {
       DaeriToast.show(
         context,
         message: 'need 1 raid key — craft from 5 dungeon keys or buy in shop',
+        type: DaeriToastType.info,
+      );
+      return;
+    }
+    if (!boss.isWeeklyRaid && !rpg.canEnterWeeklyDungeon) {
+      DaeriToast.show(
+        context,
+        message:
+            'weekly dungeon limit reached (${RpgProvider.maxWeeklyDungeonAttempts}/${RpgProvider.maxWeeklyDungeonAttempts}) — resets monday',
         type: DaeriToastType.info,
       );
       return;
@@ -177,7 +195,16 @@ class _QuestScreenState extends State<QuestScreen> {
   }
 
   Future<void> _startTowerBattle(BuildContext context, RpgProvider rpg) async {
-    if (rpg.towerAttemptsRemaining <= 0) {
+    if (rpg.isTowerWeeklyLimitReached) {
+      DaeriToast.show(
+        context,
+        message:
+            'weekly tower limit reached (${RpgProvider.maxWeeklyTowerAttempts}/${RpgProvider.maxWeeklyTowerAttempts}) — resets monday',
+        type: DaeriToastType.info,
+      );
+      return;
+    }
+    if (rpg.towerDailyAttemptsRemaining <= 0) {
       DaeriToast.show(
         context,
         message: 'no tower attempts left today — resets tomorrow',

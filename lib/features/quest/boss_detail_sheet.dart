@@ -34,10 +34,13 @@ class BossDetailSheet extends StatelessWidget {
     required this.buttonLabel,
     this.onFight,
     this.isClearedThisWeek = false,
+    this.weeklyDungeonAttemptsRemaining = RpgProvider.maxWeeklyDungeonAttempts,
     this.weeklyRaidAttempts = 0,
     this.weeklyRaidClears = 0,
+    this.weeklyRaidAttemptsRemaining = RpgProvider.maxWeeklyRaidAttempts,
     this.towerBestFloor = 0,
     this.towerAttemptsRemaining = 0,
+    this.towerWeeklyAttemptsRemaining = RpgProvider.maxWeeklyTowerAttempts,
   });
 
   final BossDefinition boss;
@@ -48,10 +51,13 @@ class BossDetailSheet extends StatelessWidget {
   final String buttonLabel;
   final VoidCallback? onFight;
   final bool isClearedThisWeek;
+  final int weeklyDungeonAttemptsRemaining;
   final int weeklyRaidAttempts;
   final int weeklyRaidClears;
+  final int weeklyRaidAttemptsRemaining;
   final int towerBestFloor;
   final int towerAttemptsRemaining;
+  final int towerWeeklyAttemptsRemaining;
 
   static Future<void> show(
     BuildContext context, {
@@ -63,10 +69,13 @@ class BossDetailSheet extends StatelessWidget {
     required String buttonLabel,
     VoidCallback? onFight,
     bool isClearedThisWeek = false,
+    int weeklyDungeonAttemptsRemaining = RpgProvider.maxWeeklyDungeonAttempts,
     int weeklyRaidAttempts = 0,
     int weeklyRaidClears = 0,
+    int weeklyRaidAttemptsRemaining = RpgProvider.maxWeeklyRaidAttempts,
     int towerBestFloor = 0,
     int towerAttemptsRemaining = 0,
+    int towerWeeklyAttemptsRemaining = RpgProvider.maxWeeklyTowerAttempts,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -81,10 +90,13 @@ class BossDetailSheet extends StatelessWidget {
         buttonLabel: buttonLabel,
         onFight: onFight,
         isClearedThisWeek: isClearedThisWeek,
+        weeklyDungeonAttemptsRemaining: weeklyDungeonAttemptsRemaining,
         weeklyRaidAttempts: weeklyRaidAttempts,
         weeklyRaidClears: weeklyRaidClears,
+        weeklyRaidAttemptsRemaining: weeklyRaidAttemptsRemaining,
         towerBestFloor: towerBestFloor,
         towerAttemptsRemaining: towerAttemptsRemaining,
+        towerWeeklyAttemptsRemaining: towerWeeklyAttemptsRemaining,
       ),
     );
   }
@@ -96,10 +108,12 @@ class BossDetailSheet extends StatelessWidget {
       };
 
   String get _entryCostLabel => switch (kind) {
-        BossEncounterKind.weeklyRaid => 'cost: 1 raid key',
+        BossEncounterKind.weeklyRaid =>
+          'cost: 1 raid key · $weeklyRaidAttemptsRemaining/${RpgProvider.maxWeeklyRaidAttempts} weekly tries left',
         BossEncounterKind.starlightTower =>
-          'free · $towerAttemptsRemaining/${RpgProvider.maxDailyTowerAttempts} tries left today',
-        BossEncounterKind.dungeonStage => 'cost: 1 dungeon key',
+          'free · $towerAttemptsRemaining/${RpgProvider.maxDailyTowerAttempts} today · $towerWeeklyAttemptsRemaining/${RpgProvider.maxWeeklyTowerAttempts} this week',
+        BossEncounterKind.dungeonStage =>
+          'cost: 1 dungeon key · $weeklyDungeonAttemptsRemaining/${RpgProvider.maxWeeklyDungeonAttempts} weekly runs left',
       };
 
   String get _entryCostSprite => switch (kind) {

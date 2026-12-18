@@ -18,6 +18,7 @@
 > - **Part 28** (Theme-Synced & Dynamic-Size Android Home Screen Widgets Suite + Context-Aware Dynamic Daily Bounties): **SELESAI**.
 > - **Part 29** (Toggleable Edit Daet [default OFF], Hapus Garis Cycle di Plan Calendar & Pertahankan View Saat Pindah Tab): **SELESAI** *(Proposal fitur baru A/B/C disimpan sebagai backlog opsional untuk nanti)*.
 > - **Part 30** (Restore Shorebird OTA Patch Scripts & Workflows, Penghapusan Total Google Drive Sync & Windows Desktop App, Edit Daets untuk Replies & Major Codebase Refactor): **SELESAI**.
+> - **Part 31** (Shop Daily Purchase Limits per Item & Weekly Limits untuk Dungeon, Raid & Starlight Tower): **SELESAI**.
 > - Database saat ini berada di `version: 23` *(menambahkan `entry_replies.edited_at` untuk penanda Reply yang diedit secara konsisten dengan Daet)*.
 
 > [!IMPORTANT]
@@ -580,3 +581,155 @@ Seluruh refactor berikut menjaga **kompatibilitas 100% (barrel export & Dart `pa
      - `flutter analyze` → **0 errors, 0 warnings, 0 infos**
      - `flutter test` → **seluruh test lulus 100%**
      - Arsipkan Part 28 & Part 29 ke `daeri-history.md` setelah Part 30 selesai.
+
+---
+
+## Part 31 — Shop Daily Purchase Limits per Item & Weekly Limits untuk Dungeon, Raid & Starlight Tower [SELESAI]
+
+> [!NOTE]
+> **Tujuan Utama:**
+> 1. Mencegah *farming* `dungeon key` (maupun item bernilai tinggi lainnya) tanpa batas dari **Star Shard Shop** dengan menambahkan **daily purchase limit** pada setiap item di `kShopItems`.
+> 2. Menambahkan **weekly limit** yang terstruktur dan direset setiap **Senin 00:00** (selaras dengan `_currentWeekKey`) pada **Dungeon Stages**, **Weekly Raid**, dan **Starlight Tower** (berdampingan dengan daily limit Tower yang sudah ada), lengkap dengan indikator UI `DepartureMono` lowercase dan proteksi *Daily Bounty* agar tidak memunculkan misi yang terkunci kuota.
+> 3. **0 perubahan skema SQLite** — seluruh counter harian & mingguan disimpan di `SharedPreferences` (`rpg_*`), sehingga otomatis ikut ter-backup dan ter-restore oleh `BackupSnapshotHelper` (`.zip` backup).
+
+---
+
+### 1. Daily Purchase Limit untuk Tiap Item di Star Shard Shop
+
+**Akar Masalah Saat Ini:**
+- Di `kShopItems` (`lib/core/models/rpg_bounty_shop_models.dart`) dan `RpgJobShopActions.buyShopItem()` (`lib/core/providers/rpg_job_shop_part.dart`), pembelian hanya memeriksa saldo `starShards`, kapasitas tas key (`maxDungeonKeys = 20`, `maxRaidKeys = 10`), serta syarat `isJobUnlocked` untuk `jobScroll`.
+- Pemain yang memiliki banyak `star shards` dapat membeli `dungeon key` (`12 shards`) berkali-kali dalam satu hari lalu terus-menerus masuk Dungeon tanpa jeda.
+
+**Rencana Implementasi:**
+
+#### 1.1. Definisi Limit Harian pada Setiap Item Shop (`ShopItemDefinition`)
+- **Files:** `lib/core/models/rpg_bounty_shop_models.dart`
+- Tambahkan field `final int dailyLimit;` pada `ShopItemDefinition` sehingga setiap item di `kShopItems` memiliki aturan batas harian yang seragam dan deklaratif:
+  - `dungeonKey` (`12 shards`): **`2 / day`** *(mencegah farming key dari shop untuk spam dungeon)*
+  - `raidKey` (`45 shards`): **`1 / day`**
+  - `expPotion` (`30 shards`): **`3 / day`**
+  - `fertilizerTicket` (`55 shards`): **`3 / day`**
+  - `starPrism` (`50 shards`): **`2 / day`**
+  - `mysteryGearBox` (`55 shards`): **`3 / day`**
+  - `weaponCrate` (`65 shards`): **`2 / day`**
+  - `armorCrate` (`65 shards`): **`2 / day`**
+  - `charmCrate` (`65 shards`): **`2 / day`**
+  - `companionCrate` (`65 shards`): **`2 / day`**
+  - `royalStarChest` (`160 shards`): **`1 / day`**
+  - `jobScroll` (`120 shards`): **`1 / day`**
+
+#### 1.2. State, Sinkronisasi Harian & Guard di `RpgProvider`
+- **Files:** `lib/core/providers/rpg_provider.dart`, `lib/core/providers/rpg_job_shop_part.dart`
+- **Persistensi `SharedPreferences`:**
+  - `_kShopPurchaseDate = 'rpg_shop_purchase_date'` *(format `YYYY-MM-DD` dari `_todayDateKey`)*
+  - `_kShopDailyPurchases = 'rpg_shop_daily_purchases'` *(JSON map `{ShopItemType.name: count}`)*
+- **Helper & Getter di `RpgProvider`:**
+  - `_syncShopDailyCycle()`: bila `_shopPurchaseDate != _todayDateKey`, reset `_shopPurchaseDate = _todayDateKey` dan `_shopDailyPurchases = {}`.
+  - `int shopPurchasedToday(ShopItemType type)`
+  - `int shopDailyLimitFor(ShopItemType type)` *(mengambil dari `kShopItems`)*
+  - `int shopRemainingToday(ShopItemType type)`
+  - `bool isShopItemSoldOutToday(ShopItemType type)`
+- **Validasi di `buyShopItem(ShopItemType type)` (`rpg_job_shop_part.dart`):**
+  - Panggil `_syncShopDailyCycle()` di awal method.
+  - Tambahkan *exception/guard* sebelum memotong `_starShards`:
+    - Jika `shopRemainingToday(type) <= 0`, kembalikan `ShopPurchaseResult(success: false, message: 'daily limit reached (${def.dailyLimit}/${def.dailyLimit} today)')`.
+  - Setelah pembelian berhasil, increment `_shopDailyPurchases[type.name]`, lalu panggil `_savePrefs()` dan `_notify()`.
+
+#### 1.3. Indikator Limit Harian di UI Shop (`QuestShopSheet`)
+- **Files:** `lib/features/quest/quest_shop_sheet.dart`
+- Pada setiap kartu item di `ListView.separated`:
+  - Tampilkan status sisa kuota harian dengan `PixelText.style` (`DepartureMono`, lowercase), misalnya `'daily: ${rpg.shopRemainingToday(item.type)}/${item.dailyLimit} left'` (berubah ke warna `c.textHint` / `AppColors.roseDark` saat `0` tersisa).
+  - Perbarui kondisi tombol beli (`enabled = canAfford && !soldOutToday && !keysFull && !jobLocked`) dan label tombol dengan prioritas:
+    1. `soldOutToday` → `'sold out'`
+    2. `keysFull` → `'maxed'`
+    3. `jobLocked` → `'lv. ${RpgProvider.jobUnlockLevel}+'`
+    4. Default → `'${item.costShards} shards'`
+
+---
+
+### 2. Weekly Limit untuk Dungeon, Weekly Raid & Starlight Tower
+
+**Akar Masalah Saat Ini:**
+- **Dungeon Stages:** Siklus boss & daftar stage yang sudah clear (`_weeklyClearedStages`) sudah reset mingguan setiap Senin (`_weeklyDungeonWeek`), namun belum ada batas jumlah pertarungan mingguan — pemain tetap bebas spam `'rematch'` atau retry berulang kali selama punya `dungeonKeys`.
+- **Weekly Raid:** `_weeklyRaidAttempts` dan `_weeklyRaidClears` sudah dihitung dan di-reset tiap Senin (`_weeklyRaidWeek`), tetapi tidak pernah dibatasi.
+- **Starlight Tower:** Baru memiliki batas harian (`maxDailyTowerAttempts = 3`) dan reset lantai bulanan (`_towerMonth`), belum memiliki batas mingguan (`weekly limit`).
+
+**Rencana Implementasi:**
+
+#### 2.1. Konstanta & State Limit Mingguan (`RpgProvider`)
+- **Files:** `lib/core/providers/rpg_provider.dart`
+- **Konstanta Baru di `RpgProvider`:**
+  - `static const int maxWeeklyDungeonAttempts = 10;` *(cukup untuk menuntaskan Stage 1–5 + hingga 5 kali retry/rematch per minggu)*
+  - `static const int maxWeeklyRaidAttempts = 5;` *(tetap mendukung chip-down HP boss dalam beberapa key sekaligus mencegah spam raid tanpa batas)*
+  - `static const int maxWeeklyTowerAttempts = 12;` *(batas mingguan selain batas harian `maxDailyTowerAttempts = 3`)*
+- **Persistensi `SharedPreferences`:**
+  - `_kWeeklyDungeonAttempts = 'rpg_weekly_dungeon_attempts'` *(reset ke `0` di `_syncWeeklyDungeonCycle()` saat `_weeklyDungeonWeek != _currentWeekKey`)*
+  - `_kWeeklyRaidAttempts` *(sudah ada — reset ke `0` di `_syncWeeklyRaidCycle()`)*
+  - `_kTowerWeeklyAttemptsUsed = 'rpg_tower_weekly_attempts_used'`
+  - `_kTowerWeeklyAttemptsWeek = 'rpg_tower_weekly_attempts_week'` *(reset ke `0` di `_syncTowerCycles()` saat `_towerWeeklyAttemptsWeek != _currentWeekKey`)*
+- **Getter Publik:**
+  - **Dungeon:** `weeklyDungeonAttempts`, `weeklyDungeonAttemptsRemaining` (`(maxWeeklyDungeonAttempts - weeklyDungeonAttempts).clamp(0, maxWeeklyDungeonAttempts)`), `canEnterWeeklyDungeon`.
+  - **Raid:** `weeklyRaidAttemptsRemaining` (`(maxWeeklyRaidAttempts - weeklyRaidAttempts).clamp(0, maxWeeklyRaidAttempts)`), `canEnterWeeklyRaid`.
+  - **Tower:**
+    - `towerDailyAttemptsRemaining` (`(maxDailyTowerAttempts - _towerAttemptsUsed).clamp(0, maxDailyTowerAttempts)`)
+    - `towerWeeklyAttemptsUsed`, `towerWeeklyAttemptsRemaining` (`(maxWeeklyTowerAttempts - _towerWeeklyAttemptsUsed).clamp(0, maxWeeklyTowerAttempts)`)
+    - `towerAttemptsRemaining` mengembalikan `math.min(towerDailyAttemptsRemaining, towerWeeklyAttemptsRemaining)` agar seluruh pemanggil & test existing tetap konsisten.
+    - `bool get isTowerWeeklyLimitReached => towerWeeklyAttemptsRemaining <= 0;`
+
+#### 2.2. Enforcement di Logika Pertarungan (`rpg_combat_part.dart`)
+- **Files:** `lib/core/providers/rpg_combat_part.dart`
+- **`fightBoss(BossDefinition boss)`:**
+  - **Weekly Raid (`boss.isWeeklyRaid`):**
+    - Panggil `_syncWeeklyRaidCycle()`.
+    - Cek `if (_weeklyRaidAttempts >= RpgProvider.maxWeeklyRaidAttempts || _raidKeys <= 0) return null;` sebelum memotong `_raidKeys` dan menaikkan `_weeklyRaidAttempts += 1`.
+  - **Dungeon (`!boss.isWeeklyRaid`):**
+    - Panggil `_syncWeeklyDungeonCycle()`.
+    - Cek `if (_weeklyDungeonAttempts >= RpgProvider.maxWeeklyDungeonAttempts || _dungeonKeys <= 0) return null;` sebelum memotong `_dungeonKeys`.
+    - Naikkan `_weeklyDungeonAttempts += 1` bersamaan dengan pemakaian 1 `dungeonKey`.
+- **`fightTowerFloor()`:**
+  - Panggil `_syncTowerCycles()`.
+  - Cek `if (_towerAttemptsUsed >= RpgProvider.maxDailyTowerAttempts || _towerWeeklyAttemptsUsed >= RpgProvider.maxWeeklyTowerAttempts) return null;`.
+  - Increment `_towerAttemptsUsed += 1` dan `_towerWeeklyAttemptsUsed += 1`.
+
+#### 2.3. Sinkronisasi Context-Aware Daily Bounties (`RpgProvider`)
+- **Files:** `lib/core/providers/rpg_provider.dart`
+- Perbarui `_canChallengeRaidToday` dan `_isBountySpecEligible` agar Daily Bounty tidak pernah memunculkan misi yang terkunci oleh limit mingguan:
+  - `bounty_raid` (`challenge the weekly raid boss`): hanya eligible jika `(_raidKeys > 0 || canCraftRaidKey) && weeklyRaidAttemptsRemaining > 0`.
+  - `bounty_battle` (`win 2 dungeon battles`): hanya eligible jika `weeklyDungeonAttemptsRemaining >= 2` (saat sisa run mingguan `< 2` dan progress masih `0`, otomatis ter-swap ke Hard bounty lain yang doable).
+
+#### 2.4. Guard Toast & Indikator UI di Quest (`QuestScreen`, `BossDetailSheet`)
+- **Files:** `lib/features/quest/quest_screen.dart`, `lib/features/quest/quest_battle_tab.dart`, `lib/features/quest/quest_widgets.dart`, `lib/features/quest/boss_detail_sheet.dart`
+- **Guard & Feedback Toast (`quest_screen.dart`):**
+  - `_startBossBattle`:
+    - Jika `boss.isWeeklyRaid && !rpg.canEnterWeeklyRaid` → tampilkan `DaeriToast.show` `'weekly raid limit reached (${RpgProvider.maxWeeklyRaidAttempts}/${RpgProvider.maxWeeklyRaidAttempts}) — resets monday'`.
+    - Jika `!boss.isWeeklyRaid && !rpg.canEnterWeeklyDungeon` → tampilkan `DaeriToast.show` `'weekly dungeon limit reached (${RpgProvider.maxWeeklyDungeonAttempts}/${RpgProvider.maxWeeklyDungeonAttempts}) — resets monday'`.
+  - `_startTowerBattle`:
+    - Jika `rpg.isTowerWeeklyLimitReached` → tampilkan `DaeriToast.show` `'weekly tower limit reached (${RpgProvider.maxWeeklyTowerAttempts}/${RpgProvider.maxWeeklyTowerAttempts}) — resets monday'`.
+    - Jika `rpg.towerDailyAttemptsRemaining <= 0` → `'no tower attempts left today — resets tomorrow'`.
+- **UI Battle Tab & Boss Detail Sheet (`quest_battle_tab.dart`, `quest_widgets.dart`, `boss_detail_sheet.dart`):**
+  - **Weekly Raid:** tampilkan `'${rpg.weeklyRaidAttemptsRemaining}/${RpgProvider.maxWeeklyRaidAttempts} tries left'` pada kartu/header raid dan `'weekly cap'` (disabled) bila habis.
+  - **Starlight Tower:** tampilkan `'best f.${rpg.towerBestFloor} · ${rpg.towerDailyAttemptsRemaining}/${RpgProvider.maxDailyTowerAttempts} today · ${rpg.towerWeeklyAttemptsRemaining}/${RpgProvider.maxWeeklyTowerAttempts} wk'`, dan label tombol `'weekly cap'` / `'done today'` sesuai penyebab limit.
+  - **Dungeon Stages:** tampilkan `'${rpg.weeklyDungeonAttemptsRemaining}/${RpgProvider.maxWeeklyDungeonAttempts} runs left · ${rpg.weeklyDungeonStage}/${kDungeonBosses.length}'` di header `dungeon stages`, dan label `'limit reached'` (disabled) pada stage yang terbuka bila kuota mingguan habis.
+  - **`BossDetailSheet`:** perbarui `_entryCostLabel` untuk menampilkan sisa kuota mingguan/harian (mis. `'cost: 1 dungeon key · 8/10 weekly runs left'`, `'cost: 1 raid key · 4/5 weekly tries left'`, `'free · 2/3 today · 9/12 this week'`), dan nonaktifkan tombol aksi saat limit tercapai.
+  - Seluruh teks baru wajib **lowercase**, tanpa `emoji + text`, dan menggunakan `PixelText.style` (`DepartureMono`).
+
+---
+
+### 3. Verifikasi & Test Suite (`Part 31`)
+- **Files:** `test/part31_shop_and_weekly_battle_limits_test.dart` (baru), serta pastikan `test/part13_bond_tower_digest_capsule_test.dart`, `test/part15_quest_rebalance_notifications_test.dart`, `test/part28_widgets_and_dynamic_bounties_test.dart`, dan `test/rpg_combat_test.dart` tetap hijau.
+- **Cakupan Unit & Widget Test:**
+  1. **Shop Daily Limits:**
+     - Setiap `ShopItemType` di `kShopItems` punya `dailyLimit > 0` dan tidak bisa dibeli melebihi `dailyLimit` pada tanggal yang sama (`buyShopItem` mengembalikan `success: false` dan `starShards` tidak berkurang).
+     - `dungeonKey` tertahan di `2/day` dan `raidKey` tertahan di `1/day`; berpindah ke hari berikutnya (`_now() + 1 day`) otomatis mereset kuota pembelian harian.
+     - Persistensi `rpg_shop_purchase_date` & `rpg_shop_daily_purchases` bertahan saat `rpg.load()` dipanggil ulang pada hari yang sama.
+  2. **Weekly Limits (Dungeon, Raid & Tower):**
+     - **Dungeon:** maksimal `maxWeeklyDungeonAttempts` (`10`) dalam 1 minggu; percobaan ke-11 mengembalikan `null` dan tidak memotong `dungeonKeys`; reset kembali ke `10/10` pada hari Senin berikutnya.
+     - **Raid:** maksimal `maxWeeklyRaidAttempts` (`5`) dalam 1 minggu; percobaan ke-6 mengembalikan `null` dan tidak memotong `raidKeys`; reset pada hari Senin berikutnya.
+     - **Tower:** kombinasi batas harian (`3/day`) dan mingguan (`12/week`) — melakukan `3` run/hari selama `4` hari (`12` total), lalu di hari ke-5 pada minggu yang sama tidak bisa climb meskipun kuota harian hari ke-5 masih baru; reset pada hari Senin berikutnya (sementara `towerFloor` tetap mengikuti reset bulanan `_towerMonth`).
+  3. **Daily Bounty Safety:**
+     - Saat `weeklyRaidAttemptsRemaining == 0`, `bounty_raid` tidak terpilih.
+     - Saat `weeklyDungeonAttemptsRemaining < 2`, `bounty_battle` tidak terpilih.
+  4. **Widget Tests (`QuestShopSheet` & `QuestScreen`):**
+     - `QuestShopSheet` menampilkan badge sisa harian dan label `'sold out'` setelah batas harian tercapai.
+     - `QuestScreen` Battle Tab menampilkan sisa kuota mingguan Dungeon/Raid/Tower dan menonaktifkan tombol saat limit habis.
+  5. **Quality Gate:** `flutter analyze` (0 errors, 0 warnings, 0 infos) dan `flutter test` lulus 100%.

@@ -286,6 +286,8 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                 separatorBuilder: (_, _) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
                   final item = kShopItems[index];
+                  final remainingToday = rpg.shopRemainingToday(item.type);
+                  final soldOutToday = remainingToday <= 0;
                   final canAfford = rpg.starShards >= item.costShards;
                   final keysFull = (item.type == ShopItemType.raidKey &&
                           rpg.raidKeys >= RpgProvider.maxRaidKeys) ||
@@ -293,7 +295,8 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                           rpg.dungeonKeys >= RpgProvider.maxDungeonKeys);
                   final jobLocked =
                       item.type == ShopItemType.jobScroll && !rpg.isJobUnlocked;
-                  final enabled = canAfford && !keysFull && !jobLocked;
+                  final enabled =
+                      canAfford && !soldOutToday && !keysFull && !jobLocked;
 
                   return PixelBox(
                     color: c.cardBg,
@@ -329,6 +332,17 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                                   height: 1.35,
                                 ),
                               ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'daily: $remainingToday/${item.dailyLimit} left',
+                                style: PixelText.style(
+                                  fontSize: 9,
+                                  color: soldOutToday
+                                      ? AppColors.roseDark
+                                      : c.textHint,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -336,11 +350,13 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
                         SizedBox(
                           width: 112,
                           child: PixelButton(
-                            label: keysFull
-                                ? 'maxed'
-                                : (jobLocked
-                                      ? 'lv. ${RpgProvider.jobUnlockLevel}+'
-                                      : '${item.costShards} shards'),
+                            label: soldOutToday
+                                ? 'sold out'
+                                : (keysFull
+                                      ? 'maxed'
+                                      : (jobLocked
+                                            ? 'lv. ${RpgProvider.jobUnlockLevel}+'
+                                            : '${item.costShards} shards')),
                             backgroundColor: enabled
                                 ? AppColors.roseDark
                                 : c.divider,

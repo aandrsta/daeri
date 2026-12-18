@@ -1,52 +1,72 @@
-# 🌸 daeri
+# daeri
 
 > your personal little world.
 
-**daeri** is a little Twitter-like journaling app where you can write down your thoughts, share random updates, and keep little pieces of your day.
+**daeri** is a cozy, offline-first micro-journaling and life companion app where you can write down your thoughts, organize your days, track media & habits, and level up a 16-bit rpg hero just by living your life.
 
-think of it as your own tiny corner of the internet, but just for you. :D
+think of it as your own tiny corner of the internet, 100% local and private on your device.
 
-## ✿ Features
+## features
 
-daeri has grown quite a bit since v1.0.0! here's what you can do right now:
+daeri has grown a lot since v1.0.0 — here is what you can do right now:
 
-- **daets & replies** — write down your thoughts, attach photos (hold to save!), **voice notes**, or a **30s song snippet** (ala ig) to set the mood.
-- **media reviews** — letterboxd wannabe :3 log and rate anime, films, books, and manga.
-- **health hub** — your all-in-one corner for **to-do lists**, a **habit tracker** (for lazy people like me), and a **cycle tracker** with smart local predictions.
-- **virtual plant & streak** — grow and water your own little plant on your profile just by staying consistent!
-- **search & profile** — search through your daets, customize your profile with an emoji picker & photo cropper, and keep everything cozy.
+### journaling & memories
+- **daets & threaded replies** — write posts, pin, save, like, echo, quote, and link daets together. includes an optional `edit daets` toggle in settings (off by default for an authentic diary feel) supporting both daets and replies.
+- **rich attachments** — attach multiple photos (hold to save), videos, voice notes, 30s song snippets, location stamps, weather stamps, mood tags, and custom tags.
+- **time capsules** — lock a daet until a future date so it opens when the time is right.
+- **scrapbook albums & creative cards** — curate memories into albums with editable cover pages, paper themes, washi tape accents, and collage export, or export polaroid cards, 4-cut photobooth strips, cinema tickets, and library cards.
+- **weekly rollcall** — sunday-only interactive photo stack recap (up to 10 photos), collage card export, weekly streak tracking, and rollcall archive.
+- **daeri mixtape, memory places & throwbacks** — replay songs attached across your daets, browse entries grouped by location, or revisit random throwbacks and calendar day recaps.
 
-## ✿ What's a daets?
+### plan, habits & media
+- **plan calendar** — month, day timetable, and task views with priorities, subtasks, and local reminders.
+- **habit tracker** — scheduled daily habits with streaks, completion calendar, and reminders.
+- **cycle tracker** — dedicated tab for period logging, symptom notes, and local cycle predictions.
+- **media diary** — log, rate, and review anime, films, books, and manga with **media wrapped** summaries.
 
-a **daets** is what we call a post on daeri! it's basically a tweet, but make it daeri. :p
+### daeri quest (16-bit rpg) & garden
+- **context-aware daily bounties** — 3 daily quests matched to your real pending tasks, habits, and garden items, with a 1x/day `reroll`.
+- **hero jobs & prestige awakening** — unlock hero jobs at lv. 5 and awaken through prestige branches (`t2` lv. 30, `t3` lv. 60, `t4` lv. 99).
+- **gear, forge & fusion** — equip weapons, armor, charms, and companions with set bonuses, epic/legendary perks, duplicate rating merges, `+lv` upgrade transfers, and named star prism fusion.
+- **companion bond & expeditions** — feed flower treats for bond perks and send idle companions on 4–8h expeditions.
+- **dungeon, weekly raid & starlight tower** — dynamic weekly boss power scaling, weekly modifiers, tower boss floors every 10 floors, plus **daily purchase limits** per item in the star shard shop and **weekly run limits** for dungeon (`10/wk`), raid (`5/wk`), and tower (`3/day`, `12/wk`).
+- **cozy garden, codex & badges** — grow 15 plant species with gacha pity and fertilizer tickets, unlock achievement badges, and collect entries in the codex for passive hero bonuses.
 
-## ✿ Built With
+### profile, widgets & privacy
+- **expense tracker & daeri digest** — track daily spending against a monthly budget and view periodic activity digests.
+- **android home screen widgets** — theme-synced (`light` / `dark` / `system`) and resizable widgets: `daeri schedule`, `today media` (with direct `+1` progress), `daeri habits`, `memory frame`, and `garden & quest`.
+- **100% offline & portable** — local SQLite storage with SHA-256 media deduplication, biometric/PIN app lock, manual `.zip` backup export & restore, and Shorebird OTA patch support on Android.
 
-a little help from these technologies:
+## what's a daets?
+
+a **daets** is what we call a post on daeri — basically a tweet, but just for you.
+
+## built with
 
 - [Flutter](https://flutter.dev/) — UI framework
 - [Dart](https://dart.dev/) — programming language
-- [SQLite](https://www.sqlite.org/) — local database
+- [SQLite (`sqflite`)](https://www.sqlite.org/) — local database
 - [Provider](https://pub.dev/packages/provider) — state management
 - [GoRouter](https://pub.dev/packages/go_router) — navigation
+- [Shorebird](https://shorebird.dev/) — Android OTA patches
 
-### Installation
+## installation
 
-1. go to [release](https://github.com/aandrsta/daeri/releases) page
-2. search for latest release
-3. download and install. it's okay, there's no viruses or smth lol :D
+1. go to the [releases](https://github.com/aandrsta/daeri/releases) page
+2. download the latest apk for your device
+3. install and enjoy — everything stays local on your device
 
-ps. you can also run locally by cloning this repo and build the apks on your own :3
+you can also clone this repo and run or build it locally with Flutter.
 
-## ✿ Project Status & Updates
+## project status
 
-daeri is actively growing (everything stays 100% local & private on your device)! ♡
+daeri is actively maintained at **v6.4.1** as a 100% offline, local-first app.
 
-- **latest:** health hub is here (`to-do`, `habits` calendar, & smart `cycle` tracker), 30s song attachments with live preview, virtual plant + streak on profile, plus a bunch of ux & nav polish!
-- **earlier:** voice notes, habits tracker, anime/film/book/manga reviews, emoji picker, clickable photos, and search.
+- **latest:** shop daily item limits & weekly battle limits (dungeon, raid, tower), reply editing, theme-synced dynamic Android home widgets, context-aware daily bounties, and sunday-only interactive photo stack rollcall.
+- **core:** daets & replies, scrapbook albums & visual cards, plan/habits/cycle hub, media diary, expenses, cozy garden, and daeri quest rpg.
 
-## ✿ A Little Note
+## a little note
 
-Built with love, curiosity, and a little help from my friend (Gemini 4 Hydrogen, to be specific :p). Thanks for stopping by!
+built with love, curiosity, and a little help from Gemini 4 Hydrogen. thanks for stopping by.
 
 ---

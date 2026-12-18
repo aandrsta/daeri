@@ -64,6 +64,9 @@ class RpgProvider extends ChangeNotifier {
   static const int reforgeJobShardCost = 45;
   static const int reforgeJobPrismCost = 1;
   static const int maxDailyTowerAttempts = 3;
+  static const int maxWeeklyDungeonAttempts = 10;
+  static const int maxWeeklyRaidAttempts = 5;
+  static const int maxWeeklyTowerAttempts = 12;
   static const int flowerTreatBondExp = 35;
   static const int maxConcurrentExpeditions = 2;
 
@@ -77,6 +80,7 @@ class RpgProvider extends ChangeNotifier {
   static const _kDailyDungeonStage = 'rpg_daily_dungeon_stage';
   static const _kWeeklyDungeonStage = 'rpg_weekly_dungeon_stage';
   static const _kWeeklyDungeonWeek = 'rpg_weekly_dungeon_week';
+  static const _kWeeklyDungeonAttempts = 'rpg_weekly_dungeon_attempts';
   static const _kWeeklyClearedStages = 'rpg_weekly_cleared_stages';
   static const _kWeeklyPowerSnapshot = 'rpg_weekly_power_snapshot';
   static const _kWeeklyRollSeed = 'rpg_weekly_roll_seed';
@@ -101,6 +105,10 @@ class RpgProvider extends ChangeNotifier {
   static const _kTowerMonth = 'rpg_tower_month';
   static const _kTowerAttemptsUsed = 'rpg_tower_attempts_used';
   static const _kTowerAttemptsDate = 'rpg_tower_attempts_date';
+  static const _kTowerWeeklyAttemptsUsed = 'rpg_tower_weekly_attempts_used';
+  static const _kTowerWeeklyAttemptsWeek = 'rpg_tower_weekly_attempts_week';
+  static const _kShopPurchaseDate = 'rpg_shop_purchase_date';
+  static const _kShopDailyPurchases = 'rpg_shop_daily_purchases';
   static const _kActiveExpeditions = 'rpg_active_expeditions';
 
   final math.Random _random;
@@ -123,6 +131,7 @@ class RpgProvider extends ChangeNotifier {
   int _highestStage = 0;
   int _weeklyDungeonStage = 0;
   String _weeklyDungeonWeek = '';
+  int _weeklyDungeonAttempts = 0;
   Set<int> _weeklyClearedStages = {};
   int _weeklyPowerSnapshot = 0;
   int _weeklyRollSeed = 0;
@@ -146,6 +155,10 @@ class RpgProvider extends ChangeNotifier {
   String _towerMonth = '';
   int _towerAttemptsUsed = 0;
   String _towerAttemptsDate = '';
+  int _towerWeeklyAttemptsUsed = 0;
+  String _towerWeeklyAttemptsWeek = '';
+  String _shopPurchaseDate = '';
+  Map<String, int> _shopDailyPurchases = {};
   List<ActiveExpedition> _activeExpeditions = [];
 
   int _unlockedSpeciesBonusCount = 0;
@@ -217,11 +230,23 @@ class RpgProvider extends ChangeNotifier {
     if (_weeklyDungeonWeek != week) {
       _weeklyDungeonWeek = week;
       _weeklyDungeonStage = 0;
+      _weeklyDungeonAttempts = 0;
       _weeklyClearedStages = {};
       _weeklyPowerSnapshot = math.max(115, totalPower);
       _weeklyRollSeed = _seedForWeekKey(week);
     }
   }
+
+  int get weeklyDungeonAttempts {
+    _syncWeeklyDungeonCycle();
+    return _weeklyDungeonAttempts;
+  }
+
+  int get weeklyDungeonAttemptsRemaining =>
+      (maxWeeklyDungeonAttempts - weeklyDungeonAttempts)
+          .clamp(0, maxWeeklyDungeonAttempts);
+
+  bool get canEnterWeeklyDungeon => weeklyDungeonAttemptsRemaining > 0;
 
   BossDefinition _buildWeeklyRaidBoss() {
     _ensureWeeklyRollInitialized();
@@ -325,6 +350,12 @@ class RpgProvider extends ChangeNotifier {
     _syncWeeklyRaidCycle();
     return _weeklyRaidAttempts;
   }
+
+  int get weeklyRaidAttemptsRemaining =>
+      (maxWeeklyRaidAttempts - weeklyRaidAttempts)
+          .clamp(0, maxWeeklyRaidAttempts);
+
+  bool get canEnterWeeklyRaid => weeklyRaidAttemptsRemaining > 0;
 
   int get weeklyRaidClears {
     _syncWeeklyRaidCycle();
@@ -457,6 +488,11 @@ class RpgProvider extends ChangeNotifier {
       _towerAttemptsDate = today;
       _towerAttemptsUsed = 0;
     }
+    final week = _currentWeekKey;
+    if (_towerWeeklyAttemptsWeek != week) {
+      _towerWeeklyAttemptsWeek = week;
+      _towerWeeklyAttemptsUsed = 0;
+    }
   }
 
   int get towerFloor {
@@ -466,11 +502,51 @@ class RpgProvider extends ChangeNotifier {
 
   int get towerBestFloor => _towerBestFloor;
 
-  int get towerAttemptsRemaining {
+  int get towerDailyAttemptsRemaining {
     _syncTowerCycles();
     return (maxDailyTowerAttempts - _towerAttemptsUsed)
         .clamp(0, maxDailyTowerAttempts);
   }
+
+  int get towerWeeklyAttemptsUsed {
+    _syncTowerCycles();
+    return _towerWeeklyAttemptsUsed;
+  }
+
+  int get towerWeeklyAttemptsRemaining {
+    _syncTowerCycles();
+    return (maxWeeklyTowerAttempts - _towerWeeklyAttemptsUsed)
+        .clamp(0, maxWeeklyTowerAttempts);
+  }
+
+  bool get isTowerWeeklyLimitReached => towerWeeklyAttemptsRemaining <= 0;
+
+  int get towerAttemptsRemaining =>
+      math.min(towerDailyAttemptsRemaining, towerWeeklyAttemptsRemaining);
+
+  void _syncShopDailyCycle() {
+    final today = _todayDateKey;
+    if (_shopPurchaseDate != today) {
+      _shopPurchaseDate = today;
+      _shopDailyPurchases = {};
+    }
+  }
+
+  int shopDailyLimitFor(ShopItemType type) =>
+      kShopItems.firstWhere((item) => item.type == type).dailyLimit;
+
+  int shopPurchasedToday(ShopItemType type) {
+    _syncShopDailyCycle();
+    return _shopDailyPurchases[type.name] ?? 0;
+  }
+
+  int shopRemainingToday(ShopItemType type) {
+    final limit = shopDailyLimitFor(type);
+    return (limit - shopPurchasedToday(type)).clamp(0, limit);
+  }
+
+  bool isShopItemSoldOutToday(ShopItemType type) =>
+      shopRemainingToday(type) <= 0;
 
   int get nextTowerFloor => towerFloor + 1;
 
@@ -979,10 +1055,12 @@ class RpgProvider extends ChangeNotifier {
     if (savedDungeonWeek != null && savedDungeonWeek.isNotEmpty) {
       _weeklyDungeonWeek = savedDungeonWeek;
       _weeklyDungeonStage = prefs.getInt(_kWeeklyDungeonStage) ?? 0;
+      _weeklyDungeonAttempts = prefs.getInt(_kWeeklyDungeonAttempts) ?? 0;
     } else {
       // One-time migration from legacy daily dungeon keys into weekly cycle.
       _weeklyDungeonWeek = _currentWeekKey;
       _weeklyDungeonStage = prefs.getInt(_kDailyDungeonStage) ?? 0;
+      _weeklyDungeonAttempts = 0;
     }
     _weeklyClearedStages = {};
     final rawCleared = prefs.getString(_kWeeklyClearedStages);
@@ -1038,7 +1116,23 @@ class RpgProvider extends ChangeNotifier {
     _towerMonth = prefs.getString(_kTowerMonth) ?? '';
     _towerAttemptsUsed = prefs.getInt(_kTowerAttemptsUsed) ?? 0;
     _towerAttemptsDate = prefs.getString(_kTowerAttemptsDate) ?? '';
+    _towerWeeklyAttemptsUsed = prefs.getInt(_kTowerWeeklyAttemptsUsed) ?? 0;
+    _towerWeeklyAttemptsWeek =
+        prefs.getString(_kTowerWeeklyAttemptsWeek) ?? '';
     _syncTowerCycles();
+
+    _shopPurchaseDate = prefs.getString(_kShopPurchaseDate) ?? '';
+    _shopDailyPurchases = {};
+    final rawShopPurchases = prefs.getString(_kShopDailyPurchases);
+    if (rawShopPurchases != null && rawShopPurchases.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawShopPurchases) as Map<String, dynamic>;
+        _shopDailyPurchases = decoded.map(
+          (k, v) => MapEntry(k, (v as num).toInt()),
+        );
+      } catch (_) {}
+    }
+    _syncShopDailyCycle();
 
     _companionBondLevels = {};
     _companionBondExp = {};
@@ -1245,7 +1339,8 @@ class RpgProvider extends ChangeNotifier {
     return false;
   }
 
-  bool get _canChallengeRaidToday => _raidKeys > 0 || canCraftRaidKey;
+  bool get _canChallengeRaidToday =>
+      (_raidKeys > 0 || canCraftRaidKey) && canEnterWeeklyRaid;
 
   bool _isBountySpecEligible(String id) => switch (id) {
     'bounty_high_todo' => _bountyContext.pendingHighPriorityTodosCount > 0,
@@ -1253,6 +1348,7 @@ class RpgProvider extends ChangeNotifier {
     'bounty_habit' => _bountyContext.scheduledHabitsTodayCount > 0,
     'bounty_garden_item' => _bountyContext.fertilizerTicketsCount > 0,
     'bounty_upgrade_gear' => _hasUpgradeableOrMergeableGear,
+    'bounty_battle' => weeklyDungeonAttemptsRemaining >= 2,
     'bounty_raid' => _canChallengeRaidToday,
     'bounty_hard_habits_all' => _bountyContext.scheduledHabitsTodayCount >= 3,
     _ => true,
@@ -1347,6 +1443,7 @@ class RpgProvider extends ChangeNotifier {
     await prefs.setInt(_kHighestStage, _highestStage);
     await prefs.setInt(_kWeeklyDungeonStage, _weeklyDungeonStage);
     await prefs.setString(_kWeeklyDungeonWeek, _weeklyDungeonWeek);
+    await prefs.setInt(_kWeeklyDungeonAttempts, _weeklyDungeonAttempts);
     await prefs.setString(
       _kWeeklyClearedStages,
       jsonEncode(_weeklyClearedStages.toList()),
@@ -1386,6 +1483,16 @@ class RpgProvider extends ChangeNotifier {
     await prefs.setString(_kTowerMonth, _towerMonth);
     await prefs.setInt(_kTowerAttemptsUsed, _towerAttemptsUsed);
     await prefs.setString(_kTowerAttemptsDate, _towerAttemptsDate);
+    await prefs.setInt(_kTowerWeeklyAttemptsUsed, _towerWeeklyAttemptsUsed);
+    await prefs.setString(
+      _kTowerWeeklyAttemptsWeek,
+      _towerWeeklyAttemptsWeek,
+    );
+    await prefs.setString(_kShopPurchaseDate, _shopPurchaseDate);
+    await prefs.setString(
+      _kShopDailyPurchases,
+      jsonEncode(_shopDailyPurchases),
+    );
     await prefs.setString(
       _kActiveExpeditions,
       jsonEncode(_activeExpeditions.map((e) => e.toJson()).toList()),

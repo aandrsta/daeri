@@ -212,7 +212,14 @@ extension RpgJobShopActions on RpgProvider {
   }
 
   Future<ShopPurchaseResult> buyShopItem(ShopItemType type) async {
+    _syncShopDailyCycle();
     final def = kShopItems.firstWhere((item) => item.type == type);
+    if (shopRemainingToday(type) <= 0) {
+      return ShopPurchaseResult(
+        success: false,
+        message: 'daily limit reached (${def.dailyLimit}/${def.dailyLimit} today)',
+      );
+    }
     if (_starShards < def.costShards) {
       return ShopPurchaseResult(
         success: false,
@@ -239,6 +246,7 @@ extension RpgJobShopActions on RpgProvider {
     }
 
     _starShards -= def.costShards;
+    _shopDailyPurchases[type.name] = (_shopDailyPurchases[type.name] ?? 0) + 1;
 
     switch (type) {
       case ShopItemType.mysteryGearBox:

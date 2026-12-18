@@ -159,13 +159,25 @@ extension _QuestBattleTab on _QuestScreenState {
 
             // ── Weekly Raid Boss ───────────────────────────────────────────
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'weekly raid',
-                  style: PixelText.style(fontSize: 13),
+                Expanded(
+                  child: Text(
+                    'weekly raid',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: PixelText.style(fontSize: 13),
+                  ),
                 ),
-                if (rpg.canCraftRaidKey)
+                const SizedBox(width: 8),
+                Text(
+                  '${rpg.weeklyRaidAttemptsRemaining}/${RpgProvider.maxWeeklyRaidAttempts} tries left',
+                  style: PixelText.style(
+                    fontSize: 9.5,
+                    color: context.daeriColors.textSecondary,
+                  ),
+                ),
+                if (rpg.canCraftRaidKey) ...[
+                  const SizedBox(width: 8),
                   PixelButton(
                     label: 'craft key',
                     backgroundColor: AppColors.lavenderDark,
@@ -184,21 +196,26 @@ extension _QuestBattleTab on _QuestScreenState {
                       }
                     },
                   ),
+                ],
               ],
             ),
             const SizedBox(height: 8),
             Builder(
               builder: (_) {
                 final raidBoss = rpg.weeklyRaidBoss;
+                final raidLimitReached = !rpg.canEnterWeeklyRaid;
+                final raidLabel = raidLimitReached ? 'weekly cap' : 'raid';
                 return _BossCard(
                   boss: raidBoss,
                   heroPower: rpg.totalPower,
                   currentHp: rpg.weeklyBossHp,
                   isLocked: false,
-                  buttonLabel: 'raid',
+                  buttonLabel: raidLabel,
                   weeklyRaidAttempts: rpg.weeklyRaidAttempts,
                   weeklyRaidClears: rpg.weeklyRaidClears,
-                  onFight: () => _startBossBattle(context, rpg, raidBoss),
+                  onFight: raidLimitReached
+                      ? null
+                      : () => _startBossBattle(context, rpg, raidBoss),
                   onLongPress: () {
                     HapticFeedback.mediumImpact();
                     BossDetailSheet.show(
@@ -208,10 +225,14 @@ extension _QuestBattleTab on _QuestScreenState {
                       heroPower: rpg.totalPower,
                       currentHp: rpg.weeklyBossHp,
                       isLocked: false,
-                      buttonLabel: 'raid',
+                      buttonLabel: raidLabel,
                       weeklyRaidAttempts: rpg.weeklyRaidAttempts,
                       weeklyRaidClears: rpg.weeklyRaidClears,
-                      onFight: () => _startBossBattle(context, rpg, raidBoss),
+                      weeklyRaidAttemptsRemaining:
+                          rpg.weeklyRaidAttemptsRemaining,
+                      onFight: raidLimitReached
+                          ? null
+                          : () => _startBossBattle(context, rpg, raidBoss),
                     );
                   },
                 );
@@ -260,7 +281,7 @@ extension _QuestBattleTab on _QuestScreenState {
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    'best f.${rpg.towerBestFloor} · ${rpg.towerAttemptsRemaining}/${RpgProvider.maxDailyTowerAttempts} tries',
+                    'best f.${rpg.towerBestFloor} · ${rpg.towerDailyAttemptsRemaining}/${RpgProvider.maxDailyTowerAttempts} today · ${rpg.towerWeeklyAttemptsRemaining}/${RpgProvider.maxWeeklyTowerAttempts} wk',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.right,
@@ -273,34 +294,41 @@ extension _QuestBattleTab on _QuestScreenState {
               ],
             ),
             const SizedBox(height: 8),
-            _BossCard(
-              boss: rpg.nextTowerBoss,
-              heroPower: rpg.totalPower,
-              currentHp: rpg.nextTowerBoss.maxHp,
-              isLocked: false,
-              buttonLabel: rpg.towerAttemptsRemaining > 0
-                  ? 'climb f.${rpg.nextTowerFloor}'
-                  : 'done today',
-              onFight: rpg.towerAttemptsRemaining > 0
-                  ? () => _startTowerBattle(context, rpg)
-                  : null,
-              onLongPress: () {
-                HapticFeedback.mediumImpact();
-                BossDetailSheet.show(
-                  context,
+            Builder(
+              builder: (_) {
+                final towerLabel = rpg.isTowerWeeklyLimitReached
+                    ? 'weekly cap'
+                    : (rpg.towerAttemptsRemaining > 0
+                          ? 'climb f.${rpg.nextTowerFloor}'
+                          : 'done today');
+                return _BossCard(
                   boss: rpg.nextTowerBoss,
-                  kind: BossEncounterKind.starlightTower,
                   heroPower: rpg.totalPower,
                   currentHp: rpg.nextTowerBoss.maxHp,
                   isLocked: false,
-                  buttonLabel: rpg.towerAttemptsRemaining > 0
-                      ? 'climb f.${rpg.nextTowerFloor}'
-                      : 'done today',
-                  towerBestFloor: rpg.towerBestFloor,
-                  towerAttemptsRemaining: rpg.towerAttemptsRemaining,
+                  buttonLabel: towerLabel,
                   onFight: rpg.towerAttemptsRemaining > 0
                       ? () => _startTowerBattle(context, rpg)
                       : null,
+                  onLongPress: () {
+                    HapticFeedback.mediumImpact();
+                    BossDetailSheet.show(
+                      context,
+                      boss: rpg.nextTowerBoss,
+                      kind: BossEncounterKind.starlightTower,
+                      heroPower: rpg.totalPower,
+                      currentHp: rpg.nextTowerBoss.maxHp,
+                      isLocked: false,
+                      buttonLabel: towerLabel,
+                      towerBestFloor: rpg.towerBestFloor,
+                      towerAttemptsRemaining: rpg.towerDailyAttemptsRemaining,
+                      towerWeeklyAttemptsRemaining:
+                          rpg.towerWeeklyAttemptsRemaining,
+                      onFight: rpg.towerAttemptsRemaining > 0
+                          ? () => _startTowerBattle(context, rpg)
+                          : null,
+                    );
+                  },
                 );
               },
             ),
@@ -327,7 +355,7 @@ extension _QuestBattleTab on _QuestScreenState {
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    'resets weekly · ${rpg.weeklyDungeonStage}/${kDungeonBosses.length}',
+                    '${rpg.weeklyDungeonAttemptsRemaining}/${RpgProvider.maxWeeklyDungeonAttempts} runs left · ${rpg.weeklyDungeonStage}/${kDungeonBosses.length}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.right,
@@ -344,9 +372,13 @@ extension _QuestBattleTab on _QuestScreenState {
               final isClearedThisWeek = rpg.isWeeklyStageCleared(boss.stage);
               final isLocked = boss.stage > 1 &&
                   !rpg.isWeeklyStageCleared(boss.stage - 1);
+              final dungeonLimitReached = !rpg.canEnterWeeklyDungeon;
               final label = isLocked
                   ? 'locked'
-                  : (isClearedThisWeek ? 'rematch' : 'fight');
+                  : (dungeonLimitReached
+                        ? 'limit reached'
+                        : (isClearedThisWeek ? 'rematch' : 'fight'));
+              final canFightStage = !isLocked && !dungeonLimitReached;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: _BossCard(
@@ -355,9 +387,9 @@ extension _QuestBattleTab on _QuestScreenState {
                   currentHp: boss.maxHp,
                   isLocked: isLocked,
                   buttonLabel: label,
-                  onFight: isLocked
-                      ? null
-                      : () => _startBossBattle(context, rpg, boss),
+                  onFight: canFightStage
+                      ? () => _startBossBattle(context, rpg, boss)
+                      : null,
                   onLongPress: () {
                     HapticFeedback.mediumImpact();
                     BossDetailSheet.show(
@@ -368,10 +400,12 @@ extension _QuestBattleTab on _QuestScreenState {
                       currentHp: boss.maxHp,
                       isLocked: isLocked,
                       isClearedThisWeek: isClearedThisWeek,
+                      weeklyDungeonAttemptsRemaining:
+                          rpg.weeklyDungeonAttemptsRemaining,
                       buttonLabel: label,
-                      onFight: isLocked
-                          ? null
-                          : () => _startBossBattle(context, rpg, boss),
+                      onFight: canFightStage
+                          ? () => _startBossBattle(context, rpg, boss)
+                          : null,
                     );
                   },
                 ),

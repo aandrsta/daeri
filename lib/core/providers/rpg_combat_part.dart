@@ -252,13 +252,20 @@ extension RpgCombatActions on RpgProvider {
   Future<BossBattleResult?> fightBoss(BossDefinition boss) async {
     if (boss.isWeeklyRaid) {
       _syncWeeklyRaidCycle();
-      if (_raidKeys <= 0) return null;
+      if (_weeklyRaidAttempts >= RpgProvider.maxWeeklyRaidAttempts ||
+          _raidKeys <= 0) {
+        return null;
+      }
       _raidKeys -= 1;
       _weeklyRaidAttempts += 1;
     } else {
       _syncWeeklyDungeonCycle();
-      if (_dungeonKeys <= 0) return null;
+      if (_weeklyDungeonAttempts >= RpgProvider.maxWeeklyDungeonAttempts ||
+          _dungeonKeys <= 0) {
+        return null;
+      }
       _dungeonKeys -= 1;
+      _weeklyDungeonAttempts += 1;
     }
 
     final sim = _simulateCombat(
@@ -462,12 +469,16 @@ extension RpgCombatActions on RpgProvider {
     );
   }
 
-  /// Challenges the next floor of the Endless Starlight Tower using 1 of 3
-  /// free daily attempts. Resets monthly; milestone rewards every 5 floors!
+  /// Challenges the next floor of the Endless Starlight Tower using 1 daily
+  /// and 1 weekly attempt. Resets floor monthly; milestone rewards every 5 floors!
   Future<BossBattleResult?> fightTowerFloor() async {
     _syncTowerCycles();
-    if (_towerAttemptsUsed >= RpgProvider.maxDailyTowerAttempts) return null;
+    if (_towerAttemptsUsed >= RpgProvider.maxDailyTowerAttempts ||
+        _towerWeeklyAttemptsUsed >= RpgProvider.maxWeeklyTowerAttempts) {
+      return null;
+    }
     _towerAttemptsUsed += 1;
+    _towerWeeklyAttemptsUsed += 1;
 
     final floor = _towerFloor + 1;
     final boss = towerBossForFloor(floor);

@@ -22,6 +22,7 @@ class ShopItemDefinition {
     required this.description,
     required this.costShards,
     required this.emoji,
+    required this.dailyLimit,
   });
 
   final ShopItemType type;
@@ -29,6 +30,7 @@ class ShopItemDefinition {
   final String description;
   final int costShards;
   final String emoji;
+  final int dailyLimit;
 }
 
 const List<ShopItemDefinition> kShopItems = [
@@ -38,6 +40,7 @@ const List<ShopItemDefinition> kShopItems = [
     description: '1 random gear (min. uncommon, rare/epic/legendary chance)',
     costShards: 55,
     emoji: '🎁',
+    dailyLimit: 3,
   ),
   ShopItemDefinition(
     type: ShopItemType.royalStarChest,
@@ -45,6 +48,7 @@ const List<ShopItemDefinition> kShopItems = [
     description: '1 random gear (min. rare, higher epic/legendary odds)',
     costShards: 160,
     emoji: '👑',
+    dailyLimit: 1,
   ),
   ShopItemDefinition(
     type: ShopItemType.weaponCrate,
@@ -52,6 +56,7 @@ const List<ShopItemDefinition> kShopItems = [
     description: '1 guaranteed weapon (min. uncommon)',
     costShards: 65,
     emoji: '⚔️',
+    dailyLimit: 2,
   ),
   ShopItemDefinition(
     type: ShopItemType.armorCrate,
@@ -59,6 +64,7 @@ const List<ShopItemDefinition> kShopItems = [
     description: '1 guaranteed armor (min. uncommon)',
     costShards: 65,
     emoji: '🛡️',
+    dailyLimit: 2,
   ),
   ShopItemDefinition(
     type: ShopItemType.charmCrate,
@@ -66,6 +72,7 @@ const List<ShopItemDefinition> kShopItems = [
     description: '1 guaranteed charm (min. uncommon)',
     costShards: 65,
     emoji: '🔮',
+    dailyLimit: 2,
   ),
   ShopItemDefinition(
     type: ShopItemType.companionCrate,
@@ -73,6 +80,7 @@ const List<ShopItemDefinition> kShopItems = [
     description: '1 guaranteed companion (min. uncommon)',
     costShards: 65,
     emoji: '🐾',
+    dailyLimit: 2,
   ),
   ShopItemDefinition(
     type: ShopItemType.starPrism,
@@ -80,6 +88,7 @@ const List<ShopItemDefinition> kShopItems = [
     description: 'catalyst required for named gear & companion fusion',
     costShards: 50,
     emoji: '💎',
+    dailyLimit: 2,
   ),
   ShopItemDefinition(
     type: ShopItemType.fertilizerTicket,
@@ -87,6 +96,7 @@ const List<ShopItemDefinition> kShopItems = [
     description: '+1 fertilizer ticket (+3 growth or reroll seed)',
     costShards: 55,
     emoji: '🎟️',
+    dailyLimit: 3,
   ),
   ShopItemDefinition(
     type: ShopItemType.dungeonKey,
@@ -94,6 +104,7 @@ const List<ShopItemDefinition> kShopItems = [
     description: '+1 dungeon key (max 20) to enter dungeon stages',
     costShards: 12,
     emoji: '🔑',
+    dailyLimit: 2,
   ),
   ShopItemDefinition(
     type: ShopItemType.raidKey,
@@ -101,6 +112,7 @@ const List<ShopItemDefinition> kShopItems = [
     description: '+1 raid key (max 10) to challenge weekly raid boss',
     costShards: 45,
     emoji: '🗝️',
+    dailyLimit: 1,
   ),
   ShopItemDefinition(
     type: ShopItemType.expPotion,
@@ -108,6 +120,7 @@ const List<ShopItemDefinition> kShopItems = [
     description: 'grants +60 exp immediately to your hero',
     costShards: 30,
     emoji: '🧪',
+    dailyLimit: 3,
   ),
   ShopItemDefinition(
     type: ShopItemType.jobScroll,
@@ -115,6 +128,7 @@ const List<ShopItemDefinition> kShopItems = [
     description: 'reroll your hero job (lv. 5+ required, guaranteed different)',
     costShards: 120,
     emoji: '📜',
+    dailyLimit: 1,
   ),
 ];
 
