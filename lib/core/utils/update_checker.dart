@@ -265,6 +265,15 @@ class UpdateChecker {
 class _OtaReadySheet extends StatelessWidget {
   const _OtaReadySheet();
 
+  static Future<void> _terminateForRestart() async {
+    await SystemNavigator.pop();
+    if (PlatformHelper.isAndroid) {
+      // SystemNavigator.pop() only finishes the Activity on Android; exit(0)
+      // ensures a cold process restart so Shorebird applies the staged patch.
+      exit(0);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.daeriColors;
@@ -327,7 +336,7 @@ class _OtaReadySheet extends StatelessWidget {
               Expanded(
                 flex: 2,
                 child: ElevatedButton.icon(
-                  onPressed: () => SystemNavigator.pop(),
+                  onPressed: _terminateForRestart,
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
                     shape: RoundedRectangleBorder(
