@@ -1,7 +1,7 @@
 name: daeri
 description: "Your personal little world 🌸"
 publish_to: "none"
-version: 6.4.1+40
+version: 6.5.0+41
 environment:
   sdk: ^3.13.7
 
