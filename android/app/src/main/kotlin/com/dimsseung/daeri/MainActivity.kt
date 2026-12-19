@@ -6,11 +6,14 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private val rollcallGallery = RollcallGallery(this)
     private var widgetChannel: MethodChannel? = null
     private var pendingWidgetRoute: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "daeri/rollcall_gallery")
+            .setMethodCallHandler(rollcallGallery)
         captureRouteFromIntent(intent)
 
         val channel = MethodChannel(
@@ -52,6 +55,13 @@ class MainActivity : FlutterActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    @Deprecated("FlutterActivity dispatches activity results through this callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!rollcallGallery.handleResult(requestCode, resultCode, data)) {
+            super.onActivityResult(requestCode, resultCode, data)
         }
     }
 

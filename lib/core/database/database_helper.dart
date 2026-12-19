@@ -27,7 +27,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 23,
+      version: 24,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: (db) async {
@@ -456,6 +456,7 @@ class DatabaseHelper {
         date_key        TEXT NOT NULL UNIQUE,
         photo_path      TEXT NOT NULL,
         photo_paths     TEXT NOT NULL DEFAULT '[]',
+        photo_dates     TEXT,
         selfie_path     TEXT,
         prompt          TEXT NOT NULL,
         caption         TEXT,

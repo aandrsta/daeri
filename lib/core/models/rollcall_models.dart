@@ -11,6 +11,7 @@ class RollcallModel {
   final String id;
   final String weekKey; // Monday YYYY-MM-DD (unique per week, stored in `date_key`)
   final List<String> photoPaths; // 1..10 ordered photo paths
+  final Map<String, DateTime> photoDates;
   final String prompt;
   final String? caption;
   final String? moodId;
@@ -23,6 +24,7 @@ class RollcallModel {
     required this.id,
     required this.weekKey,
     required this.photoPaths,
+    this.photoDates = const {},
     required this.prompt,
     this.caption,
     this.moodId,
@@ -68,6 +70,8 @@ class RollcallModel {
       addPath(legacySelfie);
     }
 
+    // Keep dates positional so backup path remapping preserves the pairing.
+    final dates = parseJsonStringList(map['photo_dates'] as String?);
     final rawDateKey = map['date_key'] as String;
     final parsedDate = DateTime.tryParse(rawDateKey);
     final normalizedWeekKey =
@@ -77,6 +81,10 @@ class RollcallModel {
       id: map['id'] as String,
       weekKey: normalizedWeekKey,
       photoPaths: photos,
+      photoDates: {
+        for (var i = 0; i < photos.length && i < dates.length; i++)
+          photos[i]: ?DateTime.tryParse(dates[i]),
+      },
       prompt: map['prompt'] as String? ?? 'highlights from this week',
       caption: map['caption'] as String?,
       moodId: map['mood_id'] as String?,
@@ -96,6 +104,10 @@ class RollcallModel {
     'date_key': weekKey,
     'photo_path': coverPhotoPath,
     'photo_paths': jsonEncode(photoPaths.take(kRollcallMaxPhotos).toList()),
+    'photo_dates': jsonEncode([
+      for (final path in photoPaths.take(kRollcallMaxPhotos))
+        photoDates[path]?.toUtc().toIso8601String() ?? 'unknown',
+    ]),
     'selfie_path': null,
     'prompt': prompt,
     'caption': caption,
@@ -124,6 +136,7 @@ class RollcallModel {
     id: id,
     weekKey: weekKey ?? this.weekKey,
     photoPaths: photoPaths ?? this.photoPaths,
+    photoDates: photoDates,
     prompt: prompt ?? this.prompt,
     caption: clearCaption ? null : (caption ?? this.caption),
     moodId: clearMoodId ? null : (moodId ?? this.moodId),

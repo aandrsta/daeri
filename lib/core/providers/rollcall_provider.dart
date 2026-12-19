@@ -261,6 +261,7 @@ class RollcallProvider extends ChangeNotifier {
   /// first-time weekly bonus EXP.
   Future<(RollcallModel, bool)> saveRollcall({
     required List<String> photoPaths,
+    Map<String, DateTime> photoDates = const {},
     required String prompt,
     String? caption,
     String? moodId,
@@ -302,6 +303,11 @@ class RollcallProvider extends ChangeNotifier {
       id: existing?.id ?? _rollcallUuid.v4(),
       weekKey: key,
       photoPaths: persistedPhotos,
+      photoDates: {
+        for (var i = 0; i < cleanedInput.length; i++)
+          persistedPhotos[i]: ?(photoDates[cleanedInput[i]] ??
+              existing?.photoDates[cleanedInput[i]]),
+      },
       prompt: prompt.trim().isEmpty
           ? promptForWeek(targetWeekStart)
           : prompt.trim(),

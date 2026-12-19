@@ -97,6 +97,37 @@ class _FakeRollcallDb extends Fake implements Database {
 }
 
 void main() {
+  test('rollcall sorts newest first, preserving ties and manual cover', () {
+    final paths = ['legacy', 'older', 'new', 'same', 'legacy2'];
+    final dates = {
+      'older': DateTime(2026, 12, 15),
+      'new': DateTime(2026, 12, 20),
+      'same': DateTime(2026, 12, 20),
+    };
+    sortRollcallPhotos(paths, dates);
+    expect(paths, ['new', 'same', 'older', 'legacy', 'legacy2']);
+    sortRollcallPhotos(paths, dates, cover: 'legacy2');
+    expect(paths, ['legacy2', 'new', 'same', 'older', 'legacy']);
+  });
+
+  test('photo dates stay aligned through storage and media path changes', () {
+    final now = DateTime.utc(2026, 12, 20);
+    final model = RollcallModel(
+      id: 'weekly',
+      weekKey: '2026-12-14',
+      photoPaths: const ['legacy', 'camera'],
+      photoDates: {'camera': now},
+      prompt: 'weekly',
+      capturedAt: now,
+      createdAt: now,
+    );
+    final row = model.toMap();
+    row['photo_paths'] = jsonEncode(['legacy', 'restored']);
+    expect(RollcallModel.fromMap(row).photoDates, {'restored': now});
+    row.remove('photo_dates');
+    expect(RollcallModel.fromMap(row).photoDates, isEmpty);
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {

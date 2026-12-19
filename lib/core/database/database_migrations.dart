@@ -235,6 +235,9 @@ class _DatabaseMigrations {
     if (oldVersion < 23) {
       await runV23Migration(db);
     }
+    if (oldVersion < 24) {
+      await db.execute('ALTER TABLE rollcalls ADD COLUMN photo_dates TEXT');
+    }
   }
 
   /// Migrates a v22 database to v23: adds nullable `edited_at` epoch ms column

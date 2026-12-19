@@ -15,6 +15,27 @@ import '../../core/utils/time_formatter.dart';
 import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
 
+const rollcallGalleryAge = Duration(days: 7);
+
+void sortRollcallPhotos(
+  List<String> paths,
+  Map<String, DateTime> dates, {
+  String? cover,
+}) {
+  final positions = paths.asMap().map((i, path) => MapEntry(path, i));
+  paths.sort((a, b) {
+    if (a == b) return 0;
+    if (a == cover) return -1;
+    if (b == cover) return 1;
+    final left = dates[a];
+    final right = dates[b];
+    if (left == null && right != null) return 1;
+    if (right == null && left != null) return -1;
+    final byDate = left != null && right != null ? right.compareTo(left) : 0;
+    return byDate != 0 ? byDate : positions[a]!.compareTo(positions[b]!);
+  });
+}
+
 enum RollcallInitialSource { none, gallery, uploadedMedia }
 
 /// Represents a photo previously uploaded inside Daeri (entries or replies).
@@ -234,7 +255,7 @@ class RollcallPhotoTile extends StatelessWidget {
 }
 
 /// Bottom sheet builder for creating or editing a weekly Rollcall (1–10 photos)
-/// freely picked from device gallery and/or already uploaded Daeri media.
+/// picked from recent gallery photos and/or already uploaded Daeri media.
 class RollcallEditorSheet extends StatefulWidget {
   const RollcallEditorSheet({
     super.key,
@@ -275,6 +296,14 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
   final ImagePicker _picker = ImagePicker();
   late final TextEditingController _captionCtrl;
   late List<String> _photos;
+  final _dates = <String, DateTime>{};
+  String? _cover;
+
+  void _sortPhotos() {
+    if (!_photos.contains(_cover)) _cover = null;
+    sortRollcallPhotos(_photos, _dates, cover: _cover);
+  }
+
   late int _promptOffset;
   late String _prompt;
   String? _selectedMoodId;
@@ -287,6 +316,15 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
     _photos = List<String>.from(
       widget.existing?.photoPaths.take(kRollcallMaxPhotos) ?? const <String>[],
     );
+    _dates.addAll(widget.existing?.photoDates ?? const {});
+    if (_photos.isNotEmpty) {
+      final first = _photos.first;
+      _sortPhotos();
+      if (_photos.first != first) {
+        _cover = first;
+        _sortPhotos();
+      }
+    }
     _captionCtrl = TextEditingController(text: widget.existing?.caption ?? '');
     _promptOffset = 0;
     _prompt = widget.existing?.prompt ??
@@ -331,42 +369,44 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
       return;
     }
     try {
-      final pickedPaths = <String>[];
-      if (remaining == 1) {
-        final single = await _picker.pickImage(
-          source: ImageSource.gallery,
-          imageQuality: 86,
-          maxWidth: 1600,
-        );
-        if (single != null) pickedPaths.add(single.path);
-      } else {
-        final multi = await _picker.pickMultiImage(
-          imageQuality: 86,
-          maxWidth: 1600,
-          limit: remaining,
-        );
-        for (final f in multi) {
-          pickedPaths.add(f.path);
-        }
-      }
-      if (pickedPaths.isEmpty || !mounted) return;
-      final persisted = <String>[];
-      for (final path in pickedPaths) {
+      const gallery = MethodChannel('daeri/rollcall_gallery');
+      final picked = await gallery.invokeListMethod<Object?>('pick', {
+        'limit': remaining,
+        'maxAgeMs': rollcallGalleryAge.inMilliseconds,
+      });
+      if (picked == null || picked.isEmpty || !mounted) return;
+      final accepted = <String, DateTime>{};
+      for (final item in picked.whereType<Map<Object?, Object?>>()) {
+        final temp = File(item['path'] as String);
         try {
-          persisted.add((await MediaStorage.persistFile(path)).path);
-        } catch (_) {
-          persisted.add(path);
+          final stored = await MediaStorage.persistFile(temp.path);
+          accepted[stored.path] = DateTime.fromMillisecondsSinceEpoch(
+            item['date'] as int,
+          );
+        } finally {
+          try {
+            await temp.delete();
+          } on FileSystemException {
+            // Android can reclaim temporary files independently.
+          }
         }
       }
       if (!mounted) return;
       setState(() {
-        for (final path in persisted) {
+        for (final path in accepted.keys) {
           if (_photos.length >= kRollcallMaxPhotos) break;
-          if (!_photos.contains(path)) {
-            _photos.add(path);
-          }
+          _dates[path] = accepted[path]!;
+          if (!_photos.contains(path)) _photos.add(path);
         }
+        _sortPhotos();
       });
+      if (picked.contains(null)) {
+        DaeriToast.show(
+          context,
+          message: 'skipped photos that could not be verified as taken in the last 7 days',
+          type: DaeriToastType.info,
+        );
+      }
     } catch (_) {
       if (mounted) {
         DaeriToast.show(
@@ -391,6 +431,7 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
         maxWidth: 1600,
       );
       if (shot == null || !mounted) return;
+      final takenAt = DateTime.now();
       try {
         await PlatformHelper.saveImageToDevice(shot.path, album: 'Daeri');
       } catch (_) {}
@@ -403,6 +444,8 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
         if (_photos.length < kRollcallMaxPhotos &&
             !_photos.contains(storedPath)) {
           _photos.add(storedPath);
+          _dates[storedPath] = takenAt;
+          _sortPhotos();
         }
       });
     } catch (_) {
@@ -446,6 +489,10 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
     if (updated != null && mounted) {
       setState(() {
         _photos = updated.take(kRollcallMaxPhotos).toList();
+        for (final photo in uploaded) {
+          if (_photos.contains(photo.path)) _dates[photo.path] = photo.createdAt;
+        }
+        _sortPhotos();
       });
     }
   }
@@ -454,14 +501,17 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
     if (index <= 0 || index >= _photos.length) return;
     HapticFeedback.selectionClick();
     setState(() {
-      final chosen = _photos.removeAt(index);
-      _photos.insert(0, chosen);
+      _cover = _photos[index];
+      _sortPhotos();
     });
   }
 
   void _removePhotoAt(int index) {
     if (index < 0 || index >= _photos.length) return;
-    setState(() => _photos.removeAt(index));
+    setState(() {
+      _photos.removeAt(index);
+      _sortPhotos();
+    });
   }
 
   void _shufflePrompt() {
@@ -483,6 +533,7 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
       final rollcallProv = context.read<RollcallProvider>();
       final (saved, wasFirst) = await rollcallProv.saveRollcall(
         photoPaths: _photos,
+        photoDates: _dates,
         prompt: _prompt,
         caption: _captionCtrl.text,
         moodId: _selectedMoodId,
@@ -648,7 +699,7 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'mix freely from your gallery or uploaded media',
+                        'gallery · last 7 days only, or choose uploaded media',
                         textAlign: TextAlign.center,
                         style: AppTextStyles.captionOf(context),
                       ),
@@ -665,7 +716,10 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
                     const Spacer(),
                     if (_photos.length > 1)
                       GestureDetector(
-                        onTap: () => setState(() => _photos.clear()),
+                        onTap: () => setState(() {
+                          _photos.clear();
+                          _cover = null;
+                        }),
                         child: Text(
                           'clear',
                           style: AppTextStyles.caption.copyWith(
