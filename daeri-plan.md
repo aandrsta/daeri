@@ -755,3 +755,52 @@ Files: assets/fonts/{Quicksand,Lora}.ttf dan assets/fonts/{Quicksand,Lora}-OFL.t
 2. Pastikan pilihan terbaca di Appearance dan pertahankan Inter sebagai bawaan.
 3. Periksa aset dan deklarasi tanpa menjalankan tes sesuai permintaan.
 Aset dan deklarasi diperiksa. Nama font tampil sebagai pratinjau dengan DaeriFilterChip. Tes dilewati sesuai permintaan.
+
+## Part 34 — Preview dan editor foto untuk Daet dan reply
+
+**Status — Implementasi selesai dan tes otomatis lulus. Uji manual Android masih terbuka.**
+
+### Tujuan dan interaksi
+
+Sebelumnya `MediaAttachmentPreviewList` menampilkan foto tanpa aksi pada gambar. Kini alat edit berada di preview layar penuh agar pengguna bisa memeriksa foto sebelum memutuskan untuk mengeditnya.
+
+| Aksi pengguna | Hasil yang diharapkan |
+| --- | --- |
+| Ketuk tombol × di kanan atas thumbnail | Lepas hanya lampiran itu dari draft tanpa membuka preview atau menghapus file asli. |
+| Ketuk bagian foto lainnya, termasuk kanan bawah | Buka foto yang dipilih secara utuh di layar penuh. Panel bawah langsung menampilkan `crop`, `text`, dan `add photo`. |
+| Pilih `crop` | Geser dan perbesar foto untuk mengatur potongan. Terapkan atau batalkan potongan tanpa kehilangan layer lain. |
+| Pilih `text` | Ketik teks, pilih warna dan ukuran, lalu geser ke posisi tujuan. Ketuk lagi untuk mengedit atau menghapus teks. |
+| Pilih `add photo` | Pilih foto dari galeri sebagai overlay. Geser, cubit untuk mengubah ukuran, putar, atau hapus overlay. Jumlah lampiran tetap. |
+| Ketuk `done` | Kembali ke draft. Ganti thumbnail pada posisi semula hanya bila ada perubahan. |
+| Tutup atau tekan kembali | Tutup alat aktif terlebih dahulu. Jika ada perubahan yang belum disimpan, tawarkan `discard changes` atau `keep editing`. Preview tanpa perubahan langsung ditutup. |
+
+Berlaku saat membuat dan mengedit Daet maupun reply. Pertahankan aturan akses edit yang ada. Viewer untuk postingan yang sudah terbit, editor foto profil, dan Rollcall tetap seperti sekarang.
+
+### Files:
+
+- `lib/core/widgets/media_attachment_composer.dart` — ubah interaksi thumbnail di `MediaAttachmentPreviewList`.
+- `lib/core/widgets/attachment_photo_editor.dart` dan `lib/core/widgets/attachment_photo_canvas.dart` (baru) — layar preview, panel alat, kanvas, dan gestur.
+- `lib/core/models/attachment_photo_edit.dart` dan `lib/core/utils/attachment_photo_renderer.dart` (baru) — state sesi dan proses ekspor.
+- `lib/core/widgets/profile_photo_cropper.dart` — gunakan kembali logika crop yang sesuai. Pisahkan perhitungan area crop dari ekspor jika diperlukan.
+- `lib/core/utils/media_storage.dart` — gunakan API penyimpanan yang ada.
+- `lib/features/compose/compose_screen.dart`, `lib/features/home/daet_detail_screen.dart`, `lib/features/home/edit_reply_sheet.dart` — periksa integrasi komponen bersama dan alur simpan draft.
+- `test/attachment_photo_editor_test.dart` dan `test/attachment_photo_renderer_test.dart` (baru) — uji interaksi dan hasil render.
+
+### Tahap implementasi
+
+1. **Data dan state sesi.** Pertahankan `MediaAttachmentDraft.imagePaths` tanpa migrasi database. Simpan sumber asli, area crop, dan urutan layer teks/foto di memori selama editor terbuka. Gunakan koordinat relatif terhadap foto setelah koreksi orientasi. Saat crop berubah, potong tampilan layer di batas foto tanpa menggeser posisinya terhadap objek pada foto. Simpan state sebelum membuka tiap alat agar batal hanya mengurungkan aksi alat tersebut.
+2. **Render dan penyimpanan.** Gunakan transformasi yang sama untuk preview dan ekspor. Render foto beserta layer dalam urutan yang terlihat, tanpa bingkai seleksi atau kontrol editor. Hitung resolusi dari area piksel sumber dengan batas memori untuk foto besar. Hindari ekspor sementara setiap kali crop. Saat `done`, simpan hasil sebagai satu file baru melalui `MediaStorage.persistFile`. File asli tetap aman jika dipakai postingan lain. Saat hasil dibuka kembali, teks dan overlay sudah menyatu dengan foto.
+3. **UI dan navigasi.** Buka editor melalui satu route layar penuh dari komponen bersama. Pisahkan target sentuh × dari gambar dengan label aksesibilitas yang jelas. Hilangkan ikon crop pada thumbnail. Tampilkan foto dengan `BoxFit.contain` dan panel bawah dalam `SafeArea`. Saat layer dipilih, arahkan gestur ke layer tersebut. Pastikan keyboard tidak menutupi input teks. Gunakan tema Daeri dan label lowercase.
+4. **Integrasi draft dan kegagalan.** Kembalikan path hasil setelah ekspor berhasil. Periksa bahwa composer masih aktif dan foto pada indeks tujuan masih sesuai sebelum memperbarui draft terbaru lewat `copyWith`. Pertahankan urutan foto, teks draft, dan lampiran lain. Cegah simpan ganda. Jika picker dibatalkan, biarkan editor tetap terbuka. Jika ekspor gagal, pertahankan sesi untuk dicoba lagi dan bersihkan file sementara milik sesi.
+
+### Verifikasi dan kriteria penerimaan
+
+- [x] Uji ketuk tengah, tepi, bekas tombol crop, dan × pada foto kedua dari beberapa lampiran. Hanya × yang melepas foto. Geser daftar horizontal tidak membuka editor.
+- [x] Uji preview tanpa edit, batal crop, buang perubahan, batal pilih overlay, dan gagal simpan. Pastikan sesi tetap tersedia saat ekspor gagal.
+- [x] Uji piksel hasil crop, rotasi dan urutan overlay pada foto portrait dan landscape. Simpan PNG berisi teks, buka ulang, dan periksa bahwa isi file asli tetap sama.
+- [x] Uji geser overlay pada layar 320 × 568 dengan tema gelap. Jalankan analyzer dengan fatal infos dan warnings serta seluruh suite Flutter. Hasil akhir 179 tes lulus dan analyzer tanpa temuan.
+- [ ] Uji kombinasi crop, teks, dan overlay lalu crop ulang. Bandingkan posisi, skala, rotasi, urutan, serta area yang terpotong antara preview dan file hasil pada foto portrait dan landscape.
+- [ ] Periksa alur buat/edit Daet dan reply dari galeri maupun kamera. Simpan postingan, buka kembali, dan pastikan hasil edit tampil di urutan yang benar tanpa mengubah sumber asli.
+- [ ] Periksa keyboard dan batal input teks, tema terang/gelap, foto besar, serta regresi crop profil dan lampiran nonfoto di perangkat Android. Saat verifikasi, `adb devices` tidak mendeteksi perangkat.
+
+Editor membatasi sisi terpanjang foto utama hingga 3072 piksel dan overlay hingga 1536 piksel untuk mengendalikan penggunaan memori. Koordinat layer menggunakan piksel foto yang sudah didekode. Preview dan ekspor memakai fungsi gambar yang sama. File hasil berupa PNG datar tanpa perubahan skema database.

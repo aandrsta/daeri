@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../models/attachment_photo_edit.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 
@@ -38,7 +39,10 @@ class ProfilePhotoCropper extends StatefulWidget {
     );
   }
 
-  static Future<String?> cropAttachment(BuildContext context, String imagePath) {
+  static Future<String?> cropAttachment(
+    BuildContext context,
+    String imagePath,
+  ) {
     return Navigator.of(context, rootNavigator: true).push<String?>(
       MaterialPageRoute(
         fullscreenDialog: true,
@@ -57,12 +61,7 @@ class ProfilePhotoCropper extends StatefulWidget {
 }
 
 class _ProfilePhotoCropperState extends State<ProfilePhotoCropper> {
-  static const _aspectOptions = [
-    ('1:1', 1.0),
-    ('4:3', 4 / 3),
-    ('3:4', 3 / 4),
-    ('16:9', 16 / 9),
-  ];
+  static const _aspectOptions = photoCropAspects;
 
   final _repaintKey = GlobalKey();
   final _transformCtrl = TransformationController();

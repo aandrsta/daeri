@@ -15,7 +15,7 @@ import '../utils/media_storage.dart';
 import '../utils/platform_helper.dart';
 import 'daeri_toast.dart';
 import 'location_weather_widgets.dart';
-import 'profile_photo_cropper.dart';
+import 'attachment_photo_editor.dart';
 import 'song_attachment_card.dart';
 import 'video_attachment_player.dart';
 import 'voice_note_player.dart';
@@ -60,19 +60,19 @@ class MediaAttachmentDraft {
     bool clearLocation = false,
     String? weatherId,
     bool clearWeatherId = false,
-  }) =>
-      MediaAttachmentDraft(
-        imagePaths: imagePaths ?? this.imagePaths,
-        videoPaths: videoPaths ?? this.videoPaths,
-        voiceNotePath:
-            clearVoiceNote ? null : (voiceNotePath ?? this.voiceNotePath),
-        voiceNoteDurationMs: clearVoiceNote
-            ? null
-            : (voiceNoteDurationMs ?? this.voiceNoteDurationMs),
-        song: clearSong ? null : (song ?? this.song),
-        location: clearLocation ? null : (location ?? this.location),
-        weatherId: clearWeatherId ? null : (weatherId ?? this.weatherId),
-      );
+  }) => MediaAttachmentDraft(
+    imagePaths: imagePaths ?? this.imagePaths,
+    videoPaths: videoPaths ?? this.videoPaths,
+    voiceNotePath: clearVoiceNote
+        ? null
+        : (voiceNotePath ?? this.voiceNotePath),
+    voiceNoteDurationMs: clearVoiceNote
+        ? null
+        : (voiceNoteDurationMs ?? this.voiceNoteDurationMs),
+    song: clearSong ? null : (song ?? this.song),
+    location: clearLocation ? null : (location ?? this.location),
+    weatherId: clearWeatherId ? null : (weatherId ?? this.weatherId),
+  );
 }
 
 /// Reusable media attachment + markdown pill toolbar shared by Compose & Replies.
@@ -92,7 +92,7 @@ class MediaAttachmentToolbar extends StatefulWidget {
   final int maxPhotos;
   final bool compact;
   final void Function(String prefix, String suffix, String placeholder)?
-      onWrapMarkdown;
+  onWrapMarkdown;
   final VoidCallback? onOpenPhotobooth;
 
   @override
@@ -186,7 +186,9 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
                 title: const Text('take photo'),
                 onTap: () async {
                   Navigator.pop(ctx);
-                  if (widget.draft.imagePaths.length >= widget.maxPhotos) return;
+                  if (widget.draft.imagePaths.length >= widget.maxPhotos) {
+                    return;
+                  }
                   final file = await ImagePicker().pickImage(
                     source: ImageSource.camera,
                     imageQuality: 85,
@@ -330,20 +332,20 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
     final bgColor = isDanger
         ? AppColors.error.withAlpha(35)
         : !enabled
-            ? c.scaffoldBg
-            : highlighted
-                ? AppColors.dustyRose.withAlpha(90)
-                : AppColors.dustyRose.withAlpha(60);
+        ? c.scaffoldBg
+        : highlighted
+        ? AppColors.dustyRose.withAlpha(90)
+        : AppColors.dustyRose.withAlpha(60);
     final borderColor = isDanger
         ? AppColors.error
         : enabled
-            ? AppColors.dustyRose
-            : c.divider;
+        ? AppColors.dustyRose
+        : c.divider;
     final fgColor = isDanger
         ? AppColors.error
         : enabled
-            ? AppColors.roseDark
-            : c.textHint;
+        ? AppColors.roseDark
+        : c.textHint;
 
     return Tooltip(
       message: tooltip,
@@ -390,11 +392,7 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
         borderRadius: BorderRadius.circular(14),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
-          child: Icon(
-            icon,
-            size: 16,
-            color: context.daeriColors.textSecondary,
-          ),
+          child: Icon(icon, size: 16, color: context.daeriColors.textSecondary),
         ),
       ),
     );
@@ -541,7 +539,7 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
 }
 
 /// Reusable preview stack for photos, videos, voice note, and song attachments.
-class MediaAttachmentPreviewList extends StatelessWidget {
+class MediaAttachmentPreviewList extends StatefulWidget {
   const MediaAttachmentPreviewList({
     super.key,
     required this.draft,
@@ -550,6 +548,16 @@ class MediaAttachmentPreviewList extends StatelessWidget {
 
   final MediaAttachmentDraft draft;
   final ValueChanged<MediaAttachmentDraft> onChanged;
+
+  @override
+  State<MediaAttachmentPreviewList> createState() =>
+      _MediaAttachmentPreviewListState();
+}
+
+class _MediaAttachmentPreviewListState
+    extends State<MediaAttachmentPreviewList> {
+  MediaAttachmentDraft get draft => widget.draft;
+  ValueChanged<MediaAttachmentDraft> get onChanged => widget.onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -569,64 +577,64 @@ class MediaAttachmentPreviewList extends StatelessWidget {
                 final path = draft.imagePaths[i];
                 return Stack(
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: Image.file(
-                        File(path),
-                        width: 86,
-                        height: 86,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                    Positioned(
-                      bottom: 4,
-                      right: 4,
+                    Semantics(
+                      label: 'preview photo ${i + 1}',
+                      button: true,
                       child: GestureDetector(
                         onTap: () async {
-                          final cropped =
-                              await ProfilePhotoCropper.cropAttachment(
-                                context,
-                                path,
-                              );
-                          if (cropped != null) {
-                            final next = List<String>.from(draft.imagePaths);
-                            next[i] = cropped;
-                            onChanged(draft.copyWith(imagePaths: next));
+                          final result = await AttachmentPhotoEditor.open(
+                            context,
+                            path,
+                          );
+                          if (!mounted ||
+                              result == null ||
+                              i >= draft.imagePaths.length ||
+                              draft.imagePaths[i] != path) {
+                            return;
                           }
+                          final next = List<String>.of(draft.imagePaths)
+                            ..[i] = result;
+                          onChanged(draft.copyWith(imagePaths: next));
                         },
-                        child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withAlpha(165),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            CupertinoIcons.crop,
-                            color: Colors.white,
-                            size: 12,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.file(
+                            File(path),
+                            width: 86,
+                            height: 86,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const SizedBox.square(
+                              dimension: 86,
+                              child: Icon(Icons.broken_image_outlined),
+                            ),
                           ),
                         ),
                       ),
                     ),
                     Positioned(
-                      top: 4,
-                      right: 4,
-                      child: GestureDetector(
-                        onTap: () {
-                          final next = List<String>.from(draft.imagePaths)
-                            ..removeAt(i);
-                          onChanged(draft.copyWith(imagePaths: next));
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withAlpha(160),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            CupertinoIcons.xmark,
-                            color: Colors.white,
-                            size: 12,
+                      top: 0,
+                      right: 0,
+                      child: Semantics(
+                        label: 'remove photo ${i + 1}',
+                        button: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            final next = List<String>.of(draft.imagePaths)
+                              ..removeAt(i);
+                            onChanged(draft.copyWith(imagePaths: next));
+                          },
+                          child: const Padding(
+                            padding: EdgeInsets.all(7),
+                            child: CircleAvatar(
+                              radius: 11,
+                              backgroundColor: Colors.black54,
+                              child: Icon(
+                                CupertinoIcons.xmark,
+                                color: Colors.white,
+                                size: 14,
+                              ),
+                            ),
                           ),
                         ),
                       ),
