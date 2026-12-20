@@ -1,7 +1,7 @@
 name: daeri
 description: "Your personal little world 🌸"
 publish_to: "none"
-version: 6.6.0+44
+version: 6.6.1+45
 environment:
   sdk: ^3.13.7
 
@@ -79,6 +79,7 @@ flutter:
     - assets/fonts/VarelaRound-OFL.txt
     - assets/fonts/Baloo2-OFL.txt
     - assets/fonts/Gaegu-OFL.txt
+    - assets/fonts/Caveat-OFL.txt
   fonts:
     - family: Nunito
       fonts:
@@ -115,6 +116,9 @@ flutter:
         - asset: assets/fonts/Gaegu-Regular.ttf
         - asset: assets/fonts/Gaegu-Bold.ttf
           weight: 700
+    - family: Caveat
+      fonts:
+        - asset: assets/fonts/Caveat.ttf
     - family: DepartureMono
       fonts:
         - asset: assets/fonts/DepartureMono-Regular.otf

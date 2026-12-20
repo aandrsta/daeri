@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'theme/theme.dart';
+import 'widgets/widgets.dart';
 
 import '../features/badges/badges_screen.dart';
 import '../features/codex/codex_screen.dart';
@@ -365,6 +366,12 @@ class _AppShellState extends State<AppShell>
         tabs: _tabs,
         onTap: _onTabTap,
       ),
+      floatingActionButton: widget.navigationShell.currentIndex == 0
+          ? DaeriFloatingAddButton(
+              tooltip: 'new journal tweet',
+              onPressed: () => context.push('/compose'),
+            )
+          : null,
     );
   }
 }

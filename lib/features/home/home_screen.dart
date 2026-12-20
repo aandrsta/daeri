@@ -711,10 +711,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      floatingActionButton: DaeriFloatingAddButton(
-        tooltip: 'new journal tweet',
-        onPressed: () => context.push('/compose'),
-      ),
     );
   }
 }

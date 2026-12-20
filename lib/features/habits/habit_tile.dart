@@ -79,8 +79,6 @@ class _HabitTile extends StatelessWidget {
                     Text(
                       habit.name.toLowerCase(),
                       style: AppTextStyles.bodyLarge.copyWith(
-                        decoration: done ? TextDecoration.lineThrough : null,
-                        decorationColor: context.daeriColors.textSecondary,
                         color: done
                             ? context.daeriColors.textSecondary
                             : Theme.of(context).colorScheme.onSurface,

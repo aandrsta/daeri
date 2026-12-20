@@ -8,7 +8,8 @@ enum AppFont {
   mali('Mali', 'mali'),
   varelaRound('VarelaRound', 'varela round'),
   baloo2('Baloo2', 'baloo 2'),
-  gaegu('Gaegu', 'gaegu');
+  gaegu('Gaegu', 'gaegu'),
+  caveat('Caveat', 'caveat');
 
   const AppFont(this.family, this.displayLabel);
   final String family;
