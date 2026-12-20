@@ -301,7 +301,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Switch Home -> Health
-        await tester.tap(find.text('health'));
+        await tester.tap(find.bySemanticsLabel('health'));
         await tester.pumpAndSettle();
         expect(find.byType(PlanTab), findsOneWidget);
 
@@ -311,11 +311,11 @@ void main() {
         expect(find.byType(HabitsScreen), findsOneWidget);
 
         // Switch Health -> Profile
-        await tester.tap(find.text('profile'));
+        await tester.tap(find.bySemanticsLabel('profile'));
         await tester.pumpAndSettle();
 
         // Switch Profile -> Health: Habits must still be active!
-        await tester.tap(find.text('health'));
+        await tester.tap(find.bySemanticsLabel('health'));
         await tester.pumpAndSettle();
         expect(find.byType(HabitsScreen), findsOneWidget);
       },
@@ -368,9 +368,9 @@ void main() {
         expect(find.text('cherished saved daet'), findsOneWidget);
 
         // Switch Home -> Profile -> Home
-        await tester.tap(find.text('profile'));
+        await tester.tap(find.bySemanticsLabel('profile'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('home'));
+        await tester.tap(find.bySemanticsLabel('home'));
         await tester.pumpAndSettle();
 
         // Saved view must still be active

@@ -15,7 +15,7 @@ import 'plan_item_sheet.dart';
 
 enum _PlanViewMode { month, day, tasks }
 
-enum _PlanTaskFilter { all, pending, noDate, today, overdue, important }
+enum _PlanTaskFilter { all, today, overdue, important }
 
 enum _PlanTaskSort { priority, dueDate, newest, oldest, az }
 
@@ -34,7 +34,7 @@ class _PlanTabState extends State<PlanTab> {
   bool _showUnscheduled = true;
 
   // Tasks list mode state
-  bool _showCompleted = true;
+  bool _showCompleted = false;
   _PlanTaskFilter _filter = _PlanTaskFilter.all;
   _PlanTaskSort _sort = _PlanTaskSort.priority;
   String? _selectedTagId;
@@ -68,8 +68,6 @@ class _PlanTabState extends State<PlanTab> {
 
   String _filterLabel(_PlanTaskFilter f) => switch (f) {
     _PlanTaskFilter.all => 'all',
-    _PlanTaskFilter.pending => 'pending',
-    _PlanTaskFilter.noDate => 'no date',
     _PlanTaskFilter.today => 'today',
     _PlanTaskFilter.overdue => 'overdue',
     _PlanTaskFilter.important => 'important',
@@ -585,8 +583,6 @@ class _PlanTabState extends State<PlanTab> {
       if (!matchesTag(t)) return false;
       return switch (_filter) {
         _PlanTaskFilter.all => true,
-        _PlanTaskFilter.pending => !t.isDone,
-        _PlanTaskFilter.noDate => !t.isDone && t.dueDate == null,
         _PlanTaskFilter.today => t.dueDate == todayKey,
         _PlanTaskFilter.overdue =>
           !t.isDone && t.dueDate != null && t.dueDate!.compareTo(todayKey) < 0,
@@ -611,10 +607,7 @@ class _PlanTabState extends State<PlanTab> {
 
     final pending = todos.pendingTodos.where(matchesFilter).toList()
       ..sort(compareTodos);
-    final completed =
-        _filter == _PlanTaskFilter.pending ||
-            _filter == _PlanTaskFilter.overdue ||
-            _filter == _PlanTaskFilter.noDate
+    final completed = _filter == _PlanTaskFilter.overdue
         ? const <TodoModel>[]
         : (todos.completedTodos.where(matchesFilter).toList()
             ..sort(compareTodos));

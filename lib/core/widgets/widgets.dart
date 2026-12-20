@@ -1,4 +1,7 @@
+import 'dart:ui';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../models/models.dart';
 import '../theme/app_colors.dart';
@@ -41,7 +44,7 @@ class DaeriCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = borderRadius ?? BorderRadius.circular(20);
+    final radius = borderRadius ?? BorderRadius.circular(18);
     return Material(
       color: color ?? Theme.of(context).cardTheme.color ?? AppColors.cardBg,
       borderRadius: radius,
@@ -312,15 +315,51 @@ class DaeriFloatingAddButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FloatingActionButton(
-      heroTag: heroTag,
-      onPressed: onPressed,
-      tooltip: tooltip,
-      backgroundColor: AppColors.roseDark,
-      foregroundColor: Colors.white,
-      elevation: 4,
-      shape: const CircleBorder(),
-      child: const Icon(CupertinoIcons.add, size: 28),
+    final c = context.daeriColors;
+    return Tooltip(
+      message: tooltip,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.roseDark.withAlpha(c.isDark ? 70 : 85),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: ClipOval(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+            child: Material(
+              color: AppColors.roseDark.withAlpha(c.isDark ? 195 : 210),
+              shape: CircleBorder(
+                side: BorderSide(
+                  color: Colors.white.withAlpha(c.isDark ? 55 : 140),
+                  width: 1,
+                ),
+              ),
+              child: InkWell(
+                onTap: () {
+                  HapticFeedback.lightImpact();
+                  onPressed();
+                },
+                customBorder: const CircleBorder(),
+                child: const SizedBox(
+                  width: 54,
+                  height: 54,
+                  child: Icon(
+                    CupertinoIcons.add,
+                    size: 26,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -358,36 +397,50 @@ class DaeriSegmentBar<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.daeriColors;
-    final pillColor = activeColor ??
-        (c.isDark
-            ? AppColors.roseDark.withAlpha(115)
-            : AppColors.dustyRose.withAlpha(110));
+    final trackColor =
+        backgroundColor ??
+        (c.isDark ? AppColors.darkSurfaceAlt : AppColors.divider.withAlpha(150));
+    final pillColor =
+        activeColor ?? (c.isDark ? AppColors.cardBg.withAlpha(32) : c.cardBg);
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: backgroundColor ?? c.cardBg,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: c.divider),
+        color: trackColor,
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: options.map((opt) {
           final isSelected = opt.value == selected;
           return Expanded(
             child: GestureDetector(
-              onTap: () => onChanged(opt.value),
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onChanged(opt.value);
+              },
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                padding: const EdgeInsets.symmetric(vertical: 7),
                 decoration: BoxDecoration(
                   color: isSelected ? pillColor : Colors.transparent,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(9),
+                  boxShadow: isSelected
+                      ? [
+                          BoxShadow(
+                            color: Colors.black.withAlpha(c.isDark ? 45 : 16),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ]
+                      : null,
                 ),
                 child: Text(
                   opt.label,
                   textAlign: TextAlign.center,
                   style: (labelStyle ?? AppTextStyles.labelSmall).copyWith(
                     color: isSelected ? c.textPrimary : c.textSecondary,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
               ),
@@ -549,10 +602,10 @@ class DaeriSheetHandle extends StatelessWidget {
     return Center(
       child: Container(
         width: width,
-        height: 4,
+        height: 5,
         decoration: BoxDecoration(
-          color: context.daeriColors.divider,
-          borderRadius: BorderRadius.circular(2),
+          color: context.daeriColors.textHint.withAlpha(90),
+          borderRadius: BorderRadius.circular(3),
         ),
       ),
     );
@@ -570,6 +623,12 @@ Future<T?> showDaeriBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
     backgroundColor: backgroundColor ?? context.daeriColors.cardBg,
+    sheetAnimationStyle: const AnimationStyle(
+      duration: Duration(milliseconds: 340),
+      reverseDuration: Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    ),
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(topRadius)),
     ),

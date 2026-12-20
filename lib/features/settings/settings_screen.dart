@@ -425,7 +425,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     for (final font in AppFont.values)
                       DaeriFilterChip(
-                        label: font.name,
+                        label: font.displayLabel,
                         labelStyle: AppTextStyles.labelLarge.copyWith(
                           fontFamily: font.family,
                         ),

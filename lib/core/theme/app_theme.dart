@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,14 +9,25 @@ class AppTheme {
   const AppTheme(this.font);
   final AppFont font;
 
-  static ThemeData get light => const AppTheme(AppFont.inter).lightTheme;
-  static ThemeData get dark => const AppTheme(AppFont.inter).darkTheme;
+  static ThemeData get light => const AppTheme(AppFont.nunito).lightTheme;
+  static ThemeData get dark => const AppTheme(AppFont.nunito).darkTheme;
 
   ThemeData get lightTheme => ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
+    splashFactory: NoSplash.splashFactory,
     scaffoldBackgroundColor: AppColors.scaffoldBg,
     dividerColor: AppColors.divider,
+    cupertinoOverrideTheme: const CupertinoThemeData(
+      brightness: Brightness.light,
+      primaryColor: AppColors.roseDark,
+    ),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      },
+    ),
     colorScheme: const ColorScheme.light(
       primary: AppColors.roseDark,
       primaryContainer: AppColors.dustyRose,
@@ -68,7 +80,7 @@ class AppTheme {
     cardTheme: CardThemeData(
       color: AppColors.cardBg,
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       margin: EdgeInsets.zero,
     ),
     dialogTheme: DialogThemeData(
@@ -87,21 +99,25 @@ class AppTheme {
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: AppColors.cardBg,
       surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
     ),
     appBarTheme: AppBarTheme(
       backgroundColor: AppColors.scaffoldBg,
       foregroundColor: AppColors.textPrimary,
       elevation: 0,
       scrolledUnderElevation: 0,
-      centerTitle: false,
+      centerTitle: true,
       systemOverlayStyle: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark,
         statusBarBrightness: Brightness.light,
       ),
-      titleTextStyle: AppTextStyles.displayMedium.copyWith(
+      titleTextStyle: AppTextStyles.titleLarge.copyWith(
         fontFamily: font.family,
         color: AppColors.textPrimary,
+        letterSpacing: -0.3,
       ),
       iconTheme: const IconThemeData(color: AppColors.roseDark),
       actionsIconTheme: const IconThemeData(color: AppColors.roseDark),
@@ -134,7 +150,7 @@ class AppTheme {
     ),
     dividerTheme: const DividerThemeData(
       color: AppColors.divider,
-      thickness: 1,
+      thickness: 0.5,
       space: 0,
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -193,8 +209,19 @@ class AppTheme {
   ThemeData get darkTheme => ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
+    splashFactory: NoSplash.splashFactory,
     scaffoldBackgroundColor: AppColors.darkBg,
     dividerColor: AppColors.darkDivider,
+    cupertinoOverrideTheme: const CupertinoThemeData(
+      brightness: Brightness.dark,
+      primaryColor: AppColors.darkRoseText,
+    ),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      },
+    ),
     colorScheme: const ColorScheme.dark(
       primary: AppColors.dustyRose,
       primaryContainer: AppColors.roseDark,
@@ -247,7 +274,7 @@ class AppTheme {
     cardTheme: CardThemeData(
       color: AppColors.darkCard,
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       margin: EdgeInsets.zero,
     ),
     dialogTheme: DialogThemeData(
@@ -266,21 +293,25 @@ class AppTheme {
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: AppColors.darkCard,
       surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
     ),
     appBarTheme: AppBarTheme(
       backgroundColor: AppColors.darkBg,
       foregroundColor: AppColors.darkText,
       elevation: 0,
       scrolledUnderElevation: 0,
-      centerTitle: false,
+      centerTitle: true,
       systemOverlayStyle: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
       ),
-      titleTextStyle: AppTextStyles.displayMedium.copyWith(
+      titleTextStyle: AppTextStyles.titleLarge.copyWith(
         fontFamily: font.family,
         color: AppColors.darkText,
+        letterSpacing: -0.3,
       ),
       iconTheme: const IconThemeData(color: AppColors.darkRoseText),
       actionsIconTheme: const IconThemeData(color: AppColors.darkRoseText),
@@ -313,7 +344,7 @@ class AppTheme {
     ),
     dividerTheme: const DividerThemeData(
       color: AppColors.darkDivider,
-      thickness: 1,
+      thickness: 0.5,
       space: 0,
     ),
     inputDecorationTheme: InputDecorationTheme(

@@ -804,3 +804,102 @@ Berlaku saat membuat dan mengedit Daet maupun reply. Pertahankan aturan akses ed
 - [ ] Periksa keyboard dan batal input teks, tema terang/gelap, foto besar, serta regresi crop profil dan lampiran nonfoto di perangkat Android. Saat verifikasi, `adb devices` tidak mendeteksi perangkat.
 
 Editor membatasi sisi terpanjang foto utama hingga 3072 piksel dan overlay hingga 1536 piksel untuk mengendalikan penggunaan memori. Koordinat layer menggunakan piksel foto yang sudah didekode. Preview dan ekspor memakai fungsi gambar yang sama. File hasil berupa PNG datar tanpa perubahan skema database.
+
+## Part 35 — Feature Cleanup, Font Lucu Tambahan, dan Redesign Gaya iPhone (iOS Aesthetic) [SELESAI]
+
+**Status — Implementasi selesai, `flutter analyze` (0 issues) dan `flutter test` (180/180 lulus). Albums & Scrapbook Collage dipertahankan.**
+
+### 1. Tujuan & Referensi Layar (iPhone vs Samsung Galaxy A15)
+
+Mengubah Daeri menjadi lebih ringkas (menghapus fitur yang tidak dipakai), memperkaya pilihan font lucu, dan merombak sistem desain UI agar terasa **iPhone / iOS-native** (translucent glass bars, grouped inset cards, Cupertino controls, iOS swipe-back & sheets) sambil tetap mempertahankan palet pastel Daeri.
+
+#### Perbandingan Ukuran Layar (Logical Points / dp)
+
+| Perangkat | Resolusi Fisik | Rasio | Ukuran Logis (Width × Height) | Catatan |
+| --- | --- | --- | --- | --- |
+| iPhone SE (2nd/3rd) | 750 × 1334 px | 16:9 | `375 × 667 pt` | Layar compact klasik |
+| iPhone 13 / 14 (6.1") | 1170 × 2532 px | 19.5:9 | `390 × 844 pt` | Standar iPhone modern |
+| iPhone 14 Pro / 15 / 16 (6.1") | 1179 × 2556 px | 19.5:9 | `393 × 852 pt` | Standar iPhone terbaru |
+| iPhone 16 Pro (6.3") | 1206 × 2622 px | 19.5:9 | `402 × 874 pt` | Sedikit lebih lebar |
+| iPhone 15 / 16 Pro Max (6.7"–6.9") | 1290×2796 / 1320×2868 | 19.5:9 | `430 × 932 pt` / `440 × 956 pt` | Layar besar |
+| **Samsung Galaxy A15 (6.5")** | **1080 × 2340 px** | **19.5:9** | **~`360 × 780 dp` (default One UI) atau `384`–`411 dp`** | Aspek rasio identik dengan iPhone modern (19.5:9) |
+
+#### Rekomendasi UI Scale (`ResponsiveViewport`)
+
+- Saat ini `ResponsiveViewport.kMinLogicalWidth = 412.0` (patokan Android Pixel) dan default `UiScalePreset.cozy = 0.92`.
+- Untuk mendapatkan proporsi **iPhone standar (6.1")** di Samsung A15:
+  - Ubah `kMinLogicalWidth` dari `412.0` menjadi **`390.0`** (lebar logis iPhone 13/14/15).
+  - Gunakan preset default **`cozy` (`0.92`)** atau **`ios` (`0.94`)** sehingga pada layar Samsung A15 (`360–384 dp`), lebar kanvas efektif berada di kisaran **`390–408 pt`** — pas seperti iPhone 6.1"–6.3" (card, tab bar, dan tipografi terasa crisp, tidak kebesaran seperti `360 dp` mentah dan tidak terlalu kecil seperti `0.85`).
+  - Pertahankan `compact (0.85)`, `cozy (0.92)`, dan `standard (1.0)` sebagai opsi di Appearance agar tetap fleksibel.
+
+---
+
+### 2. Tahap Pelaksanaan
+
+#### Phase 1 — Feature Cleanup, Penyederhanaan Filter & UX Polish
+
+Daftar item cleanup yang **sudah dikonfirmasi user**:
+1. **Hapus Mixtape (`mixtape_screen.dart`):** Hapus route `/mixtape` di `lib/core/router.dart`, hapus entry navigasi di `HomeScreen` / `AppShell`, dan hapus `lib/features/home/mixtape_screen.dart` beserta test terkait (lampiran lagu di Daet tetap dipertahankan jika masih dipakai di timeline, atau ikut dibersihkan sesuai kebutuhan).
+2. **Hapus Fitur Pin Daet:** Karena sudah ada fitur `Saved`, hapus aksi Pin/Unpin dari menu Daet (`tweet_card.dart`, `daet_detail_screen.dart`, `home_screen.dart`), hapus filter `_MediaTypeFilter.pinned`, dan pertahankan kolom DB `is_pinned` secara pasif (atau abaikan di UI) agar migrasi tidak merusak data lama.
+3. **Hapus Fitur Share Daet:** Hapus `lib/features/home/daet_share_card_sheet.dart` dan tombol/aksi share card dari `TweetCard` & `DaetDetailScreen`.
+4. **Sederhanakan Filter di Seluruh Aplikasi (`home_screen.dart`, `plan_tab.dart`, `habits_screen.dart`, `media_screen.dart`):**
+   - **Home (`home_screen.dart`):** Ringkas `_MediaTypeFilter` (`all, photos, videos, songs, voice, places, pinned`) menjadi kategori yang lebih simpel (`all`, `media`, `audio`, `places`) dengan tampilan teks/chip bersih tanpa deretan ikon padat.
+   - **Health / Plan (`plan_tab.dart`):** Ringkas `_PlanTaskFilter` (`all, pending, noDate, today, overdue, important`) dan `_PlanTaskSort` yang terlalu ramai menjadi filter inti yang ringkas (misalnya `all`, `today`, `upcoming`/`overdue`, `important`) dengan kontrol iOS yang rapi (menu popover / segmented bar), bukan deretan chip penuh ikon.
+   - **Tab lain (`habits_screen.dart`, `media_screen.dart`):** Audit dan rapikan bar filter serupa agar konsisten bersih, tanpa ikon berlebihan.
+5. **Completed Tasks Auto-Closed Default (`lib/features/health/plan_tab.dart`):** Ubah nilai awal `_showCompleted` dari `true` menjadi `false` agar bagian `completed (...)` tertutup otomatis secara default.
+6. **Auto-Fetch Lokasi Saat Compose Daet (`compose_screen.dart` & `location_picker_sheet.dart`):**
+   - Tambahkan `geolocator` di `pubspec.yaml` + izin lokasi (`ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION`) di `android/app/src/main/AndroidManifest.xml`.
+   - Saat membuka `ComposeScreen` untuk Daet baru (bukan edit), coba ambil koordinat perangkat secara otomatis di background dengan timeout singkat, lalu reverse-geocode via OpenStreetMap Nominatim (reuse `Dio` di `location_picker_sheet.dart`) untuk mengisi lokasi awal. Jika izin ditolak / GPS mati / offline, gagal secara senyap tanpa mengganggu proses menulis.
+
+> [!NOTE]
+> **Klarifikasi Opsional — Albums vs Scrapbook:**
+> Di codebase saat ini, `DaetAlbumsScreen` (`lib/features/home/daet_albums_screen.dart`) adalah fitur **Scrapbook Albums** itu sendiri, sedangkan `_ScrapbookCollageSheet` (`lib/features/home/scrapbook_collage_sheet.dart`) adalah **sheet ekspor kolase gambar** di dalam sebuah Album. Konfirmasi jika ingin mempertahankan Albums (dengan/tanpa collage sheet) atau menghapus keduanya.
+
+Langkah teknis Phase 1:
+1. **UI & Router:** Hapus route, entry menu, tombol Pin/Share, dan sederhanakan filter bar di `HomeScreen`.
+2. **State & Location Service:** Buat helper auto-lokasi (`LocationService` / perluas `LocationPickerSheet`) dengan cache & timeout aman, lalu integrasikan ke `ComposeScreen`.
+3. **Database & Backup:** Jaga agar `DatabaseHelper` & `BackupService` tetap aman saat membaca backup lama tanpa crash.
+4. **Verifikasi Phase 1:** `flutter analyze` (0 issues) dan `flutter test` lulus.
+
+---
+
+#### Phase 2 — Tambah Font Lucu & Kawaii Baru
+
+Font lokal saat ini: `Inter` (default), `Nunito`, `Quicksand`, `Lora` (+ `DepartureMono`, `DaeriEmoji`).
+
+Kandidat font baru (lisensi OFL, di-bundle offline di `assets/fonts/`):
+1. **`Fredoka`** — rounded, bouncy, sangat cocok untuk nuansa playful/cute ala iOS.
+2. **`Mali`** — gaya tulisan tangan rapi dan imut, cocok untuk nuansa diary/jurnal.
+3. **`Comfortaa`** — rounded geometris yang lembut dan modern.
+4. **`Varela Round`** — clean rounded yang mirip perpaduan SF Rounded & Quicksand.
+
+Langkah teknis:
+1. **Assets & Manifest:** Tambahkan file `.ttf` dan `-OFL.txt` ke `assets/fonts/` dan daftarkan `family` di `pubspec.yaml`.
+2. **Theme & Provider:** Tambahkan enum entry di `AppFont` (`lib/core/theme/app_text_styles.dart`) dengan label ramah dan preview font di `SettingsScreen` (`lib/features/settings/settings_screen.dart`). `SettingsProvider` sudah menyimpan `font_style` berdasarkan `font.name`, jadi kompatibel mundur.
+3. **Emoji Fallback:** Pastikan semua font baru tetap mewarisi `AppTextStyles.emojiFallback` (`DaeriEmoji`).
+
+---
+
+#### Phase 3 — Redesign UI "iPhone Banget" (iOS / Cupertino Aesthetic) & UI Scale
+
+**Files terdampak (perkiraan):**
+- `lib/core/theme/responsive.dart` — sesuaikan `kMinLogicalWidth = 390.0` dan kalibrasi preset `UiScalePreset`.
+- `lib/core/theme/app_colors.dart`, `app_theme.dart`, `app_text_styles.dart` — tambah token iOS grouped background, hairline border (`0.5px`), frosted glass surface, `CupertinoPageTransitionsBuilder` (swipe-back gesture), dan penyesuaian tracking/weight ala SF Pro.
+- `lib/core/router.dart` — ganti `AppShell` bottom `NavigationBar` Material 3 menjadi floating/docked **iOS Translucent Tab Bar** (`BackdropFilter` blur + `CupertinoIcons` + hairline divider tipis, tanpa pill indicator).
+- `lib/core/widgets/` — perbarui komponen bersama (`daeri_widgets.dart`, `daeri_sheet`, `daeri_toast`, `daeri_segment_bar`, `pixel_ui.dart` jika masih dipakai) menuju gaya iOS:
+  - **Grouped Inset Section** (`borderRadius: 16–20`, surface bersih, divider indent `16px`).
+  - **Cupertino Controls:** `CupertinoSwitch.adaptive` / `CupertinoSwitch`, `CupertinoSlidingSegmentedControl` style untuk segment bar, `CupertinoDatePicker` (wheel picker) untuk tanggal/jam, `CupertinoAlertDialog` / `CupertinoActionSheet` untuk konfirmasi & menu opsi.
+  - **iOS Large Title Header:** AppBar/Sliver header dengan judul besar bold di kiri saat scroll di atas dan title centered + frosted blur saat di-scroll.
+  - **Haptic Feedback:** `HapticFeedback.selectionClick()` untuk pergantian tab, switch, dan segment control.
+- `lib/features/*` — migrasi bertahap screen utama (`Home`, `Health`, `Media`, `Profile`, `Settings`, `Compose`) ke komponen iOS bersama di atas tanpa menduplikasi styling.
+
+---
+
+### 3. Rencana Verifikasi
+
+1. Jalankan `flutter analyze` (wajib 0 errors, 0 warnings, 0 infos) di akhir setiap phase.
+2. Jalankan `flutter test` untuk seluruh test yang tersisa + tambahkan unit/widget test untuk:
+   - `ResponsiveViewport` pada ukuran Samsung A15 (`360 × 780 dp`) dan iPhone 15 (`393 × 852 pt`).
+   - Pilihan `AppFont` baru (load, persist di `SettingsProvider`, fallback `DaeriEmoji`).
+   - Navigasi `AppShell` iOS tab bar dan transisi swipe-back.
+3. Uji visual langsung di Samsung A15 (light mode & dark mode, keyboard muncul di compose, bottom sheet, dan scroll performance frosted blur).

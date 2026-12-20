@@ -4,9 +4,7 @@ import 'package:daeri/core/models/models.dart';
 import 'package:daeri/core/providers/providers.dart';
 import 'package:daeri/core/theme/theme.dart';
 import 'package:daeri/core/widgets/widgets.dart';
-import 'package:daeri/features/home/daet_share_card_sheet.dart';
 import 'package:daeri/features/home/memory_places_screen.dart';
-import 'package:daeri/features/home/mixtape_screen.dart';
 import 'package:daeri/features/media/media_share_card_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -317,38 +315,6 @@ void main() {
     );
 
     testWidgets(
-      'DaetShareCardSheet renders daets body, song, location, weather',
-      (tester) async {
-        final entry = EntryModel(
-          id: 'e-card',
-          body: 'warm tea while listening to rain',
-          moodId: 'cozy',
-          songTitle: 'sparkle',
-          songArtist: 'radwimps',
-          locationName: 'my room',
-          weatherId: 'rainy',
-          createdAt: DateTime(2026, 12, 10, 20, 15),
-          updatedAt: DateTime(2026, 12, 10, 20, 15),
-        );
-
-        await tester.pumpWidget(
-          _wrapTestApp(
-            DaetShareCardSheet(
-              entry: entry,
-              displayName: 'dinn',
-              nickname: '@dinn',
-            ),
-          ),
-        );
-
-        expect(find.text('share daets card'), findsOneWidget);
-        expect(find.text('warm tea while listening to rain'), findsOneWidget);
-        expect(find.text('sparkle — radwimps'), findsOneWidget);
-        expect(find.text('daeri'), findsOneWidget);
-      },
-    );
-
-    testWidgets(
       'MediaShareCardSheet switches between cinema ticket and library card',
       (tester) async {
         await tester.pumpWidget(
@@ -379,7 +345,7 @@ void main() {
     );
 
     testWidgets(
-      'MixtapeScreen and MemoryPlacesScreen render populated queues',
+      'MemoryPlacesScreen renders populated queues',
       (tester) async {
         final journal = JournalProvider(inMemoryOnly: true);
         await journal.addEntry(
@@ -396,19 +362,6 @@ void main() {
           songStartMs: 0,
           songEndMs: 15000,
         );
-
-        await tester.pumpWidget(
-          ChangeNotifierProvider<JournalProvider>.value(
-            value: journal,
-            child: MaterialApp(
-              theme: AppTheme.light,
-              home: const MixtapeScreen(),
-            ),
-          ),
-        );
-        expect(find.text('daeri mixtape'), findsOneWidget);
-        expect(find.text('autumn leaves'), findsWidgets);
-        expect(find.text('kamogawa river'), findsOneWidget);
 
         await tester.pumpWidget(
           ChangeNotifierProvider<JournalProvider>.value(

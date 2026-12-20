@@ -41,8 +41,8 @@ class ResponsiveViewport extends StatelessWidget {
   });
 
   /// Minimum logical canvas width guaranteed to every screen.
-  /// Matches standard modern Android logical width (412 dp).
-  static const double kMinLogicalWidth = 412.0;
+  /// Matches standard modern iPhone logical width (390 pt).
+  static const double kMinLogicalWidth = 390.0;
 
   /// Lower bound for viewport down-scaling on ultra-narrow viewports.
   static const double kMinViewportScale = 0.65;

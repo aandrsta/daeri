@@ -2,13 +2,17 @@ import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 
 enum AppFont {
-  inter('Inter'),
-  nunito('Nunito'),
-  quicksand('Quicksand'),
-  lora('Lora');
+  nunito('Nunito', 'nunito'),
+  quicksand('Quicksand', 'quicksand'),
+  fredoka('Fredoka', 'fredoka'),
+  mali('Mali', 'mali'),
+  varelaRound('VarelaRound', 'varela round'),
+  baloo2('Baloo2', 'baloo 2'),
+  gaegu('Gaegu', 'gaegu');
 
-  const AppFont(this.family);
+  const AppFont(this.family, this.displayLabel);
   final String family;
+  final String displayLabel;
 }
 
 class AppTextStyles {

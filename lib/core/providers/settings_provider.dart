@@ -27,7 +27,7 @@ class SettingsProvider extends ChangeNotifier {
   List<String> _musicInterests = ['conan gray', 'niki', 'cozy lo-fi'];
   int _avatarEmojiColorValue = 0xFFF2C4CE; // default dustyRose
   String _themeModeStr = 'light'; // 'light' | 'dark' | 'system'
-  AppFont _font = AppFont.inter;
+  AppFont _font = AppFont.nunito;
   UiScalePreset _uiScalePreset = UiScalePreset.cozy;
   bool _appLockEnabled = false;
   String _appLockPin = '';
@@ -104,7 +104,7 @@ class SettingsProvider extends ChangeNotifier {
     }
     _font = AppFont.values.firstWhere(
       (font) => font.name == map['font_style'],
-      orElse: () => AppFont.inter,
+      orElse: () => AppFont.nunito,
     );
     _uiScalePreset = UiScalePreset.fromKey(map['ui_scale']);
     _appLockEnabled = map['app_lock_enabled'] == 'true';

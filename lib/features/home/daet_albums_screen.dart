@@ -285,17 +285,6 @@ class DaetAlbumsScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: _MemoriesHubPill(
-                    icon: CupertinoIcons.music_albums_fill,
-                    label: 'mixtape',
-                    count: journal.mixtapeTracks.length,
-                    accent: AppColors.roseDark,
-                    bg: AppColors.dustyRose.withAlpha(c.isDark ? 45 : 65),
-                    onTap: () => context.push('/mixtape'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _MemoriesHubPill(
                     icon: CupertinoIcons.placemark_fill,
                     label: 'places',
                     count: journal.placeMemoryGroups.length,

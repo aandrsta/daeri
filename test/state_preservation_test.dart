@@ -147,11 +147,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(homeScrollState.position.pixels, closeTo(420.0, 1.0));
 
-        // 2. Navigate to Health tab via bottom NavigationBar
+        // 2. Navigate to Health tab via bottom DaeriIosTabBar
         await tester.tap(
           find.descendant(
-            of: find.byType(NavigationBar),
-            matching: find.text('health'),
+            of: find.byType(DaeriIosTabBar),
+            matching: find.bySemanticsLabel('health'),
           ),
         );
         await tester.pumpAndSettle();
@@ -211,8 +211,8 @@ void main() {
         // 4. Switch across Quest -> Media -> Profile tabs
         await tester.tap(
           find.descendant(
-            of: find.byType(NavigationBar),
-            matching: find.text('quest'),
+            of: find.byType(DaeriIosTabBar),
+            matching: find.bySemanticsLabel('quest'),
           ),
         );
         await tester.pumpAndSettle();
@@ -222,8 +222,8 @@ void main() {
 
         await tester.tap(
           find.descendant(
-            of: find.byType(NavigationBar),
-            matching: find.text('media'),
+            of: find.byType(DaeriIosTabBar),
+            matching: find.bySemanticsLabel('media'),
           ),
         );
         await tester.pumpAndSettle();
@@ -233,8 +233,8 @@ void main() {
 
         await tester.tap(
           find.descendant(
-            of: find.byType(NavigationBar),
-            matching: find.text('profile'),
+            of: find.byType(DaeriIosTabBar),
+            matching: find.bySemanticsLabel('profile'),
           ),
         );
         await tester.pumpAndSettle();
@@ -243,8 +243,8 @@ void main() {
         // 5. Return to Health tab: State, mode, dropdown, and scroll preserved
         await tester.tap(
           find.descendant(
-            of: find.byType(NavigationBar),
-            matching: find.text('health'),
+            of: find.byType(DaeriIosTabBar),
+            matching: find.bySemanticsLabel('health'),
           ),
         );
         await tester.pumpAndSettle();
@@ -286,8 +286,8 @@ void main() {
         // 7. Return to Home tab: State and scroll offset preserved
         await tester.tap(
           find.descendant(
-            of: find.byType(NavigationBar),
-            matching: find.text('home'),
+            of: find.byType(DaeriIosTabBar),
+            matching: find.bySemanticsLabel('home'),
           ),
         );
         await tester.pumpAndSettle();
@@ -303,8 +303,8 @@ void main() {
         // 8. Re-tapping active Home tab scrolls smoothly back to top
         await tester.tap(
           find.descendant(
-            of: find.byType(NavigationBar),
-            matching: find.text('home'),
+            of: find.byType(DaeriIosTabBar),
+            matching: find.bySemanticsLabel('home'),
           ),
         );
         await tester.pumpAndSettle();
@@ -337,12 +337,12 @@ void main() {
         // Push full-page /compose route (outside shell)
         router.push('/compose');
         await tester.pumpAndSettle();
-        expect(find.byType(NavigationBar), findsNothing);
+        expect(find.byType(DaeriIosTabBar), findsNothing);
 
         // Pop back -> Home scroll position is still preserved
         router.pop();
         await tester.pumpAndSettle();
-        expect(find.byType(NavigationBar), findsOneWidget);
+        expect(find.byType(DaeriIosTabBar), findsOneWidget);
         expect(
           tester.state<ScrollableState>(homeScrollable).position.pixels,
           closeTo(300.0, 1.0),
@@ -351,7 +351,7 @@ void main() {
         // Deep-link via router.go('/quest') switches StatefulShellRoute branch
         router.go('/quest');
         await tester.pumpAndSettle();
-        final navBar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+        final navBar = tester.widget<DaeriIosTabBar>(find.byType(DaeriIosTabBar));
         expect(navBar.selectedIndex, 2);
         expect(find.byType(QuestScreen), findsOneWidget);
       },

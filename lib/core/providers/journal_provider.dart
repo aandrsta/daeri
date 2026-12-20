@@ -140,9 +140,6 @@ class JournalProvider extends ChangeNotifier {
 
   void _sortEntries() {
     _entries.sort((a, b) {
-      if (a.isPinned != b.isPinned) {
-        return a.isPinned ? -1 : 1;
-      }
       final aTime = a.isRetweeted ? (a.echoedAt ?? a.createdAt) : a.createdAt;
       final bTime = b.isRetweeted ? (b.echoedAt ?? b.createdAt) : b.createdAt;
       return bTime.compareTo(aTime);
@@ -687,22 +684,6 @@ class JournalProvider extends ChangeNotifier {
     await db.update(
       'entries',
       {'is_saved': updated.isSaved ? 1 : 0},
-      where: 'id = ?',
-      whereArgs: [id],
-    );
-  }
-
-  Future<void> togglePin(String id) async {
-    final idx = _entries.indexWhere((e) => e.id == id);
-    if (idx < 0) return;
-    final updated = _entries[idx].copyWith(isPinned: !_entries[idx].isPinned);
-    _entries[idx] = updated;
-    _sortEntries();
-    notifyListeners();
-    final db = await _db.database;
-    await db.update(
-      'entries',
-      {'is_pinned': updated.isPinned ? 1 : 0},
       where: 'id = ?',
       whereArgs: [id],
     );

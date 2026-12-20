@@ -89,7 +89,6 @@ class TweetCard extends StatelessWidget {
     this.onCopyLink,
     this.resolveLinkedEntry,
     this.onTapLinkedEntry,
-    this.onPin,
     this.onEdit,
     this.onDelete,
     this.onHashtagTap,
@@ -114,7 +113,6 @@ class TweetCard extends StatelessWidget {
   final VoidCallback? onCopyLink;
   final EntryModel? Function(String id)? resolveLinkedEntry;
   final ValueChanged<String>? onTapLinkedEntry;
-  final VoidCallback? onPin;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
@@ -318,23 +316,6 @@ class TweetCard extends StatelessWidget {
                                     Icons.edit_rounded,
                                     size: 16,
                                     color: c.textHint,
-                                  ),
-                                ),
-                              ),
-                            if (onPin != null)
-                              InkWell(
-                                onTap: onPin,
-                                borderRadius: BorderRadius.circular(12),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(4),
-                                  child: Icon(
-                                    entry.isPinned
-                                        ? Icons.push_pin_rounded
-                                        : Icons.push_pin_outlined,
-                                    size: 16,
-                                    color: entry.isPinned
-                                        ? AppColors.roseDark
-                                        : c.textHint,
                                   ),
                                 ),
                               ),

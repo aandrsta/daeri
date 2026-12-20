@@ -14,6 +14,7 @@ import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/achievement_hooks.dart';
 import '../../core/utils/daet_link_parser.dart';
+import '../../core/utils/location_service.dart';
 import '../../core/widgets/simple_markdown.dart';
 import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
@@ -64,6 +65,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
   bool _isPreview = false;
   Timer? _draftTimer;
   bool _draftCleared = false;
+  bool _userTouchedLocation = false;
 
   bool get _isEditMode => widget.editEntryId != null;
   String? get _effectiveQuotedEntryId =>
@@ -79,6 +81,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
     } else if (widget.quotedEntryId == null) {
       _loadDraft();
       _controller.addListener(_scheduleDraftSave);
+    } else {
+      unawaited(_autoDetectLocation());
     }
   }
 
@@ -188,6 +192,29 @@ class _ComposeScreenState extends State<ComposeScreen> {
         }
       });
     }
+    if (_media.location == null && !_userTouchedLocation) {
+      unawaited(_autoDetectLocation());
+    }
+  }
+
+  Future<void> _autoDetectLocation() async {
+    final detected = await LocationService.tryDetectCurrentLocation();
+    if (!mounted ||
+        detected == null ||
+        _userTouchedLocation ||
+        _media.location != null) {
+      return;
+    }
+    setState(() => _media = _media.copyWith(location: detected));
+    _scheduleDraftSave();
+  }
+
+  void _updateMediaDraft(MediaAttachmentDraft next) {
+    if (next.location != _media.location) {
+      _userTouchedLocation = true;
+    }
+    setState(() => _media = next);
+    _scheduleDraftSave();
   }
 
   void _scheduleDraftSave() {
@@ -723,10 +750,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                     const SizedBox(height: 12),
                     MediaAttachmentPreviewList(
                       draft: _media,
-                      onChanged: (next) {
-                        setState(() => _media = next);
-                        _scheduleDraftSave();
-                      },
+                      onChanged: _updateMediaDraft,
                     ),
                   ],
 
@@ -787,10 +811,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                   MediaAttachmentToolbar(
                     draft: _media,
                     maxPhotos: _maxPhotos,
-                    onChanged: (next) {
-                      setState(() => _media = next);
-                      _scheduleDraftSave();
-                    },
+                    onChanged: _updateMediaDraft,
                     onWrapMarkdown: _isPreview ? null : _wrapSelection,
                     onOpenPhotobooth: _openPhotobooth,
                   ),

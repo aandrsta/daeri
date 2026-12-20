@@ -16,7 +16,6 @@ import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
 import 'daet_albums_screen.dart';
 import 'daet_reply_card.dart';
-import 'daet_share_card_sheet.dart';
 import 'edit_reply_sheet.dart';
 
 class TweetDetailScreen extends StatefulWidget {
@@ -140,16 +139,6 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
               icon: const Icon(Icons.edit_rounded, size: 20),
               onPressed: () => context.push('/compose?editId=${entry.id}'),
             ),
-          IconButton(
-            tooltip: 'share daets card',
-            icon: const Icon(CupertinoIcons.share, size: 20),
-            onPressed: () => DaetShareCardSheet.show(
-              context,
-              entry: entry,
-              displayName: settings.displayName,
-              nickname: settings.nickname,
-            ),
-          ),
           IconButton(
             tooltip: 'add to scrapbook album',
             icon: const Icon(CupertinoIcons.book_fill, size: 20),

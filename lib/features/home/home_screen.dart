@@ -17,7 +17,7 @@ import 'day_recap_sheet.dart';
 
 enum _FeedFilter { all, saved }
 
-enum _MediaTypeFilter { all, photos, videos, songs, voice, places, pinned }
+enum _MediaTypeFilter { all, media, audio, places }
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.scrollTopTrigger});
@@ -163,16 +163,6 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  IconData _mediaFilterIcon(_MediaTypeFilter f) => switch (f) {
-    _MediaTypeFilter.all => CupertinoIcons.square_grid_2x2,
-    _MediaTypeFilter.photos => CupertinoIcons.photo,
-    _MediaTypeFilter.videos => CupertinoIcons.play_rectangle,
-    _MediaTypeFilter.songs => CupertinoIcons.music_note_2,
-    _MediaTypeFilter.voice => CupertinoIcons.mic,
-    _MediaTypeFilter.places => CupertinoIcons.placemark,
-    _MediaTypeFilter.pinned => CupertinoIcons.pin,
-  };
-
   Future<void> _copyEntryLink(String entryId) async {
     await Clipboard.setData(
       ClipboardData(text: DaetLinkParser.format(entryId)),
@@ -217,16 +207,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
       final matchesMedia = switch (_mediaFilter) {
         _MediaTypeFilter.all => true,
-        _MediaTypeFilter.photos => e.imagePaths.isNotEmpty,
-        _MediaTypeFilter.videos => e.videoPaths.isNotEmpty,
-        _MediaTypeFilter.songs =>
-          e.songTitle != null && e.songTitle!.isNotEmpty,
-        _MediaTypeFilter.voice =>
-          e.voiceNotePath != null && e.voiceNotePath!.isNotEmpty,
+        _MediaTypeFilter.media =>
+          e.imagePaths.isNotEmpty || e.videoPaths.isNotEmpty,
+        _MediaTypeFilter.audio =>
+          (e.songTitle != null && e.songTitle!.isNotEmpty) ||
+              (e.voiceNotePath != null && e.voiceNotePath!.isNotEmpty),
         _MediaTypeFilter.places =>
           e.location != null ||
               journal.repliesFor(e.id).any((r) => r.location != null),
-        _MediaTypeFilter.pinned => e.isPinned,
       };
       if (!matchesMedia) return false;
 
@@ -487,19 +475,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 for (final f in _MediaTypeFilter.values) ...[
                                   DaeriFilterChip(
                                     label: f.name,
-                                    icon: _mediaFilterIcon(f),
                                     selected: _mediaFilter == f,
                                     onTap: () =>
                                         setState(() => _mediaFilter = f),
-                                  ),
-                                  const SizedBox(width: 6),
-                                ],
-                                if (_mediaFilter == _MediaTypeFilter.songs) ...[
-                                  DaeriFilterChip(
-                                    label: 'open mixtape',
-                                    icon: CupertinoIcons.music_albums,
-                                    selected: false,
-                                    onTap: () => context.push('/mixtape'),
                                   ),
                                   const SizedBox(width: 6),
                                 ],
@@ -699,18 +677,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ? () =>
                                         context.push('/compose?editId=${entry.id}')
                                   : null,
-                              onPin: () async {
-                                final wasPinned = entry.isPinned;
-                                await journal.togglePin(entry.id);
-                                if (context.mounted) {
-                                  DaeriToast.show(
-                                    context,
-                                    message: wasPinned
-                                        ? 'daets unpinned'
-                                        : 'daets pinned to top',
-                                  );
-                                }
-                              },
                               onDelete: () async {
                                 final confirmed = await showDaeriConfirmDialog(
                                   context,

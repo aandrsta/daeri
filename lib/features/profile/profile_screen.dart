@@ -247,6 +247,7 @@ class ProfileScreen extends StatelessWidget {
             // ── 2x2 Cute Pastel Grid (1-tap shortcuts) ─────────────────────
             GridView.count(
               crossAxisCount: 2,
+              padding: EdgeInsets.zero,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 10,

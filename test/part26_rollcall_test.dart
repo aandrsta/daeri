@@ -518,7 +518,6 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('rollcall'), findsOneWidget);
-        expect(find.text('mixtape'), findsOneWidget);
         expect(find.text('places'), findsOneWidget);
 
         // DayRecapSheet shows weekly rollcall for any day in that week

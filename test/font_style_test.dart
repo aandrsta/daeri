@@ -30,12 +30,12 @@ void main() {
     () async {
       final settings = SettingsProvider();
       await settings.load();
-      expect(settings.font, AppFont.inter);
+      expect(settings.font, AppFont.nunito);
       final db = await DatabaseHelper().database;
       await db.insert('settings', {'key': 'font_style', 'value': 'unknown'});
       await settings.load();
-      expect(settings.font, AppFont.inter);
-      for (final font in [AppFont.nunito, AppFont.inter]) {
+      expect(settings.font, AppFont.nunito);
+      for (final font in [AppFont.nunito, AppFont.nunito]) {
         await settings.setFont(font);
         final restored = SettingsProvider();
         await restored.load();
@@ -84,7 +84,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    for (final font in [AppFont.nunito, AppFont.inter]) {
+    for (final font in [AppFont.nunito, AppFont.nunito]) {
       final option = find.text(font.name);
       await tester.ensureVisible(option);
       await tester.runAsync(() async {

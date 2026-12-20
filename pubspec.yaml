@@ -50,6 +50,7 @@ dependencies:
   local_auth: ^3.0.2
   shorebird_code_push: ^2.0.7
   crypto: ^3.0.8
+  geolocator: ^14.2.0
 
 dev_dependencies:
   flutter_test:
@@ -72,13 +73,13 @@ flutter:
     - assets/images/
     - assets/images/plants/
     - shorebird.yaml
-    - assets/fonts/Inter-OFL.txt
     - assets/fonts/Quicksand-OFL.txt
-    - assets/fonts/Lora-OFL.txt
+    - assets/fonts/Fredoka-OFL.txt
+    - assets/fonts/Mali-OFL.txt
+    - assets/fonts/VarelaRound-OFL.txt
+    - assets/fonts/Baloo2-OFL.txt
+    - assets/fonts/Gaegu-OFL.txt
   fonts:
-    - family: Inter
-      fonts:
-        - asset: assets/fonts/Inter.ttf
     - family: Nunito
       fonts:
         - asset: assets/fonts/Nunito-Regular.ttf
@@ -93,9 +94,27 @@ flutter:
     - family: Quicksand
       fonts:
         - asset: assets/fonts/Quicksand.ttf
-    - family: Lora
+    - family: Fredoka
       fonts:
-        - asset: assets/fonts/Lora.ttf
+        - asset: assets/fonts/Fredoka.ttf
+    - family: Mali
+      fonts:
+        - asset: assets/fonts/Mali-Regular.ttf
+        - asset: assets/fonts/Mali-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Mali-Bold.ttf
+          weight: 700
+    - family: VarelaRound
+      fonts:
+        - asset: assets/fonts/VarelaRound.ttf
+    - family: Baloo2
+      fonts:
+        - asset: assets/fonts/Baloo2.ttf
+    - family: Gaegu
+      fonts:
+        - asset: assets/fonts/Gaegu-Regular.ttf
+        - asset: assets/fonts/Gaegu-Bold.ttf
+          weight: 700
     - family: DepartureMono
       fonts:
         - asset: assets/fonts/DepartureMono-Regular.otf

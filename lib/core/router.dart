@@ -1,4 +1,7 @@
+import 'dart:ui';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'theme/theme.dart';
@@ -15,7 +18,6 @@ import '../features/home/home_screen.dart';
 import '../features/home/daet_albums_screen.dart';
 import '../features/home/daet_detail_screen.dart';
 import '../features/home/memory_places_screen.dart';
-import '../features/home/mixtape_screen.dart';
 import '../features/home/rollcall_screen.dart';
 import '../features/plant/plant_screen.dart';
 import '../features/profile/edit_profile_screen.dart';
@@ -30,8 +32,8 @@ CustomTransitionPage<void> _slideFadePage(
 ) {
   return CustomTransitionPage<void>(
     key: state.pageKey,
-    transitionDuration: const Duration(milliseconds: 260),
-    reverseTransitionDuration: const Duration(milliseconds: 220),
+    transitionDuration: const Duration(milliseconds: 340),
+    reverseTransitionDuration: const Duration(milliseconds: 280),
     child: child,
     transitionsBuilder: (_, animation, _, child) {
       final curved = CurvedAnimation(
@@ -43,7 +45,7 @@ CustomTransitionPage<void> _slideFadePage(
         opacity: curved,
         child: SlideTransition(
           position: Tween<Offset>(
-            begin: const Offset(0.06, 0),
+            begin: const Offset(0.05, 0),
             end: Offset.zero,
           ).animate(curved),
           child: child,
@@ -163,12 +165,6 @@ GoRouter createAppRouter({
             _slideFadePage(state, const DaetAlbumsScreen()),
       ),
       GoRoute(
-        path: '/mixtape',
-        parentNavigatorKey: rootNavigatorKey,
-        pageBuilder: (_, state) =>
-            _slideFadePage(state, const MixtapeScreen()),
-      ),
-      GoRoute(
         path: '/places',
         parentNavigatorKey: rootNavigatorKey,
         pageBuilder: (_, state) =>
@@ -265,7 +261,7 @@ GoRouter createAppRouter({
 // ─────────────────────────────────────────────────────────────────────────────
 // App Shell — Bottom Navigation Bar
 // ─────────────────────────────────────────────────────────────────────────────
-class AppShell extends StatelessWidget {
+class AppShell extends StatefulWidget {
   const AppShell({
     super.key,
     required this.navigationShell,
@@ -275,56 +271,275 @@ class AppShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
   final VoidCallback? onReselectHome;
 
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell>
+    with SingleTickerProviderStateMixin {
   static const _tabs = [
-    _NavTab(path: '/', icon: CupertinoIcons.house_fill, label: 'home'),
-    _NavTab(path: '/health', icon: CupertinoIcons.heart_fill, label: 'health'),
-    _NavTab(path: '/quest', icon: CupertinoIcons.shield_fill, label: 'quest'),
-    _NavTab(path: '/media', icon: CupertinoIcons.film, label: 'media'),
-    _NavTab(
+    DaeriNavTab(path: '/', icon: CupertinoIcons.house_fill, label: 'home'),
+    DaeriNavTab(path: '/health', icon: CupertinoIcons.heart_fill, label: 'health'),
+    DaeriNavTab(path: '/quest', icon: CupertinoIcons.shield_fill, label: 'quest'),
+    DaeriNavTab(path: '/media', icon: CupertinoIcons.film, label: 'media'),
+    DaeriNavTab(
       path: '/profile',
       icon: CupertinoIcons.person_fill,
       label: 'profile',
     ),
   ];
 
-  void _onTabTap(int index) {
-    final isCurrent = index == navigationShell.currentIndex;
-    if (index == 0 && isCurrent) {
-      onReselectHome?.call();
+  late final AnimationController _tabAnimCtrl;
+  late final Animation<double> _tabFade;
+  late final Animation<Offset> _tabSlide;
+  int _lastTabIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastTabIndex = widget.navigationShell.currentIndex;
+    _tabAnimCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 240),
+      value: 1.0,
+    );
+    final curved = CurvedAnimation(
+      parent: _tabAnimCtrl,
+      curve: Curves.easeOutCubic,
+    );
+    _tabFade = Tween<double>(begin: 0.84, end: 1.0).animate(curved);
+    _tabSlide = Tween<Offset>(
+      begin: const Offset(0, 0.012),
+      end: Offset.zero,
+    ).animate(curved);
+  }
+
+  @override
+  void didUpdateWidget(covariant AppShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final next = widget.navigationShell.currentIndex;
+    if (next != _lastTabIndex) {
+      _lastTabIndex = next;
+      _tabAnimCtrl.forward(from: 0.0);
     }
-    navigationShell.goBranch(index, initialLocation: isCurrent);
+  }
+
+  @override
+  void dispose() {
+    _tabAnimCtrl.dispose();
+    super.dispose();
+  }
+
+  void _onTabTap(int index) {
+    HapticFeedback.selectionClick();
+    final isCurrent = index == widget.navigationShell.currentIndex;
+    if (index == 0 && isCurrent) {
+      widget.onReselectHome?.call();
+    } else if (!isCurrent) {
+      _lastTabIndex = index;
+      _tabAnimCtrl.forward(from: 0.0);
+    }
+    widget.navigationShell.goBranch(index, initialLocation: isCurrent);
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.daeriColors;
+    final activeColor = c.isDark ? AppColors.darkRoseText : AppColors.roseDark;
+    final inactiveColor = c.textHint;
+    final barHeight = context.textScaledHeight(54);
     return Scaffold(
-      body: navigationShell,
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: c.divider, width: 1)),
+      extendBody: true,
+      body: FadeTransition(
+        opacity: _tabFade,
+        child: SlideTransition(
+          position: _tabSlide,
+          child: widget.navigationShell,
         ),
-        child: NavigationBar(
-          height: context.textScaledHeight(72),
-          selectedIndex: navigationShell.currentIndex,
-          onDestinationSelected: _onTabTap,
-          destinations: _tabs
-              .map(
-                (t) =>
-                    NavigationDestination(icon: Icon(t.icon), label: t.label),
-              )
-              .toList(),
+      ),
+      bottomNavigationBar: DaeriIosTabBar(
+        selectedIndex: widget.navigationShell.currentIndex,
+        activeColor: activeColor,
+        inactiveColor: inactiveColor,
+        barHeight: barHeight,
+        tabs: _tabs,
+        onTap: _onTabTap,
+      ),
+    );
+  }
+}
+
+class DaeriIosTabBar extends StatelessWidget {
+  const DaeriIosTabBar({
+    super.key,
+    required this.selectedIndex,
+    required this.activeColor,
+    required this.inactiveColor,
+    required this.barHeight,
+    required this.tabs,
+    required this.onTap,
+  });
+
+  final int selectedIndex;
+  final Color activeColor;
+  final Color inactiveColor;
+  final double barHeight;
+  final List<DaeriNavTab> tabs;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.daeriColors;
+    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: const [0.0, 0.38, 0.72, 1.0],
+          colors: [
+            scaffoldBg.withAlpha(0),
+            scaffoldBg.withAlpha(185),
+            scaffoldBg,
+            scaffoldBg,
+          ],
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(30),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withAlpha(c.isDark ? 70 : 22),
+                  blurRadius: 22,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(30),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: c.cardBg.withAlpha(c.isDark ? 195 : 210),
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(
+                      color: Colors.white.withAlpha(c.isDark ? 36 : 175),
+                      width: 1,
+                    ),
+                  ),
+                  child: SizedBox(
+                    height: barHeight,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 5,
+                      ),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final itemWidth =
+                              constraints.maxWidth / tabs.length;
+                          return Stack(
+                            children: [
+                              AnimatedPositioned(
+                                duration: const Duration(milliseconds: 320),
+                                curve: Curves.easeOutCubic,
+                                left: selectedIndex * itemWidth,
+                                top: 0,
+                                bottom: 0,
+                                width: itemWidth,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: activeColor.withAlpha(
+                                      c.isDark ? 48 : 34,
+                                    ),
+                                    borderRadius: BorderRadius.circular(24),
+                                  ),
+                                ),
+                              ),
+                              Row(
+                                children: [
+                                  for (var i = 0; i < tabs.length; i++)
+                                    Expanded(
+                                      child: _IosTabItem(
+                                        icon: tabs[i].icon,
+                                        label: tabs[i].label,
+                                        selected: selectedIndex == i,
+                                        activeColor: activeColor,
+                                        inactiveColor: inactiveColor,
+                                        onTap: () => onTap(i),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _NavTab {
+class _IosTabItem extends StatelessWidget {
+  const _IosTabItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.activeColor,
+    required this.inactiveColor,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final Color activeColor;
+  final Color inactiveColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? activeColor : inactiveColor;
+    return Semantics(
+      label: label,
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(24),
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        child: Center(
+          child: AnimatedScale(
+            scale: selected ? 1.12 : 1.0,
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            child: Icon(icon, size: 25, color: color),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class DaeriNavTab {
   final String path;
   final IconData icon;
   final String label;
-  const _NavTab({
+  const DaeriNavTab({
     required this.path,
     required this.icon,
     required this.label,
