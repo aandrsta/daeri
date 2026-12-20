@@ -35,7 +35,14 @@ void main() {
       await db.insert('settings', {'key': 'font_style', 'value': 'unknown'});
       await settings.load();
       expect(settings.font, AppFont.nunito);
-      for (final font in [AppFont.nunito, AppFont.caveat]) {
+      for (final font in [
+        AppFont.nunito,
+        AppFont.patrickHand,
+        AppFont.gloriaHallelujah,
+        AppFont.schoolbell,
+        AppFont.playpen,
+        AppFont.itim,
+      ]) {
         await settings.setFont(font);
         final restored = SettingsProvider();
         await restored.load();
@@ -84,8 +91,15 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    for (final font in [AppFont.nunito, AppFont.caveat]) {
-      final option = find.text(font.name);
+    for (final font in [
+      AppFont.nunito,
+      AppFont.patrickHand,
+      AppFont.gloriaHallelujah,
+      AppFont.schoolbell,
+      AppFont.playpen,
+      AppFont.itim,
+    ]) {
+      final option = find.text(font.displayLabel);
       await tester.ensureVisible(option);
       await tester.runAsync(() async {
         await tester.tap(option);

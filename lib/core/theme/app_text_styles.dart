@@ -9,7 +9,11 @@ enum AppFont {
   varelaRound('VarelaRound', 'varela round'),
   baloo2('Baloo2', 'baloo 2'),
   gaegu('Gaegu', 'gaegu'),
-  caveat('Caveat', 'caveat');
+  patrickHand('Patrick Hand', 'patrick hand'),
+  gloriaHallelujah('Gloria Hallelujah', 'gloria hallelujah'),
+  schoolbell('Schoolbell', 'schoolbell'),
+  playpen('Playpen Sans', 'playpen'),
+  itim('Itim', 'itim');
 
   const AppFont(this.family, this.displayLabel);
   final String family;
