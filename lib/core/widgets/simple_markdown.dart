@@ -37,7 +37,6 @@ void wrapMarkdownSelection(
 /// - Bold: `**text**`
 /// - Italic: `*text*`
 /// - Underline: `__text__`
-/// - Strikethrough: `~~text~~`
 /// - Hashtags: `#tag`
 class SimpleMarkdownText extends StatelessWidget {
   const SimpleMarkdownText({
@@ -50,7 +49,7 @@ class SimpleMarkdownText extends StatelessWidget {
   final ValueChanged<String>? onHashtagTap;
 
   static final _tokenRegex = RegExp(
-    r'(\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\*[^*]+\*|#[A-Za-z0-9_-]+)',
+    r'(\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|#[A-Za-z0-9_-]+)',
   );
 
   @override
@@ -113,14 +112,6 @@ class SimpleMarkdownText extends StatelessWidget {
             decoration: TextDecoration.underline,
             decorationColor: AppColors.roseDark,
             decorationThickness: 2,
-          ),
-        ));
-      } else if (token.startsWith('~~') && token.endsWith('~~')) {
-        spans.add(TextSpan(
-          text: token.substring(2, token.length - 2),
-          style: baseStyle.copyWith(
-            decoration: TextDecoration.lineThrough,
-            color: c.textSecondary,
           ),
         ));
       } else if (token.startsWith('*') && token.endsWith('*')) {

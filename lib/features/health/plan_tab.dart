@@ -1092,9 +1092,6 @@ class _PlanTaskCard extends StatelessWidget {
                     style: AppTextStyles.bodyLarge.copyWith(
                       height: 1.3,
                       fontWeight: FontWeight.w600,
-                      decoration: todo.isDone
-                          ? TextDecoration.lineThrough
-                          : TextDecoration.none,
                       color: todo.isDone ? c.textHint : c.textPrimary,
                     ),
                   ),
@@ -1237,9 +1234,6 @@ class _PlanTaskCard extends StatelessWidget {
                                       child: Text(
                                         st.title.toLowerCase(),
                                         style: AppTextStyles.caption.copyWith(
-                                          decoration: st.isDone
-                                              ? TextDecoration.lineThrough
-                                              : null,
                                           color: st.isDone
                                               ? c.textHint
                                               : c.textSecondary,

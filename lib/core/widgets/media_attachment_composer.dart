@@ -524,11 +524,6 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
                   tooltip: 'underline (__text__)',
                   onTap: () => widget.onWrapMarkdown!('__', '__', 'underline'),
                 ),
-                _mdButton(
-                  icon: CupertinoIcons.strikethrough,
-                  tooltip: 'strikethrough (~~text~~)',
-                  onTap: () => widget.onWrapMarkdown!('~~', '~~', 'strike'),
-                ),
               ],
             ),
           ),

@@ -362,9 +362,6 @@ class _PlanDayGridState extends State<PlanDayGrid> {
                                     color: t.isDone
                                         ? c.textHint
                                         : c.textPrimary,
-                                    decoration: t.isDone
-                                        ? TextDecoration.lineThrough
-                                        : null,
                                   ),
                                 ),
                               ],
@@ -553,9 +550,6 @@ class _PlanDayGridState extends State<PlanDayGrid> {
                                         color: t.isDone
                                             ? c.textHint
                                             : c.textPrimary,
-                                        decoration: t.isDone
-                                            ? TextDecoration.lineThrough
-                                            : null,
                                       ),
                                     ),
                                   ),
