@@ -6,24 +6,31 @@ enum AppFont {
   quicksand('Quicksand', 'quicksand'),
   fredoka('Fredoka', 'fredoka'),
   mali('Mali', 'mali'),
+  gaegu('Gaegu', 'gaegu'),
   varelaRound('VarelaRound', 'varela round'),
   baloo2('Baloo2', 'baloo 2'),
-  gaegu('Gaegu', 'gaegu'),
-  patrickHand('Patrick Hand', 'patrick hand'),
-  gloriaHallelujah('Gloria Hallelujah', 'gloria hallelujah'),
-  schoolbell('Schoolbell', 'schoolbell'),
-  playpen('Playpen Sans', 'playpen'),
-  itim('Itim', 'itim');
+  departureMono('DepartureMono', 'departure mono'),
+  daeriEmoji('DaeriEmoji', 'daeri emoji'),
+  patrickHand('Patrick Hand', 'patrick hand');
 
   const AppFont(this.family, this.displayLabel);
   final String family;
   final String displayLabel;
 }
 
+enum AppFontWeight {
+  regular(FontWeight.w400),
+  medium(FontWeight.w500),
+  bold(FontWeight.w700);
+
+  const AppFontWeight(this.value);
+  final FontWeight value;
+}
+
 class AppTextStyles {
   AppTextStyles._();
 
-  static const List<String> emojiFallback = ['DaeriEmoji'];
+  static const List<String> emojiFallback = ['DaeriEmoji', 'Nunito'];
 
   // Primary styles omit hardcoded `color` so they inherit `DefaultTextStyle`
   // (`colorScheme.onSurface`), staying accessible in both light & dark modes.
@@ -55,19 +62,24 @@ class AppTextStyles {
   static const TextStyle bodyLarge = TextStyle(
     fontFamilyFallback: emojiFallback,
     fontSize: 15,
-    fontWeight: FontWeight.w400,
     height: 1.6,
   );
 
   static const TextStyle bodyMedium = TextStyle(
     fontFamilyFallback: emojiFallback,
     fontSize: 13,
-    fontWeight: FontWeight.w400,
     height: 1.5,
   );
 
-  /// Unified bold body typography shared by Daet/Reply composers and rendered
-  /// timeline cards so typing feels identical to published Daets.
+  // Editors and published entries use the same themed weight.
+  static TextStyle daetBodyOf(BuildContext context) {
+    final body = Theme.of(context).textTheme.bodyLarge;
+    return daetBody.copyWith(
+      fontFamily: body?.fontFamily,
+      fontWeight: body?.fontWeight,
+    );
+  }
+
   static const TextStyle daetBody = TextStyle(
     fontFamilyFallback: emojiFallback,
     fontSize: 14.5,

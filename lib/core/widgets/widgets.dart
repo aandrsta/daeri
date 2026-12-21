@@ -533,7 +533,8 @@ class DaeriFilterChip extends StatelessWidget {
                       AppTextStyles.labelLarge.copyWith(fontSize: 12.2))
                   .copyWith(
                     color: fgColor,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    fontWeight: labelStyle?.fontWeight ??
+                        (selected ? FontWeight.w800 : FontWeight.w600),
                   ),
             ),
             if (trailingIcon != null) ...[

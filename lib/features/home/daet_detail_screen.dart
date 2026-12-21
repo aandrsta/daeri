@@ -572,10 +572,10 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                         textInputAction: TextInputAction.newline,
                         minLines: 1,
                         maxLines: 5,
-                        style: AppTextStyles.daetBody,
+                        style: AppTextStyles.daetBodyOf(context),
                         decoration: InputDecoration(
                           hintText: 'write a reply to your daets...',
-                          hintStyle: AppTextStyles.daetBody.copyWith(
+                          hintStyle: AppTextStyles.daetBodyOf(context).copyWith(
                             color: c.textHint,
                             fontWeight: FontWeight.w600,
                           ),

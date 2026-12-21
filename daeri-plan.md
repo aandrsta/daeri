@@ -903,3 +903,20 @@ Langkah teknis:
    - Pilihan `AppFont` baru (load, persist di `SettingsProvider`, fallback `DaeriEmoji`).
    - Navigasi `AppShell` iOS tab bar dan transisi swipe-back.
 3. Uji visual langsung di Samsung A15 (light mode & dark mode, keyboard muncul di compose, bottom sheet, dan scroll performance frosted blur).
+
+## Perbaikan FAB pada navigasi bawah
+
+Files: `lib/core/router.dart`, `test/state_preservation_test.dart`.
+
+- Periksa pilihan font dan fallback pengaturan lama tanpa migrasi data.
+- Cegah bilah navigasi menutupi FAB pada scaffold di setiap tab.
+- Selesai. FAB teruji di Home, Plan, Habits, Cycle dan Media. Tes Quest memastikan kartu Stage 5 tampil penuh dan tombol fight bisa ditekan saat daftar digulir sampai akhir.
+
+## Pilihan font dan ketebalan v6.6.2
+
+Files: `assets/fonts`, `pubspec.yaml`, `lib/core/theme/{app_text_styles,app_theme}.dart`, `lib/core/providers/settings_provider.dart`, `lib/main.dart`, `lib/features/settings/settings_screen.dart`, `lib/core/widgets/simple_markdown.dart`, `lib/features/compose/compose_screen.dart`, `lib/features/home/{daet_detail_screen,daet_album_detail_screen,edit_reply_sheet,rollcall_editor_sheet}.dart`, `test/font_style_test.dart`.
+
+- Sinkronkan main, hapus empat keluarga font dan pertahankan fallback Nunito untuk preferensi lama.
+- Simpan font_weight di tabel settings. Gunakan tema terang dan gelap untuk teks, editor, serta pratinjau pilihan regular, medium dan bold.
+- Sesuaikan pratinjau ketebalan di `lib/core/widgets/widgets.dart` agar mengikuti gaya label.
+- Selesai. Seluruh 182 tes lulus, analisis statis bersih, dan APK debug memuat sepuluh keluarga font yang diminta.

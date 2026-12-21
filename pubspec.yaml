@@ -80,10 +80,6 @@ flutter:
     - assets/fonts/Baloo2-OFL.txt
     - assets/fonts/Gaegu-OFL.txt
     - assets/fonts/PatrickHand-OFL.txt
-    - assets/fonts/GloriaHallelujah-OFL.txt
-    - assets/fonts/Schoolbell-LICENSE.txt
-    - assets/fonts/PlaypenSans-OFL.txt
-    - assets/fonts/Itim-OFL.txt
   fonts:
     - family: Nunito
       fonts:
@@ -123,18 +119,6 @@ flutter:
     - family: Patrick Hand
       fonts:
         - asset: assets/fonts/PatrickHand-Regular.ttf
-    - family: Gloria Hallelujah
-      fonts:
-        - asset: assets/fonts/GloriaHallelujah.ttf
-    - family: Schoolbell
-      fonts:
-        - asset: assets/fonts/Schoolbell-Regular.ttf
-    - family: Playpen Sans
-      fonts:
-        - asset: assets/fonts/PlaypenSans.ttf
-    - family: Itim
-      fonts:
-        - asset: assets/fonts/Itim-Regular.ttf
     - family: DepartureMono
       fonts:
         - asset: assets/fonts/DepartureMono-Regular.otf

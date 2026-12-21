@@ -28,6 +28,7 @@ class SettingsProvider extends ChangeNotifier {
   int _avatarEmojiColorValue = 0xFFF2C4CE; // default dustyRose
   String _themeModeStr = 'light'; // 'light' | 'dark' | 'system'
   AppFont _font = AppFont.nunito;
+  AppFontWeight _fontWeight = AppFontWeight.bold;
   UiScalePreset _uiScalePreset = UiScalePreset.cozy;
   bool _appLockEnabled = false;
   String _appLockPin = '';
@@ -47,6 +48,7 @@ class SettingsProvider extends ChangeNotifier {
   List<String> get musicInterests => _musicInterests;
   String get themeModeKey => _themeModeStr;
   AppFont get font => _font;
+  AppFontWeight get fontWeight => _fontWeight;
   UiScalePreset get uiScalePreset => _uiScalePreset;
   double get uiScaleFactor => _uiScalePreset.factor;
   bool get appLockEnabled => _appLockEnabled && _appLockPin.length == 4;
@@ -106,6 +108,10 @@ class SettingsProvider extends ChangeNotifier {
       (font) => font.name == map['font_style'],
       orElse: () => AppFont.nunito,
     );
+    _fontWeight = AppFontWeight.values.firstWhere(
+      (weight) => weight.name == map['font_weight'],
+      orElse: () => AppFontWeight.bold,
+    );
     _uiScalePreset = UiScalePreset.fromKey(map['ui_scale']);
     _appLockEnabled = map['app_lock_enabled'] == 'true';
     _appLockPin = map['app_lock_pin'] ?? '';
@@ -125,6 +131,13 @@ class SettingsProvider extends ChangeNotifier {
     _font = font;
     notifyListeners();
     await _setSetting('font_style', font.name);
+  }
+
+  Future<void> setFontWeight(AppFontWeight weight) async {
+    if (_fontWeight == weight) return;
+    _fontWeight = weight;
+    notifyListeners();
+    await _setSetting('font_weight', weight.name);
   }
 
   Future<void> setUiScale(UiScalePreset preset) async {

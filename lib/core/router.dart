@@ -350,7 +350,6 @@ class _AppShellState extends State<AppShell>
     final inactiveColor = c.textHint;
     final barHeight = context.textScaledHeight(54);
     return Scaffold(
-      extendBody: true,
       body: FadeTransition(
         opacity: _tabFade,
         child: SlideTransition(

@@ -209,10 +209,10 @@ class _EditReplySheetState extends State<EditReplySheet> {
               textInputAction: TextInputAction.newline,
               minLines: 2,
               maxLines: 7,
-              style: AppTextStyles.daetBody,
+              style: AppTextStyles.daetBodyOf(context),
               decoration: InputDecoration(
                 hintText: 'update your reply...',
-                hintStyle: AppTextStyles.daetBody.copyWith(
+                hintStyle: AppTextStyles.daetBodyOf(context).copyWith(
                   color: c.textHint,
                   fontWeight: FontWeight.w600,
                 ),

@@ -428,11 +428,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         label: font.displayLabel,
                         labelStyle: AppTextStyles.labelLarge.copyWith(
                           fontFamily: font.family,
+                          fontWeight: settings.fontWeight.value,
                         ),
                         selected: settings.font == font,
                         onTap: () => settings.setFont(font),
                       ),
                   ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'font weight',
+                  style: AppTextStyles.labelLarge.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final weight in AppFontWeight.values)
+                      DaeriFilterChip(
+                        label: weight.name,
+                        labelStyle: AppTextStyles.labelLarge.copyWith(
+                          fontWeight: weight.value,
+                        ),
+                        selected: settings.fontWeight == weight,
+                        onTap: () => settings.setFontWeight(weight),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'today feels like a fresh start',
+                  style: AppTextStyles.daetBodyOf(context),
                 ),
                 const SizedBox(height: 14),
                 Row(

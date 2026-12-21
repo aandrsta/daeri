@@ -896,7 +896,7 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                             else
                               Text(
                                 '(media attachment)',
-                                style: AppTextStyles.daetBody,
+                                style: AppTextStyles.daetBodyOf(context),
                               ),
                             if (item.location != null ||
                                 (item.weatherId != null &&

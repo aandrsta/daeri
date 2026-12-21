@@ -6,7 +6,8 @@ import 'app_colors.dart';
 import 'app_text_styles.dart';
 
 class AppTheme {
-  const AppTheme(this.font);
+  const AppTheme(this.font, [this.weight = AppFontWeight.bold]);
+  final AppFontWeight weight;
   final AppFont font;
 
   static ThemeData get light => const AppTheme(AppFont.nunito).lightTheme;
@@ -61,10 +62,12 @@ class AppTheme {
         color: AppColors.textPrimary,
       ),
       bodyLarge: AppTextStyles.bodyLarge.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.textPrimary,
       ),
       bodyMedium: AppTextStyles.bodyMedium.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.textSecondary,
       ),
@@ -92,6 +95,7 @@ class AppTheme {
         color: AppColors.textPrimary,
       ),
       contentTextStyle: AppTextStyles.bodyMedium.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.textSecondary,
       ),
@@ -169,6 +173,7 @@ class AppTheme {
         borderSide: const BorderSide(color: AppColors.roseDark, width: 1.5),
       ),
       hintStyle: AppTextStyles.bodyMedium.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.textHint,
       ),
@@ -255,10 +260,12 @@ class AppTheme {
         color: AppColors.darkText,
       ),
       bodyLarge: AppTextStyles.bodyLarge.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.darkText,
       ),
       bodyMedium: AppTextStyles.bodyMedium.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.darkTextSub,
       ),
@@ -286,6 +293,7 @@ class AppTheme {
         color: AppColors.darkText,
       ),
       contentTextStyle: AppTextStyles.bodyMedium.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.darkTextSub,
       ),
@@ -363,6 +371,7 @@ class AppTheme {
         borderSide: const BorderSide(color: AppColors.dustyRose, width: 1.5),
       ),
       hintStyle: AppTextStyles.bodyMedium.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.darkTextHint,
       ),

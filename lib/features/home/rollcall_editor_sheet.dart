@@ -865,10 +865,10 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
               TextField(
                 controller: _captionCtrl,
                 maxLength: 140,
-                style: AppTextStyles.daetBody,
+                style: AppTextStyles.daetBodyOf(context),
                 decoration: InputDecoration(
                   hintText: 'add a note for this week...',
-                  hintStyle: AppTextStyles.daetBody.copyWith(
+                  hintStyle: AppTextStyles.daetBodyOf(context).copyWith(
                     color: c.textHint,
                     fontWeight: FontWeight.w600,
                   ),

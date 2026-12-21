@@ -26,23 +26,25 @@ void main() {
   });
 
   test(
-    'missing or unknown font uses Inter and choices survive reload',
+    'missing or unknown font uses Nunito and choices survive reload',
     () async {
       final settings = SettingsProvider();
       await settings.load();
       expect(settings.font, AppFont.nunito);
+      expect(settings.fontWeight, AppFontWeight.bold);
       final db = await DatabaseHelper().database;
+      await db.insert('settings', {'key': 'font_weight', 'value': 'invalid'});
       await db.insert('settings', {'key': 'font_style', 'value': 'unknown'});
       await settings.load();
       expect(settings.font, AppFont.nunito);
-      for (final font in [
-        AppFont.nunito,
-        AppFont.patrickHand,
-        AppFont.gloriaHallelujah,
-        AppFont.schoolbell,
-        AppFont.playpen,
-        AppFont.itim,
-      ]) {
+      expect(settings.fontWeight, AppFontWeight.bold);
+      for (final weight in AppFontWeight.values) {
+        await settings.setFontWeight(weight);
+        final restored = SettingsProvider();
+        await restored.load();
+        expect(restored.fontWeight, weight);
+      }
+      for (final font in AppFont.values) {
         await settings.setFont(font);
         final restored = SettingsProvider();
         await restored.load();
@@ -55,21 +57,29 @@ void main() {
     tester,
   ) async {
     for (final font in AppFont.values) {
-      final theme = AppTheme(font);
-      for (final data in [theme.lightTheme, theme.darkTheme]) {
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: data,
-            home: const Scaffold(
-              body: Text('daet', style: AppTextStyles.daetBody),
+      for (final weight in AppFontWeight.values) {
+        final theme = AppTheme(font, weight);
+        for (final data in [theme.lightTheme, theme.darkTheme]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: data,
+              home: Scaffold(
+                body: Builder(
+                  builder: (context) =>
+                      Text('daet', style: AppTextStyles.daetBodyOf(context)),
+                ),
+              ),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        final text = tester.widget<RichText>(find.byType(RichText));
-        expect(text.text.style?.fontFamily, font.family);
-        expect(text.text.style?.fontFamilyFallback, contains('DaeriEmoji'));
-        expect(text.text.style?.fontWeight, FontWeight.w700);
+          );
+          await tester.pumpAndSettle();
+          final text = tester.widget<RichText>(find.byType(RichText));
+          expect(text.text.style?.fontFamily, font.family);
+          expect(text.text.style?.fontFamilyFallback, contains('DaeriEmoji'));
+          expect(text.text.style?.fontWeight, weight.value);
+          if (font == AppFont.daeriEmoji) {
+            expect(text.text.style?.fontFamilyFallback, contains('Nunito'));
+          }
+        }
       }
     }
   });
@@ -84,21 +94,14 @@ void main() {
         value: settings,
         child: Consumer<SettingsProvider>(
           builder: (_, prefs, _) => MaterialApp(
-            theme: AppTheme(prefs.font).lightTheme,
+            theme: AppTheme(prefs.font, prefs.fontWeight).lightTheme,
             home: const SettingsScreen(),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    for (final font in [
-      AppFont.nunito,
-      AppFont.patrickHand,
-      AppFont.gloriaHallelujah,
-      AppFont.schoolbell,
-      AppFont.playpen,
-      AppFont.itim,
-    ]) {
+    for (final font in AppFont.values) {
       final option = find.text(font.displayLabel);
       await tester.ensureVisible(option);
       await tester.runAsync(() async {
@@ -109,6 +112,21 @@ void main() {
       expect(settings.font, font);
       final label = tester.element(find.text('font style'));
       expect(DefaultTextStyle.of(label).style.fontFamily, font.family);
+    }
+    for (final weight in AppFontWeight.values) {
+      final option = find.text(weight.name);
+      await tester.ensureVisible(option);
+      await tester.runAsync(() async {
+        await tester.tap(option);
+        await (await DatabaseHelper().database).query('settings');
+      });
+      await tester.pumpAndSettle();
+      expect(settings.fontWeight, weight);
+      final preview = tester.widget<Text>(
+        find.text('today feels like a fresh start'),
+      );
+      expect(preview.style?.fontWeight, weight.value);
+      expect(preview.style?.fontFamily, settings.font.family);
     }
   });
 }

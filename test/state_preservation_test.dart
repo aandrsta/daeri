@@ -3,6 +3,7 @@ import 'package:daeri/core/providers/providers.dart';
 import 'package:daeri/core/router.dart';
 import 'package:daeri/core/theme/theme.dart';
 import 'package:daeri/core/utils/update_checker.dart';
+import 'package:daeri/core/widgets/widgets.dart';
 import 'package:daeri/features/health/health_screen.dart';
 import 'package:daeri/features/health/plan_tab.dart';
 import 'package:daeri/features/home/home_screen.dart';
@@ -13,6 +14,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
+class _StageFiveRpg extends RpgProvider {
+  @override
+  bool isWeeklyStageCleared(int stage) => stage < 5;
+}
 
 class _FakeHabitProvider extends HabitProvider {
   @override
@@ -54,6 +60,7 @@ Widget _buildTestApp({
   required GoRouter router,
   JournalProvider? journal,
   TodoProvider? todos,
+  RpgProvider? rpg,
 }) {
   final defaultEntries = List.generate(
     25,
@@ -107,7 +114,7 @@ Widget _buildTestApp({
           updatePin: (_, _) async {},
         ),
       ),
-      ChangeNotifierProvider(create: (_) => RpgProvider()),
+      ChangeNotifierProvider<RpgProvider>(create: (_) => rpg ?? RpgProvider()),
       ChangeNotifierProvider(create: (_) => CodexProvider()),
       ChangeNotifierProvider(create: (_) => ExpenseProvider()),
       ChangeNotifierProvider(create: (_) => HealthTagProvider()),
@@ -125,6 +132,80 @@ void main() {
   });
 
   group('Navigation & Tab State Preservation', () {
+    testWidgets('quest shows the full final stage above navigation', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1236, 2600);
+      tester.view.devicePixelRatio = 3;
+      tester.view.padding = const FakeViewPadding(bottom: 72);
+      addTearDown(tester.view.reset);
+
+      final router = createAppRouter()..go('/quest');
+      await tester.pumpWidget(
+        _buildTestApp(router: router, rpg: _StageFiveRpg()),
+      );
+      await tester.pumpAndSettle();
+      final list = find.byKey(const PageStorageKey('quest_list'));
+      final stage = find.textContaining('stage 5:');
+      await tester.scrollUntilVisible(
+        stage,
+        300,
+        scrollable: find
+            .descendant(of: list, matching: find.byType(Scrollable))
+            .first,
+      );
+      await tester.drag(list, const Offset(0, -300));
+      await tester.pumpAndSettle();
+
+      final card = find.ancestor(
+        of: stage,
+        matching: find.byType(PixelBox),
+      );
+      final barTop = tester.getTopLeft(find.byType(DaeriIosTabBar)).dy;
+      expect(tester.getBottomRight(card).dy, lessThan(barTop));
+      expect(
+        tester.getTopLeft(card).dy,
+        greaterThanOrEqualTo(tester.getTopLeft(list).dy),
+      );
+      final fight = find.descendant(of: card, matching: find.text('fight'));
+      expect(fight.hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('add buttons stay tappable above the bottom bar', (tester) async {
+      tester.view.physicalSize = const Size(1236, 2600);
+      tester.view.devicePixelRatio = 3;
+      tester.view.padding = const FakeViewPadding(bottom: 72);
+      addTearDown(tester.view.reset);
+
+      final router = createAppRouter();
+      await tester.pumpWidget(_buildTestApp(router: router));
+      await tester.pumpAndSettle();
+
+      void checkButton(String screen) {
+        final button = find.byType(DaeriFloatingAddButton);
+        final bar = find.byType(DaeriIosTabBar);
+        expect(
+          tester.getBottomRight(button).dy,
+          lessThanOrEqualTo(tester.getTopLeft(bar).dy),
+          reason: screen,
+        );
+        expect(button.hitTestable(), findsOneWidget, reason: screen);
+      }
+
+      checkButton('home');
+      router.go('/health');
+      await tester.pumpAndSettle();
+      checkButton('plan');
+      for (final section in ['habits', 'cycle']) {
+        await tester.tap(find.text(section).first);
+        await tester.pumpAndSettle();
+        checkButton(section);
+      }
+      router.go('/media');
+      await tester.pumpAndSettle();
+      checkButton('media');
+    });
+
     testWidgets(
       'switching bottom tabs preserves widget State instances, dropdown selections, and scroll offsets',
       (tester) async {

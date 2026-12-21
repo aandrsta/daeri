@@ -639,10 +639,10 @@ class _ComposeScreenState extends State<ComposeScreen> {
                       maxLines: 7,
                       minLines: 5,
                       autofocus: true,
-                      style: AppTextStyles.daetBody,
+                      style: AppTextStyles.daetBodyOf(context),
                       decoration: InputDecoration(
                         hintText: _hintPrompt,
-                        hintStyle: AppTextStyles.daetBody.copyWith(
+                        hintStyle: AppTextStyles.daetBodyOf(context).copyWith(
                           color: context.daeriColors.textHint,
                           fontWeight: FontWeight.w600,
                         ),
