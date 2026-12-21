@@ -34,9 +34,19 @@ void main() {
       expect(settings.fontWeight, AppFontWeight.bold);
       final db = await DatabaseHelper().database;
       await db.insert('settings', {'key': 'font_weight', 'value': 'invalid'});
-      await db.insert('settings', {'key': 'font_style', 'value': 'unknown'});
-      await settings.load();
-      expect(settings.font, AppFont.nunito);
+      for (final oldFont in [
+        'unknown',
+        'varelaRound',
+        'departureMono',
+        'daeriEmoji',
+      ]) {
+        await db.insert('settings', {
+          'key': 'font_style',
+          'value': oldFont,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+        await settings.load();
+        expect(settings.font, AppFont.nunito);
+      }
       expect(settings.fontWeight, AppFontWeight.bold);
       for (final weight in AppFontWeight.values) {
         await settings.setFontWeight(weight);
@@ -76,9 +86,7 @@ void main() {
           expect(text.text.style?.fontFamily, font.family);
           expect(text.text.style?.fontFamilyFallback, contains('DaeriEmoji'));
           expect(text.text.style?.fontWeight, weight.value);
-          if (font == AppFont.daeriEmoji) {
-            expect(text.text.style?.fontFamilyFallback, contains('Nunito'));
-          }
+          expect(text.text.style?.fontFamilyFallback, contains('Nunito'));
         }
       }
     }
@@ -87,6 +95,15 @@ void main() {
   testWidgets('appearance switches the active font immediately', (
     tester,
   ) async {
+    expect(AppFont.values.map((font) => font.displayLabel), [
+      'nunito',
+      'quicksand',
+      'fredoka',
+      'mali',
+      'gaegu',
+      'baloo 2',
+      'patrick hand',
+    ]);
     SharedPreferences.setMockInitialValues({});
     final settings = SettingsProvider();
     await tester.pumpWidget(

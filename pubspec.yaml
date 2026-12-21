@@ -1,7 +1,7 @@
 name: daeri
 description: "Your personal little world 🌸"
 publish_to: "none"
-version: 6.7.1+48
+version: 6.7.2+49
 environment:
   sdk: ^3.13.7
 
@@ -50,7 +50,6 @@ dependencies:
   local_auth: ^3.0.2
   shorebird_code_push: ^2.0.7
   crypto: ^3.0.8
-  geolocator: ^14.2.0
 
 dev_dependencies:
   flutter_test:
@@ -76,7 +75,6 @@ flutter:
     - assets/fonts/Quicksand-OFL.txt
     - assets/fonts/Fredoka-OFL.txt
     - assets/fonts/Mali-OFL.txt
-    - assets/fonts/VarelaRound-OFL.txt
     - assets/fonts/Baloo2-OFL.txt
     - assets/fonts/Gaegu-OFL.txt
     - assets/fonts/PatrickHand-OFL.txt
@@ -105,9 +103,6 @@ flutter:
           weight: 600
         - asset: assets/fonts/Mali-Bold.ttf
           weight: 700
-    - family: VarelaRound
-      fonts:
-        - asset: assets/fonts/VarelaRound.ttf
     - family: Baloo2
       fonts:
         - asset: assets/fonts/Baloo2.ttf

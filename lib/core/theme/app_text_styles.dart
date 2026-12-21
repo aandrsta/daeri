@@ -7,10 +7,7 @@ enum AppFont {
   fredoka('Fredoka', 'fredoka'),
   mali('Mali', 'mali'),
   gaegu('Gaegu', 'gaegu'),
-  varelaRound('VarelaRound', 'varela round'),
   baloo2('Baloo2', 'baloo 2'),
-  departureMono('DepartureMono', 'departure mono'),
-  daeriEmoji('DaeriEmoji', 'daeri emoji'),
   patrickHand('Patrick Hand', 'patrick hand');
 
   const AppFont(this.family, this.displayLabel);

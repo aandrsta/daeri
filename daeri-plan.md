@@ -920,3 +920,11 @@ Files: `assets/fonts`, `pubspec.yaml`, `lib/core/theme/{app_text_styles,app_them
 - Simpan font_weight di tabel settings. Gunakan tema terang dan gelap untuk teks, editor, serta pratinjau pilihan regular, medium dan bold.
 - Sesuaikan pratinjau ketebalan di `lib/core/widgets/widgets.dart` agar mengikuti gaya label.
 - Selesai. Seluruh 182 tes lulus, analisis statis bersih, dan APK debug memuat sepuluh keluarga font yang diminta.
+
+## Lokasi manual dan tujuh pilihan font
+
+Files: `lib/features/compose/compose_screen.dart`, `lib/core/utils/location_service.dart`, `android/app/src/main/AndroidManifest.xml`, `pubspec.yaml`, `pubspec.lock`, `assets/fonts`, `lib/core/theme/app_text_styles.dart`, `test/font_style_test.dart`.
+
+- Hapus deteksi lokasi perangkat dan izin Android. Pertahankan lokasi di draf, entri lama, dan pencarian manual.
+- Batasi AppFont ke tujuh pilihan, gunakan Nunito untuk pilihan lama yang hilang, dan pertahankan aset internal emoji dan Quest.
+- Selesai. Seluruh 182 tes lulus dan analisis Flutter bersih. APK debug memuat tujuh pilihan font serta kedua font internal tanpa Varela Round atau izin lokasi.
