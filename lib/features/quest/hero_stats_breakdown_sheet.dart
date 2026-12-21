@@ -15,6 +15,7 @@ class HeroStatsBreakdownSheet extends StatelessWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const HeroStatsBreakdownSheet(),
     );

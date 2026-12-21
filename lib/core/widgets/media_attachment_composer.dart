@@ -168,6 +168,7 @@ class _MediaAttachmentToolbarState extends State<MediaAttachmentToolbar> {
   Future<void> _openCameraOptions() async {
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: context.daeriColors.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),

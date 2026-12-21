@@ -68,6 +68,7 @@ class _QuestScreenState extends State<QuestScreen> {
   Future<void> _openShop(BuildContext context) async {
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const QuestShopSheet(),
@@ -77,6 +78,7 @@ class _QuestScreenState extends State<QuestScreen> {
   Future<void> _openGearDetail(BuildContext context, RpgGear item) async {
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => GearDetailSheet(
@@ -179,6 +181,7 @@ class _QuestScreenState extends State<QuestScreen> {
     if (!context.mounted) return;
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => BossBattleSheet(
@@ -241,6 +244,7 @@ class _QuestScreenState extends State<QuestScreen> {
     if (!context.mounted) return;
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => BossBattleSheet(

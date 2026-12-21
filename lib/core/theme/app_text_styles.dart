@@ -37,26 +37,22 @@ class AppTextStyles {
   static const TextStyle displayLarge = TextStyle(
     fontFamilyFallback: emojiFallback,
     fontSize: 28,
-    fontWeight: FontWeight.w800,
     letterSpacing: -0.5,
   );
 
   static const TextStyle displayMedium = TextStyle(
     fontFamilyFallback: emojiFallback,
     fontSize: 22,
-    fontWeight: FontWeight.w700,
   );
 
   static const TextStyle titleLarge = TextStyle(
     fontFamilyFallback: emojiFallback,
     fontSize: 18,
-    fontWeight: FontWeight.w700,
   );
 
   static const TextStyle titleMedium = TextStyle(
     fontFamilyFallback: emojiFallback,
     fontSize: 16,
-    fontWeight: FontWeight.w600,
   );
 
   static const TextStyle bodyLarge = TextStyle(
@@ -90,14 +86,12 @@ class AppTextStyles {
   static const TextStyle labelLarge = TextStyle(
     fontFamilyFallback: emojiFallback,
     fontSize: 13,
-    fontWeight: FontWeight.w600,
     letterSpacing: 0.1,
   );
 
   static const TextStyle labelSmall = TextStyle(
     fontFamilyFallback: emojiFallback,
     fontSize: 11,
-    fontWeight: FontWeight.w600,
     letterSpacing: 0.2,
   );
 
@@ -106,7 +100,6 @@ class AppTextStyles {
   static const TextStyle caption = TextStyle(
     fontFamilyFallback: emojiFallback,
     fontSize: 11,
-    fontWeight: FontWeight.w400,
     color: AppColors.textHint,
   );
 

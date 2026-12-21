@@ -53,6 +53,7 @@ class SongPickerSheet extends StatefulWidget {
     return showModalBottomSheet<SongSelection>(
       context: context,
       isScrollControlled: true,
+      useRootNavigator: true,
       backgroundColor: context.daeriColors.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -92,6 +93,7 @@ class SongPickerSheet extends StatefulWidget {
     return showModalBottomSheet<SongSelection>(
       context: context,
       isScrollControlled: true,
+      useRootNavigator: true,
       backgroundColor: context.daeriColors.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),

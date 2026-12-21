@@ -237,6 +237,7 @@ class UpdateChecker {
   static void _showOtaReadySheet(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       isDismissible: true,
       builder: (_) => const _OtaReadySheet(),
@@ -251,6 +252,7 @@ class UpdateChecker {
   ) {
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       isDismissible: true,
       builder: (_) => _UpdateSheet(

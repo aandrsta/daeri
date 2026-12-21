@@ -619,10 +619,12 @@ Future<T?> showDaeriBottomSheet<T>(
   Color? backgroundColor,
   double topRadius = 24,
   bool isScrollControlled = true,
+  bool useRootNavigator = true,
 }) {
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
+    useRootNavigator: useRootNavigator,
     backgroundColor: backgroundColor ?? context.daeriColors.cardBg,
     sheetAnimationStyle: const AnimationStyle(
       duration: Duration(milliseconds: 340),

@@ -46,18 +46,22 @@ class AppTheme {
     iconTheme: const IconThemeData(color: AppColors.textPrimary),
     textTheme: TextTheme(
       displayLarge: AppTextStyles.displayLarge.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.textPrimary,
       ),
       displayMedium: AppTextStyles.displayMedium.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.textPrimary,
       ),
       titleLarge: AppTextStyles.titleLarge.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.textPrimary,
       ),
       titleMedium: AppTextStyles.titleMedium.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.textPrimary,
       ),
@@ -72,10 +76,12 @@ class AppTheme {
         color: AppColors.textSecondary,
       ),
       labelLarge: AppTextStyles.labelLarge.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.textPrimary,
       ),
       labelSmall: AppTextStyles.labelSmall.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.textHint,
       ),
@@ -91,6 +97,7 @@ class AppTheme {
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       titleTextStyle: AppTextStyles.titleMedium.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.textPrimary,
       ),
@@ -119,6 +126,7 @@ class AppTheme {
         statusBarBrightness: Brightness.light,
       ),
       titleTextStyle: AppTextStyles.titleLarge.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.textPrimary,
         letterSpacing: -0.3,
@@ -186,6 +194,7 @@ class AppTheme {
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         textStyle: AppTextStyles.labelLarge.copyWith(
+          fontWeight: weight.value,
           fontFamily: font.family,
           color: Colors.white,
         ),
@@ -202,6 +211,7 @@ class AppTheme {
       backgroundColor: AppColors.divider,
       selectedColor: AppColors.dustyRose,
       labelStyle: AppTextStyles.labelSmall.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.textPrimary,
       ),
@@ -244,18 +254,22 @@ class AppTheme {
     iconTheme: const IconThemeData(color: AppColors.darkText),
     textTheme: TextTheme(
       displayLarge: AppTextStyles.displayLarge.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.darkText,
       ),
       displayMedium: AppTextStyles.displayMedium.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.darkText,
       ),
       titleLarge: AppTextStyles.titleLarge.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.darkText,
       ),
       titleMedium: AppTextStyles.titleMedium.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.darkText,
       ),
@@ -270,10 +284,12 @@ class AppTheme {
         color: AppColors.darkTextSub,
       ),
       labelLarge: AppTextStyles.labelLarge.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.darkText,
       ),
       labelSmall: AppTextStyles.labelSmall.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.darkTextSub,
       ),
@@ -289,6 +305,7 @@ class AppTheme {
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       titleTextStyle: AppTextStyles.titleMedium.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.darkText,
       ),
@@ -317,6 +334,7 @@ class AppTheme {
         statusBarBrightness: Brightness.dark,
       ),
       titleTextStyle: AppTextStyles.titleLarge.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.darkText,
         letterSpacing: -0.3,
@@ -384,6 +402,7 @@ class AppTheme {
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         textStyle: AppTextStyles.labelLarge.copyWith(
+          fontWeight: weight.value,
           fontFamily: font.family,
           color: Colors.white,
         ),
@@ -400,6 +419,7 @@ class AppTheme {
       backgroundColor: AppColors.darkSurfaceAlt,
       selectedColor: AppColors.roseDark.withAlpha(140),
       labelStyle: AppTextStyles.labelSmall.copyWith(
+        fontWeight: weight.value,
         fontFamily: font.family,
         color: AppColors.darkText,
       ),
