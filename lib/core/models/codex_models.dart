@@ -174,6 +174,13 @@ const List<CodexItemDefinition> kCodexItems = [
     obtainHint: 'star shard shop (30 shards)',
   ),
   CodexItemDefinition(
+    id: 'grand_exp_elixir',
+    name: 'grand starlight elixir',
+    spriteId: 'grand_exp_elixir',
+    description: 'immediately grants +150 exp to your hero.',
+    obtainHint: 'star shard shop (70 shards)',
+  ),
+  CodexItemDefinition(
     id: 'job_scroll',
     name: 'job awakening scroll',
     spriteId: 'job_scroll',

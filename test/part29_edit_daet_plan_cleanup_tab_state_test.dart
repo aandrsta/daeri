@@ -291,8 +291,8 @@ void main() {
         addTearDown(() {
           tester.view.resetPhysicalSize();
           tester.view.resetDevicePixelRatio();
-          semantics.dispose();
         });
+        try {
 
         final settings = SettingsProvider();
         final journal = JournalProvider(inMemoryOnly: true);
@@ -320,6 +320,9 @@ void main() {
         await tester.tap(find.bySemanticsLabel('health'));
         await tester.pumpAndSettle();
         expect(find.byType(HabitsScreen), findsOneWidget);
+        } finally {
+          semantics.dispose();
+        }
       },
     );
 
@@ -332,8 +335,8 @@ void main() {
         addTearDown(() {
           tester.view.resetPhysicalSize();
           tester.view.resetDevicePixelRatio();
-          semantics.dispose();
         });
+        try {
 
         final created = DateTime.now().subtract(const Duration(hours: 1));
         final settings = SettingsProvider();
@@ -380,6 +383,9 @@ void main() {
         // Saved view must still be active
         expect(find.text('regular unsaved daet'), findsNothing);
         expect(find.text('cherished saved daet'), findsOneWidget);
+        } finally {
+          semantics.dispose();
+        }
       },
     );
   });

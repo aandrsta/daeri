@@ -928,3 +928,58 @@ Files: `lib/features/compose/compose_screen.dart`, `lib/core/utils/location_serv
 - Hapus deteksi lokasi perangkat dan izin Android. Pertahankan lokasi di draf, entri lama, dan pencarian manual.
 - Batasi AppFont ke tujuh pilihan, gunakan Nunito untuk pilihan lama yang hilang, dan pertahankan aset internal emoji dan Quest.
 - Selesai. Seluruh 182 tes lulus dan analisis Flutter bersih. APK debug memuat tujuh pilihan font serta kedua font internal tanpa Varela Round atau izin lokasi.
+
+---
+
+## Part 32 — Perbaikan Semantics Tab Bar & Polish UI iPhone / iOS
+
+**Tujuan:**
+1. Memperbaiki 3 test gagal (`part29_edit_daet_plan_cleanup_tab_state_test.dart` & `state_preservation_test.dart`) akibat node `Semantics` pada `_IosTabItem` menggabungkan label dengan teks anak (`'health\nhealth'`).
+2. Menyelesaikan polish UI bergaya iPhone (iOS / Cupertino) pada komponen bersama dan layar Settings tanpa merusak tema pastel, aturan copywriting lowercase, atau tipografi `DepartureMono` di Daeri Quest.
+
+**Files:**
+- `lib/core/router.dart` — tambahkan `excludeSemantics: true` pada `Semantics` di `_IosTabItem` agar label semantik persis sama dengan `tabs[i].label`.
+- `lib/core/widgets/daeri_toast.dart` — ubah `showDaeriConfirmDialog` & `showDaeriInputDialog` memakai `CupertinoAlertDialog` + `CupertinoDialogAction` + `CupertinoTextField` (tetap mendukung `usePixelFont` untuk Daeri Quest dan teks lowercase).
+- `lib/core/widgets/widgets.dart` — hilangkan splash Material pada `DaeriCard` dan beri hairline border `0.5px` + radius `16` ala iOS grouped card.
+- `lib/core/theme/app_theme.dart` — tambahkan hairline border `0.5px` di bawah `AppBarTheme` (light & dark) ala `CupertinoNavigationBar`.
+- `lib/features/settings/settings_widgets.dart` & `lib/features/settings/settings_screen.dart` — ubah `_SettingsGroupCard` agar menampilkan inset hairline divider `0.5px` antar baris, pakai `CupertinoSwitch`, `CupertinoActivityIndicator`, dan ikon badge `borderRadius: 9` ala iOS Settings.
+
+**Verifikasi:**
+- `flutter analyze` (0 errors, 0 warnings, 0 infos).
+- `flutter test` (seluruh 183+ test lulus).
+
+---
+
+## Part 36 — Polish UI iPhone / iOS Menyeluruh & Ekspansi Item Daeri Quest [SELESAI]
+
+**Tujuan:**
+1. Menyempurnakan tampilan UI di seluruh aplikasi agar terasa lebih autentik seperti **UI iPhone (iOS / Cupertino)** tanpa mengubah palet pastel Daeri, aturan copywriting `lowercase`, maupun tipografi `DepartureMono` di Daeri Quest.
+2. Menambahkan item-item baru di **Daeri Quest** secara menyeluruh (Weapon, Armor, Charm, Companion, Fusion Recipes, Pixel Sprites, Shop Consumables, dan Codex).
+3. Memperbaiki 3 test gagal pada `part29_edit_daet_plan_cleanup_tab_state_test.dart` dan `state_preservation_test.dart` (`SemanticsHandle` / tab bar test).
+
+### 1. Polish UI iPhone / iOS (`Core Theme`, `Router`, `Shared Widgets`, `Settings`, `Pickers`)
+**Files:**
+- `lib/core/router.dart` — tambahkan dukungan `activeIcon` pada `DaeriNavTab` agar tab yang tidak aktif memakai ikon outline (`CupertinoIcons.house`, `heart`, `shield`, `film`, `person`) dan tab aktif memakai ikon filled (`_fill`), khas tab bar iOS.
+- `lib/core/theme/app_theme.dart` — tambahkan hairline border `0.5px` di bawah `AppBarTheme` (light & dark) ala `CupertinoNavigationBar`, serta rapikan `inputDecorationTheme` agar lebih lembut.
+- `lib/core/widgets/widgets.dart` — perbarui `DaeriCard` agar memakai gaya iOS grouped inset card (`borderRadius: 16`, hairline border `0.5px`, tanpa Material ripple splash), dan tambahkan shared helper **`showDaeriDatePicker`** & **`showDaeriTimePicker`** berbasis `CupertinoDatePicker` (wheel picker iOS dengan header `cancel` / `done`).
+- `lib/core/widgets/daeri_toast.dart` — ubah `showDaeriConfirmDialog` dan `showDaeriInputDialog` agar memakai `CupertinoAlertDialog`, `CupertinoDialogAction`, dan `CupertinoTextField` (via `showCupertinoDialog`), tetap mendukung `usePixelFont` untuk Daeri Quest.
+- `lib/features/settings/settings_widgets.dart` & `lib/features/settings/settings_screen.dart` — tambahkan inset hairline divider `0.5px` antar baris di `_SettingsGroupCard`, pakai `CupertinoSwitch` & `CupertinoActivityIndicator`, ikon badge rounded-square `borderRadius: 9` ala iOS Settings, serta ganti `showTimePicker` dengan `showDaeriTimePicker`.
+- Migrasi `showDatePicker`, `showTimePicker`, `Switch.adaptive`, dan `CircularProgressIndicator` di layar utama (`home_screen.dart`, `compose_screen.dart`, `plan_item_sheet.dart`, `plan_tab.dart`, `cycle_tab.dart`, `add_habit_sheet.dart`, `add_expense_sheet.dart`, `add_media_review_screen.dart`, `media_detail_screen.dart`, `edit_profile_screen.dart`, `rollcall_editor_sheet.dart`, `media_screen.dart`) ke komponen iOS bersama di atas.
+
+### 2. Ekspansi Item Daeri Quest (Semua Slot Gear, Fusion, Shop & Codex)
+**Files:**
+- `lib/core/models/rpg_gear_models.dart` — tambahkan 12 template gear baru (masing-masing 2 normal + 1 fusion-exclusive per slot):
+  - **Weapon:** `clover_crossbow`, `cloud_halberd`, `lunar_eclipse_glaive` *(fusion)*
+  - **Armor:** `matcha_haori`, `sunlit_cuirass`, `sakura_empress_robe` *(fusion)*
+  - **Charm:** `honey_compass`, `cloud_pinwheel`, `matcha_jade_seal` *(fusion)*
+  - **Companion:** `peach_shiba`, `star_jellyfish`, `honey_cloud_bear` *(fusion)*
+  - Tambahkan 4 `FusionRecipe` baru untuk 4 item fusion-exclusive di atas.
+- `lib/core/models/rpg_bounty_shop_models.dart` — tambahkan support type & quote untuk companion baru (`peach_shiba`, `star_jellyfish`, `honey_cloud_bear`), serta 2 item shop baru: `grandExpElixir` (`grand starlight elixir`, +150 exp) dan `flowerTreatPack` (`flower petal treat`, +1 treat untuk companion bond).
+- `lib/core/providers/rpg_job_shop_part.dart` — tangani pembelian `ShopItemType.grandExpElixir` dan `ShopItemType.flowerTreatPack` (termasuk field `flowerTreatsGained` pada `ShopPurchaseResult` jika diperlukan).
+- `lib/core/models/rpg_models.dart` / `rpg_boss_models.dart` (jika `ShopPurchaseResult` ada di sana), `lib/features/quest/quest_shop_sheet.dart`, `lib/core/models/codex_models.dart` — sinkronkan sprite mapping & daftar `kCodexItems`.
+- `lib/core/widgets/pixel_sprites.dart` — tambahkan 12×12 pixel art sprite untuk seluruh 12 gear baru + `grand_exp_elixir`, serta pemetaan warna di `DynamicHeroPixelSprite`.
+
+### 3. Verifikasi & Test
+- Perbaiki 3 test yang gagal (`SemanticsHandle` di `part29_edit_daet_plan_cleanup_tab_state_test.dart` & `state_preservation_test.dart`).
+- Tambahkan unit/widget test di `test/` untuk memverifikasi item-item baru Daeri Quest (template, fusion recipe, shop purchase, pixel sprite) dan komponen iOS (`showDaeriConfirmDialog`, `showDaeriDatePicker`).
+- Jalankan `flutter analyze` (wajib 0 issues) dan `flutter test` (seluruh suite lulus).

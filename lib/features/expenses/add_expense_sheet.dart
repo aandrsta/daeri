@@ -109,8 +109,8 @@ class _AddExpenseSheetState extends State<AddExpenseSheet> {
   }
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await showDaeriDatePicker(
+      context,
       initialDate: _spentAt,
       firstDate: DateTime(2020),
       lastDate: DateTime.now().add(const Duration(days: 1)),

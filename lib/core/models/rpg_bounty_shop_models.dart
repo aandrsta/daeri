@@ -12,6 +12,8 @@ enum ShopItemType {
   dungeonKey,
   raidKey,
   expPotion,
+  grandExpElixir,
+  flowerTreatPack,
   jobScroll,
 }
 
@@ -120,6 +122,22 @@ const List<ShopItemDefinition> kShopItems = [
     description: 'grants +60 exp immediately to your hero',
     costShards: 30,
     emoji: '🧪',
+    dailyLimit: 3,
+  ),
+  ShopItemDefinition(
+    type: ShopItemType.grandExpElixir,
+    name: 'grand starlight elixir',
+    description: 'grants +150 exp immediately to your hero',
+    costShards: 70,
+    emoji: '⚗️',
+    dailyLimit: 2,
+  ),
+  ShopItemDefinition(
+    type: ShopItemType.flowerTreatPack,
+    name: 'flower petal treat',
+    description: '+1 flower treat (+35 bond exp for equipped companion)',
+    costShards: 35,
+    emoji: '🍡',
     dailyLimit: 3,
   ),
   ShopItemDefinition(
@@ -250,13 +268,16 @@ CompanionSupportType companionSupportFor(String templateId) => switch (templateI
       'sleepy_kitten' ||
       'teacup_fox' ||
       'astral_lynx' ||
-      'sakura_kitsune' =>
+      'sakura_kitsune' ||
+      'peach_shiba' =>
         CompanionSupportType.crit,
       'cloud_puppy' ||
       'bumble_bee' ||
-      'cloud_mochi_spirit' =>
+      'cloud_mochi_spirit' ||
+      'honey_cloud_bear' =>
         CompanionSupportType.guard,
-      'star_owl' || 'lunar_moth' => CompanionSupportType.shards,
+      'star_owl' || 'lunar_moth' || 'star_jellyfish' =>
+        CompanionSupportType.shards,
       _ => CompanionSupportType.heal,
     };
 
@@ -274,6 +295,9 @@ String companionQuoteFor(String templateId) => switch (templateId) {
       'astral_lynx' => 'stars align for our next crit!',
       'berry_dryad' => 'the forest cheers for your streak!',
       'sakura_kitsune' => 'petals dance wherever you walk~',
+      'peach_shiba' => 'arf! i saved a warm spot beside your desk~',
+      'star_jellyfish' => 'floating softly through midnight starlight...',
+      'honey_cloud_bear' => 'warm honey hugs keep every boss away!',
       _ => 'cheering for you every day!',
     };
 

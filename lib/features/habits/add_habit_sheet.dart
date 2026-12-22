@@ -45,7 +45,7 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
     final initial = mins != null
         ? TimeOfDay(hour: mins ~/ 60, minute: mins % 60)
         : const TimeOfDay(hour: 9, minute: 0);
-    final picked = await showTimePicker(context: context, initialTime: initial);
+    final picked = await showDaeriTimePicker(context, initialTime: initial);
     if (picked == null || !mounted) return;
     final formatted =
         '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';

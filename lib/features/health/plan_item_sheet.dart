@@ -170,8 +170,8 @@ class _PlanItemSheetBodyState extends State<_PlanItemSheetBody> {
     final init = _taskDueDate != null
         ? (DateTime.tryParse(_taskDueDate!) ?? DateTime.now())
         : DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await showDaeriDatePicker(
+      context,
       initialDate: init,
       firstDate: DateTime(2020),
       lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
@@ -184,7 +184,7 @@ class _PlanItemSheetBodyState extends State<_PlanItemSheetBody> {
   Future<void> _pickTaskTime() async {
     final init =
         parseHmToTimeOfDay(_taskDueTime) ?? const TimeOfDay(hour: 9, minute: 0);
-    final picked = await showTimePicker(context: context, initialTime: init);
+    final picked = await showDaeriTimePicker(context, initialTime: init);
     if (picked != null) {
       setState(() => _taskDueTime = formatTimeOfDay(picked));
     }
@@ -192,8 +192,8 @@ class _PlanItemSheetBodyState extends State<_PlanItemSheetBody> {
 
   Future<void> _pickEventStartDate() async {
     final init = DateTime.tryParse(_eventStartDate) ?? DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await showDaeriDatePicker(
+      context,
       initialDate: init,
       firstDate: DateTime(2020),
       lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
@@ -214,8 +214,8 @@ class _PlanItemSheetBodyState extends State<_PlanItemSheetBody> {
     final init = _eventEndDate != null
         ? (DateTime.tryParse(_eventEndDate!) ?? start)
         : start.add(const Duration(days: 1));
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await showDaeriDatePicker(
+      context,
       initialDate: init.isBefore(start) ? start : init,
       firstDate: start,
       lastDate: start.add(const Duration(days: 365)),
@@ -234,7 +234,7 @@ class _PlanItemSheetBodyState extends State<_PlanItemSheetBody> {
             const TimeOfDay(hour: 9, minute: 0))
         : (parseHmToTimeOfDay(_eventEndTime) ??
             const TimeOfDay(hour: 10, minute: 0));
-    final picked = await showTimePicker(context: context, initialTime: current);
+    final picked = await showDaeriTimePicker(context, initialTime: current);
     if (picked == null) return;
     final formatted = formatTimeOfDay(picked);
     setState(() {
@@ -731,7 +731,7 @@ class _PlanItemSheetBodyState extends State<_PlanItemSheetBody> {
           Expanded(
             child: Text('all-day event', style: AppTextStyles.labelLarge),
           ),
-          Switch.adaptive(
+          CupertinoSwitch(
             value: _eventAllDay,
             activeTrackColor: AppColors.roseDark,
             onChanged: (v) => setState(() {

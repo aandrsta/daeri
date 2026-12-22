@@ -929,7 +929,7 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
                           ),
                         ),
                       ),
-                      Switch.adaptive(
+                      CupertinoSwitch(
                         value: _postToDaets,
                         activeTrackColor: AppColors.roseDark,
                         onChanged: (v) => setState(() => _postToDaets = v),

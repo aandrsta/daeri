@@ -28,6 +28,8 @@ class _QuestShopSheetState extends State<QuestShopSheet> {
         ShopItemType.raidKey => 'raid_key',
         ShopItemType.fertilizerTicket => 'fertilizer',
         ShopItemType.expPotion => 'exp_potion',
+        ShopItemType.grandExpElixir => 'grand_exp_elixir',
+        ShopItemType.flowerTreatPack => 'flower_treat',
         ShopItemType.jobScroll => 'job_scroll',
       };
 

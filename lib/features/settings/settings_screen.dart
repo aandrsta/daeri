@@ -87,8 +87,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ReminderConfig current,
     Future<void> Function(ReminderConfig next) onSave,
   ) async {
-    final picked = await showTimePicker(
-      context: context,
+    final picked = await showDaeriTimePicker(
+      context,
       initialTime: TimeOfDay(hour: current.hour, minute: current.minute),
     );
     if (picked == null || !mounted) return;
@@ -137,8 +137,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     onPressed: () async {
-                      final picked = await showTimePicker(
-                        context: ctx,
+                      final picked = await showDaeriTimePicker(
+                        ctx,
                         initialTime: TimeOfDay(
                           hour: draft.hour,
                           minute: draft.minute,
@@ -515,7 +515,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 iconBg: AppColors.dustyRose.withAlpha(80),
                 iconColor: AppColors.roseDark,
                 title: 'edit daets',
-                trailing: Switch.adaptive(
+                trailing: CupertinoSwitch(
                   value: settings.allowEditDaets,
                   activeTrackColor: AppColors.roseDark,
                   onChanged: (v) async {
@@ -564,7 +564,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: settings.appLockEnabled
                     ? 'change pin'
                     : 'set app lock pin',
-                trailing: Switch.adaptive(
+                trailing: CupertinoSwitch(
                   value: settings.appLockEnabled,
                   activeTrackColor: AppColors.lavenderDark,
                   onChanged: (v) async {
@@ -613,7 +613,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   iconBg: AppColors.sage.withAlpha(80),
                   iconColor: AppColors.sageDark,
                   title: 'biometric unlock',
-                  trailing: Switch.adaptive(
+                  trailing: CupertinoSwitch(
                     value: settings.biometricEnabled,
                     activeTrackColor: AppColors.sageDark,
                     onChanged: (v) => settings.setBiometricEnabled(v),

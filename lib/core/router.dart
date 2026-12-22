@@ -279,13 +279,34 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell>
     with SingleTickerProviderStateMixin {
   static const _tabs = [
-    DaeriNavTab(path: '/', icon: CupertinoIcons.house_fill, label: 'home'),
-    DaeriNavTab(path: '/health', icon: CupertinoIcons.heart_fill, label: 'health'),
-    DaeriNavTab(path: '/quest', icon: CupertinoIcons.shield_fill, label: 'quest'),
-    DaeriNavTab(path: '/media', icon: CupertinoIcons.film, label: 'media'),
+    DaeriNavTab(
+      path: '/',
+      icon: CupertinoIcons.house,
+      activeIcon: CupertinoIcons.house_fill,
+      label: 'home',
+    ),
+    DaeriNavTab(
+      path: '/health',
+      icon: CupertinoIcons.heart,
+      activeIcon: CupertinoIcons.heart_fill,
+      label: 'health',
+    ),
+    DaeriNavTab(
+      path: '/quest',
+      icon: CupertinoIcons.shield,
+      activeIcon: CupertinoIcons.shield_fill,
+      label: 'quest',
+    ),
+    DaeriNavTab(
+      path: '/media',
+      icon: CupertinoIcons.film,
+      activeIcon: CupertinoIcons.film_fill,
+      label: 'media',
+    ),
     DaeriNavTab(
       path: '/profile',
-      icon: CupertinoIcons.person_fill,
+      icon: CupertinoIcons.person,
+      activeIcon: CupertinoIcons.person_fill,
       label: 'profile',
     ),
   ];
@@ -464,7 +485,9 @@ class DaeriIosTabBar extends StatelessWidget {
                   for (var i = 0; i < tabs.length; i++)
                     Expanded(
                       child: _IosTabItem(
-                        icon: tabs[i].icon,
+                        icon: selectedIndex == i
+                            ? (tabs[i].activeIcon ?? tabs[i].icon)
+                            : tabs[i].icon,
                         label: tabs[i].label,
                         selected: selectedIndex == i,
                         activeColor: activeColor,
@@ -506,6 +529,7 @@ class _IosTabItem extends StatelessWidget {
       label: label,
       button: true,
       selected: selected,
+      excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(24),
@@ -545,10 +569,12 @@ class _IosTabItem extends StatelessWidget {
 class DaeriNavTab {
   final String path;
   final IconData icon;
+  final IconData? activeIcon;
   final String label;
   const DaeriNavTab({
     required this.path,
     required this.icon,
+    this.activeIcon,
     required this.label,
   });
 }

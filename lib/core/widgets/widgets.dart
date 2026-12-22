@@ -44,16 +44,30 @@ class DaeriCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = borderRadius ?? BorderRadius.circular(18);
-    return Material(
-      color: color ?? Theme.of(context).cardTheme.color ?? AppColors.cardBg,
-      borderRadius: radius,
-      child: InkWell(
-        onTap: onTap,
+    final c = context.daeriColors;
+    final radius = borderRadius ?? BorderRadius.circular(16);
+    final hairlineColor = (c.isDark ? Colors.white : Colors.black).withAlpha(
+      c.isDark ? 18 : 12,
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color ?? Theme.of(context).cardTheme.color ?? c.cardBg,
         borderRadius: radius,
-        splashColor: AppColors.dustyRose.withAlpha(60),
-        highlightColor: AppColors.dustyRose.withAlpha(30),
-        child: Padding(padding: padding, child: child),
+        border: Border.all(color: hairlineColor, width: 0.5),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          splashFactory: NoSplash.splashFactory,
+          splashColor: Colors.transparent,
+          highlightColor: onTap != null
+              ? AppColors.dustyRose.withAlpha(c.isDark ? 22 : 28)
+              : Colors.transparent,
+          child: Padding(padding: padding, child: child),
+        ),
       ),
     );
   }
@@ -636,6 +650,150 @@ Future<T?> showDaeriBottomSheet<T>(
       borderRadius: BorderRadius.vertical(top: Radius.circular(topRadius)),
     ),
     builder: builder,
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// showDaeriDatePicker & showDaeriTimePicker — iOS Wheel Pickers
+// ─────────────────────────────────────────────────────────────────────────────
+Future<DateTime?> showDaeriDatePicker(
+  BuildContext context, {
+  required DateTime initialDate,
+  required DateTime firstDate,
+  required DateTime lastDate,
+}) async {
+  var selected = initialDate;
+  if (selected.isBefore(firstDate)) selected = firstDate;
+  if (selected.isAfter(lastDate)) selected = lastDate;
+
+  return showDaeriBottomSheet<DateTime>(
+    context,
+    builder: (ctx) {
+      final c = ctx.daeriColors;
+      return SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: Text(
+                      'cancel',
+                      style: AppTextStyles.labelLarge.copyWith(
+                        color: c.textSecondary,
+                      ),
+                    ),
+                  ),
+                  const DaeriSheetHandle(),
+                  CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.of(ctx).pop(selected);
+                    },
+                    child: Text(
+                      'done',
+                      style: AppTextStyles.labelLarge.copyWith(
+                        color: c.roseText,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 216,
+              child: CupertinoDatePicker(
+                mode: CupertinoDatePickerMode.date,
+                initialDateTime: selected,
+                minimumDate: firstDate,
+                maximumDate: lastDate,
+                onDateTimeChanged: (d) => selected = d,
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+Future<TimeOfDay?> showDaeriTimePicker(
+  BuildContext context, {
+  required TimeOfDay initialTime,
+}) async {
+  final now = DateTime.now();
+  var selected = DateTime(
+    now.year,
+    now.month,
+    now.day,
+    initialTime.hour,
+    initialTime.minute,
+  );
+
+  return showDaeriBottomSheet<TimeOfDay>(
+    context,
+    builder: (ctx) {
+      final c = ctx.daeriColors;
+      return SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: Text(
+                      'cancel',
+                      style: AppTextStyles.labelLarge.copyWith(
+                        color: c.textSecondary,
+                      ),
+                    ),
+                  ),
+                  const DaeriSheetHandle(),
+                  CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.of(ctx).pop(
+                        TimeOfDay(hour: selected.hour, minute: selected.minute),
+                      );
+                    },
+                    child: Text(
+                      'done',
+                      style: AppTextStyles.labelLarge.copyWith(
+                        color: c.roseText,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 216,
+              child: CupertinoDatePicker(
+                mode: CupertinoDatePickerMode.time,
+                initialDateTime: selected,
+                onDateTimeChanged: (d) => selected = d,
+              ),
+            ),
+          ],
+        ),
+      );
+    },
   );
 }
 

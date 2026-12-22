@@ -86,8 +86,8 @@ class _CycleTabState extends State<CycleTab> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final p = await showDatePicker(
-                              context: ctx,
+                            final p = await showDaeriDatePicker(
+                              ctx,
                               initialDate: startDate,
                               firstDate: DateTime(2020),
                               lastDate: DateTime.now().add(
@@ -108,8 +108,8 @@ class _CycleTabState extends State<CycleTab> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final p = await showDatePicker(
-                              context: ctx,
+                            final p = await showDaeriDatePicker(
+                              ctx,
                               initialDate:
                                   endDate ??
                                   startDate.add(const Duration(days: 4)),
@@ -256,8 +256,8 @@ class _CycleTabState extends State<CycleTab> {
                       ),
                       TextButton.icon(
                         onPressed: () async {
-                          final p = await showDatePicker(
-                            context: ctx,
+                          final p = await showDaeriDatePicker(
+                            ctx,
                             initialDate: targetDate,
                             firstDate: DateTime(2020),
                             lastDate: DateTime.now(),
@@ -375,7 +375,7 @@ class _CycleTabState extends State<CycleTab> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: cycle.isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CupertinoActivityIndicator())
           : ListView(
               key: const PageStorageKey('cycle_list'),
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),

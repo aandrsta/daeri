@@ -360,6 +360,27 @@ extension RpgJobShopActions on RpgProvider {
           expGained: expAmount,
           leveledUp: leveledUp,
         );
+      case ShopItemType.grandExpElixir:
+        const expAmount = 150;
+        final leveledUp = _grantExp(expAmount);
+        await _savePrefs();
+        _notify();
+        return ShopPurchaseResult(
+          success: true,
+          message: leveledUp
+              ? '+$expAmount exp · level up!'
+              : '+$expAmount exp gained',
+          expGained: expAmount,
+          leveledUp: leveledUp,
+        );
+      case ShopItemType.flowerTreatPack:
+        _flowerTreats += 1;
+        await _savePrefs();
+        _notify();
+        return const ShopPurchaseResult(
+          success: true,
+          message: 'acquired +1 flower petal treat',
+        );
       case ShopItemType.jobScroll:
         _jobScrolls += 1;
         await _savePrefs();

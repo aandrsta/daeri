@@ -143,8 +143,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   Future<void> _pickBirthday() async {
     final initial = DateTime.tryParse(_birthday) ?? DateTime(2002, 5, 14);
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await showDaeriDatePicker(
+      context,
       initialDate: initial,
       firstDate: DateTime(1950),
       lastDate: DateTime.now(),

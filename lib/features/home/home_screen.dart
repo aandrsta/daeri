@@ -124,8 +124,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _pickCalendarJump() async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await showDaeriDatePicker(
+      context,
       initialDate: _jumpDate ?? now,
       firstDate: DateTime(2020),
       lastDate: now,
@@ -566,7 +566,7 @@ class _HomeScreenState extends State<HomeScreen> {
           // Timeline
           Expanded(
             child: journal.isLoading
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(child: CupertinoActivityIndicator())
                 : filtered.isEmpty
                 ? Center(
                     child: Padding(

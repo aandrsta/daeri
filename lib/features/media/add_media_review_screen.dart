@@ -165,8 +165,8 @@ class _AddMediaReviewScreenState extends State<AddMediaReviewScreen> {
   Future<void> _pickDate({required bool isStarted}) async {
     final initial =
         (isStarted ? _startedAt : _finishedAt) ?? DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
+    final picked = await showDaeriDatePicker(
+      context,
       initialDate: initial,
       firstDate: DateTime(1990),
       lastDate: DateTime.now().add(const Duration(days: 365)),

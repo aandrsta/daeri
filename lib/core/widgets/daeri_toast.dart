@@ -199,56 +199,57 @@ Future<bool> showDaeriConfirmDialog(
   bool isDestructive = true,
   bool usePixelFont = false,
 }) async {
-  final result = await showDialog<bool>(
+  final result = await showCupertinoDialog<bool>(
     context: context,
+    barrierDismissible: true,
     builder: (ctx) {
       final c = ctx.daeriColors;
-      return AlertDialog(
-        backgroundColor: c.cardBg,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      return CupertinoAlertDialog(
         title: Text(
           title.toLowerCase(),
           style: usePixelFont
               ? PixelText.style(fontSize: 13.5, fontWeight: FontWeight.w800)
               : AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.w800),
         ),
-        content: Text(
-          message.toLowerCase(),
-          style: usePixelFont
-              ? PixelText.style(
-                  fontSize: 11,
-                  color: c.textSecondary,
-                  fontWeight: FontWeight.w500,
-                  height: 1.45,
-                )
-              : AppTextStyles.bodyMedium.copyWith(color: c.textSecondary),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            message.toLowerCase(),
+            style: usePixelFont
+                ? PixelText.style(
+                    fontSize: 11,
+                    color: c.textSecondary,
+                    fontWeight: FontWeight.w500,
+                    height: 1.45,
+                  )
+                : AppTextStyles.bodyMedium.copyWith(color: c.textSecondary),
+          ),
         ),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
         actions: [
-          TextButton(
+          CupertinoDialogAction(
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text(
               cancelLabel.toLowerCase(),
               style: usePixelFont
                   ? PixelText.style(fontSize: 11, color: c.textSecondary)
-                  : TextStyle(color: c.textSecondary),
+                  : AppTextStyles.labelLarge.copyWith(color: c.textSecondary),
             ),
           ),
-          ElevatedButton(
+          CupertinoDialogAction(
+            isDestructiveAction: isDestructive,
+            isDefaultAction: !isDestructive,
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: isDestructive
-                  ? AppColors.error
-                  : AppColors.roseDark,
-              foregroundColor: Colors.white,
-              shape: const StadiumBorder(),
-              elevation: 0,
-            ),
             child: Text(
               confirmLabel.toLowerCase(),
               style: usePixelFont
-                  ? PixelText.style(fontSize: 11, color: Colors.white)
-                  : null,
+                  ? PixelText.style(
+                      fontSize: 11,
+                      color: isDestructive ? AppColors.error : c.roseText,
+                    )
+                  : AppTextStyles.labelLarge.copyWith(
+                      color: isDestructive ? AppColors.error : c.roseText,
+                      fontWeight: FontWeight.w700,
+                    ),
             ),
           ),
         ],
@@ -272,45 +273,65 @@ Future<String?> showDaeriInputDialog(
   List<TextInputFormatter>? inputFormatters,
 }) async {
   final ctrl = TextEditingController(text: initialValue);
-  final result = await showDialog<String>(
+  final result = await showCupertinoDialog<String>(
     context: context,
+    barrierDismissible: true,
     builder: (ctx) {
       final c = ctx.daeriColors;
-      return AlertDialog(
-        backgroundColor: c.cardBg,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      return CupertinoAlertDialog(
         title: Text(
           title.toLowerCase(),
           style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.w800),
         ),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: keyboardType,
-          inputFormatters: inputFormatters,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: hintText?.toLowerCase(),
-            prefixText: prefixText,
+        content: Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: CupertinoTextField(
+            controller: ctrl,
+            keyboardType: keyboardType,
+            inputFormatters: inputFormatters,
+            autofocus: true,
+            placeholder: hintText?.toLowerCase(),
+            prefix: prefixText != null
+                ? Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Text(
+                      prefixText,
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: c.textSecondary,
+                      ),
+                    ),
+                  )
+                : null,
+            style: AppTextStyles.bodyLarge.copyWith(color: c.textPrimary),
+            placeholderStyle: AppTextStyles.bodyMedium.copyWith(
+              color: c.textHint,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            decoration: BoxDecoration(
+              color: c.isDark ? AppColors.darkSurfaceAlt : c.scaffoldBg,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: c.divider, width: 0.6),
+            ),
           ),
         ),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
         actions: [
-          TextButton(
+          CupertinoDialogAction(
             onPressed: () => Navigator.of(ctx).pop(),
             child: Text(
               cancelLabel.toLowerCase(),
-              style: TextStyle(color: c.textSecondary),
+              style: AppTextStyles.labelLarge.copyWith(color: c.textSecondary),
             ),
           ),
-          ElevatedButton(
+          CupertinoDialogAction(
+            isDefaultAction: true,
             onPressed: () => Navigator.of(ctx).pop(ctrl.text),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.roseDark,
-              foregroundColor: Colors.white,
-              shape: const StadiumBorder(),
-              elevation: 0,
+            child: Text(
+              confirmLabel.toLowerCase(),
+              style: AppTextStyles.labelLarge.copyWith(
+                color: c.roseText,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-            child: Text(confirmLabel.toLowerCase()),
           ),
         ],
       );

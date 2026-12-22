@@ -1,5 +1,5 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -615,7 +615,7 @@ class _PlanTabState extends State<PlanTab> {
     final noDateCount = todos.unscheduledTodos.length;
 
     if (todos.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: CupertinoActivityIndicator());
     }
 
     return ListView(

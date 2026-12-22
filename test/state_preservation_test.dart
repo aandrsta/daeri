@@ -239,7 +239,7 @@ void main() {
         tester.view.devicePixelRatio = 3.0;
         addTearDown(tester.view.reset);
         final semantics = tester.ensureSemantics();
-        addTearDown(semantics.dispose);
+        try {
 
         final router = createAppRouter();
         await tester.pumpWidget(_buildTestApp(router: router));
@@ -421,6 +421,9 @@ void main() {
           tester.state<ScrollableState>(homeScrollable).position.pixels,
           closeTo(0.0, 1.0),
         );
+        } finally {
+          semantics.dispose();
+        }
       },
     );
 

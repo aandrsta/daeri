@@ -25,11 +25,24 @@ class _SettingsGroupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.daeriColors;
+    final dividerColor = (c.isDark ? Colors.white : Colors.black).withAlpha(
+      c.isDark ? 20 : 14,
+    );
     return DaeriCard(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Column(
         children: [
-          for (var i = 0; i < children.length; i++) ...[children[i]],
+          for (var i = 0; i < children.length; i++) ...[
+            children[i],
+            if (i < children.length - 1)
+              Divider(
+                height: 0.5,
+                thickness: 0.5,
+                indent: 58,
+                color: dividerColor,
+              ),
+          ],
         ],
       ),
     );
@@ -67,8 +80,9 @@ class _ReminderRow extends StatelessWidget {
             icon: icon,
             backgroundColor: iconBg,
             iconColor: iconColor,
-            iconSize: 18,
-            borderRadius: 18,
+            size: 30,
+            iconSize: 17,
+            borderRadius: 9,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -95,7 +109,7 @@ class _ReminderRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Switch.adaptive(
+          CupertinoSwitch(
             value: enabled,
             activeTrackColor: AppColors.roseDark,
             onChanged: onToggle,
@@ -132,6 +146,11 @@ class _SettingsGroupTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
+      highlightColor: onTap != null
+          ? AppColors.dustyRose.withAlpha(context.isDark ? 22 : 28)
+          : Colors.transparent,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
@@ -140,8 +159,9 @@ class _SettingsGroupTile extends StatelessWidget {
               icon: icon,
               backgroundColor: iconBg,
               iconColor: iconColor,
-              iconSize: 18,
-              borderRadius: 18,
+              size: 30,
+              iconSize: 17,
+              borderRadius: 9,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -151,11 +171,7 @@ class _SettingsGroupTile extends StatelessWidget {
               ),
             ),
             if (isLoading)
-              const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
+              const CupertinoActivityIndicator(radius: 9)
             else if (trailing != null)
               trailing!
             else if (showChevron)

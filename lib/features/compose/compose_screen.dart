@@ -338,8 +338,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
                     child: OutlinedButton.icon(
                       onPressed: () async {
                         Navigator.pop(ctx);
-                        final picked = await showDatePicker(
-                          context: context,
+                        final picked = await showDaeriDatePicker(
+                          context,
                           initialDate:
                               _unlockAt ?? now.add(const Duration(days: 30)),
                           firstDate: now.add(const Duration(days: 1)),
