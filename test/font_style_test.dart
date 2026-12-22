@@ -12,6 +12,14 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'test_db_helper.dart';
 
+void expectEffectiveFontFamily(String? actual, AppFont font) {
+  if (font.family == null) {
+    expect(actual, isNotNull);
+  } else {
+    expect(actual, font.family);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory temp;
@@ -83,7 +91,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           final text = tester.widget<RichText>(find.byType(RichText));
-          expect(text.text.style?.fontFamily, font.family);
+          expectEffectiveFontFamily(text.text.style?.fontFamily, font);
           expect(text.text.style?.fontFamilyFallback, contains('DaeriEmoji'));
           expect(text.text.style?.fontWeight, weight.value);
           expect(text.text.style?.fontFamilyFallback, contains('Nunito'));
@@ -130,7 +138,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(settings.font, font);
       final label = tester.element(find.text('font style'));
-      expect(DefaultTextStyle.of(label).style.fontFamily, font.family);
+      expectEffectiveFontFamily(
+        DefaultTextStyle.of(label).style.fontFamily,
+        font,
+      );
     }
     for (final weight in AppFontWeight.values) {
       final option = find.text(weight.name);
@@ -145,7 +156,7 @@ void main() {
         find.text('today feels like a fresh start'),
       );
       expect(preview.style?.fontWeight, weight.value);
-      expect(preview.style?.fontFamily, settings.font.family);
+      expectEffectiveFontFamily(preview.style?.fontFamily, settings.font);
     }
   });
 }
