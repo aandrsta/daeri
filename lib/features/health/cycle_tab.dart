@@ -862,9 +862,12 @@ class _CycleTabState extends State<CycleTab> {
                 ],
               ],
             ),
-      floatingActionButton: DaeriFloatingAddButton(
-        tooltip: 'log cycle',
-        onPressed: _openLogSheet,
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+        child: DaeriFloatingAddButton(
+          tooltip: 'log cycle',
+          onPressed: _openLogSheet,
+        ),
       ),
     );
   }

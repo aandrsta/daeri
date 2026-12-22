@@ -400,6 +400,7 @@ class _AppShellState extends State<AppShell>
     final inactiveColor = c.textHint;
     final barHeight = context.textScaledHeight(54);
     return Scaffold(
+      extendBody: true,
       body: GestureDetector(
         onHorizontalDragStart: (_) => _horizontalDragDistance = 0,
         onHorizontalDragUpdate: (details) =>
@@ -463,39 +464,103 @@ class DaeriIosTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.daeriColors;
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: c.cardBg.withAlpha(c.isDark ? 230 : 220),
-            border: Border(
-              top: BorderSide(
-                color: (c.isDark ? Colors.white : Colors.black).withAlpha(18),
-                width: 0.5,
-              ),
+    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: const [0.0, 0.38, 0.72, 1.0],
+          colors: [
+            scaffoldBg.withAlpha(0),
+            scaffoldBg.withAlpha(185),
+            scaffoldBg,
+            scaffoldBg,
+          ],
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(30),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withAlpha(c.isDark ? 70 : 22),
+                  blurRadius: 22,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
-          ),
-          child: SafeArea(
-            top: false,
-            child: SizedBox(
-              height: barHeight,
-              child: Row(
-                children: [
-                  for (var i = 0; i < tabs.length; i++)
-                    Expanded(
-                      child: _IosTabItem(
-                        icon: selectedIndex == i
-                            ? (tabs[i].activeIcon ?? tabs[i].icon)
-                            : tabs[i].icon,
-                        label: tabs[i].label,
-                        selected: selectedIndex == i,
-                        activeColor: activeColor,
-                        inactiveColor: inactiveColor,
-                        onTap: () => onTap(i),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(30),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: c.cardBg.withAlpha(c.isDark ? 195 : 210),
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(
+                      color: Colors.white.withAlpha(c.isDark ? 36 : 175),
+                      width: 1,
+                    ),
+                  ),
+                  child: SizedBox(
+                    height: barHeight,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 5,
+                      ),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final itemWidth =
+                              constraints.maxWidth / tabs.length;
+                          return Stack(
+                            children: [
+                              AnimatedPositioned(
+                                duration: const Duration(milliseconds: 320),
+                                curve: Curves.easeOutCubic,
+                                left: selectedIndex * itemWidth,
+                                top: 0,
+                                bottom: 0,
+                                width: itemWidth,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: activeColor.withAlpha(
+                                      c.isDark ? 48 : 34,
+                                    ),
+                                    borderRadius: BorderRadius.circular(24),
+                                  ),
+                                ),
+                              ),
+                              Row(
+                                children: [
+                                  for (var i = 0; i < tabs.length; i++)
+                                    Expanded(
+                                      child: _IosTabItem(
+                                        icon: selectedIndex == i
+                                            ? (tabs[i].activeIcon ??
+                                                tabs[i].icon)
+                                            : tabs[i].icon,
+                                        label: tabs[i].label,
+                                        selected: selectedIndex == i,
+                                        activeColor: activeColor,
+                                        inactiveColor: inactiveColor,
+                                        onTap: () => onTap(i),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ),
-                ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -535,30 +600,12 @@ class _IosTabItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         splashColor: Colors.transparent,
         highlightColor: Colors.transparent,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedScale(
-                scale: selected ? 1.08 : 1,
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                child: Icon(icon, size: 22, color: color),
-              ),
-              const SizedBox(height: 3),
-              AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOut,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 10,
-                  height: 1.1,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                ),
-                child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
-            ],
+        child: Center(
+          child: AnimatedScale(
+            scale: selected ? 1.12 : 1.0,
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            child: Icon(icon, size: 25, color: color),
           ),
         ),
       ),

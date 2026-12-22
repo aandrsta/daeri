@@ -261,9 +261,12 @@ class _AnimeScreenState extends State<AnimeScreen>
           ),
         ],
       ),
-      floatingActionButton: DaeriFloatingAddButton(
-        tooltip: 'write a review',
-        onPressed: () => _openAddReview(context, _tab.index == 0),
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+        child: DaeriFloatingAddButton(
+          tooltip: 'write a review',
+          onPressed: () => _openAddReview(context, _tab.index == 0),
+        ),
       ),
     );
   }

@@ -376,9 +376,14 @@ class _HabitsScreenState extends State<HabitsScreen> {
           ],
         ),
       ),
-      floatingActionButton: DaeriFloatingAddButton(
-        tooltip: 'add habit',
-        onPressed: () => _showAddSheet(context),
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(
+          bottom: widget.embedded ? MediaQuery.paddingOf(context).bottom : 0,
+        ),
+        child: DaeriFloatingAddButton(
+          tooltip: 'add habit',
+          onPressed: () => _showAddSheet(context),
+        ),
       ),
     );
   }

@@ -243,14 +243,17 @@ class _PlanTabState extends State<PlanTab> {
           ),
         ],
       ),
-      floatingActionButton: DaeriFloatingAddButton(
-        tooltip: _mode == _PlanViewMode.tasks ? 'add task' : 'add to plan',
-        onPressed: () => showPlanItemSheet(
-          context,
-          initialType: _mode == _PlanViewMode.tasks
-              ? PlanItemType.task
-              : PlanItemType.event,
-          initialDate: _mode == _PlanViewMode.tasks ? null : _selectedDate,
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+        child: DaeriFloatingAddButton(
+          tooltip: _mode == _PlanViewMode.tasks ? 'add task' : 'add to plan',
+          onPressed: () => showPlanItemSheet(
+            context,
+            initialType: _mode == _PlanViewMode.tasks
+                ? PlanItemType.task
+                : PlanItemType.event,
+            initialDate: _mode == _PlanViewMode.tasks ? null : _selectedDate,
+          ),
         ),
       ),
     );
