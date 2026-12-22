@@ -206,6 +206,32 @@ void main() {
       checkButton('media');
     });
 
+    testWidgets('swiping horizontally switches to the adjacent tab', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1236, 2600);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+
+      final router = createAppRouter();
+      await tester.pumpWidget(_buildTestApp(router: router));
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.byType(HomeScreen), const Offset(-500, 0));
+      await tester.pumpAndSettle();
+      final selectedAfterLeftSwipe = tester
+          .widget<DaeriIosTabBar>(find.byType(DaeriIosTabBar))
+          .selectedIndex;
+      expect(selectedAfterLeftSwipe, 1);
+
+      await tester.drag(find.byType(HealthScreen), const Offset(500, 0));
+      await tester.pumpAndSettle();
+      final selectedAfterRightSwipe = tester
+          .widget<DaeriIosTabBar>(find.byType(DaeriIosTabBar))
+          .selectedIndex;
+      expect(selectedAfterRightSwipe, 0);
+    });
+
     testWidgets(
       'switching bottom tabs preserves widget State instances, dropdown selections, and scroll offsets',
       (tester) async {

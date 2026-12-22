@@ -96,6 +96,8 @@ void main() {
     tester,
   ) async {
     expect(AppFont.values.map((font) => font.displayLabel), [
+      'sf pro / system',
+      'inter',
       'nunito',
       'quicksand',
       'fredoka',

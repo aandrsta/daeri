@@ -78,7 +78,11 @@ flutter:
     - assets/fonts/Baloo2-OFL.txt
     - assets/fonts/Gaegu-OFL.txt
     - assets/fonts/PatrickHand-OFL.txt
+    - assets/fonts/Inter-OFL.txt
   fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf
     - family: Nunito
       fonts:
         - asset: assets/fonts/Nunito-Regular.ttf

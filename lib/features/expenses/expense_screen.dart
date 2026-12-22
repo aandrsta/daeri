@@ -156,11 +156,9 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: DaeriFloatingAddButton(
+        tooltip: 'add expense',
         onPressed: () => AddExpenseSheet.show(context),
-        backgroundColor: AppColors.roseDark,
-        foregroundColor: Colors.white,
-        child: const Icon(CupertinoIcons.add),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),

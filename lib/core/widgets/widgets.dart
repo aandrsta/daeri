@@ -299,7 +299,7 @@ class StarRating extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// DaeriFloatingAddButton — Reusable floating "+" button (Home & Habits)
+// DaeriFloatingAddButton — Reusable floating "+" button across the app
 // ─────────────────────────────────────────────────────────────────────────────
 class DaeriFloatingAddButton extends StatelessWidget {
   const DaeriFloatingAddButton({

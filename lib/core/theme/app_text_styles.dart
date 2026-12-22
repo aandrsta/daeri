@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 
 enum AppFont {
+  system(null, 'sf pro / system'),
+  inter('Inter', 'inter'),
   nunito('Nunito', 'nunito'),
   quicksand('Quicksand', 'quicksand'),
   fredoka('Fredoka', 'fredoka'),
@@ -11,7 +13,7 @@ enum AppFont {
   patrickHand('Patrick Hand', 'patrick hand');
 
   const AppFont(this.family, this.displayLabel);
-  final String family;
+  final String? family;
   final String displayLabel;
 }
 
