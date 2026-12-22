@@ -287,9 +287,11 @@ void main() {
       (tester) async {
         tester.view.physicalSize = const Size(430, 900);
         tester.view.devicePixelRatio = 1.0;
+        final semantics = tester.ensureSemantics();
         addTearDown(() {
           tester.view.resetPhysicalSize();
           tester.view.resetDevicePixelRatio();
+          semantics.dispose();
         });
 
         final settings = SettingsProvider();
@@ -326,9 +328,11 @@ void main() {
       (tester) async {
         tester.view.physicalSize = const Size(430, 900);
         tester.view.devicePixelRatio = 1.0;
+        final semantics = tester.ensureSemantics();
         addTearDown(() {
           tester.view.resetPhysicalSize();
           tester.view.resetDevicePixelRatio();
+          semantics.dispose();
         });
 
         final created = DateTime.now().subtract(const Duration(hours: 1));

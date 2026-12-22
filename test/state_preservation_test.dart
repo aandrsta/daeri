@@ -238,6 +238,8 @@ void main() {
         tester.view.physicalSize = const Size(1236, 2600);
         tester.view.devicePixelRatio = 3.0;
         addTearDown(tester.view.reset);
+        final semantics = tester.ensureSemantics();
+        addTearDown(semantics.dispose);
 
         final router = createAppRouter();
         await tester.pumpWidget(_buildTestApp(router: router));
