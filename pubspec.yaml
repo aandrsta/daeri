@@ -1,7 +1,7 @@
 name: daeri
 description: "Your personal little world 🌸"
 publish_to: "none"
-version: 6.8.1+52
+version: 6.8.2+53
 environment:
   sdk: ^3.13.7
 
@@ -78,11 +78,10 @@ flutter:
     - assets/fonts/Baloo2-OFL.txt
     - assets/fonts/Gaegu-OFL.txt
     - assets/fonts/PatrickHand-OFL.txt
-    - assets/fonts/Inter-OFL.txt
+    - assets/fonts/ShantellSans-OFL.txt
+    - assets/fonts/Dongle-OFL.txt
+    - assets/fonts/ShortStack-OFL.txt
   fonts:
-    - family: Inter
-      fonts:
-        - asset: assets/fonts/Inter.ttf
     - family: Nunito
       fonts:
         - asset: assets/fonts/Nunito-Regular.ttf
@@ -118,6 +117,17 @@ flutter:
     - family: Patrick Hand
       fonts:
         - asset: assets/fonts/PatrickHand-Regular.ttf
+    - family: Shantell Sans
+      fonts:
+        - asset: assets/fonts/ShantellSans.ttf
+    - family: Dongle
+      fonts:
+        - asset: assets/fonts/Dongle-Regular.ttf
+        - asset: assets/fonts/Dongle-Bold.ttf
+          weight: 700
+    - family: Short Stack
+      fonts:
+        - asset: assets/fonts/ShortStack-Regular.ttf
     - family: DepartureMono
       fonts:
         - asset: assets/fonts/DepartureMono-Regular.otf

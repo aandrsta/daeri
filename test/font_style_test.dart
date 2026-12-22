@@ -13,11 +13,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'test_db_helper.dart';
 
 void expectEffectiveFontFamily(String? actual, AppFont font) {
-  if (font.family == null) {
-    expect(actual, isNotNull);
-  } else {
-    expect(actual, font.family);
-  }
+  expect(actual, font.family);
 }
 
 void main() {
@@ -44,6 +40,8 @@ void main() {
       await db.insert('settings', {'key': 'font_weight', 'value': 'invalid'});
       for (final oldFont in [
         'unknown',
+        'system',
+        'inter',
         'varelaRound',
         'departureMono',
         'daeriEmoji',
@@ -104,8 +102,6 @@ void main() {
     tester,
   ) async {
     expect(AppFont.values.map((font) => font.displayLabel), [
-      'sf pro / system',
-      'inter',
       'nunito',
       'quicksand',
       'fredoka',
@@ -113,6 +109,9 @@ void main() {
       'gaegu',
       'baloo 2',
       'patrick hand',
+      'shantell sans',
+      'dongle',
+      'short stack',
     ]);
     SharedPreferences.setMockInitialValues({});
     final settings = SettingsProvider();
