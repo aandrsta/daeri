@@ -44,6 +44,7 @@ extension RpgGearForgeActions on RpgProvider {
         .where(
           (t) =>
               t.slot == item.slot &&
+              t.canRollAt(item.rarity) &&
               t.isCompatibleWith(job) &&
               t.templateId != item.templateId,
         )
@@ -630,11 +631,16 @@ extension RpgGearForgeActions on RpgProvider {
     return GearRarity.legendary;
   }
 
-  RpgGear _generateGearWithRarity(GearRarity rarity, {GearSlot? slot}) {
-    final normalPool = kNormalGearTemplates;
-    final pool = slot == null
-        ? normalPool
-        : normalPool.where((t) => t.slot == slot).toList();
+  RpgGear _generateGearWithRarity(
+    GearRarity rarity, {
+    List<GearSlot>? allowedSlots,
+  }) {
+    final pool = kNormalGearTemplates.where((t) {
+      if (!t.canRollAt(rarity)) return false;
+      return allowedSlots == null ||
+          allowedSlots.isEmpty ||
+          allowedSlots.contains(t.slot);
+    }).toList();
     final template = _pickTemplateFromPool(pool);
     return _instantiateTemplate(template, rarity);
   }

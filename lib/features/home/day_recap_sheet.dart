@@ -1,17 +1,13 @@
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/provider_ext.dart';
-import '../../core/widgets/simple_markdown.dart';
-import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
 
 /// "That Day in Daeri" — cross-module summary sheet for a chosen calendar date.
@@ -418,187 +414,6 @@ class _RecapSectionTitle extends StatelessWidget {
       style: AppTextStyles.labelLarge.copyWith(
         color: context.daeriColors.textSecondary,
         fontWeight: FontWeight.w800,
-      ),
-    );
-  }
-}
-
-/// Random Memory / Throwback bottom sheet showing a shuffled past Daet.
-class ThrowbackMemorySheet extends StatefulWidget {
-  const ThrowbackMemorySheet({super.key, this.random});
-
-  final math.Random? random;
-
-  static Future<void> show(BuildContext context, {math.Random? random}) {
-    final journal = context.read<JournalProvider>();
-    final unlocked = journal.entries
-        .where((e) => !e.isLockedCapsule)
-        .toList(growable: false);
-    if (unlocked.isEmpty) {
-      DaeriToast.show(
-        context,
-        message: 'write a daets first to unlock throwbacks',
-        type: DaeriToastType.info,
-      );
-      return Future.value();
-    }
-    return showDaeriBottomSheet<void>(
-      context,
-      builder: (_) => ThrowbackMemorySheet(random: random),
-    );
-  }
-
-  @override
-  State<ThrowbackMemorySheet> createState() => _ThrowbackMemorySheetState();
-}
-
-class _ThrowbackMemorySheetState extends State<ThrowbackMemorySheet> {
-  late final math.Random _rng;
-  EntryModel? _current;
-
-  @override
-  void initState() {
-    super.initState();
-    _rng = widget.random ?? math.Random();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _current ??= _pickNext(context.read<JournalProvider>());
-  }
-
-  EntryModel? _pickNext(JournalProvider journal) {
-    final pool = journal.entries
-        .where((e) => !e.isLockedCapsule)
-        .toList(growable: false);
-    if (pool.isEmpty) return null;
-    if (pool.length == 1) return pool.first;
-    final others = _current == null
-        ? pool
-        : pool.where((e) => e.id != _current!.id).toList(growable: false);
-    final source = others.isEmpty ? pool : others;
-    return source[_rng.nextInt(source.length)];
-  }
-
-  String _relativeAgeLabel(DateTime dt) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final day = DateTime(dt.year, dt.month, dt.day);
-    final days = today.difference(day).inDays;
-    if (days <= 0) return 'today';
-    if (days == 1) return 'yesterday';
-    if (days < 30) return '$days days ago';
-    final months = days ~/ 30;
-    if (months < 12) return '$months month${months == 1 ? '' : 's'} ago';
-    final years = days ~/ 365;
-    return '$years year${years == 1 ? '' : 's'} ago';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final journal = context.watch<JournalProvider>();
-    final c = context.daeriColors;
-    final entry = _current;
-    if (entry == null) {
-      return const SizedBox.shrink();
-    }
-    final mood = findMoodMeta(entry.moodId);
-    final dateStr = DateFormat('EEE, d MMM yyyy · HH:mm')
-        .format(entry.createdAt)
-        .toLowerCase();
-    final validImages = entry.imagePaths
-        .where((p) => p.isNotEmpty && File(p).existsSync())
-        .toList();
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const DaeriSheetHandle(),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                DaeriChip(
-                  label: 'throwback · ${_relativeAgeLabel(entry.createdAt)}',
-                  color: AppColors.lavender.withAlpha(c.isDark ? 65 : 110),
-                  textColor: c.textPrimary,
-                ),
-                const Spacer(),
-                if (mood != null)
-                  Text(mood.emoji, style: const TextStyle(fontSize: 18)),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(dateStr, style: AppTextStyles.caption),
-                if (entry.location != null)
-                  LocationBadgePill(location: entry.location!),
-                if (entry.weatherId != null && entry.weatherId!.isNotEmpty)
-                  WeatherStampBadge(weatherId: entry.weatherId!),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: c.surfaceAlt,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: c.divider),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (entry.body.isNotEmpty)
-                    SimpleMarkdownText(content: entry.body),
-                  if (validImages.isNotEmpty) ...[
-                    if (entry.body.isNotEmpty) const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Image.file(
-                        File(validImages.first),
-                        height: 160,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () {
-                      setState(() => _current = _pickNext(journal));
-                    },
-                    child: const Text('shuffle again'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      context.push('/tweet/${entry.id}');
-                    },
-                    child: const Text('open daets'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
       ),
     );
   }

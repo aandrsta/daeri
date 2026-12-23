@@ -37,7 +37,6 @@ class _HomeScreenState extends State<HomeScreen> {
   DateTime? _jumpDate;
   bool _isSearching = false;
   bool _showFilters = false;
-  final _searchCtrl = TextEditingController();
   final _allScrollCtrl = ScrollController();
   final _savedScrollCtrl = ScrollController();
   String _searchQuery = '';
@@ -82,7 +81,6 @@ class _HomeScreenState extends State<HomeScreen> {
     widget.scrollTopTrigger?.removeListener(_handleScrollTopTrigger);
     _allScrollCtrl.dispose();
     _savedScrollCtrl.dispose();
-    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -116,7 +114,6 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _isSearching = !_isSearching;
       if (!_isSearching) {
-        _searchCtrl.clear();
         _searchQuery = '';
       }
     });
@@ -250,21 +247,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
-        leadingWidth: 96,
-        leading: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              onPressed: () => context.push('/albums'),
-              tooltip: 'scrapbook albums',
-              icon: const Icon(CupertinoIcons.book_fill, size: 21),
-            ),
-            IconButton(
-              onPressed: () => ThrowbackMemorySheet.show(context),
-              tooltip: 'random throwback',
-              icon: const Icon(CupertinoIcons.sparkles, size: 20),
-            ),
-          ],
+        leading: IconButton(
+          onPressed: () => context.push('/albums'),
+          tooltip: 'scrapbook albums',
+          icon: const Icon(CupertinoIcons.book_fill, size: 21),
         ),
         title: Text(
           'daeri',
@@ -339,38 +325,9 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Column(
         children: [
           if (_isSearching)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-              child: TextField(
-                controller: _searchCtrl,
-                autofocus: true,
-                onChanged: (val) => setState(() => _searchQuery = val.trim()),
-                decoration: InputDecoration(
-                  hintText: 'search daets, #tags, places, mood...',
-                  prefixIcon: Icon(
-                    CupertinoIcons.search,
-                    size: 18,
-                    color: context.daeriColors.textHint,
-                  ),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: Icon(
-                            CupertinoIcons.xmark_circle_fill,
-                            size: 18,
-                            color: context.daeriColors.textHint,
-                          ),
-                          onPressed: () {
-                            _searchCtrl.clear();
-                            setState(() => _searchQuery = '');
-                          },
-                        )
-                      : null,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                ),
-              ),
+            DaeriSearchField(
+              placeholder: 'search daets, #tags, places, moods',
+              onChanged: (query) => setState(() => _searchQuery = query),
             ),
 
           // Filter Tabs: All / Saved
@@ -565,151 +522,174 @@ class _HomeScreenState extends State<HomeScreen> {
 
           // Timeline
           Expanded(
-            child: journal.isLoading
+            child: journal.isLoading && journal.entries.isEmpty
                 ? const Center(child: CupertinoActivityIndicator())
                 : filtered.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: DaeriEmptyState(
-                        emoji: _searchQuery.isNotEmpty
-                            ? '🔍'
-                            : (_filter == _FeedFilter.all ? '🌸' : '✨'),
-                        title: _searchQuery.isNotEmpty
-                            ? 'no matching daets'
-                            : (_filter == _FeedFilter.all
-                                  ? 'your timeline is quiet'
-                                  : 'nothing here yet'),
-                        subtitle: _searchQuery.isNotEmpty
-                            ? 'try another keyword, #tag, or mood'
-                            : (_filter == _FeedFilter.all
-                                  ? 'tap the + button below to write your first daets.'
-                                  : 'tap save on any daets to collect it here.'),
-                      ),
+                ? SingleChildScrollView(
+                    child: DaeriEmptyState(
+                      emoji: _searchQuery.isNotEmpty
+                          ? '🔍'
+                          : (_filter == _FeedFilter.all ? '🌸' : '✨'),
+                      title: _searchQuery.isNotEmpty
+                          ? 'no matching daets'
+                          : (_filter == _FeedFilter.all
+                                ? 'your timeline is quiet'
+                                : 'nothing here yet'),
+                      subtitle: _searchQuery.isNotEmpty
+                          ? 'try another keyword, #tag, or mood'
+                          : (_filter == _FeedFilter.all
+                                ? 'tap the + button below to write your first daets.'
+                                : 'tap save on any daets to collect it here.'),
                     ),
                   )
-                : RefreshIndicator(
-                    color: AppColors.dustyRose,
-                    backgroundColor: context.daeriColors.cardBg,
-                    onRefresh: () async {
-                      await journal.loadEntries();
-                      if (mounted) setState(() {});
-                    },
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 220),
-                      child: ListView.separated(
-                        controller: _activeScrollCtrl,
-                        key: PageStorageKey('home_feed_${_filter.name}'),
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
-                        itemCount: filtered.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (_, i) {
-                          final entry = filtered[i];
-                          final quotedEntry = entry.quotedEntryId != null
-                              ? journal.getEntryById(entry.quotedEntryId!)
-                              : null;
-                          return TweenAnimationBuilder<double>(
-                            key: ValueKey(entry.id),
-                            tween: Tween(begin: 0.0, end: 1.0),
-                            duration: Duration(
-                              milliseconds: (240 + (i * 35)).clamp(240, 450),
-                            ),
-                            curve: Curves.easeOutCubic,
-                            builder: (_, val, child) => Opacity(
-                              opacity: val,
-                              child: Transform.translate(
-                                offset: Offset(0, (1 - val) * 12),
-                                child: child,
-                              ),
-                            ),
-                            child: TweetCard(
-                              entry: entry,
-                              displayName: settings.displayName,
-                              nickname: settings.nickname,
-                              avatarEmoji: settings.avatarEmoji,
-                              avatarImagePath: settings.avatarImagePath,
-                              replyCount: journal.replyCountFor(entry.id),
-                              quotedEntry: quotedEntry,
-                              onTapQuoted: quotedEntry != null
-                                  ? () =>
-                                        context.push('/tweet/${quotedEntry.id}')
-                                  : null,
-                              onTap: () {
-                                if (entry.isLockedCapsule) {
-                                  DaeriToast.show(
-                                    context,
-                                    message:
-                                        'time capsule sealed until ${DateFormat('MMM d, yyyy').format(entry.unlockAt!).toLowerCase()}',
-                                    type: DaeriToastType.info,
-                                  );
-                                  return;
-                                }
-                                context.push('/tweet/${entry.id}');
-                              },
-                              onReply: () {
-                                if (entry.isLockedCapsule) {
-                                  DaeriToast.show(
-                                    context,
-                                    message: 'unseals on its target date',
-                                    type: DaeriToastType.info,
-                                  );
-                                  return;
-                                }
-                                context.push('/tweet/${entry.id}');
-                              },
-                              onRetweet: () => journal.toggleRetweet(entry.id),
-                              onQuoteEcho: () =>
-                                  context.push('/compose?quoteId=${entry.id}'),
-                              onSave: () => journal.toggleSave(entry.id),
-                              onCopyLink: () => _copyEntryLink(entry.id),
-                              resolveLinkedEntry: journal.getEntryById,
-                              onTapLinkedEntry: (id) =>
-                                  _openEntry(journal.getEntryById(id)),
-                              onLocationTap: (loc) => setState(
-                                () => _locationFilter = loc.name
-                                    .trim()
-                                    .toLowerCase(),
-                              ),
-                              onEdit:
-                                  settings.allowEditDaets &&
-                                      !entry.isLockedCapsule
-                                  ? () =>
-                                        context.push('/compose?editId=${entry.id}')
-                                  : null,
-                              onDelete: () async {
-                                final confirmed = await showDaeriConfirmDialog(
-                                  context,
-                                  title: 'delete this daets?',
-                                  message: 'this daets and its replies will be permanently removed.',
-                                );
-                                if (confirmed && context.mounted) {
-                                  await journal.deleteEntry(entry.id);
-                                  if (context.mounted) {
-                                    DaeriToast.show(
-                                      context,
-                                      message: 'daets deleted',
-                                      type: DaeriToastType.info,
-                                    );
-                                  }
-                                }
-                              },
-                              onHashtagTap: (tag) {
-                                FocusScope.of(context).unfocus();
-                                setState(() {
-                                  _hashtagFilter = _hashtagFilter == tag
-                                      ? null
-                                      : tag;
-                                });
-                              },
-                            ),
-                          );
-                        },
+                : AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    child: CustomScrollView(
+                      controller: _activeScrollCtrl,
+                      key: PageStorageKey('home_feed_${_filter.name}'),
+                      physics: const BouncingScrollPhysics(
+                        parent: AlwaysScrollableScrollPhysics(),
                       ),
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      slivers: [
+                        CupertinoSliverRefreshControl(
+                          onRefresh: journal.loadEntries,
+                        ),
+                        SliverPadding(
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            4,
+                            16,
+                            DaeriFloatingAddButton.scrollClearance(context),
+                          ),
+                          sliver: SliverList.separated(
+                            itemCount: filtered.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 10),
+                            itemBuilder: (_, i) {
+                              final entry = filtered[i];
+                              final quotedEntry = entry.quotedEntryId != null
+                                  ? journal.getEntryById(entry.quotedEntryId!)
+                                  : null;
+                              return TweenAnimationBuilder<double>(
+                                key: ValueKey(entry.id),
+                                tween: Tween(begin: 0.0, end: 1.0),
+                                duration: Duration(
+                                  milliseconds: (240 + (i * 35)).clamp(
+                                    240,
+                                    450,
+                                  ),
+                                ),
+                                curve: Curves.easeOutCubic,
+                                builder: (_, val, child) => Opacity(
+                                  opacity: val,
+                                  child: Transform.translate(
+                                    offset: Offset(0, (1 - val) * 12),
+                                    child: child,
+                                  ),
+                                ),
+                                child: TweetCard(
+                                  entry: entry,
+                                  displayName: settings.displayName,
+                                  nickname: settings.nickname,
+                                  avatarEmoji: settings.avatarEmoji,
+                                  avatarImagePath: settings.avatarImagePath,
+                                  replyCount: journal.replyCountFor(entry.id),
+                                  quotedEntry: quotedEntry,
+                                  onTapQuoted: quotedEntry != null
+                                      ? () => context.push(
+                                          '/tweet/${quotedEntry.id}',
+                                        )
+                                      : null,
+                                  onTap: () {
+                                    if (entry.isLockedCapsule) {
+                                      DaeriToast.show(
+                                        context,
+                                        message:
+                                            'time capsule sealed until ${DateFormat('MMM d, yyyy').format(entry.unlockAt!).toLowerCase()}',
+                                        type: DaeriToastType.info,
+                                      );
+                                      return;
+                                    }
+                                    context.push('/tweet/${entry.id}');
+                                  },
+                                  onReply: () {
+                                    if (entry.isLockedCapsule) {
+                                      DaeriToast.show(
+                                        context,
+                                        message: 'unseals on its target date',
+                                        type: DaeriToastType.info,
+                                      );
+                                      return;
+                                    }
+                                    context.push('/tweet/${entry.id}');
+                                  },
+                                  onRetweet: () =>
+                                      journal.toggleRetweet(entry.id),
+                                  onQuoteEcho: () => context.push(
+                                    '/compose?quoteId=${entry.id}',
+                                  ),
+                                  onSave: () => journal.toggleSave(entry.id),
+                                  onCopyLink: () => _copyEntryLink(entry.id),
+                                  resolveLinkedEntry: journal.getEntryById,
+                                  onTapLinkedEntry: (id) =>
+                                      _openEntry(journal.getEntryById(id)),
+                                  onLocationTap: (loc) => setState(
+                                    () => _locationFilter = loc.name
+                                        .trim()
+                                        .toLowerCase(),
+                                  ),
+                                  onEdit:
+                                      settings.allowEditDaets &&
+                                          !entry.isLockedCapsule
+                                      ? () => context.push(
+                                          '/compose?editId=${entry.id}',
+                                        )
+                                      : null,
+                                  onDelete: () async {
+                                    final confirmed =
+                                        await showDaeriConfirmDialog(
+                                          context,
+                                          title: 'delete this daets?',
+                                          message: 'this daets and its replies will be permanently removed.',
+                                        );
+                                    if (confirmed && context.mounted) {
+                                      await journal.deleteEntry(entry.id);
+                                      if (context.mounted) {
+                                        DaeriToast.show(
+                                          context,
+                                          message: 'daets deleted',
+                                          type: DaeriToastType.info,
+                                        );
+                                      }
+                                    }
+                                  },
+                                  onHashtagTap: (tag) {
+                                    FocusScope.of(context).unfocus();
+                                    setState(() {
+                                      _hashtagFilter = _hashtagFilter == tag
+                                          ? null
+                                          : tag;
+                                    });
+                                  },
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
                     ),
                   ),
           ),
         ],
+      ),
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+        child: DaeriFloatingAddButton(
+          tooltip: 'new journal tweet',
+          onPressed: () => context.push('/compose'),
+        ),
       ),
     );
   }

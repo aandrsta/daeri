@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
@@ -10,9 +11,9 @@ import 'pixel_ui.dart';
 
 enum DaeriToastType { success, error, info }
 
-/// Top-anchored notification banner with smooth slide + fade animation.
+/// One transient banner per app window, above routes and modal sheets.
 class DaeriToast {
-  static OverlayEntry? _current;
+  static final _current = Expando<OverlayEntry>();
 
   static void show(
     BuildContext context, {
@@ -21,166 +22,205 @@ class DaeriToast {
     Duration duration = const Duration(milliseconds: 2400),
     double? topOffset,
   }) {
-    if (_current?.mounted == true) {
-      _current?.remove();
-    }
-    _current = null;
-
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
 
-    late OverlayEntry entry;
+    // An entry inserted earlier in this frame may not be mounted yet.
+    _current[overlay]
+      ?..remove()
+      ..dispose();
+
+    late final OverlayEntry entry;
     entry = OverlayEntry(
-      builder: (ctx) => _DaeriToastWidget(
+      builder: (_) => _ToastBanner(
         message: message.toLowerCase(),
         type: type,
         duration: duration,
-        topOffset: topOffset,
+        topOffset: topOffset ?? 8,
         onDismissed: () {
-          if (_current == entry) {
-            if (_current?.mounted == true) {
-              _current?.remove();
-            }
-            _current = null;
-          }
+          if (_current[overlay] != entry) return;
+          _current[overlay] = null;
+          entry.remove();
+          entry.dispose();
         },
       ),
     );
-
-    _current = entry;
+    _current[overlay] = entry;
     overlay.insert(entry);
   }
 }
 
-class _DaeriToastWidget extends StatefulWidget {
-  const _DaeriToastWidget({
+class _ToastBanner extends StatefulWidget {
+  const _ToastBanner({
     required this.message,
     required this.type,
     required this.duration,
-    this.topOffset,
+    required this.topOffset,
     required this.onDismissed,
   });
 
   final String message;
   final DaeriToastType type;
   final Duration duration;
-  final double? topOffset;
+  final double topOffset;
   final VoidCallback onDismissed;
 
   @override
-  State<_DaeriToastWidget> createState() => _DaeriToastWidgetState();
+  State<_ToastBanner> createState() => _ToastBannerState();
 }
 
-class _DaeriToastWidgetState extends State<_DaeriToastWidget>
+class _ToastBannerState extends State<_ToastBanner>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<Offset> _slide;
-  late final Animation<double> _fade;
-  Timer? _dismissTimer;
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+    reverseDuration: const Duration(milliseconds: 180),
+  );
+  late final _slide = Tween(
+    begin: const Offset(0, -1.25),
+    end: Offset.zero,
+  ).chain(CurveTween(curve: Curves.easeOutCubic)).animate(_controller);
+  Timer? _timer;
 
   @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 260),
-    );
-    _slide = Tween<Offset>(
-      begin: const Offset(0, -1.2),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic));
-    _fade = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_timer != null) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 1;
+    } else {
+      _controller.forward();
+    }
+    final duration = MediaQuery.accessibleNavigationOf(context)
+        ? widget.duration * 2
+        : widget.duration;
+    _timer = Timer(duration, _dismiss);
+  }
 
-    _ctrl.forward();
-    _dismissTimer = Timer(widget.duration, () async {
-      if (!mounted) return;
-      await _ctrl.reverse();
-      if (mounted) widget.onDismissed();
-    });
+  Future<void> _dismiss() async {
+    _timer?.cancel();
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      await _controller.reverse();
+    }
+    if (mounted) widget.onDismissed();
   }
 
   @override
   void dispose() {
-    _dismissTimer?.cancel();
-    _ctrl.dispose();
+    _timer?.cancel();
+    _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final insets = MediaQuery.viewPaddingOf(context);
+    return Positioned(
+      top: insets.top + widget.topOffset,
+      left: insets.left + 16,
+      right: insets.right + 16,
+      child: Center(
+        child: SlideTransition(
+          position: _slide,
+          child: FadeTransition(
+            opacity: _controller,
+            child: Semantics(
+              container: true,
+              liveRegion: true,
+              label: '${widget.type.name}, ${widget.message}',
+              onDismiss: _dismiss,
+              excludeSemantics: true,
+              child: GestureDetector(
+                onTap: _dismiss,
+                child: Dismissible(
+                  key: ValueKey(widget.message),
+                  direction: DismissDirection.up,
+                  resizeDuration: null,
+                  onDismissed: (_) => widget.onDismissed(),
+                  child: _ToastSurface(
+                    message: widget.message,
+                    type: widget.type,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ToastSurface extends StatelessWidget {
+  const _ToastSurface({required this.message, required this.type});
+
+  final String message;
+  final DaeriToastType type;
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.daeriColors;
-    final topPad = MediaQuery.of(context).padding.top;
-    final (bgColor, icon, iconColor) = switch (widget.type) {
+    final (icon, accent) = switch (type) {
       DaeriToastType.success => (
-        c.cardBg,
         CupertinoIcons.checkmark_circle_fill,
         c.sageText,
       ),
       DaeriToastType.error => (
-        c.isDark ? AppColors.toastErrorDark : AppColors.toastErrorLight,
         CupertinoIcons.exclamationmark_circle_fill,
         AppColors.error,
       ),
-      DaeriToastType.info => (
-        c.cardBg,
-        CupertinoIcons.sparkles,
-        c.roseText,
-      ),
+      DaeriToastType.info => (CupertinoIcons.info_circle_fill, c.lavenderText),
     };
-
-    return Positioned(
-      top: topPad + (widget.topOffset ?? (kToolbarHeight + 58)),
-      left: 16,
-      right: 16,
-      child: Material(
-        color: Colors.transparent,
-        child: SlideTransition(
-          position: _slide,
-          child: FadeTransition(
-            opacity: _fade,
-            child: Center(
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 420),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: bgColor,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: widget.type == DaeriToastType.error
-                        ? AppColors.error.withAlpha(80)
-                        : AppColors.dustyRose.withAlpha(140),
-                    width: 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withAlpha(18),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: 18, color: iconColor),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        widget.message,
-                        style: AppTextStyles.labelLarge.copyWith(
-                          fontSize: 13.5,
-                          color: c.textPrimary,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
+    final surface = type == DaeriToastType.error
+        ? (c.isDark ? AppColors.toastErrorDark : AppColors.toastErrorLight)
+        : c.cardBg;
+    final radius = BorderRadius.circular(24);
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 400),
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(c.isDark ? 65 : 28),
+            blurRadius: 22,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 18, 10),
+            decoration: BoxDecoration(
+              color: MediaQuery.highContrastOf(context)
+                  ? surface
+                  : surface.withAlpha(225),
+              borderRadius: radius,
+              border: Border.all(
+                color: Colors.white.withAlpha(c.isDark ? 42 : 190),
+                width: 0.5,
               ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 24, color: accent),
+                const SizedBox(width: 9),
+                Flexible(
+                  child: Text(
+                    message,
+                    style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                      color: c.textPrimary,
+                      fontSize: 14,
+                      height: 1.3,
+                    ),
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -281,7 +321,9 @@ Future<String?> showDaeriInputDialog(
       return CupertinoAlertDialog(
         title: Text(
           title.toLowerCase(),
-          style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.w800),
+          style: AppTextStyles.titleMedium.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
         ),
         content: Padding(
           padding: const EdgeInsets.only(top: 12),

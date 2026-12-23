@@ -280,7 +280,9 @@ class _PlanTabState extends State<PlanTab> {
 
     return ListView(
       key: const PageStorageKey('plan_month_list'),
-      padding: const EdgeInsets.fromLTRB(16, 2, 16, 100),
+      padding: EdgeInsets.fromLTRB(
+        16, 2, 16, DaeriFloatingAddButton.scrollClearance(context),
+      ),
       children: [
         // ── Monthly Calendar Card ──────────────────────────────────────────
         DaeriCard(
@@ -438,23 +440,32 @@ class _PlanTabState extends State<PlanTab> {
         const SizedBox(height: 14),
 
         // ── Selected Day Agenda Header ─────────────────────────────────────
-        Row(
+        Wrap(
+          spacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Expanded(
-              child: Text(
-                DateFormat('EEE, d MMM').format(_selectedDate).toLowerCase(),
-                style: AppTextStyles.titleMedium.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+            Text(
+              DateFormat('EEE, d MMM').format(_selectedDate).toLowerCase(),
+              style: AppTextStyles.titleMedium.copyWith(
+                fontWeight: FontWeight.w800,
               ),
             ),
-            TextButton(
+            CupertinoButton(
+              padding: EdgeInsets.zero,
               onPressed: () => _selectMode(_PlanViewMode.day),
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'day grid',
+                    style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                      color: c.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: 3),
+                  Icon(CupertinoIcons.chevron_right, size: 13, color: c.roseText),
+                ],
               ),
-              child: const Text('day grid'),
             ),
           ],
         ),
@@ -623,7 +634,9 @@ class _PlanTabState extends State<PlanTab> {
 
     return ListView(
       key: const PageStorageKey('plan_tasks_list'),
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+      padding: EdgeInsets.fromLTRB(
+        16, 4, 16, DaeriFloatingAddButton.scrollClearance(context),
+      ),
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),

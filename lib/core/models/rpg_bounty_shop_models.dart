@@ -260,6 +260,32 @@ const int kMaxCompanionBondLevel = 10;
 int bondExpNeededForLevel(int level) => 40 * level.clamp(1, kMaxCompanionBondLevel);
 
 CompanionSupportType companionSupportFor(String templateId) => switch (templateId) {
+      'mint_kitten' ||
+      'drizzle_hare' ||
+      'azalea_fox' ||
+      'cherry_robin' ||
+      'jade_kingfisher' ||
+      'vernal_moon_hare' =>
+        CompanionSupportType.heal,
+      'oat_bunny' ||
+      'spark_fox' ||
+      'comet_chick' ||
+      'crater_rabbit' ||
+      'nebula_hare' ||
+      'marigold_fox' =>
+        CompanionSupportType.shards,
+      'fog_cub' ||
+      'toffee_tabby' ||
+      'cosmic_panda' ||
+      'orchard_guardian' =>
+        CompanionSupportType.guard,
+      'dusk_finch' ||
+      'plum_bear' ||
+      'cirrus_lynx' ||
+      'bamboo_vixen' ||
+      'eclipse_cat' ||
+      'celestial_lynx' =>
+        CompanionSupportType.crit,
       'mochi_bunny' ||
       'sprout_spirit' ||
       'strawberry_frog' ||
@@ -282,6 +308,28 @@ CompanionSupportType companionSupportFor(String templateId) => switch (templateI
     };
 
 String companionQuoteFor(String templateId) => switch (templateId) {
+      'mint_kitten' => 'i kept a warm leaf for you.',
+      'oat_bunny' => 'look under the crumbs!',
+      'fog_cub' => 'stay close. i know the way.',
+      'dusk_finch' => 'a little to the left!',
+      'spark_fox' => 'one more spark for our jar.',
+      'toffee_tabby' => 'no paws past this line.',
+      'drizzle_hare' => 'a warm towel for you!',
+      'plum_bear' => 'wait for it to drop.',
+      'comet_chick' => 'my pockets are glowing!',
+      'azalea_fox' => 'smell the flowers with me.',
+      'cirrus_lynx' => 'i see a gap in their armor.',
+      'crater_rabbit' => 'try digging over here!',
+      'cosmic_panda' => 'behind me, little star.',
+      'cherry_robin' => 'breathe in with the sunrise.',
+      'bamboo_vixen' => 'quiet feet, quick paws!',
+      'eclipse_cat' => 'i can see in the dark.',
+      'nebula_hare' => 'we found a whole galaxy.',
+      'orchard_guardian' => 'rest here under my paws.',
+      'jade_kingfisher' => 'one sip and we fly again.',
+      'marigold_fox' => 'follow the golden trail.',
+      'celestial_lynx' => 'the stars say strike now!',
+      'vernal_moon_hare' => 'the first bloom is yours.',
       'mochi_bunny' => 'hop hop~ let\'s take today softly!',
       'sleepy_kitten' => 'purr... one tiny task, then a cozy nap.',
       'sprout_spirit' => 'every small step helps us bloom!',

@@ -205,6 +205,13 @@ String obtainHintForGear(GearTemplate template) {
     return 'fusion recipe: ${recipe.ingredientA.name} + ${recipe.ingredientB.name}';
   }
   final setPart = template.setId != null ? ' · ${template.setId} set' : '';
+  final rarity = template.dropRarity;
+  if (rarity != null) {
+    final sources = rarity == GearRarity.common
+        ? 'tasks or dungeon'
+        : 'tasks, battles or shop crates';
+    return '${rarity.label} drop · $sources$setPart';
+  }
   return 'drop: tasks, dungeon, raid, or shop crates$setPart';
 }
 

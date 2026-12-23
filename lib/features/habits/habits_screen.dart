@@ -89,7 +89,9 @@ class _HabitsScreenState extends State<HabitsScreen> {
             ),
       body: SingleChildScrollView(
         key: const PageStorageKey('habits_scroll'),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+        padding: EdgeInsets.fromLTRB(
+          16, 8, 16, DaeriFloatingAddButton.scrollClearance(context),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

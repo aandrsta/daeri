@@ -24,7 +24,7 @@ daeri has grown a lot since v1.0.0 — here is what you can do right now:
 - **time capsules** — lock a daet until a future date so it opens when the time is right.
 - **scrapbook albums & creative cards** — curate memories into albums with editable cover pages, paper themes, washi tape accents, and collage export, or export polaroid cards, 4-cut photobooth strips, cinema tickets, and library cards.
 - **weekly rollcall** — sunday-only interactive photo stack recap (up to 10 photos), collage card export, weekly streak tracking, and rollcall archive.
-- **daeri mixtape, memory places & throwbacks** — replay songs attached across your daets, browse entries grouped by location, or revisit random throwbacks and calendar day recaps.
+- **daeri mixtape, memory places & day recaps** — replay songs attached to your daets, browse entries by location, or pick a date to see that day's recap.
 
 ### plan, habits & media
 - **plan calendar** — month, day timetable, and task views with priorities, subtasks, and local reminders.
@@ -36,6 +36,7 @@ daeri has grown a lot since v1.0.0 — here is what you can do right now:
 - **context-aware daily bounties** — 3 daily quests matched to your real pending tasks, habits, and garden items, with a 1x/day `reroll`.
 - **hero jobs & prestige awakening** — unlock hero jobs at lv. 5 and awaken through prestige branches (`t2` lv. 30, `t3` lv. 60, `t4` lv. 99).
 - **gear, forge & fusion** — equip weapons, armor, charms, and companions with set bonuses, epic/legendary perks, duplicate rating merges, `+lv` upgrade transfers, and named star prism fusion.
+- **gear collection** — discover 22 new pieces per slot, from common to legendary. the codex lists your highest rarities first. forge lists show five rows at a time, with `more` and `less` controls for each section.
 - **companion bond & expeditions** — feed flower treats for bond perks and send idle companions on 4–8h expeditions.
 - **dungeon, weekly raid & starlight tower** — dynamic weekly boss power scaling, weekly modifiers, tower boss floors every 10 floors, plus **daily purchase limits** per item in the star shard shop and **weekly run limits** for dungeon (`10/wk`), raid (`5/wk`), and tower (`3/day`, `12/wk`).
 - **cozy garden, codex & badges** — grow 15 plant species with gacha pity and fertilizer tickets, unlock achievement badges, and collect entries in the codex for passive hero bonuses.

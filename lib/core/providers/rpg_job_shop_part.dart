@@ -263,7 +263,7 @@ extension RpgJobShopActions on RpgProvider {
       case ShopItemType.weaponCrate:
         final gear = _generateGearWithRarity(
           _rollShopRarity(ShopItemType.mysteryGearBox),
-          slot: GearSlot.weapon,
+          allowedSlots: const [GearSlot.weapon],
         );
         await _insertGearItem(gear);
         await _savePrefs();
@@ -276,7 +276,7 @@ extension RpgJobShopActions on RpgProvider {
       case ShopItemType.armorCrate:
         final gear = _generateGearWithRarity(
           _rollShopRarity(ShopItemType.mysteryGearBox),
-          slot: GearSlot.armor,
+          allowedSlots: const [GearSlot.armor],
         );
         await _insertGearItem(gear);
         await _savePrefs();
@@ -289,7 +289,7 @@ extension RpgJobShopActions on RpgProvider {
       case ShopItemType.charmCrate:
         final gear = _generateGearWithRarity(
           _rollShopRarity(ShopItemType.mysteryGearBox),
-          slot: GearSlot.charm,
+          allowedSlots: const [GearSlot.charm],
         );
         await _insertGearItem(gear);
         await _savePrefs();
@@ -302,7 +302,7 @@ extension RpgJobShopActions on RpgProvider {
       case ShopItemType.companionCrate:
         final gear = _generateGearWithRarity(
           _rollShopRarity(ShopItemType.mysteryGearBox),
-          slot: GearSlot.companion,
+          allowedSlots: const [GearSlot.companion],
         );
         await _insertGearItem(gear);
         await _savePrefs();

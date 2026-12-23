@@ -27,7 +27,6 @@ class _AnimeScreenState extends State<AnimeScreen>
   late final TabController _tab;
   final Set<int> _visitedTabs = {0};
   bool _isSearching = false;
-  final _searchCtrl = TextEditingController();
   String _searchQuery = '';
   String _statusFilter = 'all';
   _MediaSort _sort = _MediaSort.newest;
@@ -47,7 +46,6 @@ class _AnimeScreenState extends State<AnimeScreen>
   @override
   void dispose() {
     _tab.dispose();
-    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -69,10 +67,7 @@ class _AnimeScreenState extends State<AnimeScreen>
         actions: [
           IconButton(
             tooltip: 'media wrapped',
-            icon: const Icon(
-              CupertinoIcons.chart_bar_alt_fill,
-              size: 20,
-            ),
+            icon: const Icon(CupertinoIcons.chart_bar_alt_fill, size: 20),
             onPressed: () => MediaWrappedSheet.show(context, allItems),
           ),
           if (allItems.isNotEmpty || _isSearching)
@@ -85,7 +80,6 @@ class _AnimeScreenState extends State<AnimeScreen>
                 setState(() {
                   _isSearching = !_isSearching;
                   if (!_isSearching) {
-                    _searchCtrl.clear();
                     _searchQuery = '';
                   }
                 });
@@ -96,40 +90,11 @@ class _AnimeScreenState extends State<AnimeScreen>
       body: Column(
         children: [
           if (_isSearching)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-              child: TextField(
-                controller: _searchCtrl,
-                autofocus: true,
-                onChanged: (v) => setState(() => _searchQuery = v.trim()),
-                style: AppTextStyles.bodyLarge,
-                decoration: InputDecoration(
-                  hintText: 'filter your saved reviews...',
-                  prefixIcon: Icon(
-                    CupertinoIcons.search,
-                    size: 18,
-                    color: context.daeriColors.textHint,
-                  ),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: Icon(
-                            CupertinoIcons.xmark_circle_fill,
-                            size: 18,
-                            color: context.daeriColors.textHint,
-                          ),
-                          onPressed: () {
-                            _searchCtrl.clear();
-                            setState(() => _searchQuery = '');
-                          },
-                        )
-                      : null,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                ),
-              ),
+            DaeriSearchField(
+              placeholder: 'search titles, reviews, #tags',
+              onChanged: (query) => setState(() => _searchQuery = query),
             ),
+
           // Filter bar: watchs / reads
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -159,43 +124,21 @@ class _AnimeScreenState extends State<AnimeScreen>
                         for (final s in ['all', ...kMediaStatuses])
                           Padding(
                             padding: const EdgeInsets.only(right: 6),
-                            child: GestureDetector(
+                            child: DaeriFilterChip(
+                              label: s == 'all'
+                                  ? s
+                                  : mediaStatusLabel(s, _tab.index == 0),
+                              selected: _statusFilter == s,
+                              activeColor: context.isDark
+                                  ? Color.alphaBlend(
+                                      AppColors.roseDark.withAlpha(125),
+                                      context.daeriColors.cardBg,
+                                    )
+                                  : AppColors.dustyRose,
+                              activeTextColor: context.isDark
+                                  ? Colors.white
+                                  : AppColors.textPrimary,
                               onTap: () => setState(() => _statusFilter = s),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 140),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: _statusFilter == s
-                                      ? (context.isDark
-                                            ? AppColors.roseDark.withAlpha(155)
-                                            : AppColors.dustyRose)
-                                      : context.daeriColors.cardBg,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: _statusFilter == s
-                                        ? AppColors.roseDark
-                                        : context.daeriColors.divider,
-                                  ),
-                                ),
-                                child: Text(
-                                  s == 'all'
-                                      ? 'all'
-                                      : mediaStatusLabel(s, _tab.index == 0),
-                                  style: AppTextStyles.labelSmall.copyWith(
-                                    color: _statusFilter == s
-                                        ? (context.isDark
-                                              ? Colors.white
-                                              : AppColors.textPrimary)
-                                        : context.daeriColors.textSecondary,
-                                    fontWeight: _statusFilter == s
-                                        ? FontWeight.w800
-                                        : FontWeight.w600,
-                                  ),
-                                ),
-                              ),
                             ),
                           ),
                       ],
@@ -203,41 +146,14 @@ class _AnimeScreenState extends State<AnimeScreen>
                   ),
                 ),
                 const SizedBox(width: 6),
-                PopupMenuButton<_MediaSort>(
-                  initialValue: _sort,
-                  tooltip: 'sort diary',
-                  onSelected: (v) => setState(() => _sort = v),
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: _MediaSort.newest,
-                      child: const Text('newest'),
-                    ),
-                    PopupMenuItem(
-                      value: _MediaSort.watchedAt,
-                      child: Text(_tab.index == 0 ? 'watched at' : 'read at'),
-                    ),
-                    PopupMenuItem(
-                      value: _MediaSort.highestRated,
-                      child: const Text('highest rated'),
-                    ),
-                    PopupMenuItem(
-                      value: _MediaSort.title,
-                      child: const Text('title a–z'),
-                    ),
-                  ],
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: context.daeriColors.cardBg,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: context.daeriColors.divider),
-                    ),
+                Tooltip(
+                  message: 'sort diary',
+                  child: CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: _pickSort,
                     child: Icon(
-                      CupertinoIcons.arrow_up_arrow_down,
-                      size: 14,
+                      CupertinoIcons.arrow_up_arrow_down_circle,
+                      size: 25,
                       color: context.daeriColors.textSecondary,
                     ),
                   ),
@@ -269,6 +185,58 @@ class _AnimeScreenState extends State<AnimeScreen>
         ),
       ),
     );
+  }
+
+  Future<void> _pickSort() async {
+    final labels = {
+      _MediaSort.newest: 'newest',
+      _MediaSort.watchedAt: _tab.index == 0 ? 'watched at' : 'read at',
+      _MediaSort.highestRated: 'highest rated',
+      _MediaSort.title: 'title a–z',
+    };
+    final choice = await showCupertinoModalPopup<_MediaSort>(
+      context: context,
+      semanticsDismissible: true,
+      builder: (ctx) {
+        final c = ctx.daeriColors;
+        final text = Theme.of(ctx).textTheme.bodyLarge!;
+        return CupertinoActionSheet(
+          title: Text('sort diary', style: Theme.of(ctx).textTheme.labelLarge),
+          actions: [
+            for (final option in labels.entries)
+              CupertinoActionSheetAction(
+                onPressed: () => Navigator.of(ctx).pop(option.key),
+                child: Semantics(
+                  selected: option.key == _sort,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (option.key == _sort) ...[
+                        Icon(
+                          CupertinoIcons.check_mark,
+                          color: c.roseText,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Flexible(child: Text(option.value, style: text)),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+          cancelButton: CupertinoActionSheetAction(
+            isDefaultAction: true,
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(
+              'cancel',
+              style: text.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ),
+        );
+      },
+    );
+    if (mounted && choice != null) setState(() => _sort = choice);
   }
 
   Widget _buildTabGrid(
@@ -315,11 +283,8 @@ class _AnimeScreenState extends State<AnimeScreen>
       items: items,
       searchQuery: _searchQuery,
       isScreens: tabIdx == 0,
-      onAddReview: () => _openAddReview(
-        context,
-        tabIdx == 0,
-        initialQuery: _searchQuery,
-      ),
+      onAddReview: () =>
+          _openAddReview(context, tabIdx == 0, initialQuery: _searchQuery),
       onTap: (e) => _openDetailSheet(context, e),
       onQuickPlusOne: (e) =>
           context.read<MediaProvider>().stepProgress(e.id, 1),
@@ -399,7 +364,12 @@ class _MediaGrid extends StatelessWidget {
 
     return GridView.builder(
       key: PageStorageKey('media_grid_${isScreens ? 'watchs' : 'reads'}'),
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 100),
+      padding: EdgeInsets.fromLTRB(
+        12,
+        12,
+        12,
+        DaeriFloatingAddButton.scrollClearance(context),
+      ),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
         childAspectRatio: context.adaptiveAspectRatio(2 / 3.55),

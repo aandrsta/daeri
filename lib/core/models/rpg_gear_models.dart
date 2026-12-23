@@ -65,6 +65,8 @@ class GearTemplate {
     this.setId,
     this.allowedJobs = const [],
     this.isFusionExclusive = false,
+    this.dropRarity,
+    this.shape,
     this.lore = '',
   });
 
@@ -82,6 +84,13 @@ class GearTemplate {
   final List<HeroJob> allowedJobs;
   final bool isFusionExclusive;
   final String lore;
+
+  /// Original templates can drop at any rarity. Existing gear keeps its roll.
+  final GearRarity? dropRarity;
+  final GearShape? shape;
+
+  bool canRollAt(GearRarity rarity) =>
+      dropRarity == null || dropRarity == rarity;
 
   bool isCompatibleWith(HeroJob? job) =>
       job == null || allowedJobs.isEmpty || allowedJobs.contains(job);
@@ -798,6 +807,7 @@ const List<GearTemplate> kGearTemplates = [
     isFusionExclusive: true,
     lore: 'fused from bumble bee & cloud puppy; cozy guardian of the meadow.',
   ),
+  ...kCollectionGear,
 ];
 
 List<GearTemplate> get kNormalGearTemplates =>
@@ -912,12 +922,9 @@ FusionRecipe? findFusionRecipeForResult(String resultTemplateId) {
   return null;
 }
 
-GearTemplate? findGearTemplate(String templateId) {
-  for (final t in kGearTemplates) {
-    if (t.templateId == templateId) return t;
-  }
-  return null;
-}
+final _gearById = {for (final t in kGearTemplates) t.templateId: t};
+
+GearTemplate? findGearTemplate(String templateId) => _gearById[templateId];
 
 /// Bonus perk rolled on Epic & Legendary gear (rerollable in Forge).
 enum GearPerk {

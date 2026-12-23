@@ -359,7 +359,7 @@ void main() {
     });
 
     testWidgets(
-      'DayRecapSheet & ThrowbackMemorySheet render unlocked memories cleanly',
+      'DayRecapSheet shows entries and keeps locked time capsules private',
       (tester) async {
         final date = DateTime(2026, 12, 9, 14, 0);
         final e1 = EntryModel(
@@ -397,23 +397,7 @@ void main() {
         expect(find.text('sunny matcha afternoon'), findsOneWidget);
         expect(find.text('sealed time capsule'), findsOneWidget);
         expect(find.text('top secret future note'), findsNothing);
-
-        await tester.pumpWidget(
-          MultiProvider(
-            providers: [
-              ChangeNotifierProvider<JournalProvider>.value(value: journal),
-            ],
-            child: MaterialApp(
-              theme: AppTheme.light,
-              home: Scaffold(body: ThrowbackMemorySheet(random: _SeqRandom())),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.text('shuffle again'), findsOneWidget);
-        expect(find.text('open daets'), findsOneWidget);
-        expect(find.text('top secret future note'), findsNothing);
+        expect(journal.entries, containsAll([e1, locked]));
       },
     );
   });

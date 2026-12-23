@@ -327,6 +327,14 @@ class DaeriFloatingAddButton extends StatelessWidget {
   final String tooltip;
   final Object? heroTag;
 
+  static const _diameter = 54.0;
+
+  /// Let the last row scroll above both the floating tab bar and this button.
+  static double scrollClearance(BuildContext context) =>
+      MediaQuery.paddingOf(context).bottom +
+      _diameter +
+      2 * kFloatingActionButtonMargin;
+
   @override
   Widget build(BuildContext context) {
     final c = context.daeriColors;
@@ -346,33 +354,66 @@ class DaeriFloatingAddButton extends StatelessWidget {
         child: ClipOval(
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-            child: Material(
+            child: CupertinoButton(
+              padding: EdgeInsets.zero,
+              borderRadius: BorderRadius.circular(_diameter / 2),
               color: AppColors.roseDark.withAlpha(c.isDark ? 195 : 210),
-              shape: CircleBorder(
-                side: BorderSide(
-                  color: Colors.white.withAlpha(c.isDark ? 55 : 140),
-                  width: 1,
-                ),
-              ),
-              child: InkWell(
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  onPressed();
-                },
-                customBorder: const CircleBorder(),
-                child: const SizedBox(
-                  width: 54,
-                  height: 54,
-                  child: Icon(
-                    CupertinoIcons.add,
-                    size: 26,
-                    color: Colors.white,
+              onPressed: () {
+                HapticFeedback.lightImpact();
+                onPressed();
+              },
+              child: Container(
+                width: _diameter,
+                height: _diameter,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withAlpha(c.isDark ? 55 : 140),
                   ),
+                ),
+                child: const Icon(
+                  CupertinoIcons.add,
+                  size: 26,
+                  color: Colors.white,
                 ),
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class DaeriSearchField extends StatelessWidget {
+  const DaeriSearchField({
+    super.key,
+    required this.placeholder,
+    required this.onChanged,
+  });
+
+  final String placeholder;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.daeriColors;
+    final text = Theme.of(context).textTheme.bodyLarge!;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: CupertinoSearchTextField(
+        autofocus: true,
+        placeholder: placeholder,
+        placeholderStyle: text.copyWith(
+          color: c.textSecondary,
+          fontWeight: FontWeight.w500,
+        ),
+        style: text.copyWith(color: c.textPrimary),
+        itemColor: c.textSecondary,
+        cursorColor: c.roseText,
+        backgroundColor: c.textPrimary.withAlpha(c.isDark ? 24 : 16),
+        borderRadius: BorderRadius.circular(12),
+        onChanged: (query) => onChanged(query.trim()),
       ),
     );
   }
@@ -388,7 +429,7 @@ class DaeriSegmentOption<T> {
   final String label;
 }
 
-class DaeriSegmentBar<T> extends StatelessWidget {
+class DaeriSegmentBar<T extends Object> extends StatelessWidget {
   const DaeriSegmentBar({
     super.key,
     required this.options,
@@ -397,7 +438,7 @@ class DaeriSegmentBar<T> extends StatelessWidget {
     this.activeColor,
     this.backgroundColor,
     this.labelStyle,
-    this.padding = const EdgeInsets.all(4),
+    this.padding = const EdgeInsets.all(3),
   });
 
   final List<DaeriSegmentOption<T>> options;
@@ -411,56 +452,43 @@ class DaeriSegmentBar<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.daeriColors;
-    final trackColor =
-        backgroundColor ??
-        (c.isDark ? AppColors.darkSurfaceAlt : AppColors.divider.withAlpha(150));
-    final pillColor =
-        activeColor ?? (c.isDark ? AppColors.cardBg.withAlpha(32) : c.cardBg);
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: trackColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: options.map((opt) {
-          final isSelected = opt.value == selected;
-          return Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                onChanged(opt.value);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOutCubic,
-                padding: const EdgeInsets.symmetric(vertical: 7),
-                decoration: BoxDecoration(
-                  color: isSelected ? pillColor : Colors.transparent,
-                  borderRadius: BorderRadius.circular(9),
-                  boxShadow: isSelected
-                      ? [
-                          BoxShadow(
-                            color: Colors.black.withAlpha(c.isDark ? 45 : 16),
-                            blurRadius: 4,
-                            offset: const Offset(0, 1),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Text(
-                  opt.label,
-                  textAlign: TextAlign.center,
-                  style: (labelStyle ?? AppTextStyles.labelSmall).copyWith(
-                    color: isSelected ? c.textPrimary : c.textSecondary,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  ),
+    final style = labelStyle ?? Theme.of(context).textTheme.labelLarge!;
+    return SizedBox(
+      width: double.infinity,
+      child: CupertinoSlidingSegmentedControl<T>(
+        groupValue: selected,
+        padding: padding,
+        backgroundColor:
+            backgroundColor ??
+            (c.isDark ? c.surfaceAlt : c.divider.withAlpha(190)),
+        thumbColor:
+            activeColor ??
+            (c.isDark
+                ? Color.alphaBlend(Colors.white.withAlpha(35), c.surfaceAlt)
+                : c.cardBg),
+        onValueChanged: (value) {
+          if (value == null || value == selected) return;
+          HapticFeedback.selectionClick();
+          onChanged(value);
+        },
+        children: {
+          for (final option in options)
+            option.value: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+              child: Text(
+                option.label,
+                textAlign: TextAlign.center,
+                style: style.copyWith(
+                  color: option.value == selected
+                      ? c.textPrimary
+                      : c.textSecondary,
+                  fontWeight: option.value == selected
+                      ? FontWeight.w700
+                      : FontWeight.w500,
                 ),
               ),
             ),
-          );
-        }).toList(),
+        },
       ),
     );
   }

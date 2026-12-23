@@ -381,7 +381,9 @@ class _PlanDayGridState extends State<PlanDayGrid> {
           child: SingleChildScrollView(
             key: const PageStorageKey('plan_day_timeline'),
             controller: _scrollCtrl,
-            padding: const EdgeInsets.fromLTRB(12, 4, 16, 100),
+            padding: EdgeInsets.fromLTRB(
+              12, 4, 16, DaeriFloatingAddButton.scrollClearance(context),
+            ),
             child: SizedBox(
               height: _hourHeight * 24,
               child: LayoutBuilder(

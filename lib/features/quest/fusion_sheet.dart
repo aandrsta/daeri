@@ -399,7 +399,7 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
             ),
           )
         else
-          ...mergeGroups.map((group) {
+          _ForgeRows(items: mergeGroups, row: (group) {
             final main = group.main;
             final sac = group.dupes.first;
             final preview = rpg.previewMergeDuplicate(main, sacrifice: sac);
@@ -490,7 +490,7 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
         ),
         const SizedBox(height: 8),
 
-        ...kFusionRecipes.map((recipe) {
+        _ForgeRows(items: kFusionRecipes, row: (recipe) {
           final found = rpg.findRecipeIngredients(recipe);
           final hasA = found.itemA != null;
           final hasB = found.itemB != null;
@@ -830,7 +830,7 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
             ),
           )
         else
-          ...perkGear.map((item) {
+          _ForgeRows(items: perkGear, row: (item) {
             final rColor = _rarityColor(item.rarity);
             final cost = item.perkRerollCostShards;
             final canAfford = rpg.starShards >= cost;
@@ -933,7 +933,7 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
               ),
             )
           else
-            ...rpg.reforgableOffClassGear.map((item) {
+            _ForgeRows(items: rpg.reforgableOffClassGear, row: (item) {
               final rColor = _rarityColor(item.rarity);
               final canAfford =
                   rpg.starPrisms >= RpgProvider.reforgeJobPrismCost &&
@@ -1005,6 +1005,51 @@ class _ForgeLabPanelState extends State<ForgeLabPanel> {
               );
             }),
         ],
+      ],
+    );
+  }
+}
+
+/// Each section owns its expansion state and builds only the visible rows.
+class _ForgeRows<T> extends StatefulWidget {
+  const _ForgeRows({required this.items, required this.row});
+
+  final List<T> items;
+  final Widget Function(T) row;
+
+  @override
+  State<_ForgeRows<T>> createState() => _ForgeRowsState<T>();
+}
+
+class _ForgeRowsState<T> extends State<_ForgeRows<T>> {
+  static const _limit = 5;
+  bool _expanded = false;
+
+  @override
+  void didUpdateWidget(covariant _ForgeRows<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.items.length <= _limit) _expanded = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.items;
+    final c = context.daeriColors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final item in _expanded ? items : items.take(_limit))
+          widget.row(item),
+        if (items.length > _limit)
+          Semantics(
+            expanded: _expanded,
+            child: PixelButton(
+              label: _expanded ? 'less' : 'more',
+              backgroundColor: c.surfaceAlt,
+              foregroundColor: c.textPrimary,
+              onTap: () => setState(() => _expanded = !_expanded),
+            ),
+          ),
       ],
     );
   }

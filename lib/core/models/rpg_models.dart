@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 part 'rpg_gear_models.dart';
+part 'gear_collection.dart';
 part 'rpg_boss_models.dart';
 part 'rpg_bounty_shop_models.dart';
 

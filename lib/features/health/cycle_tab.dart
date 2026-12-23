@@ -378,7 +378,9 @@ class _CycleTabState extends State<CycleTab> {
           ? const Center(child: CupertinoActivityIndicator())
           : ListView(
               key: const PageStorageKey('cycle_list'),
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+              padding: EdgeInsets.fromLTRB(
+                16, 4, 16, DaeriFloatingAddButton.scrollClearance(context),
+              ),
               children: [
                 // Phase Hero Card
                 Container(

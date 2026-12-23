@@ -1,8 +1,10 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:daeri/core/models/models.dart';
 import 'package:daeri/core/providers/providers.dart';
 import 'package:daeri/core/router.dart';
 import 'package:daeri/core/theme/theme.dart';
 import 'package:daeri/core/utils/update_checker.dart';
+import 'package:daeri/core/widgets/tweet_card.dart';
 import 'package:daeri/core/widgets/widgets.dart';
 import 'package:daeri/features/health/health_screen.dart';
 import 'package:daeri/features/health/plan_tab.dart';
@@ -181,9 +183,11 @@ void main() {
       await tester.pumpWidget(_buildTestApp(router: router));
       await tester.pumpAndSettle();
 
+      final homeButton = tester.getRect(find.byType(DaeriFloatingAddButton));
       void checkButton(String screen) {
         final button = find.byType(DaeriFloatingAddButton);
         final bar = find.byType(DaeriIosTabBar);
+        expect(tester.getRect(button), homeButton, reason: screen);
         expect(
           tester.getBottomRight(button).dy,
           lessThanOrEqualTo(tester.getTopLeft(bar).dy),
@@ -193,6 +197,17 @@ void main() {
       }
 
       checkButton('home');
+      final feed = find.byKey(const PageStorageKey('home_feed_all'));
+      final list = find.descendant(of: feed, matching: find.byType(Scrollable));
+      final position = tester.state<ScrollableState>(list).position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      await tester.drag(feed, const Offset(0, -500));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getBottomRight(find.byType(TweetCard).last).dy,
+        lessThan(homeButton.top),
+      );
       router.go('/health');
       await tester.pumpAndSettle();
       checkButton('plan');
@@ -204,6 +219,53 @@ void main() {
       router.go('/media');
       await tester.pumpAndSettle();
       checkButton('media');
+    });
+
+    testWidgets('sliding the feed filter and sorting media keep the tab', (
+      tester,
+    ) async {
+      final router = createAppRouter();
+      await tester.pumpWidget(_buildTestApp(router: router));
+      await tester.pumpAndSettle();
+
+      final all = tester.getCenter(find.text('all'));
+      final saved = tester.getCenter(find.text('saved'));
+      await tester.timedDragFrom(
+        all,
+        saved - all,
+        const Duration(milliseconds: 450),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('nothing here yet'), findsOneWidget);
+      final bar = tester.widget<DaeriIosTabBar>(find.byType(DaeriIosTabBar));
+      expect(bar.selectedIndex, 0);
+
+      router.go('/media');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('reads'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('sort diary'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CupertinoActionSheet), findsOneWidget);
+      expect(find.text('read at'), findsOneWidget);
+      await tester.tap(find.text('highest rated'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('sort diary'));
+      await tester.pumpAndSettle();
+      final selected = find.ancestor(
+        of: find.text('highest rated'),
+        matching: find.byType(CupertinoActionSheetAction),
+      );
+      expect(
+        find.descendant(
+          of: selected,
+          matching: find.byIcon(CupertinoIcons.check_mark),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CupertinoActionSheet), findsNothing);
     });
 
     testWidgets('swiping horizontally switches to the adjacent tab', (
@@ -446,9 +508,10 @@ void main() {
         tester.state<ScrollableState>(homeScrollable).position.jumpTo(300.0);
         await tester.pumpAndSettle();
 
-        // Push full-page /compose route (outside shell)
-        router.push('/compose');
+        // Open compose through the same button used in the app.
+        await tester.tap(find.byTooltip('new journal tweet'));
         await tester.pumpAndSettle();
+        expect(router.state.uri.path, '/compose');
         expect(find.byType(DaeriIosTabBar), findsNothing);
 
         // Pop back -> Home scroll position is still preserved

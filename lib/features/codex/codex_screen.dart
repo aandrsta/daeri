@@ -498,9 +498,9 @@ class _PlantsCodexSection extends StatelessWidget {
             crossAxisSpacing: 10,
             childAspectRatio: context.adaptiveAspectRatio(0.78),
           ),
-          itemCount: kFlowerCatalog.length,
+          itemCount: CodexProvider.plantsByRarity.length,
           itemBuilder: (ctx, i) {
-            final species = kFlowerCatalog[i];
+            final species = CodexProvider.plantsByRarity[i];
             final harvestCount = plant.harvestCountFor(species.id);
             final discovery = codex.discoveryFor(
               CodexEntryType.plant,
@@ -609,7 +609,7 @@ class _GearCodexSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final all = CodexProvider.gearCatalog;
+    final all = codex.gearByRarity();
     final filtered = slotFilter == null
         ? all
         : all.where((t) => t.slot == slotFilter).toList();
@@ -690,7 +690,7 @@ class _CompanionsCodexSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final all = CodexProvider.companionCatalog;
+    final all = codex.gearByRarity(companions: true);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -182,6 +182,8 @@ void main() {
 
         // Calendar icon button should no longer clutter the AppBar.
         expect(find.byTooltip('jump to date'), findsNothing);
+        expect(find.byTooltip('random throwback'), findsNothing);
+        expect(find.byTooltip('scrapbook albums').hitTestable(), findsOneWidget);
         expect(find.byTooltip('filter feed'), findsOneWidget);
 
         // Opening the filter tray reveals the date pill, media pills, and mood pills.

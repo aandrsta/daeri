@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/rpg_models.dart';
 
+part 'gear_sprites.dart';
+
 /// Renders crisp 8x8 or 12x12 pixel-art sprites using [CustomPainter]
 /// with zero external image assets required.
 class PixelSprite extends StatelessWidget {
@@ -16,9 +18,12 @@ class PixelSprite extends StatelessWidget {
   final double size;
   final Color? flashColor;
 
+  static List<String>? gridFor(String id) =>
+      _spriteMap[id] ?? _collectionSprites[id];
+
   @override
   Widget build(BuildContext context) {
-    final grid = _spriteMap[spriteId] ?? _spriteMap['star_shard']!;
+    final grid = gridFor(spriteId) ?? _spriteMap['star_shard']!;
     return SizedBox(
       width: size,
       height: size,
@@ -1234,80 +1239,88 @@ class _DynamicHeroPainter extends CustomPainter {
   final bool hasMaxBondAura;
   final Color? flashColor;
 
-  ({Color main, Color accent, Color trim}) _armorColors() => switch (armorId) {
-        'cozy_cardigan' => (
-          main: const Color(0xFFF3B5C8),
-          accent: const Color(0xFFD96B8D),
-          trim: const Color(0xFFFFFFFF),
-        ),
-        'cloud_cloak' => (
-          main: const Color(0xFFA7D3F5),
-          accent: const Color(0xFF4E89B8),
-          trim: const Color(0xFFFFFFFF),
-        ),
-        'ribbon_robe' => (
-          main: const Color(0xFFE57A9E),
-          accent: const Color(0xFFB5486F),
-          trim: const Color(0xFFF6D365),
-        ),
-        'starlight_hoodie' => (
-          main: const Color(0xFF8C6BB1),
-          accent: const Color(0xFF5D4C7A),
-          trim: const Color(0xFFF6D365),
-        ),
-        'matcha_kimono' => (
-          main: const Color(0xFFA8D5BA),
-          accent: const Color(0xFF4F9D69),
-          trim: const Color(0xFFF6D365),
-        ),
-        'petal_mantle' => (
-          main: const Color(0xFFF7C5D8),
-          accent: const Color(0xFFD96B8D),
-          trim: const Color(0xFFA8D5BA),
-        ),
-        'velvet_cape' => (
-          main: const Color(0xFFD9536F),
-          accent: const Color(0xFF8E243B),
-          trim: const Color(0xFFF6D365),
-        ),
-        'midnight_mantle' => (
-          main: const Color(0xFF5D4C7A),
-          accent: const Color(0xFF3E313D),
-          trim: const Color(0xFFF6D365),
-        ),
-        'beeswax_vest' => (
-          main: const Color(0xFFF6D365),
-          accent: const Color(0xFFE09F3E),
-          trim: const Color(0xFFFFFFFF),
-        ),
-        'nebula_mantle' => (
-          main: const Color(0xFF8C6BB1),
-          accent: const Color(0xFF4E89B8),
-          trim: const Color(0xFFF6D365),
-        ),
-        'matcha_haori' => (
-          main: const Color(0xFFA8D5BA),
-          accent: const Color(0xFF4F9D69),
-          trim: const Color(0xFFFFFFFF),
-        ),
-        'sunlit_cuirass' => (
-          main: const Color(0xFFF6D365),
-          accent: const Color(0xFFE09F3E),
-          trim: const Color(0xFFFFFFFF),
-        ),
-        'sakura_empress_robe' => (
-          main: const Color(0xFFF3B5C8),
-          accent: const Color(0xFFD96B8D),
-          trim: const Color(0xFFF6D365),
-        ),
-        _ => (
-          main: const Color(0xFFCBB2E8),
-          accent: const Color(0xFF8C6BB1),
-          trim: const Color(0xFFF6D365),
-        ),
-      };
+  ({Color main, Color accent, Color trim}) _armorColors() {
+    final dyes = _equippedDyes(armorId);
+    if (dyes != null) {
+      return (main: dyes.light, accent: dyes.dark, trim: _palette['y']!);
+    }
+    return switch (armorId) {
+      'cozy_cardigan' => (
+        main: const Color(0xFFF3B5C8),
+        accent: const Color(0xFFD96B8D),
+        trim: const Color(0xFFFFFFFF),
+      ),
+      'cloud_cloak' => (
+        main: const Color(0xFFA7D3F5),
+        accent: const Color(0xFF4E89B8),
+        trim: const Color(0xFFFFFFFF),
+      ),
+      'ribbon_robe' => (
+        main: const Color(0xFFE57A9E),
+        accent: const Color(0xFFB5486F),
+        trim: const Color(0xFFF6D365),
+      ),
+      'starlight_hoodie' => (
+        main: const Color(0xFF8C6BB1),
+        accent: const Color(0xFF5D4C7A),
+        trim: const Color(0xFFF6D365),
+      ),
+      'matcha_kimono' => (
+        main: const Color(0xFFA8D5BA),
+        accent: const Color(0xFF4F9D69),
+        trim: const Color(0xFFF6D365),
+      ),
+      'petal_mantle' => (
+        main: const Color(0xFFF7C5D8),
+        accent: const Color(0xFFD96B8D),
+        trim: const Color(0xFFA8D5BA),
+      ),
+      'velvet_cape' => (
+        main: const Color(0xFFD9536F),
+        accent: const Color(0xFF8E243B),
+        trim: const Color(0xFFF6D365),
+      ),
+      'midnight_mantle' => (
+        main: const Color(0xFF5D4C7A),
+        accent: const Color(0xFF3E313D),
+        trim: const Color(0xFFF6D365),
+      ),
+      'beeswax_vest' => (
+        main: const Color(0xFFF6D365),
+        accent: const Color(0xFFE09F3E),
+        trim: const Color(0xFFFFFFFF),
+      ),
+      'nebula_mantle' => (
+        main: const Color(0xFF8C6BB1),
+        accent: const Color(0xFF4E89B8),
+        trim: const Color(0xFFF6D365),
+      ),
+      'matcha_haori' => (
+        main: const Color(0xFFA8D5BA),
+        accent: const Color(0xFF4F9D69),
+        trim: const Color(0xFFFFFFFF),
+      ),
+      'sunlit_cuirass' => (
+        main: const Color(0xFFF6D365),
+        accent: const Color(0xFFE09F3E),
+        trim: const Color(0xFFFFFFFF),
+      ),
+      'sakura_empress_robe' => (
+        main: const Color(0xFFF3B5C8),
+        accent: const Color(0xFFD96B8D),
+        trim: const Color(0xFFF6D365),
+      ),
+      _ => (
+        main: const Color(0xFFCBB2E8),
+        accent: const Color(0xFF8C6BB1),
+        trim: const Color(0xFFF6D365),
+      ),
+    };
+  }
 
-  Color _weaponTipColor() => switch (weaponId) {
+  Color _weaponTipColor() =>
+      _equippedDyes(weaponId)?.light ??
+      switch (weaponId) {
         'matcha_wand' => const Color(0xFF4F9D69),
         'pastel_parasol' => const Color(0xFFF3B5C8),
         'starlight_staff' => const Color(0xFFF6D365),
@@ -1325,7 +1338,9 @@ class _DynamicHeroPainter extends CustomPainter {
         _ => const Color(0xFFF6D365),
       };
 
-  Color _charmAuraColor() => switch (charmId) {
+  Color _charmAuraColor() =>
+      _equippedDyes(charmId)?.light ??
+      switch (charmId) {
         'boba_charm' => const Color(0xFFD9B38C),
         'sakura_pendant' => const Color(0xFFF3B5C8),
         'moon_crystal' => const Color(0xFFCBB2E8),
@@ -1342,76 +1357,77 @@ class _DynamicHeroPainter extends CustomPainter {
         _ => const Color(0xFFF6D365),
       };
 
-  ({Color body, Color ear}) _companionColors() => switch (companionId) {
-        'mochi_bunny' => (
-          body: const Color(0xFFFFFFFF),
-          ear: const Color(0xFFF3B5C8),
-        ),
-        'sleepy_kitten' => (
-          body: const Color(0xFFE09F3E),
-          ear: const Color(0xFFF6D365),
-        ),
-        'sprout_spirit' => (
-          body: const Color(0xFFA8D5BA),
-          ear: const Color(0xFF4F9D69),
-        ),
-        'cloud_puppy' => (
-          body: const Color(0xFFFFFFFF),
-          ear: const Color(0xFFA7D3F5),
-        ),
-        'teacup_fox' => (
-          body: const Color(0xFFE09F3E),
-          ear: const Color(0xFFFFFFFF),
-        ),
-        'star_owl' => (
-          body: const Color(0xFF8C6BB1),
-          ear: const Color(0xFFF6D365),
-        ),
-        'strawberry_frog' => (
-          body: const Color(0xFFE5596B),
-          ear: const Color(0xFFA8D5BA),
-        ),
-        'lunar_moth' => (
-          body: const Color(0xFFCBB2E8),
-          ear: const Color(0xFFFFFFFF),
-        ),
-        'bumble_bee' => (
-          body: const Color(0xFFF6D365),
-          ear: const Color(0xFF3E313D),
-        ),
-        'cloud_mochi_spirit' => (
-          body: const Color(0xFFFFFFFF),
-          ear: const Color(0xFFA7D3F5),
-        ),
-        'astral_lynx' => (
-          body: const Color(0xFF8C6BB1),
-          ear: const Color(0xFFF6D365),
-        ),
-        'berry_dryad' => (
-          body: const Color(0xFFA8D5BA),
-          ear: const Color(0xFFE5596B),
-        ),
-        'sakura_kitsune' => (
-          body: const Color(0xFFF3B5C8),
-          ear: const Color(0xFFFFFFFF),
-        ),
-        'peach_shiba' => (
-          body: const Color(0xFFE09F3E),
-          ear: const Color(0xFFF3B5C8),
-        ),
-        'star_jellyfish' => (
-          body: const Color(0xFFCBB2E8),
-          ear: const Color(0xFFF6D365),
-        ),
-        'honey_cloud_bear' => (
-          body: const Color(0xFFF6D365),
-          ear: const Color(0xFFA7D3F5),
-        ),
-        _ => (
-          body: const Color(0xFFFFFFFF),
-          ear: const Color(0xFFF3B5C8),
-        ),
-      };
+  ({Color body, Color ear}) _companionColors() {
+    final dyes = _equippedDyes(companionId);
+    if (dyes != null) return (body: dyes.light, ear: dyes.dark);
+    return switch (companionId) {
+      'mochi_bunny' => (
+        body: const Color(0xFFFFFFFF),
+        ear: const Color(0xFFF3B5C8),
+      ),
+      'sleepy_kitten' => (
+        body: const Color(0xFFE09F3E),
+        ear: const Color(0xFFF6D365),
+      ),
+      'sprout_spirit' => (
+        body: const Color(0xFFA8D5BA),
+        ear: const Color(0xFF4F9D69),
+      ),
+      'cloud_puppy' => (
+        body: const Color(0xFFFFFFFF),
+        ear: const Color(0xFFA7D3F5),
+      ),
+      'teacup_fox' => (
+        body: const Color(0xFFE09F3E),
+        ear: const Color(0xFFFFFFFF),
+      ),
+      'star_owl' => (
+        body: const Color(0xFF8C6BB1),
+        ear: const Color(0xFFF6D365),
+      ),
+      'strawberry_frog' => (
+        body: const Color(0xFFE5596B),
+        ear: const Color(0xFFA8D5BA),
+      ),
+      'lunar_moth' => (
+        body: const Color(0xFFCBB2E8),
+        ear: const Color(0xFFFFFFFF),
+      ),
+      'bumble_bee' => (
+        body: const Color(0xFFF6D365),
+        ear: const Color(0xFF3E313D),
+      ),
+      'cloud_mochi_spirit' => (
+        body: const Color(0xFFFFFFFF),
+        ear: const Color(0xFFA7D3F5),
+      ),
+      'astral_lynx' => (
+        body: const Color(0xFF8C6BB1),
+        ear: const Color(0xFFF6D365),
+      ),
+      'berry_dryad' => (
+        body: const Color(0xFFA8D5BA),
+        ear: const Color(0xFFE5596B),
+      ),
+      'sakura_kitsune' => (
+        body: const Color(0xFFF3B5C8),
+        ear: const Color(0xFFFFFFFF),
+      ),
+      'peach_shiba' => (
+        body: const Color(0xFFE09F3E),
+        ear: const Color(0xFFF3B5C8),
+      ),
+      'star_jellyfish' => (
+        body: const Color(0xFFCBB2E8),
+        ear: const Color(0xFFF6D365),
+      ),
+      'honey_cloud_bear' => (
+        body: const Color(0xFFF6D365),
+        ear: const Color(0xFFA7D3F5),
+      ),
+      _ => (body: const Color(0xFFFFFFFF), ear: const Color(0xFFF3B5C8)),
+    };
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1492,17 +1508,21 @@ class _DynamicHeroPainter extends CustomPainter {
     if (weaponId != null) {
       final tip = _weaponTipColor();
       const handle = Color(0xFF9C7A63);
-      if (weaponId == 'sakura_katana' || weaponId == 'crystal_dagger') {
+      final shape = findGearTemplate(weaponId!)?.shape;
+      if (weaponId == 'sakura_katana' ||
+          weaponId == 'crystal_dagger' ||
+          shape == GearShape.blade ||
+          shape == GearShape.spear) {
         px(12, 10, handle);
         px(13, 9, const Color(0xFFF6D365));
         px(13, 8, tip);
         px(14, 7, const Color(0xFFFFFFFF));
         px(14, 6, tip);
-        if (weaponId == 'sakura_katana') {
+        if (weaponId == 'sakura_katana' || shape == GearShape.spear) {
           px(15, 5, tip);
           px(15, 4, const Color(0xFFFFFFFF));
         }
-      } else if (weaponId == 'honeycomb_bow') {
+      } else if (weaponId == 'honeycomb_bow' || shape == GearShape.bow) {
         px(13, 5, tip);
         px(14, 6, tip);
         px(14, 7, tip);
@@ -1513,7 +1533,7 @@ class _DynamicHeroPainter extends CustomPainter {
         px(12, 7, const Color(0xFFFFFFFF));
         px(12, 8, const Color(0xFFFFFFFF));
         px(12, 9, const Color(0xFFFFFFFF));
-      } else if (weaponId == 'pastel_parasol') {
+      } else if (weaponId == 'pastel_parasol' || shape == GearShape.maul) {
         px(13, 10, handle);
         px(13, 9, handle);
         px(13, 8, handle);

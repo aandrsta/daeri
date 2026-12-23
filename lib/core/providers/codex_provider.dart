@@ -53,6 +53,30 @@ class CodexProvider extends ChangeNotifier {
       .where((t) => t.slot == GearSlot.companion)
       .toList(growable: false);
 
+  static final plantsByRarity = List<FlowerSpecies>.unmodifiable(
+    [...kFlowerCatalog]..sort((a, b) {
+      final rank = b.rarity.index.compareTo(a.rarity.index);
+      return rank != 0 ? rank : a.name.compareTo(b.name);
+    }),
+  );
+
+  /// Rank by the best discovery, even if the item has since been dismantled.
+  List<GearTemplate> gearByRarity({bool companions = false}) {
+    final type = companions ? CodexEntryType.companion : CodexEntryType.gear;
+    final catalog = companions ? companionCatalog : gearCatalog;
+    final ranks = {
+      for (final t in catalog)
+        t.templateId:
+            _rarityOrder[discoveryFor(type, t.templateId)?.bestRarity] ?? -1,
+    };
+    return catalog..sort((a, b) {
+      final rank = ranks[b.templateId]!.compareTo(ranks[a.templateId]!);
+      if (rank != 0) return rank;
+      final name = a.name.compareTo(b.name);
+      return name != 0 ? name : a.templateId.compareTo(b.templateId);
+    });
+  }
+
   int get totalPlantsCount => kFlowerCatalog.length;
   int get totalGearCount => gearCatalog.length;
   int get totalCompanionsCount => companionCatalog.length;

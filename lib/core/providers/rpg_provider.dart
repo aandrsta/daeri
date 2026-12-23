@@ -1665,14 +1665,7 @@ class RpgProvider extends ChangeNotifier {
     List<GearSlot>? allowedSlots,
   }) {
     final rarity = _rollRarity(minRarity: minRarity);
-    final pool = (allowedSlots != null && allowedSlots.isNotEmpty)
-        ? kNormalGearTemplates
-            .where((t) => allowedSlots.contains(t.slot))
-            .toList()
-        : kNormalGearTemplates;
-    final effectivePool = pool.isNotEmpty ? pool : kNormalGearTemplates;
-    final template = _pickTemplateFromPool(effectivePool);
-    return _instantiateTemplate(template, rarity);
+    return _generateGearWithRarity(rarity, allowedSlots: allowedSlots);
   }
 
   GearPerk _rollGearPerk({GearPerk? exclude}) {
