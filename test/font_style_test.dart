@@ -4,6 +4,7 @@ import 'package:daeri/core/database/database_helper.dart';
 import 'package:daeri/core/providers/providers.dart';
 import 'package:daeri/core/theme/theme.dart';
 import 'package:daeri/features/settings/settings_screen.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -68,6 +69,40 @@ void main() {
       }
     },
   );
+
+  testWidgets('Dongle and Nunito use comparable space for feed text', (
+    tester,
+  ) async {
+    for (final weight in ['Regular', 'Bold']) {
+      Future<Size> measure(String family) async {
+        final name = '$family-$weight';
+        await tester.runAsync(() async {
+          final loader = FontLoader('test-$name')
+            ..addFont(rootBundle.load('assets/fonts/$name.ttf'));
+          await loader.load();
+        });
+        final painter = TextPainter(
+          text: TextSpan(
+            text: 'today feels like a fresh start',
+            style: TextStyle(
+              fontFamily: 'test-$name',
+              fontSize: AppTextStyles.daetBody.fontSize,
+              fontWeight: weight == 'Bold' ? FontWeight.bold : FontWeight.normal,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        final size = painter.size;
+        painter.dispose();
+        return size;
+      }
+
+      final reference = await measure('Nunito');
+      final dongle = await measure('Dongle');
+      expect(dongle.width / reference.width, closeTo(1, 0.1));
+      expect(dongle.height, closeTo(reference.height, 1));
+    }
+  });
 
   testWidgets('daet text follows the font in light and dark modes', (
     tester,
