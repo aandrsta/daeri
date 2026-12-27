@@ -251,6 +251,10 @@ class _WeeklyRollcallShareCardSheetState
   @override
   Widget build(BuildContext context) {
     final c = context.daeriColors;
+    final footerStyle = AppTextStyles.labelSmall.copyWith(
+      color: c.roseText,
+      fontWeight: FontWeight.w800,
+    );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 26),
@@ -283,18 +287,37 @@ class _WeeklyRollcallShareCardSheetState
                     AspectRatio(
                       aspectRatio: 1,
                       child: WeeklyPhotoCollage(
+                        key: const ValueKey('rollcall_export_collage'),
                         photoPaths: widget.item.photoPaths,
                         gap: 3,
                         borderRadius: 20,
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Text(
-                      'daeri · weekly rollcall · ${widget.item.weekRangeLabel}',
-                      style: AppTextStyles.labelSmall.copyWith(
-                        color: c.roseText,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'daeri · weekly rollcall',
+                              style: footerStyle,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              widget.item.weekRangeLabel,
+                              textAlign: TextAlign.right,
+                              style: footerStyle,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

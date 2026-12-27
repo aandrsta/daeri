@@ -8,7 +8,6 @@ import 'package:daeri/core/providers/providers.dart';
 import 'package:daeri/core/theme/theme.dart';
 import 'package:daeri/core/utils/notification_service.dart';
 import 'package:daeri/core/utils/time_formatter.dart';
-import 'package:daeri/features/home/daet_albums_screen.dart';
 import 'package:daeri/features/home/day_recap_sheet.dart';
 import 'package:daeri/features/home/home_screen.dart';
 import 'package:daeri/features/home/rollcall_editor_sheet.dart';
@@ -562,9 +561,20 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(share);
           await tester.pumpAndSettle();
+          final label = find.text('daeri · weekly rollcall');
+          final footer = find.ancestor(of: label, matching: find.byType(Row));
+          final date = find.descendant(
+            of: footer,
+            matching: find.text('7–13 dec 2026'),
+          );
+          final collage = tester.getRect(
+            find.byKey(const ValueKey('rollcall_export_collage')),
+          );
+          expect(tester.getTopLeft(label).dx, closeTo(collage.left, 0.1));
+          expect(tester.getTopRight(date).dx, closeTo(collage.right, 0.1));
           expect(
-            find.text('daeri · weekly rollcall · 7–13 dec 2026'),
-            findsOneWidget,
+            tester.getCenter(date).dy,
+            closeTo(tester.getCenter(label).dy, 0.1),
           );
           expect(find.textContaining('2 photos'), findsNothing);
           Navigator.of(tester.element(find.text('share weekly rollcall')))
@@ -629,23 +639,6 @@ void main() {
           await rollcall.dismissBannerForThisWeek();
           await tester.pumpAndSettle();
           expect(find.text('sunday rollcall'), findsNothing);
-
-          // Memories Hub in DaetAlbumsScreen includes rollcall pill
-          await tester.pumpWidget(
-            MultiProvider(
-              providers: [
-                ChangeNotifierProvider.value(value: rollcall),
-                ChangeNotifierProvider.value(value: journal),
-              ],
-              child: MaterialApp(
-                theme: AppTheme.light,
-                home: const DaetAlbumsScreen(),
-              ),
-            ),
-          );
-          await tester.pumpAndSettle();
-          expect(find.text('rollcall'), findsOneWidget);
-          expect(find.text('places'), findsNothing);
 
           // DayRecapSheet shows weekly rollcall for any day in that week
           await rollcall.saveRollcall(

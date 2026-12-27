@@ -254,12 +254,6 @@ class DaetAlbumsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final journal = context.watch<JournalProvider>();
-    RollcallProvider? rollcall;
-    try {
-      rollcall = context.watch<RollcallProvider>();
-    } on ProviderNotFoundException {
-      rollcall = null;
-    }
     final albums = journal.albums;
     final c = context.daeriColors;
 
@@ -278,203 +272,122 @@ class DaetAlbumsScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-            child: _MemoriesHubPill(
-              icon: CupertinoIcons.camera_fill,
-              label: 'rollcall',
-              count: rollcall?.rollcalls.length ?? 0,
-              accent: AppColors.lavenderDark,
-              bg: AppColors.lavender.withAlpha(c.isDark ? 45 : 65),
-              onTap: () => context.push('/rollcall'),
-            ),
-          ),
-          Expanded(
-            child: albums.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          DaeriEmptyState(
-                            emoji: '📖',
-                            title: 'no scrapbook albums yet',
-                            subtitle: 'group favorite daets by trip, concert, or season to read them sequentially',
-                          ),
-                          const SizedBox(height: 16),
-                          ElevatedButton.icon(
-                            onPressed: () => _openAlbumFormSheet(context),
-                            icon: const Icon(CupertinoIcons.add, size: 16),
-                            label: const Text('create first album'),
-                          ),
-                        ],
+      body: albums.isEmpty
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DaeriEmptyState(
+                      emoji: '📖',
+                      title: 'no scrapbook albums yet',
+                      subtitle: 'group favorite daets by trip, concert, or season to read them sequentially',
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton.icon(
+                      onPressed: () => _openAlbumFormSheet(context),
+                      icon: const Icon(CupertinoIcons.add, size: 16),
+                      label: const Text('create first album'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : GridView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: context.adaptiveAspectRatio(0.84),
+              ),
+              itemCount: albums.length,
+              itemBuilder: (ctx, i) {
+                final album = albums[i];
+                final items = journal.itemsForAlbum(album.id);
+                final accent = Color(album.color);
+                final autoCover =
+                    album.coverImagePath ??
+                    items
+                        .expand((e) => e.imagePaths)
+                        .where((p) => p.isNotEmpty && File(p).existsSync())
+                        .firstOrNull;
+                final hasCover =
+                    autoCover != null && File(autoCover).existsSync();
+
+                return InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => DaetAlbumDetailScreen(albumId: album.id),
+                    ),
+                  ),
+                  onLongPress: () {
+                    HapticFeedback.mediumImpact();
+                    _openAlbumFormSheet(context, existing: album);
+                  },
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: c.cardBg,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: accent.withAlpha(c.isDark ? 120 : 180),
+                        width: 1.3,
                       ),
                     ),
-                  )
-                : GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      childAspectRatio: context.adaptiveAspectRatio(0.84),
-                    ),
-                    itemCount: albums.length,
-                    itemBuilder: (ctx, i) {
-                      final album = albums[i];
-                      final items = journal.itemsForAlbum(album.id);
-                      final accent = Color(album.color);
-                      final autoCover =
-                          album.coverImagePath ??
-                          items
-                              .expand((e) => e.imagePaths)
-                              .where(
-                                (p) => p.isNotEmpty && File(p).existsSync(),
-                              )
-                              .firstOrNull;
-                      final hasCover =
-                          autoCover != null && File(autoCover).existsSync();
-
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(20),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) =>
-                                DaetAlbumDetailScreen(albumId: album.id),
-                          ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: hasCover
+                              ? Image.file(
+                                  File(autoCover),
+                                  width: double.infinity,
+                                  fit: BoxFit.cover,
+                                )
+                              : Container(
+                                  width: double.infinity,
+                                  color: accent.withAlpha(c.isDark ? 55 : 85),
+                                  child: Center(
+                                    child: Icon(
+                                      CupertinoIcons.book_fill,
+                                      size: 36,
+                                      color: c.textPrimary.withAlpha(160),
+                                    ),
+                                  ),
+                                ),
                         ),
-                        onLongPress: () {
-                          HapticFeedback.mediumImpact();
-                          _openAlbumFormSheet(context, existing: album);
-                        },
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: c.cardBg,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: accent.withAlpha(c.isDark ? 120 : 180),
-                              width: 1.3,
-                            ),
-                          ),
-                          clipBehavior: Clip.antiAlias,
+                        Padding(
+                          padding: const EdgeInsets.all(11),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: hasCover
-                                    ? Image.file(
-                                        File(autoCover),
-                                        width: double.infinity,
-                                        fit: BoxFit.cover,
-                                      )
-                                    : Container(
-                                        width: double.infinity,
-                                        color: accent.withAlpha(
-                                          c.isDark ? 55 : 85,
-                                        ),
-                                        child: Center(
-                                          child: Icon(
-                                            CupertinoIcons.book_fill,
-                                            size: 36,
-                                            color: c.textPrimary.withAlpha(160),
-                                          ),
-                                        ),
-                                      ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.all(11),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      album.title,
-                                      style: AppTextStyles.labelLarge.copyWith(
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      _memoryCountLabel(items.length),
-                                      style: AppTextStyles.caption,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
+                              Text(
+                                album.title,
+                                style: AppTextStyles.labelLarge.copyWith(
+                                  fontWeight: FontWeight.w800,
                                 ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _memoryCountLabel(items.length),
+                                style: AppTextStyles.caption,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
                           ),
                         ),
-                      );
-                    },
+                      ],
+                    ),
                   ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MemoriesHubPill extends StatelessWidget {
-  const _MemoriesHubPill({
-    required this.icon,
-    required this.label,
-    required this.count,
-    required this.accent,
-    required this.bg,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final int count;
-  final Color accent;
-  final Color bg;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.daeriColors;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: accent.withAlpha(c.isDark ? 95 : 130)),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 15, color: accent),
-            const SizedBox(width: 5),
-            Expanded(
-              child: Text(
-                label,
-                style: AppTextStyles.labelLarge.copyWith(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+                );
+              },
             ),
-            Text(
-              '$count',
-              style: AppTextStyles.caption.copyWith(
-                color: c.textSecondary,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
