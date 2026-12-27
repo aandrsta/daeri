@@ -1,6 +1,6 @@
 # Daeri — Implementation Plan
 
-Belum ada tahap implementasi aktif. Dokumentasi hingga Part 39 ada di [riwayat implementasi](daeri-history.md).
+Belum ada tahap implementasi aktif. Dokumentasi hingga Part 40 ada di [riwayat implementasi](daeri-history.md).
 
 ## Aturan proyek
 

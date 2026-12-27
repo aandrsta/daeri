@@ -1,4 +1,4 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ExpenseCategory {
   const ExpenseCategory({
@@ -13,7 +13,10 @@ class ExpenseCategory {
   final String iconName;
   final int color;
 
-  IconData get iconData => expenseIconForName(iconName);
+  // Custom categories are stored with a generic icon, including older rows.
+  IconData get iconData => expenseIconForName(
+        iconName == 'other' || iconName == 'tag' ? name : iconName,
+      );
 
   factory ExpenseCategory.fromMap(Map<String, dynamic> map) => ExpenseCategory(
         id: map['id'] as String,
@@ -30,16 +33,29 @@ class ExpenseCategory {
       };
 }
 
-IconData expenseIconForName(String name) => switch (name) {
-      'food' => CupertinoIcons.cart_fill,
-      'coffee' => CupertinoIcons.flame_fill,
-      'transport' => CupertinoIcons.car_detailed,
-      'shopping' => CupertinoIcons.bag_fill,
-      'bills' => CupertinoIcons.doc_text_fill,
-      'health' => CupertinoIcons.heart_fill,
-      'entertainment' => CupertinoIcons.film_fill,
-      'other' => CupertinoIcons.tag_fill,
-      _ => CupertinoIcons.tag_fill,
+IconData expenseIconForName(String name) => switch (name.trim().toLowerCase()) {
+      'food' || 'makan' || 'makanan' => Icons.restaurant_rounded,
+      'coffee' || 'kopi' => Icons.local_cafe_rounded,
+      'transport' || 'transportasi' => Icons.directions_car_rounded,
+      'shopping' || 'belanja' => Icons.shopping_bag_rounded,
+      'bills' || 'tagihan' => Icons.receipt_long_rounded,
+      'health' || 'kesehatan' || 'obat' => Icons.medical_services_rounded,
+      'entertainment' || 'hiburan' || 'bioskop' => Icons.movie_rounded,
+      'other' || 'lainnya' => Icons.category_rounded,
+      'groceries' || 'sembako' => Icons.shopping_cart_rounded,
+      'drinks' || 'minuman' || 'boba' => Icons.local_drink_rounded,
+      'fuel' || 'bensin' || 'bbm' => Icons.local_gas_station_rounded,
+      'parking' || 'parkir' => Icons.local_parking_rounded,
+      'rent' || 'sewa' || 'kos' => Icons.house_rounded,
+      'internet' || 'wifi' => Icons.wifi_rounded,
+      'electricity' || 'listrik' => Icons.bolt_rounded,
+      'education' || 'pendidikan' || 'sekolah' => Icons.school_rounded,
+      'skincare' || 'beauty' || 'kecantikan' => Icons.spa_rounded,
+      'games' || 'gaming' => Icons.sports_esports_rounded,
+      'pets' || 'hewan peliharaan' => Icons.pets_rounded,
+      'travel' || 'liburan' => Icons.flight_rounded,
+      'savings' || 'tabungan' => Icons.savings_rounded,
+      _ => Icons.local_offer_rounded,
     };
 
 const List<ExpenseCategory> kDefaultExpenseCategories = [

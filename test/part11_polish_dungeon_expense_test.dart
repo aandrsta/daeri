@@ -192,6 +192,44 @@ void main() {
       expect(formatThousands(125000), '125.000');
     });
 
+    test('Expense icons match default labels after loading saved data', () {
+      final categories = kDefaultExpenseCategories.map(
+        (cat) => ExpenseCategory.fromMap(cat.toMap()),
+      );
+      expect(
+        {for (final cat in categories) cat.name: cat.iconData},
+        {
+          'food': Icons.restaurant_rounded,
+          'coffee': Icons.local_cafe_rounded,
+          'transport': Icons.directions_car_rounded,
+          'shopping': Icons.shopping_bag_rounded,
+          'bills': Icons.receipt_long_rounded,
+          'health': Icons.medical_services_rounded,
+          'entertainment': Icons.movie_rounded,
+          'other': Icons.category_rounded,
+        },
+      );
+    });
+
+    test(
+      'Custom expense labels resolve generic icons without changing data',
+      () {
+        final saved = {
+          'id': 'custom_1',
+          'name': ' Bensin ',
+          'icon_name': 'other',
+          'color': 123,
+        };
+        final category = ExpenseCategory.fromMap(saved);
+        expect(category.iconData, Icons.local_gas_station_rounded);
+        expect(category.toMap(), saved);
+        expect(
+          ExpenseCategory.fromMap({'id': 'custom_2', 'name': 'xyz'}).iconData,
+          Icons.local_offer_rounded,
+        );
+      },
+    );
+
     test(
       'ExpenseProvider persists, deduplicates, and deletes custom categories',
       () async {
@@ -220,6 +258,7 @@ void main() {
         final added = await provider.addCategory('Skincare');
         expect(added, isNotNull);
         expect(added!.name, 'skincare');
+        expect(added.iconData, Icons.spa_rounded);
         expect(provider.categories.length, initialCount + 1);
         expect(persistedCats.any((c) => c.name == 'skincare'), isTrue);
 
@@ -301,6 +340,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('boba'), findsOneWidget);
+        expect(find.byIcon(Icons.local_drink_rounded), findsOneWidget);
         expect(cats.any((c) => c.name == 'boba'), isTrue);
 
         // Drain DaeriToast auto-dismiss timer cleanly.

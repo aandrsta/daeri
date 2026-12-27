@@ -1578,3 +1578,8 @@ Status harian di memori bisa tetap memakai tanggal kemarin saat aplikasi terbuka
 - `lib/main.dart` menjadwalkan pembaruan pada tengah malam waktu lokal dan memeriksa tanggal saat aplikasi aktif kembali sebelum menyinkronkan widget.
 - `lib/core/providers/habit_provider.dart` memuat log sesuai tanggal lokal saat hari berganti dan memeriksa tanggal sebelum mengubah centang, penghitung atau hari istirahat. Riwayat dan streak tetap tersimpan tanpa migrasi.
 - Empat tes baru di `test/habit_day_change_test.dart` menyimulasikan pergantian tahun, perubahan tanggal beberapa hari, ketukan pertama dan pemuatan kembali progres yang tersimpan. Seluruh 203 tes lulus dan analisis Flutter tanpa temuan. Pergantian hari belum diuji langsung di perangkat fisik.
+
+## Part 40 — Ikon kategori Expense
+
+- `lib/core/models/expense_models.dart` menyelaraskan ikon delapan kategori bawaan dengan labelnya di formulir, ringkasan dan riwayat. Kategori kustom dengan label yang dikenali mendapat ikon sesuai nama tanpa mengubah data tersimpan. Label lain tetap memakai ikon tag.
+- `test/part11_polish_dungeon_expense_test.dart` memeriksa ikon bawaan, pemuatan kategori kustom, ikon cadangan dan penambahan kategori di formulir. Seluruh 205 tes lulus dan analisis Flutter tanpa temuan.
