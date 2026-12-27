@@ -1583,3 +1583,11 @@ Status harian di memori bisa tetap memakai tanggal kemarin saat aplikasi terbuka
 
 - `lib/core/models/expense_models.dart` menyelaraskan ikon delapan kategori bawaan dengan labelnya di formulir, ringkasan dan riwayat. Kategori kustom dengan label yang dikenali mendapat ikon sesuai nama tanpa mengubah data tersimpan. Label lain tetap memakai ikon tag.
 - `test/part11_polish_dungeon_expense_test.dart` memeriksa ikon bawaan, pemuatan kategori kustom, ikon cadangan dan penambahan kategori di formulir. Seluruh 205 tes lulus dan analisis Flutter tanpa temuan.
+
+## Part 41 — Penyederhanaan Daets, scrapbook, profil dan rollcall
+
+- Rollcall menerima hingga 10 foto dari daet dan balasan yang diunggah pada minggu pilihan (Senin–Minggu). Pembuatan tetap pada hari Minggu. Pemilih galeri dan kamera, ikon lonceng dan edit rollcall dihapus. Hapus lalu buat ulang untuk mengganti rollcall. Pemeriksaan saat menghapus melindungi foto yang masih digunakan daet dan balasan lama.
+- PNG berisi kolase dan teks `daeri · weekly rollcall · rentang tanggal`. Catatan tetap tampil di aplikasi. Opsi berbagi ke daets menautkan postingan tanpa menimpa rollcall.
+- Mood daets dan rollcall, emoji profil dan pinboard Places dihapus tanpa migrasi destruktif. Add location tetap tersedia. Album menampilkan jumlah memori dan pilihan kertas tetap di editor.
+- Home menyediakan ikon terpisah untuk scrapbook dan rollcall. Home, media, plan, habits dan cycle memakai pengaturan FAB bersama.
+- Analisis Flutter tanpa temuan, seluruh 206 tes lulus dan APK debug Android berhasil dibuat. Gradle memberi peringatan tentang opsi Java 8. Belum diuji di perangkat fisik.

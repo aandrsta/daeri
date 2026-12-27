@@ -14,7 +14,6 @@ class RollcallModel {
   final Map<String, DateTime> photoDates;
   final String prompt;
   final String? caption;
-  final String? moodId;
   final String? locationName;
   final DateTime capturedAt;
   final String? linkedEntryId;
@@ -27,7 +26,6 @@ class RollcallModel {
     this.photoDates = const {},
     required this.prompt,
     this.caption,
-    this.moodId,
     this.locationName,
     required this.capturedAt,
     this.linkedEntryId,
@@ -87,7 +85,6 @@ class RollcallModel {
       },
       prompt: map['prompt'] as String? ?? 'highlights from this week',
       caption: map['caption'] as String?,
-      moodId: map['mood_id'] as String?,
       locationName: map['location_name'] as String?,
       capturedAt: DateTime.fromMillisecondsSinceEpoch(
         map['captured_at'] as int? ?? 0,
@@ -111,7 +108,6 @@ class RollcallModel {
     'selfie_path': null,
     'prompt': prompt,
     'caption': caption,
-    'mood_id': moodId,
     'location_name': locationName,
     'scheduled_at': null,
     'captured_at': capturedAt.millisecondsSinceEpoch,
@@ -125,8 +121,6 @@ class RollcallModel {
     String? prompt,
     String? caption,
     bool clearCaption = false,
-    String? moodId,
-    bool clearMoodId = false,
     String? locationName,
     bool clearLocationName = false,
     DateTime? capturedAt,
@@ -139,7 +133,6 @@ class RollcallModel {
     photoDates: photoDates,
     prompt: prompt ?? this.prompt,
     caption: clearCaption ? null : (caption ?? this.caption),
-    moodId: clearMoodId ? null : (moodId ?? this.moodId),
     locationName: clearLocationName
         ? null
         : (locationName ?? this.locationName),

@@ -10,6 +10,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../utils/daet_link_parser.dart';
 import '../utils/time_formatter.dart';
+import 'daeri_avatar.dart';
 import 'fullscreen_image_viewer.dart';
 import 'location_weather_widgets.dart';
 import 'song_attachment_card.dart';
@@ -17,66 +18,12 @@ import 'video_attachment_player.dart';
 import 'voice_note_player.dart';
 import 'simple_markdown.dart';
 
-class MoodMeta {
-  final String id;
-  final String emoji;
-  final String label;
-  final Color color;
-
-  const MoodMeta({
-    required this.id,
-    required this.emoji,
-    required this.label,
-    required this.color,
-  });
-}
-
-const kMoodOptions = [
-  MoodMeta(id: 'cozy', emoji: '🫶', label: 'cozy', color: AppColors.moodCozy),
-  MoodMeta(id: 'soft', emoji: '🌸', label: 'soft', color: AppColors.moodSoft),
-  MoodMeta(id: 'happy', emoji: '✨', label: 'happy', color: AppColors.moodHappy),
-  MoodMeta(
-    id: 'focused',
-    emoji: '🎯',
-    label: 'focused',
-    color: AppColors.moodFocused,
-  ),
-  MoodMeta(
-    id: 'anxious',
-    emoji: '🌀',
-    label: 'anxious',
-    color: AppColors.moodAnxious,
-  ),
-  MoodMeta(
-    id: 'burnt_out',
-    emoji: '🔥',
-    label: 'burnt out',
-    color: AppColors.moodBurntOut,
-  ),
-  MoodMeta(
-    id: 'overwhelmed',
-    emoji: '🌊',
-    label: 'overwhelmed',
-    color: AppColors.moodOverwhelm,
-  ),
-  MoodMeta(id: 'sad', emoji: '🌧️', label: 'blue', color: AppColors.moodSad),
-];
-
-MoodMeta? findMoodMeta(String? moodId) {
-  if (moodId == null) return null;
-  for (final m in kMoodOptions) {
-    if (m.id == moodId) return m;
-  }
-  return null;
-}
-
 class TweetCard extends StatelessWidget {
   const TweetCard({
     super.key,
     required this.entry,
     required this.displayName,
     required this.nickname,
-    required this.avatarEmoji,
     this.avatarImagePath = '',
     this.replyCount = 0,
     this.quotedEntry,
@@ -98,7 +45,6 @@ class TweetCard extends StatelessWidget {
   final EntryModel entry;
   final String displayName;
   final String nickname;
-  final String avatarEmoji;
   final String avatarImagePath;
   final int replyCount;
   final EntryModel? quotedEntry;
@@ -119,9 +65,6 @@ class TweetCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.daeriColors;
-    final mood = findMoodMeta(entry.moodId);
-    final hasAvatarFile =
-        avatarImagePath.isNotEmpty && File(avatarImagePath).existsSync();
     final validImages = entry.imagePaths
         .where((p) => p.isNotEmpty && File(p).existsSync())
         .toList();
@@ -210,63 +153,11 @@ class TweetCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Profile Avatar with tiny mood status bubble on corner
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(
-                            colors: [AppColors.dustyRose, AppColors.lavender],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          border: Border.all(
-                            color: AppColors.dustyRose,
-                            width: 1.5,
-                          ),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: hasAvatarFile
-                            ? Image.file(
-                                File(avatarImagePath),
-                                fit: BoxFit.cover,
-                              )
-                            : Center(
-                                child: Text(
-                                  (displayName.isEmpty ? 'D' : displayName[0])
-                                      .toUpperCase(),
-                                  style: AppTextStyles.titleMedium.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                      ),
-                      if (mood != null)
-                        Positioned(
-                          right: -3,
-                          bottom: -3,
-                          child: Container(
-                            width: 20,
-                            height: 20,
-                            decoration: BoxDecoration(
-                              color: c.cardBg,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: mood.color, width: 1.4),
-                            ),
-                            child: Center(
-                              child: Text(
-                                mood.emoji,
-                                style: const TextStyle(fontSize: 10),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+                  DaeriAvatar(
+                    displayName: displayName,
+                    avatarImagePath: avatarImagePath,
+                    size: 44,
+                    showBorder: true,
                   ),
                   const SizedBox(width: 10),
 

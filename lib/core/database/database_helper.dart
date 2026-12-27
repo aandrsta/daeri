@@ -480,7 +480,6 @@ class DatabaseHelper {
     // ── Seed default settings ────────────────────────────────────
     await db.insert('settings', {'key': 'theme_mode', 'value': 'system'});
     await db.insert('settings', {'key': 'display_name', 'value': 'dinn'});
-    await db.insert('settings', {'key': 'avatar_emoji', 'value': '🌸'});
     await db.insert('settings', {'key': 'onboarding_done', 'value': 'false'});
   }
 

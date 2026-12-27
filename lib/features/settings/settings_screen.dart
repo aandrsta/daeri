@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -303,9 +301,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
     final c = context.daeriColors;
-    final hasPhoto =
-        settings.avatarImagePath.isNotEmpty &&
-        File(settings.avatarImagePath).existsSync();
 
     return Scaffold(
       appBar: AppBar(title: const Text('settings')),
@@ -320,30 +315,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onTap: () => context.push('/profile/edit'),
             child: Row(
               children: [
-                if (hasPhoto)
-                  ClipOval(
-                    child: Image.file(
-                      File(settings.avatarImagePath),
-                      width: 44,
-                      height: 44,
-                      fit: BoxFit.cover,
-                    ),
-                  )
-                else
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: settings.avatarEmojiColor,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Text(
-                        settings.avatarEmoji,
-                        style: const TextStyle(fontSize: 22),
-                      ),
-                    ),
-                  ),
+                DaeriAvatar(
+                  displayName: settings.displayName,
+                  avatarImagePath: settings.avatarImagePath,
+                  size: 44,
+                ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(

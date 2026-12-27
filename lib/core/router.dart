@@ -17,7 +17,6 @@ import '../features/health/health_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/home/daet_albums_screen.dart';
 import '../features/home/daet_detail_screen.dart';
-import '../features/home/memory_places_screen.dart';
 import '../features/home/rollcall_screen.dart';
 import '../features/plant/plant_screen.dart';
 import '../features/profile/edit_profile_screen.dart';
@@ -163,12 +162,6 @@ GoRouter createAppRouter({
         parentNavigatorKey: rootNavigatorKey,
         pageBuilder: (_, state) =>
             _slideFadePage(state, const DaetAlbumsScreen()),
-      ),
-      GoRoute(
-        path: '/places',
-        parentNavigatorKey: rootNavigatorKey,
-        pageBuilder: (_, state) =>
-            _slideFadePage(state, const MemoryPlacesScreen()),
       ),
       GoRoute(
         path: '/rollcall',

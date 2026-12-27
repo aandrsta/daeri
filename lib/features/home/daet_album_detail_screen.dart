@@ -330,7 +330,6 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                   final isAdded = item.isReply
                       ? journal.isReplyInAlbum(album.id, item.id)
                       : journal.isEntryInAlbum(album.id, item.id);
-                  final mood = findMoodMeta(item.moodId);
                   final dateLabel = DateFormat('EEE, d MMM yyyy · HH:mm')
                       .format(item.createdAt)
                       .toLowerCase();
@@ -367,25 +366,6 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              if (mood != null) ...[
-                                Container(
-                                  width: 28,
-                                  height: 28,
-                                  decoration: BoxDecoration(
-                                    color: mood.color.withAlpha(
-                                      c.isDark ? 70 : 110,
-                                    ),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Center(
-                                    child: Text(
-                                      mood.emoji,
-                                      style: const TextStyle(fontSize: 14),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                              ],
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -756,7 +736,7 @@ class DaetAlbumDetailScreen extends StatelessWidget {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    '${items.length} ${items.length == 1 ? 'page' : 'pages'} · ${album.theme.label}',
+                                    _memoryCountLabel(items.length),
                                     style: AppTextStyles.caption,
                                   ),
                                 ),

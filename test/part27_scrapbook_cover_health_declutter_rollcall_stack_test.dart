@@ -88,6 +88,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('autumn memories'), findsWidgets);
+        expect(find.text('0 memories'), findsOneWidget);
+        expect(find.textContaining('cream paper'), findsNothing);
         expect(find.text('edit cover'), findsOneWidget);
 
         await tester.tap(find.text('edit cover'));
@@ -184,7 +186,7 @@ void main() {
         expect(wedProvider.isRollcallDay, isFalse);
         expect(wedProvider.daysUntilSunday, 4);
         expect(wedProvider.shouldShowHomeBanner, isFalse);
-        expect(wedProvider.canCreateOrEditWeek(startOfWeek(wednesday)), isFalse);
+        expect(wedProvider.canCreateWeek(startOfWeek(wednesday)), isFalse);
 
         // Sunday Dec 13, 2026
         final sunday = DateTime(2026, 12, 13, 18, 0);
@@ -195,7 +197,7 @@ void main() {
         expect(sunProvider.isRollcallDay, isTrue);
         expect(sunProvider.daysUntilSunday, 0);
         expect(sunProvider.shouldShowHomeBanner, isTrue);
-        expect(sunProvider.canCreateOrEditWeek(startOfWeek(sunday)), isTrue);
+        expect(sunProvider.canCreateWeek(startOfWeek(sunday)), isTrue);
 
         // Reminder config always locks to Sunday
         const cfg = RollcallReminderConfig(

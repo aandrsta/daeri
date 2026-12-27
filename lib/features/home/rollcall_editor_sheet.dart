@@ -2,20 +2,14 @@ import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
-import '../../core/utils/media_storage.dart';
-import '../../core/utils/platform_helper.dart';
 import '../../core/utils/time_formatter.dart';
-import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
-
-const rollcallGalleryAge = Duration(days: 7);
 
 void sortRollcallPhotos(
   List<String> paths,
@@ -34,50 +28,6 @@ void sortRollcallPhotos(
     final byDate = left != null && right != null ? right.compareTo(left) : 0;
     return byDate != 0 ? byDate : positions[a]!.compareTo(positions[b]!);
   });
-}
-
-enum RollcallInitialSource { none, gallery, uploadedMedia }
-
-/// Represents a photo previously uploaded inside Daeri (entries or replies).
-class UploadedDaeriPhoto {
-  const UploadedDaeriPhoto({
-    required this.path,
-    required this.createdAt,
-  });
-
-  final String path;
-  final DateTime createdAt;
-}
-
-/// Collects unique uploaded photos from [JournalProvider] entries and replies,
-/// ordered newest-first.
-List<UploadedDaeriPhoto> collectUploadedDaeriPhotos(
-  JournalProvider journal, {
-  bool checkFileExists = true,
-}) {
-  final seen = <String>{};
-  final items = <UploadedDaeriPhoto>[];
-
-  void addIfValid(String path, DateTime createdAt) {
-    final trimmed = path.trim();
-    if (trimmed.isEmpty || seen.contains(trimmed)) return;
-    if (checkFileExists && !File(trimmed).existsSync()) return;
-    seen.add(trimmed);
-    items.add(UploadedDaeriPhoto(path: trimmed, createdAt: createdAt));
-  }
-
-  for (final entry in journal.entries) {
-    for (final img in entry.imagePaths) {
-      addIfValid(img, entry.createdAt);
-    }
-    for (final reply in journal.repliesFor(entry.id)) {
-      for (final img in reply.imagePaths) {
-        addIfValid(img, reply.createdAt);
-      }
-    }
-  }
-  items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-  return items;
 }
 
 /// Balanced 1–10 photo collage frame used across Weekly Rollcall cards & exports.
@@ -105,9 +55,7 @@ class WeeklyPhotoCollage extends StatelessWidget {
       child: Container(
         color: c.surfaceAlt,
         child: visible.isEmpty
-            ? const Center(
-                child: Text('📷', style: TextStyle(fontSize: 36)),
-              )
+            ? const Center(child: Text('📷', style: TextStyle(fontSize: 36)))
             : _buildLayout(visible),
       ),
     );
@@ -146,9 +94,7 @@ class WeeklyPhotoCollage extends StatelessWidget {
               children: [
                 for (var col = 0; col < rows[r].length; col++) ...[
                   if (col > 0) SizedBox(width: gap),
-                  Expanded(
-                    child: _tile(items[rows[r][col]], rows[r][col]),
-                  ),
+                  Expanded(child: _tile(items[rows[r][col]], rows[r][col])),
                 ],
               ],
             ),
@@ -161,60 +107,53 @@ class WeeklyPhotoCollage extends StatelessWidget {
   List<List<int>> _partitionIndices(int count) {
     return switch (count) {
       2 => [
-          [0, 1],
-        ],
+        [0, 1],
+      ],
       4 => [
-          [0, 1],
-          [2, 3],
-        ],
+        [0, 1],
+        [2, 3],
+      ],
       5 => [
-          [0, 1],
-          [2, 3, 4],
-        ],
+        [0, 1],
+        [2, 3, 4],
+      ],
       6 => [
-          [0, 1, 2],
-          [3, 4, 5],
-        ],
+        [0, 1, 2],
+        [3, 4, 5],
+      ],
       7 => [
-          [0, 1],
-          [2, 3],
-          [4, 5, 6],
-        ],
+        [0, 1],
+        [2, 3],
+        [4, 5, 6],
+      ],
       8 => [
-          [0, 1],
-          [2, 3, 4],
-          [5, 6, 7],
-        ],
+        [0, 1],
+        [2, 3, 4],
+        [5, 6, 7],
+      ],
       9 => [
-          [0, 1, 2],
-          [3, 4, 5],
-          [6, 7, 8],
-        ],
+        [0, 1, 2],
+        [3, 4, 5],
+        [6, 7, 8],
+      ],
       _ => [
-          [0, 1, 2],
-          [3, 4, 5, 6],
-          [7, 8, 9],
-        ],
+        [0, 1, 2],
+        [3, 4, 5, 6],
+        [7, 8, 9],
+      ],
     };
   }
 
   Widget _tile(String path, int index) {
     final child = RollcallPhotoTile(path: path);
     if (onTapPhoto == null) return child;
-    return GestureDetector(
-      onTap: () => onTapPhoto!(index),
-      child: child,
-    );
+    return GestureDetector(onTap: () => onTapPhoto!(index), child: child);
   }
 }
 
 /// Safe image renderer with graceful pastel fallback for missing/unreadable files.
 class RollcallPhotoTile extends StatelessWidget {
-  const RollcallPhotoTile({
-    super.key,
-    required this.path,
-    this.iconSize = 22,
-  });
+  const RollcallPhotoTile({super.key, required this.path, this.iconSize = 22});
 
   final String path;
   final double iconSize;
@@ -227,11 +166,7 @@ class RollcallPhotoTile extends StatelessWidget {
       return Container(
         color: c.surfaceAlt,
         child: Center(
-          child: Icon(
-            CupertinoIcons.photo,
-            size: iconSize,
-            color: c.textHint,
-          ),
+          child: Icon(CupertinoIcons.photo, size: iconSize, color: c.textHint),
         ),
       );
     }
@@ -243,47 +178,34 @@ class RollcallPhotoTile extends StatelessWidget {
       errorBuilder: (_, _, _) => Container(
         color: c.surfaceAlt,
         child: Center(
-          child: Icon(
-            CupertinoIcons.photo,
-            size: iconSize,
-            color: c.textHint,
-          ),
+          child: Icon(CupertinoIcons.photo, size: iconSize, color: c.textHint),
         ),
       ),
     );
   }
 }
 
-/// Bottom sheet builder for creating or editing a weekly Rollcall (1–10 photos)
-/// picked from recent gallery photos and/or already uploaded Daeri media.
+/// Creates a weekly rollcall from uploaded photos.
 class RollcallEditorSheet extends StatefulWidget {
   const RollcallEditorSheet({
     super.key,
     required this.weekStart,
-    this.existing,
     this.initialPrompt,
-    this.initialSource = RollcallInitialSource.none,
   });
 
   final DateTime weekStart;
-  final RollcallModel? existing;
   final String? initialPrompt;
-  final RollcallInitialSource initialSource;
 
-  static Future<(RollcallModel, bool)?> show(
+  static Future<RollcallModel?> show(
     BuildContext context, {
     required DateTime weekStart,
-    RollcallModel? existing,
     String? initialPrompt,
-    RollcallInitialSource initialSource = RollcallInitialSource.none,
   }) {
-    return showDaeriBottomSheet<(RollcallModel, bool)?>(
+    return showDaeriBottomSheet<RollcallModel>(
       context,
       builder: (_) => RollcallEditorSheet(
         weekStart: weekStart,
-        existing: existing,
         initialPrompt: initialPrompt,
-        initialSource: initialSource,
       ),
     );
   }
@@ -293,9 +215,8 @@ class RollcallEditorSheet extends StatefulWidget {
 }
 
 class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
-  final ImagePicker _picker = ImagePicker();
-  late final TextEditingController _captionCtrl;
-  late List<String> _photos;
+  final _captionCtrl = TextEditingController();
+  List<String> _photos = [];
   final _dates = <String, DateTime>{};
   String? _cover;
 
@@ -306,43 +227,16 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
 
   late int _promptOffset;
   late String _prompt;
-  String? _selectedMoodId;
   bool _postToDaets = false;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    _photos = List<String>.from(
-      widget.existing?.photoPaths.take(kRollcallMaxPhotos) ?? const <String>[],
-    );
-    _dates.addAll(widget.existing?.photoDates ?? const {});
-    if (_photos.isNotEmpty) {
-      final first = _photos.first;
-      _sortPhotos();
-      if (_photos.first != first) {
-        _cover = first;
-        _sortPhotos();
-      }
-    }
-    _captionCtrl = TextEditingController(text: widget.existing?.caption ?? '');
     _promptOffset = 0;
-    _prompt = widget.existing?.prompt ??
+    _prompt =
         widget.initialPrompt ??
         RollcallProvider.promptForWeek(widget.weekStart);
-    _selectedMoodId = widget.existing?.moodId;
-
-    if (widget.initialSource != RollcallInitialSource.none) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        if (widget.initialSource == RollcallInitialSource.gallery) {
-          _pickFromGallery();
-        } else if (widget.initialSource ==
-            RollcallInitialSource.uploadedMedia) {
-          _pickFromUploadedMedia();
-        }
-      });
-    }
   }
 
   @override
@@ -351,146 +245,28 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
     super.dispose();
   }
 
-  int get _remainingSlots =>
-      (kRollcallMaxPhotos - _photos.length).clamp(0, kRollcallMaxPhotos);
-
-  void _showLimitToast() {
-    DaeriToast.show(
-      context,
-      message: 'maximum $kRollcallMaxPhotos photos per weekly rollcall',
-      type: DaeriToastType.info,
-    );
-  }
-
-  Future<void> _pickFromGallery() async {
-    final remaining = _remainingSlots;
-    if (remaining <= 0) {
-      _showLimitToast();
-      return;
-    }
-    try {
-      const gallery = MethodChannel('daeri/rollcall_gallery');
-      final picked = await gallery.invokeListMethod<Object?>('pick', {
-        'limit': remaining,
-        'maxAgeMs': rollcallGalleryAge.inMilliseconds,
-      });
-      if (picked == null || picked.isEmpty || !mounted) return;
-      final accepted = <String, DateTime>{};
-      for (final item in picked.whereType<Map<Object?, Object?>>()) {
-        final temp = File(item['path'] as String);
-        try {
-          final stored = await MediaStorage.persistFile(temp.path);
-          accepted[stored.path] = DateTime.fromMillisecondsSinceEpoch(
-            item['date'] as int,
-          );
-        } finally {
-          try {
-            await temp.delete();
-          } on FileSystemException {
-            // Android can reclaim temporary files independently.
-          }
-        }
-      }
-      if (!mounted) return;
-      setState(() {
-        for (final path in accepted.keys) {
-          if (_photos.length >= kRollcallMaxPhotos) break;
-          _dates[path] = accepted[path]!;
-          if (!_photos.contains(path)) _photos.add(path);
-        }
-        _sortPhotos();
-      });
-      if (picked.contains(null)) {
-        DaeriToast.show(
-          context,
-          message: 'skipped photos that could not be verified as taken in the last 7 days',
-          type: DaeriToastType.info,
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        DaeriToast.show(
-          context,
-          message: 'could not access gallery photos',
-          type: DaeriToastType.error,
-        );
-      }
-    }
-  }
-
-  Future<void> _snapFromCamera() async {
-    if (_remainingSlots <= 0) {
-      _showLimitToast();
-      return;
-    }
-    try {
-      final shot = await _picker.pickImage(
-        source: ImageSource.camera,
-        preferredCameraDevice: CameraDevice.rear,
-        imageQuality: 86,
-        maxWidth: 1600,
-      );
-      if (shot == null || !mounted) return;
-      final takenAt = DateTime.now();
-      try {
-        await PlatformHelper.saveImageToDevice(shot.path, album: 'Daeri');
-      } catch (_) {}
-      String storedPath = shot.path;
-      try {
-        storedPath = (await MediaStorage.persistFile(shot.path)).path;
-      } catch (_) {}
-      if (!mounted) return;
-      setState(() {
-        if (_photos.length < kRollcallMaxPhotos &&
-            !_photos.contains(storedPath)) {
-          _photos.add(storedPath);
-          _dates[storedPath] = takenAt;
-          _sortPhotos();
-        }
-      });
-    } catch (_) {
-      if (mounted) {
-        DaeriToast.show(
-          context,
-          message: 'could not open camera',
-          type: DaeriToastType.error,
-        );
-      }
-    }
-  }
-
   Future<void> _pickFromUploadedMedia() async {
-    JournalProvider? journal;
-    try {
-      journal = context.read<JournalProvider>();
-    } on ProviderNotFoundException {
-      journal = null;
-    }
-    if (journal == null) return;
-
-    final uploaded = collectUploadedDaeriPhotos(journal);
-    if (uploaded.isEmpty) {
-      DaeriToast.show(
-        context,
-        message: 'no uploaded photos in daeri yet',
-        type: DaeriToastType.info,
-      );
-      return;
-    }
-
+    final uploaded = collectUploadedDaeriPhotos(
+      context.read<JournalProvider>(),
+      weekStart: widget.weekStart,
+    );
     final updated = await showDaeriBottomSheet<List<String>>(
       context,
       builder: (_) => _UploadedMediaPickerSheet(
-        allPhotos: uploaded,
+        photos: uploaded,
         weekStart: widget.weekStart,
-        initialSelected: List<String>.from(_photos),
+        initialSelected: _photos
+            .where((path) => uploaded.any((p) => p.path == path))
+            .toList(),
       ),
     );
     if (updated != null && mounted) {
       setState(() {
         _photos = updated.take(kRollcallMaxPhotos).toList();
         for (final photo in uploaded) {
-          if (_photos.contains(photo.path)) _dates[photo.path] = photo.createdAt;
+          if (_photos.contains(photo.path)) {
+            _dates[photo.path] = photo.createdAt;
+          }
         }
         _sortPhotos();
       });
@@ -531,44 +307,53 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
 
     try {
       final rollcallProv = context.read<RollcallProvider>();
-      final (saved, wasFirst) = await rollcallProv.saveRollcall(
-        photoPaths: _photos,
-        photoDates: _dates,
+      final journal = context.read<JournalProvider>();
+      final paths = List<String>.of(_photos);
+      final postToDaets = _postToDaets;
+      final saved = await rollcallProv.saveRollcall(
+        journal: journal,
+        photoPaths: paths,
         prompt: _prompt,
         caption: _captionCtrl.text,
-        moodId: _selectedMoodId,
         weekDate: widget.weekStart,
       );
 
-      if (_postToDaets && mounted) {
+      if (postToDaets) {
         try {
-          final journal = context.read<JournalProvider>();
-          final captionText = _captionCtrl.text.trim();
+          final captionText = saved.caption ?? '';
           final range = saved.shortWeekRangeLabel;
           final body = captionText.isNotEmpty
               ? '$captionText ($range) #rollcall'
-              : '$_prompt ($range) #rollcall';
+              : '${saved.prompt} ($range) #rollcall';
           final created = await journal.addEntry(
             body,
-            moodId: _selectedMoodId,
-            imagePaths: saved.photoPaths,
+            imagePaths: paths,
             tags: const ['rollcall'],
           );
-          await rollcallProv.saveRollcall(
-            photoPaths: saved.photoPaths,
-            prompt: saved.prompt,
-            caption: saved.caption,
-            moodId: saved.moodId,
-            linkedEntryId: created.id,
-            weekDate: widget.weekStart,
-          );
-        } on ProviderNotFoundException {
-          // Ignore if JournalProvider is not mounted in isolated tests.
+          await rollcallProv.linkDaet(saved.id, created.id);
+        } catch (_) {
+          if (mounted) {
+            DaeriToast.show(
+              context,
+              message: 'rollcall saved, but could not link a daet',
+            );
+          }
         }
       }
 
       if (!mounted) return;
-      Navigator.pop(context, (saved, wasFirst));
+      Navigator.pop(context, saved);
+    } on ArgumentError {
+      if (mounted) {
+        DaeriToast.show(
+          context,
+          message: 'choose available photos from this week again',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        DaeriToast.show(context, message: 'could not save rollcall');
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -605,9 +390,7 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          widget.existing == null
-                              ? 'weekly rollcall'
-                              : 'edit weekly rollcall',
+                          'weekly rollcall',
                           style: AppTextStyles.titleLarge.copyWith(
                             fontWeight: FontWeight.w800,
                           ),
@@ -631,46 +414,13 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
               ),
               const SizedBox(height: 14),
 
-              // Source pickers: gallery + uploaded media + quick camera
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _pickFromGallery,
-                      icon: const Icon(
-                        CupertinoIcons.photo_on_rectangle,
-                        size: 16,
-                      ),
-                      label: const Text('gallery'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _pickFromUploadedMedia,
-                      icon: const Icon(
-                        CupertinoIcons.collections,
-                        size: 16,
-                      ),
-                      label: const Text('uploaded'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: c.surfaceAlt,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: c.divider),
-                    ),
-                    child: IconButton(
-                      tooltip: 'take photo',
-                      onPressed: _snapFromCamera,
-                      visualDensity: VisualDensity.compact,
-                      color: c.roseText,
-                      icon: const Icon(CupertinoIcons.camera, size: 18),
-                    ),
-                  ),
-                ],
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _saving ? null : _pickFromUploadedMedia,
+                  icon: const Icon(CupertinoIcons.collections, size: 16),
+                  label: const Text('uploaded media'),
+                ),
               ),
               const SizedBox(height: 12),
 
@@ -699,7 +449,7 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'gallery · last 7 days only, or choose uploaded media',
+                        'from daets and replies posted that week',
                         textAlign: TextAlign.center,
                         style: AppTextStyles.captionOf(context),
                       ),
@@ -752,9 +502,7 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: isCover
-                                    ? AppColors.roseDark
-                                    : c.divider,
+                                color: isCover ? AppColors.roseDark : c.divider,
                                 width: isCover ? 2 : 1,
                               ),
                             ),
@@ -868,76 +616,42 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
                 style: AppTextStyles.daetBodyOf(context),
                 decoration: InputDecoration(
                   hintText: 'add a note for this week...',
-                  hintStyle: AppTextStyles.daetBodyOf(context).copyWith(
-                    color: c.textHint,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  hintStyle: AppTextStyles.daetBodyOf(context)
+                      .copyWith(color: c.textHint, fontWeight: FontWeight.w600),
                   counterText: '',
                 ),
               ),
               const SizedBox(height: 12),
-
-              // Mood selector
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: c.surfaceAlt,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: c.divider),
+                ),
                 child: Row(
                   children: [
-                    for (final m in kMoodOptions) ...[
-                      DaeriFilterChip(
-                        label: m.label,
-                        leading: Text(
-                          m.emoji,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        selected: _selectedMoodId == m.id,
-                        onTap: () => setState(
-                          () => _selectedMoodId =
-                              _selectedMoodId == m.id ? null : m.id,
+                    Icon(CupertinoIcons.sparkles, size: 16, color: c.roseText),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'also post to daets timeline',
+                        style: AppTextStyles.labelLarge.copyWith(
+                          fontSize: 12.5,
                         ),
                       ),
-                      const SizedBox(width: 6),
-                    ],
+                    ),
+                    CupertinoSwitch(
+                      value: _postToDaets,
+                      activeTrackColor: AppColors.roseDark,
+                      onChanged: (v) => setState(() => _postToDaets = v),
+                    ),
                   ],
                 ),
               ),
-
-              if (widget.existing?.linkedEntryId == null) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.surfaceAlt,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: c.divider),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        CupertinoIcons.sparkles,
-                        size: 16,
-                        color: c.roseText,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'also post to daets timeline',
-                          style: AppTextStyles.labelLarge.copyWith(
-                            fontSize: 12.5,
-                          ),
-                        ),
-                      ),
-                      CupertinoSwitch(
-                        value: _postToDaets,
-                        activeTrackColor: AppColors.roseDark,
-                        onChanged: (v) => setState(() => _postToDaets = v),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
               const SizedBox(height: 16),
 
               // Save button
@@ -960,16 +674,14 @@ class _RollcallEditorSheetState extends State<RollcallEditorSheet> {
   }
 }
 
-enum _UploadedPickerScope { all, thatWeek }
-
 class _UploadedMediaPickerSheet extends StatefulWidget {
   const _UploadedMediaPickerSheet({
-    required this.allPhotos,
+    required this.photos,
     required this.weekStart,
     required this.initialSelected,
   });
 
-  final List<UploadedDaeriPhoto> allPhotos;
+  final List<UploadedDaeriPhoto> photos;
   final DateTime weekStart;
   final List<String> initialSelected;
 
@@ -980,19 +692,11 @@ class _UploadedMediaPickerSheet extends StatefulWidget {
 
 class _UploadedMediaPickerSheetState extends State<_UploadedMediaPickerSheet> {
   late final List<String> _selected;
-  _UploadedPickerScope _scope = _UploadedPickerScope.all;
 
   @override
   void initState() {
     super.initState();
     _selected = List<String>.from(widget.initialSelected);
-  }
-
-  List<UploadedDaeriPhoto> get _weekPhotos {
-    final targetKey = formatWeekKey(widget.weekStart);
-    return widget.allPhotos
-        .where((item) => formatWeekKey(item.createdAt) == targetKey)
-        .toList(growable: false);
   }
 
   void _togglePhoto(String path) {
@@ -1015,14 +719,7 @@ class _UploadedMediaPickerSheetState extends State<_UploadedMediaPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.daeriColors;
-    final weekPhotos = _weekPhotos;
-    final visible =
-        _scope == _UploadedPickerScope.all ? widget.allPhotos : weekPhotos;
-    final isCurrentWeek =
-        formatWeekKey(widget.weekStart) == formatWeekKey(DateTime.now());
-    final weekFilterLabel = isCurrentWeek
-        ? 'this week (${weekPhotos.length})'
-        : 'that week (${weekPhotos.length})';
+    final visible = widget.photos;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
@@ -1050,22 +747,9 @@ class _UploadedMediaPickerSheetState extends State<_UploadedMediaPickerSheet> {
               ],
             ),
             const SizedBox(height: 6),
-            Row(
-              children: [
-                DaeriFilterChip(
-                  label: 'all (${widget.allPhotos.length})',
-                  selected: _scope == _UploadedPickerScope.all,
-                  onTap: () =>
-                      setState(() => _scope = _UploadedPickerScope.all),
-                ),
-                const SizedBox(width: 8),
-                DaeriFilterChip(
-                  label: weekFilterLabel,
-                  selected: _scope == _UploadedPickerScope.thatWeek,
-                  onTap: () =>
-                      setState(() => _scope = _UploadedPickerScope.thatWeek),
-                ),
-              ],
+            Text(
+              formatWeekRange(widget.weekStart),
+              style: AppTextStyles.captionOf(context),
             ),
             const SizedBox(height: 12),
             Expanded(
@@ -1073,18 +757,18 @@ class _UploadedMediaPickerSheetState extends State<_UploadedMediaPickerSheet> {
                   ? Center(
                       child: DaeriEmptyState(
                         emoji: '🖼️',
-                        title: 'no photos in this week',
+                        title: 'no photos uploaded that week',
                         subtitle:
-                            'switch to all uploaded media or pick from your gallery.',
+                            'photos from daets and replies will appear here.',
                       ),
                     )
                   : GridView.builder(
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3,
-                        mainAxisSpacing: 6,
-                        crossAxisSpacing: 6,
-                      ),
+                            crossAxisCount: 3,
+                            mainAxisSpacing: 6,
+                            crossAxisSpacing: 6,
+                          ),
                       itemCount: visible.length,
                       itemBuilder: (_, idx) {
                         final item = visible[idx];

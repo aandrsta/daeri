@@ -6,12 +6,11 @@ import 'package:provider/provider.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
 import '../../core/utils/platform_helper.dart';
-import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
 
 enum _DigestRange { week, month }
 
-/// Offline visual life recap aggregating Journal, Mood, Habits, To-Do,
+/// Offline visual life recap aggregating Journal, Habits, To-Do,
 /// Expenses, Garden, and Daeri Quest progress for the current week or month.
 class DaeriDigestSheet extends StatefulWidget {
   const DaeriDigestSheet({super.key});
@@ -32,8 +31,11 @@ class _DaeriDigestSheetState extends State<DaeriDigestSheet> {
 
   ({DateTime start, String label}) _periodWindow(DateTime now) {
     if (_range == _DigestRange.week) {
-      final start = DateTime(now.year, now.month, now.day)
-          .subtract(const Duration(days: 6));
+      final start = DateTime(
+        now.year,
+        now.month,
+        now.day,
+      ).subtract(const Duration(days: 6));
       return (start: start, label: 'last 7 days');
     }
     return (
@@ -59,8 +61,9 @@ class _DaeriDigestSheetState extends State<DaeriDigestSheet> {
     final periodDaets = journal.entries
         .where((e) => !e.createdAt.isBefore(window.start))
         .toList();
-    final sealedCapsules =
-        journal.entries.where((e) => e.isLockedCapsule).length;
+    final sealedCapsules = journal.entries
+        .where((e) => e.isLockedCapsule)
+        .length;
     final weekdayCounts = <int, int>{};
     for (final e in periodDaets) {
       weekdayCounts[e.createdAt.weekday] =
@@ -75,25 +78,7 @@ class _DaeriDigestSheetState extends State<DaeriDigestSheet> {
       topDay = dayNames[(best.key - 1).clamp(0, 6)];
     }
 
-    // 2. Mood stats (derived from tagged Daets)
-    final moodFreq = <String, int>{};
-    var taggedMoodCount = 0;
-    for (final e in periodDaets) {
-      final id = e.moodId;
-      if (id != null && id.isNotEmpty) {
-        taggedMoodCount++;
-        moodFreq[id] = (moodFreq[id] ?? 0) + 1;
-      }
-    }
-    MoodMeta? topMood;
-    if (moodFreq.isNotEmpty) {
-      final bestId = moodFreq.entries.reduce(
-        (a, b) => a.value >= b.value ? a : b,
-      ).key;
-      topMood = findMoodMeta(bestId);
-    }
-
-    // 3. Productivity stats
+    // 2. Productivity stats
     final doneTodos = todos.todos
         .where(
           (t) =>
@@ -108,7 +93,7 @@ class _DaeriDigestSheetState extends State<DaeriDigestSheet> {
       if (s > bestHabitStreak) bestHabitStreak = s;
     }
 
-    // 4. Expense stats
+    // 3. Expense stats
     final periodExpenses = expenses.expenses
         .where((e) => !e.spentAt.isBefore(window.start))
         .toList();
@@ -120,7 +105,7 @@ class _DaeriDigestSheetState extends State<DaeriDigestSheet> {
     final topCats = catMap.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
-    // 5. Garden & RPG stats
+    // 4. Garden & RPG stats
     final periodHarvests = plant.harvests
         .where((h) => !h.harvestedAt.isBefore(window.start))
         .length;
@@ -128,12 +113,19 @@ class _DaeriDigestSheetState extends State<DaeriDigestSheet> {
     String buildShareText() {
       final buf = StringBuffer()
         ..writeln('# daeri digest (${window.label})')
-        ..writeln('- daets written: ${periodDaets.length}${topDay != null ? ' (most active: $topDay)' : ''}')
-        ..writeln('- dominant mood: ${topMood?.label ?? 'none'} ($taggedMoodCount tagged)')
-        ..writeln('- to-dos cleared: $doneTodos · best habit streak: ${bestHabitStreak}d')
+        ..writeln(
+          '- daets written: ${periodDaets.length}${topDay != null ? ' (most active: $topDay)' : ''}',
+        )
+        ..writeln(
+          '- to-dos cleared: $doneTodos · best habit streak: ${bestHabitStreak}d',
+        )
         ..writeln('- total spent: ${formatRupiah(totalSpent)}')
-        ..writeln('- garden harvests: $periodHarvests · total harvests: ${plant.totalHarvests}')
-        ..writeln('- daeri quest: lv. ${rpg.level}${rpg.heroJob != null ? ' ${rpg.heroJob!.label}' : ''} · tower best f.${rpg.towerBestFloor}');
+        ..writeln(
+          '- garden harvests: $periodHarvests · total harvests: ${plant.totalHarvests}',
+        )
+        ..writeln(
+          '- daeri quest: lv. ${rpg.level}${rpg.heroJob != null ? ' ${rpg.heroJob!.label}' : ''} · tower best f.${rpg.towerBestFloor}',
+        );
       return buf.toString();
     }
 
@@ -218,11 +210,10 @@ class _DaeriDigestSheetState extends State<DaeriDigestSheet> {
                           ),
                         ),
                         _DigestStatTile(
-                          title: 'mood',
-                          value: topMood?.label ?? 'quiet',
-                          sub: taggedMoodCount > 0
-                              ? '$taggedMoodCount tagged daets'
-                              : 'no mood tags',
+                          title: 'photos',
+                          value:
+                              '${periodDaets.fold<int>(0, (sum, e) => sum + e.imagePaths.length)}',
+                          sub: 'in daets',
                           color: AppColors.lavender.withAlpha(
                             c.isDark ? 45 : 80,
                           ),
@@ -236,7 +227,8 @@ class _DaeriDigestSheetState extends State<DaeriDigestSheet> {
                         _DigestStatTile(
                           title: 'garden & quest',
                           value: 'lv. ${rpg.level}',
-                          sub: '$periodHarvests harvests · f.${rpg.towerBestFloor}',
+                          sub:
+                              '$periodHarvests harvests · f.${rpg.towerBestFloor}',
                           color: AppColors.study.withAlpha(c.isDark ? 40 : 95),
                         ),
                       ],
@@ -313,9 +305,7 @@ class _DaeriDigestSheetState extends State<DaeriDigestSheet> {
                     if (sealedCapsules > 0) ...[
                       const SizedBox(height: 10),
                       DaeriCard(
-                        color: AppColors.lavender.withAlpha(
-                          c.isDark ? 40 : 55,
-                        ),
+                        color: AppColors.lavender.withAlpha(c.isDark ? 40 : 55),
                         padding: const EdgeInsets.all(12),
                         child: Row(
                           children: [

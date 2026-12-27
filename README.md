@@ -20,11 +20,11 @@ daeri has grown a lot since v1.0.0 — here is what you can do right now:
 
 ### journaling & memories
 - **daets & threaded replies** — write posts, pin, save, like, echo, quote, and link daets together. includes an optional `edit daets` toggle in settings (off by default for an authentic diary feel) supporting both daets and replies.
-- **rich attachments** — attach multiple photos (hold to save), videos, voice notes, 30s song snippets, location stamps, weather stamps, mood tags, and custom tags.
+- **rich attachments** — attach multiple photos (hold to save), videos, voice notes, 30s song snippets, location stamps, weather stamps, and custom tags.
 - **time capsules** — lock a daet until a future date so it opens when the time is right.
 - **scrapbook albums & creative cards** — curate memories into albums with editable cover pages, paper themes, washi tape accents, and collage export, or export polaroid cards, 4-cut photobooth strips, cinema tickets, and library cards.
-- **weekly rollcall** — sunday-only interactive photo stack recap (up to 10 photos), collage card export, weekly streak tracking, and rollcall archive.
-- **daeri mixtape, memory places & day recaps** — replay songs attached to your daets, browse entries by location, or pick a date to see that day's recap.
+- **weekly rollcall** — on sundays, choose up to 10 photos from daets and replies posted during the selected week. export a collage or browse your archive. to change a saved rollcall, delete it and create a new one.
+- **daeri mixtape & day recaps** — replay songs attached to your daets or pick a date to see that day's recap.
 
 ### plan, habits & media
 - **plan calendar** — month, day timetable, and task views with priorities, subtasks, and local reminders.
@@ -42,7 +42,7 @@ daeri has grown a lot since v1.0.0 — here is what you can do right now:
 - **cozy garden, codex & badges** — grow 15 plant species with gacha pity and fertilizer tickets, unlock achievement badges, and collect entries in the codex for passive hero bonuses.
 
 ### profile, widgets & privacy
-- **expense tracker & daeri digest** — track daily spending against a monthly budget and view periodic activity digests.
+- **expense tracker & daeri digest** — track daily spending, export monthly totals by category, and view periodic activity digests.
 - **android home screen widgets** — theme-synced (`light` / `dark` / `system`) and resizable widgets: `daeri schedule`, `today media` (with direct `+1` progress), `daeri habits`, `memory frame`, and `garden & quest`.
 - **100% offline & portable** — local SQLite storage with SHA-256 media deduplication, biometric/PIN app lock, manual `.zip` backup export & restore, and Shorebird OTA patch support on Android.
 

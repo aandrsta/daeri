@@ -269,7 +269,6 @@ class EntryReply {
 class EntryModel {
   final String id;
   final String body;
-  final String? moodId;
   final List<String> imagePaths;
   final List<String> videoPaths;
   final List<String> tags;
@@ -317,7 +316,6 @@ class EntryModel {
   const EntryModel({
     required this.id,
     required this.body,
-    this.moodId,
     this.imagePaths = const [],
     this.videoPaths = const [],
     this.tags = const [],
@@ -350,7 +348,6 @@ class EntryModel {
   factory EntryModel.fromMap(Map<String, dynamic> map) => EntryModel(
     id: map['id'] as String,
     body: map['body'] as String,
-    moodId: map['mood_id'] as String?,
     imagePaths: parseJsonStringList(map['image_path'] as String?),
     videoPaths: parseJsonStringList(map['video_paths'] as String?),
     tags: map['tags'] != null
@@ -391,7 +388,6 @@ class EntryModel {
   Map<String, dynamic> toMap() => {
     'id': id,
     'body': body,
-    'mood_id': moodId,
     'image_path': imagePaths.isEmpty ? null : jsonEncode(imagePaths),
     'video_paths': videoPaths.isEmpty ? null : jsonEncode(videoPaths),
     'tags': jsonEncode(tags),
@@ -423,8 +419,6 @@ class EntryModel {
 
   EntryModel copyWith({
     String? body,
-    String? moodId,
-    bool clearMoodId = false,
     List<String>? imagePaths,
     List<String>? videoPaths,
     List<String>? tags,
@@ -461,7 +455,6 @@ class EntryModel {
   }) => EntryModel(
     id: id,
     body: body ?? this.body,
-    moodId: clearMoodId ? null : (moodId ?? this.moodId),
     imagePaths: imagePaths ?? this.imagePaths,
     videoPaths: videoPaths ?? this.videoPaths,
     tags: tags ?? this.tags,
@@ -560,7 +553,7 @@ class DaetAlbum {
   };
 }
 
-/// Unified chronological item inside a Scrapbook Album or Place Pinboard.
+/// Unified chronological item inside a Scrapbook Album.
 class ScrapbookItem {
   const ScrapbookItem.entry(this.entry)
     : reply = null,
@@ -576,7 +569,6 @@ class ScrapbookItem {
   String get id => isReply ? reply!.id : entry!.id;
   String get parentEntryId => isReply ? reply!.entryId : entry!.id;
   String get body => isReply ? reply!.body : entry!.body;
-  String? get moodId => isReply ? null : entry!.moodId;
   List<String> get imagePaths =>
       isReply ? reply!.imagePaths : entry!.imagePaths;
   List<String> get videoPaths =>
@@ -597,25 +589,6 @@ class ScrapbookItem {
   DateTime get createdAt => isReply ? reply!.createdAt : entry!.createdAt;
 }
 
-/// Aggregated memories grouped by a single visited place for Memory Pinboard.
-class PlaceMemoryGroup {
-  const PlaceMemoryGroup({
-    required this.key,
-    required this.location,
-    required this.items,
-    required this.photoPaths,
-    required this.lastVisitedAt,
-  });
-
-  final String key;
-  final LocationAttachment location;
-  final List<ScrapbookItem> items;
-  final List<String> photoPaths;
-  final DateTime lastVisitedAt;
-
-  int get memoryCount => items.length;
-}
-
 /// Single playable soundtrack item extracted from a Daet or Reply for Daeri Mixtape.
 class MixtapeTrack {
   const MixtapeTrack({
@@ -629,7 +602,6 @@ class MixtapeTrack {
     this.startMs = 0,
     this.endMs,
     required this.body,
-    this.moodId,
     this.locationName,
     this.weatherId,
     required this.createdAt,
@@ -645,7 +617,6 @@ class MixtapeTrack {
   final int startMs;
   final int? endMs;
   final String body;
-  final String? moodId;
   final String? locationName;
   final String? weatherId;
   final DateTime createdAt;

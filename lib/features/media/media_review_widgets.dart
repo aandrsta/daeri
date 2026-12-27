@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -8,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
+import '../../core/widgets/daeri_avatar.dart';
 import '../../core/widgets/simple_markdown.dart';
 
 const kMediaStatuses = [
@@ -130,32 +129,10 @@ class _UserAvatarCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasFile =
-        settings.avatarImagePath.isNotEmpty &&
-        File(settings.avatarImagePath).existsSync();
-    return Container(
-      width: 38,
-      height: 38,
-      decoration: const BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(
-          colors: [AppColors.dustyRose, AppColors.lavender],
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: hasFile
-          ? Image.file(File(settings.avatarImagePath), fit: BoxFit.cover)
-          : Center(
-              child: Text(
-                settings.avatarEmoji.isNotEmpty
-                    ? settings.avatarEmoji
-                    : (settings.displayName.isEmpty
-                              ? 'd'
-                              : settings.displayName[0])
-                          .toLowerCase(),
-                style: const TextStyle(fontSize: 18, color: Colors.white),
-              ),
-            ),
+    return DaeriAvatar(
+      displayName: settings.displayName,
+      avatarImagePath: settings.avatarImagePath,
+      size: 38,
     );
   }
 }

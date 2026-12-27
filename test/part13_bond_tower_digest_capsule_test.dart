@@ -340,7 +340,6 @@ void main() {
                     entry: locked,
                     displayName: 'dini',
                     nickname: '@dini',
-                    avatarEmoji: '🌸',
                     onReply: () {},
                     onRetweet: () {},
                     onSave: () {},
@@ -349,7 +348,6 @@ void main() {
                     entry: unlocked,
                     displayName: 'dini',
                     nickname: '@dini',
-                    avatarEmoji: '🌸',
                     onReply: () {},
                     onRetweet: () {},
                     onSave: () {},
@@ -377,7 +375,6 @@ void main() {
         EntryModel(
           id: 'e1',
           body: 'cozy journal day',
-          moodId: 'cozy',
           createdAt: now,
           updatedAt: now,
         ),
@@ -426,7 +423,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('daeri digest'), findsOneWidget);
-      expect(find.text('cozy'), findsOneWidget);
+        expect(find.text('mood'), findsNothing);
+        expect(find.text('photos'), findsOneWidget);
       expect(find.text('rp 35.000'), findsOneWidget);
       expect(find.text('lv. 6'), findsOneWidget);
     });

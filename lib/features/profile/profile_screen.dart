@@ -161,7 +161,7 @@ class ProfileScreen extends StatelessWidget {
                   // Name, Age, Verified & Daetag
                   Positioned(
                     left: 20,
-                    right: 84,
+                  right: 20,
                     bottom: 20,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -205,37 +205,6 @@ class ProfileScreen extends StatelessWidget {
                           ),
                         ),
                       ],
-                    ),
-                  ),
-
-                  // Profile Emoji Badge (dynamic background color)
-                  Positioned(
-                    right: 18,
-                    bottom: 18,
-                    child: GestureDetector(
-                      onTap: () => context.push('/profile/edit'),
-                      child: Container(
-                        width: 50,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          color: settings.avatarEmojiColor,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Colors.white, width: 2),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withAlpha(35),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Center(
-                          child: Text(
-                            settings.avatarEmoji,
-                            style: const TextStyle(fontSize: 24),
-                          ),
-                        ),
-                      ),
                     ),
                   ),
                 ],

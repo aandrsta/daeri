@@ -68,14 +68,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   late String _birthday;
   late String _zodiac;
-  late String _avatarEmoji;
-  late int _avatarEmojiColorValue;
   late String _photoPath;
   late List<String> _interests;
   late List<String> _musicInterests;
-
-  // Pastel color options for the emoji badge background
-  static final _badgeColors = AppColors.badgeSwatches;
 
   @override
   void initState() {
@@ -86,8 +81,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _bioCtrl = TextEditingController(text: s.bio);
     _birthday = s.birthday;
     _zodiac = s.zodiac;
-    _avatarEmoji = s.avatarEmoji;
-    _avatarEmojiColorValue = s.avatarEmojiColorValue;
     _photoPath = s.avatarImagePath;
     _interests = List<String>.from(s.interests);
     _musicInterests = List<String>.from(s.musicInterests);
@@ -187,8 +180,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       nickname: _daetagCtrl.text.trim().isEmpty
           ? '@dimsseung'
           : _daetagCtrl.text.trim(),
-      avatarEmoji: _avatarEmoji,
-      avatarEmojiColorValue: _avatarEmojiColorValue,
       avatarImagePath: _photoPath,
       birthday: _birthday,
       zodiac: _zodiac,
@@ -359,83 +350,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Text('profile emoji', style: AppTextStyles.labelLarge),
-                      const Spacer(),
-                      InkWell(
-                        onTap: () => EmojiPickerSheet.show(
-                          context,
-                          onEmojiSelected: (emoji) {
-                            setState(() => _avatarEmoji = emoji);
-                            Navigator.of(context).pop();
-                          },
-                        ),
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Color(_avatarEmojiColorValue),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: Color(_avatarEmojiColorValue)
-                                  .withAlpha(180),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                _avatarEmoji,
-                                style: const TextStyle(fontSize: 22),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'change',
-                                style: AppTextStyles.labelSmall.copyWith(
-                                  color: context.daeriColors.textPrimary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  // Color picker for emoji badge bg
-                  Text('badge color', style: AppTextStyles.labelLarge),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 10,
-                    children: _badgeColors.map((c) {
-                      final selected = _avatarEmojiColorValue == c.toARGB32();
-                      return GestureDetector(
-                        onTap: () => setState(
-                          () => _avatarEmojiColorValue = c.toARGB32(),
-                        ),
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            color: c,
-                            shape: BoxShape.circle,
-                            border: selected
-                                ? Border.all(
-                                    color: context.daeriColors.textPrimary,
-                                    width: 2.5,
-                                  )
-                                : null,
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 14),
                   TextField(
                     controller: _nameCtrl,
                     onChanged: (_) => setState(() {}),

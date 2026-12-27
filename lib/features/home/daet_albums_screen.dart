@@ -14,12 +14,14 @@ import '../../core/theme/theme.dart';
 import '../../core/utils/card_capture_helper.dart';
 import '../../core/utils/daet_link_parser.dart';
 import '../../core/widgets/simple_markdown.dart';
-import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
 
 part 'album_form_sheet.dart';
 part 'daet_album_detail_screen.dart';
 part 'scrapbook_collage_sheet.dart';
+
+String _memoryCountLabel(int count) =>
+    '$count ${count == 1 ? 'memory' : 'memories'}';
 
 /// Opens a quick bottom sheet to add/remove an entry or reply across Scrapbook Albums.
 Future<void> showAlbumPickerSheet(
@@ -161,7 +163,6 @@ Future<void> showAlbumPickerSheet(
   );
 }
 
-
 class _AlbumCoverPreview extends StatelessWidget {
   const _AlbumCoverPreview({
     required this.title,
@@ -281,30 +282,13 @@ class DaetAlbumsScreen extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _MemoriesHubPill(
-                    icon: CupertinoIcons.placemark_fill,
-                    label: 'places',
-                    count: journal.placeMemoryGroups.length,
-                    accent: AppColors.sageDark,
-                    bg: AppColors.sage.withAlpha(c.isDark ? 45 : 65),
-                    onTap: () => context.push('/places'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _MemoriesHubPill(
-                    icon: CupertinoIcons.camera_fill,
-                    label: 'rollcall',
-                    count: rollcall?.rollcalls.length ?? 0,
-                    accent: AppColors.lavenderDark,
-                    bg: AppColors.lavender.withAlpha(c.isDark ? 45 : 65),
-                    onTap: () => context.push('/rollcall'),
-                  ),
-                ),
-              ],
+            child: _MemoriesHubPill(
+              icon: CupertinoIcons.camera_fill,
+              label: 'rollcall',
+              count: rollcall?.rollcalls.length ?? 0,
+              accent: AppColors.lavenderDark,
+              bg: AppColors.lavender.withAlpha(c.isDark ? 45 : 65),
+              onTap: () => context.push('/rollcall'),
             ),
           ),
           Expanded(
@@ -415,7 +399,7 @@ class DaetAlbumsScreen extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      '${items.length} ${items.length == 1 ? 'memory' : 'memories'} · ${album.theme.label}',
+                                      _memoryCountLabel(items.length),
                                       style: AppTextStyles.caption,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -435,7 +419,6 @@ class DaetAlbumsScreen extends StatelessWidget {
     );
   }
 }
-
 
 class _MemoriesHubPill extends StatelessWidget {
   const _MemoriesHubPill({
@@ -495,4 +478,3 @@ class _MemoriesHubPill extends StatelessWidget {
     );
   }
 }
-

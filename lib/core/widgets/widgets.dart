@@ -115,74 +115,6 @@ class DaeriChip extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// MoodBubble — Emotion selector bubble
-// ─────────────────────────────────────────────────────────────────────────────
-class MoodBubble extends StatelessWidget {
-  const MoodBubble({
-    super.key,
-    required this.emoji,
-    required this.label,
-    required this.color,
-    this.isSelected = false,
-    this.onTap,
-    this.size = 64,
-  });
-
-  final String emoji;
-  final String label;
-  final Color color;
-  final bool isSelected;
-  final VoidCallback? onTap;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-        width: size,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: size,
-              height: size,
-              decoration: BoxDecoration(
-                color: color.withAlpha(isSelected ? 220 : 80),
-                shape: BoxShape.circle,
-                border: isSelected
-                    ? Border.all(color: color, width: 2.5)
-                    : null,
-                boxShadow: isSelected
-                    ? [BoxShadow(color: color.withAlpha(80), blurRadius: 12, offset: const Offset(0, 4))]
-                    : [],
-              ),
-              child: Center(
-                child: Text(emoji, style: TextStyle(fontSize: size * 0.44)),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              style: AppTextStyles.caption.copyWith(
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400,
-                color: isSelected
-                    ? context.daeriColors.textPrimary
-                    : context.daeriColors.textSecondary,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // DaeriSectionHeader
 // ─────────────────────────────────────────────────────────────────────────────
 class DaeriSectionHeader extends StatelessWidget {
@@ -275,7 +207,7 @@ class StarRating extends StatelessWidget {
     required this.rating,
     this.maxRating = 5,
     this.size = 16,
-    this.color = AppColors.moodHappy,
+    this.color = AppColors.study,
     this.onChanged,
   });
 
@@ -328,6 +260,18 @@ class DaeriFloatingAddButton extends StatelessWidget {
   final Object? heroTag;
 
   static const _diameter = 54.0;
+
+  static Widget forTab(
+    BuildContext context, {
+    required String tooltip,
+    required VoidCallback onPressed,
+    bool embedded = true,
+  }) => Padding(
+    padding: EdgeInsets.only(
+      bottom: embedded ? MediaQuery.paddingOf(context).bottom : 0,
+    ),
+    child: DaeriFloatingAddButton(tooltip: tooltip, onPressed: onPressed),
+  );
 
   /// Let the last row scroll above both the floating tab bar and this button.
   static double scrollClearance(BuildContext context) =>

@@ -221,7 +221,7 @@ class _CinemaTicketCanvas extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      'daeri cinema · admit one',
+                      'daeri cinema',
                       style: AppTextStyles.caption.copyWith(
                         color: AppColors.roseDark,
                         fontWeight: FontWeight.w800,
@@ -374,7 +374,7 @@ class _LibraryCardCanvas extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      'daeri little library · checkout card',
+                      'daeri little library',
                       style: AppTextStyles.caption.copyWith(
                         color: AppColors.amberDark,
                         fontWeight: FontWeight.w800,

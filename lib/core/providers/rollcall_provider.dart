@@ -1,15 +1,16 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 import '../database/database_helper.dart';
 import '../models/models.dart';
 import '../utils/time_formatter.dart';
+import 'journal_provider.dart';
 
 const _rollcallUuid = Uuid();
 
@@ -28,11 +29,55 @@ const List<String> kRollcallPrompts = [
   'proof of life · weekly edition',
   'soft moments before the week ends',
   'small wins & everyday scenes',
-  'camera roll favorites this week',
+  'favorite photos from your daets',
   'things you want to remember later',
   'weekend & weekday highlights',
   'tiny details that defined your week',
 ];
+
+/// Represents a photo previously uploaded inside Daeri (entries or replies).
+class UploadedDaeriPhoto {
+  const UploadedDaeriPhoto({required this.path, required this.createdAt});
+
+  final String path;
+  final DateTime createdAt;
+}
+
+/// Filter by the posting date of each daet or reply before deduplicating paths.
+List<UploadedDaeriPhoto> collectUploadedDaeriPhotos(
+  JournalProvider journal, {
+  required DateTime weekStart,
+  bool checkFileExists = true,
+}) {
+  final targetKey = formatWeekKey(weekStart);
+  final dates = <String, DateTime>{};
+  void collect(List<String> paths, DateTime createdAt) {
+    if (paths.isEmpty || formatWeekKey(createdAt.toLocal()) != targetKey) {
+      return;
+    }
+    for (final raw in paths) {
+      final path = raw.trim();
+      if (path.isEmpty) continue;
+      final previous = dates[path];
+      if (previous == null || previous.isBefore(createdAt)) {
+        dates[path] = createdAt;
+      }
+    }
+  }
+
+  for (final entry in journal.entries) {
+    if (entry.isLockedCapsule) continue;
+    collect(entry.imagePaths, entry.createdAt);
+    for (final reply in journal.repliesFor(entry.id)) {
+      collect(reply.imagePaths, reply.createdAt);
+    }
+  }
+  return [
+    for (final photo in dates.entries)
+      if (!checkFileExists || File(photo.key).existsSync())
+        UploadedDaeriPhoto(path: photo.key, createdAt: photo.value),
+  ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+}
 
 class RollcallProvider extends ChangeNotifier {
   RollcallProvider({
@@ -52,6 +97,7 @@ class RollcallProvider extends ChangeNotifier {
   final DateTime Function() _nowBuilder;
 
   List<RollcallModel> _rollcalls = [];
+  final _savingWeeks = <String>{};
   bool _isLoading = false;
   String? _dismissedBannerWeekKey;
 
@@ -67,7 +113,7 @@ class RollcallProvider extends ChangeNotifier {
   DateTime get currentWeekStart => weekStartFor(_nowBuilder());
   String get currentWeekKey => weekKeyFor(_nowBuilder());
 
-  /// Weekly Rollcall is open for creating/editing on Sundays only.
+  /// Weekly Rollcall is open for creation on Sundays only.
   bool get isRollcallDay => _nowBuilder().weekday == DateTime.sunday;
 
   /// Days remaining until Sunday (`0` on Sunday, `1` on Saturday, .. `6` on Mon).
@@ -76,8 +122,10 @@ class RollcallProvider extends ChangeNotifier {
   /// The Sunday that closes the current Monday–Sunday week.
   DateTime get upcomingSunday => currentWeekStart.add(const Duration(days: 6));
 
-  /// Creating or editing Rollcall entries is only available on Sundays.
-  bool canCreateOrEditWeek(DateTime weekStart) => isRollcallDay;
+  bool canCreateWeek(DateTime date) =>
+      isRollcallDay &&
+      !weekStartFor(date).isAfter(currentWeekStart) &&
+      rollcallForDate(date) == null;
 
   RollcallModel? get currentWeekRollcall => rollcallForDate(_nowBuilder());
 
@@ -104,12 +152,14 @@ class RollcallProvider extends ChangeNotifier {
 
   /// Returns all weekly rollcalls whose Monday–Sunday span overlaps `(year, month)`.
   List<RollcallModel> rollcallsForMonth(int year, int month) {
-    return _rollcalls.where((r) {
-      final start = r.weekStart;
-      final end = r.weekEnd;
-      return (start.year == year && start.month == month) ||
-          (end.year == year && end.month == month);
-    }).toList(growable: false);
+    return _rollcalls
+        .where((r) {
+          final start = r.weekStart;
+          final end = r.weekEnd;
+          return (start.year == year && start.month == month) ||
+              (end.year == year && end.month == month);
+        })
+        .toList(growable: false);
   }
 
   /// Returns the distinct Monday week-start dates overlapping `(year, month)`,
@@ -163,13 +213,14 @@ class RollcallProvider extends ChangeNotifier {
   /// Longest consecutive weekly Rollcall streak across all saved history.
   int get longestStreak {
     if (_rollcalls.isEmpty) return 0;
-    final sortedWeeks = _rollcalls
-        .map((r) => DateTime.tryParse(r.weekKey))
-        .whereType<DateTime>()
-        .map(startOfWeek)
-        .toSet()
-        .toList()
-      ..sort();
+    final sortedWeeks =
+        _rollcalls
+            .map((r) => DateTime.tryParse(r.weekKey))
+            .whereType<DateTime>()
+            .map(startOfWeek)
+            .toSet()
+            .toList()
+          ..sort();
     if (sortedWeeks.isEmpty) return 0;
 
     var best = 1;
@@ -212,13 +263,12 @@ class RollcallProvider extends ChangeNotifier {
     await prefs.setString(_kDismissedBannerWeek, currentWeekKey);
   }
 
-  /// Copies a temporary gallery/camera image (or uploaded photo) into persistent
+  /// Copies an uploaded photo into persistent
   /// `rollcall_media/` storage so cache sweeps or deleting a Daet cannot break
   /// Rollcall history, and `.zip` backups capture every frame.
   Future<String> _persistMediaFile(String sourcePath, int index) async {
     if (inMemoryOnly) return sourcePath;
     final src = File(sourcePath);
-    if (!src.existsSync()) return sourcePath;
 
     final docsDir = await getApplicationDocumentsDirectory();
     final targetDir = Directory(p.join(docsDir.path, 'rollcall_media'));
@@ -228,7 +278,9 @@ class RollcallProvider extends ChangeNotifier {
     if (p.isWithin(targetDir.path, sourcePath)) {
       return sourcePath;
     }
-    final ext = p.extension(sourcePath).isEmpty ? '.jpg' : p.extension(sourcePath);
+    final ext = p.extension(sourcePath).isEmpty
+        ? '.jpg'
+        : p.extension(sourcePath);
     final uniq = _rollcallUuid.v4().substring(0, 6);
     final fileName =
         'rollcall_${DateTime.now().millisecondsSinceEpoch}_${index}_$uniq$ext';
@@ -246,28 +298,34 @@ class RollcallProvider extends ChangeNotifier {
       final stillReferenced = _rollcalls.any(
         (r) => r.photoPaths.contains(path),
       );
-      if (!stillReferenced) {
-        final f = File(path);
-        if (f.existsSync()) await f.delete();
-      }
+      if (stillReferenced) return;
+      // Older rollcalls shared their managed files with timeline posts.
+      final db = await DatabaseHelper().database;
+      final encodedPath = jsonEncode(path);
+      final references = await db.rawQuery(
+        '''
+        SELECT 1 FROM entries WHERE instr(image_path, ?) > 0
+        UNION ALL
+        SELECT 1 FROM entry_replies WHERE instr(image_path, ?) > 0
+        LIMIT 1
+      ''',
+        [encodedPath, encodedPath],
+      );
+      if (references.isNotEmpty) return;
+      final f = File(path);
+      if (f.existsSync()) await f.delete();
     } catch (_) {}
   }
 
-  /// Creates or updates the weekly Rollcall for the week containing [weekDate]
-  /// (defaults to the current week). Accepts up to [kRollcallMaxPhotos] (10)
-  /// photos from device gallery and/or already uploaded Daeri media.
-  ///
-  /// Returns `(savedModel, wasFirstForWeek)` so callers know whether to grant
-  /// first-time weekly bonus EXP.
-  Future<(RollcallModel, bool)> saveRollcall({
+  /// Creates one rollcall per week. Recheck uploads in case the journal changed
+  /// while the photo picker was open.
+  Future<RollcallModel> saveRollcall({
+    required JournalProvider journal,
     required List<String> photoPaths,
-    Map<String, DateTime> photoDates = const {},
     required String prompt,
     String? caption,
-    String? moodId,
     String? locationName,
     DateTime? capturedAt,
-    String? linkedEntryId,
     DateTime? weekDate,
   }) async {
     final cleanedInput = <String>[];
@@ -284,64 +342,83 @@ class RollcallProvider extends ChangeNotifier {
     final currentNow = _nowBuilder();
     final targetWeekStart = weekStartFor(weekDate ?? currentNow);
     final key = formatDateKey(targetWeekStart);
-    final existing = rollcallForWeekKey(key);
-    final wasFirstForWeek = existing == null;
-
-    final persistedPhotos = <String>[];
-    for (var i = 0; i < cleanedInput.length; i++) {
-      persistedPhotos.add(await _persistMediaFile(cleanedInput[i], i));
+    if (!canCreateWeek(targetWeekStart) || !_savingWeeks.add(key)) {
+      throw StateError('rollcall unavailable for this week');
     }
+    try {
+      final photoDates = {
+        for (final photo in collectUploadedDaeriPhotos(
+          journal,
+          weekStart: targetWeekStart,
+          checkFileExists: !inMemoryOnly,
+        ))
+          photo.path: photo.createdAt,
+      };
+      if (!cleanedInput.every(photoDates.containsKey)) {
+        throw ArgumentError('select photos uploaded during this week');
+      }
 
-    final cleanCaption =
-        (caption != null && caption.trim().isNotEmpty) ? caption.trim() : null;
-    final cleanLocation =
-        (locationName != null && locationName.trim().isNotEmpty)
-            ? locationName.trim()
-            : null;
+      final persistedPhotos = <String>[];
+      for (var i = 0; i < cleanedInput.length; i++) {
+        persistedPhotos.add(await _persistMediaFile(cleanedInput[i], i));
+      }
 
-    final model = RollcallModel(
-      id: existing?.id ?? _rollcallUuid.v4(),
-      weekKey: key,
-      photoPaths: persistedPhotos,
-      photoDates: {
-        for (var i = 0; i < cleanedInput.length; i++)
-          persistedPhotos[i]: ?(photoDates[cleanedInput[i]] ??
-              existing?.photoDates[cleanedInput[i]]),
-      },
-      prompt: prompt.trim().isEmpty
-          ? promptForWeek(targetWeekStart)
-          : prompt.trim(),
-      caption: cleanCaption,
-      moodId: moodId,
-      locationName: cleanLocation,
-      capturedAt: capturedAt ?? currentNow,
-      linkedEntryId: linkedEntryId ?? existing?.linkedEntryId,
-      createdAt: existing?.createdAt ?? currentNow,
-    );
+      final cleanCaption = (caption != null && caption.trim().isNotEmpty)
+          ? caption.trim()
+          : null;
+      final cleanLocation =
+          (locationName != null && locationName.trim().isNotEmpty)
+          ? locationName.trim()
+          : null;
 
+      final model = RollcallModel(
+        id: _rollcallUuid.v4(),
+        weekKey: key,
+        photoPaths: persistedPhotos,
+        photoDates: {
+          for (var i = 0; i < cleanedInput.length; i++)
+            persistedPhotos[i]: photoDates[cleanedInput[i]]!,
+        },
+        prompt: prompt.trim().isEmpty
+            ? promptForWeek(targetWeekStart)
+            : prompt.trim(),
+        caption: cleanCaption,
+        locationName: cleanLocation,
+        capturedAt: capturedAt ?? currentNow,
+        createdAt: currentNow,
+      );
+
+      if (!inMemoryOnly) {
+        final db = await DatabaseHelper().database;
+        await db.insert('rollcalls', model.toMap());
+      }
+
+      _rollcalls.add(model);
+      _rollcalls.sort((a, b) => b.weekKey.compareTo(a.weekKey));
+      notifyListeners();
+      return model;
+    } finally {
+      _savingWeeks.remove(key);
+    }
+  }
+
+  /// Record the optional timeline post without replacing the rollcall or photos.
+  Future<void> linkDaet(String id, String entryId) async {
+    final item = _rollcalls.firstWhere((r) => r.id == id);
+    if (item.linkedEntryId != null) return;
     if (!inMemoryOnly) {
       final db = await DatabaseHelper().database;
-      await db.insert(
+      await db.update(
         'rollcalls',
-        model.toMap(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
+        {'linked_entry_id': entryId},
+        where: 'id = ? AND linked_entry_id IS NULL',
+        whereArgs: [id],
       );
     }
-
-    final oldPhotos = existing?.photoPaths ?? const <String>[];
-
-    _rollcalls.removeWhere((r) => r.weekKey == key);
-    _rollcalls.add(model);
-    _rollcalls.sort((a, b) => b.weekKey.compareTo(a.weekKey));
+    final index = _rollcalls.indexOf(item);
+    if (index < 0) return;
+    _rollcalls[index] = item.copyWith(linkedEntryId: entryId);
     notifyListeners();
-
-    for (final oldPath in oldPhotos) {
-      if (!persistedPhotos.contains(oldPath)) {
-        await _deleteManagedFileIfUnused(oldPath);
-      }
-    }
-
-    return (model, wasFirstForWeek);
   }
 
   Future<void> deleteRollcall(String id) async {

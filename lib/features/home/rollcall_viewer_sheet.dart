@@ -4,14 +4,12 @@ class _WeeklyRollcallViewerDialog extends StatefulWidget {
   const _WeeklyRollcallViewerDialog({
     required this.item,
     required this.initialPhotoIndex,
-    this.onEdit,
     required this.onShare,
     required this.onDelete,
   });
 
   final RollcallModel item;
   final int initialPhotoIndex;
-  final VoidCallback? onEdit;
   final VoidCallback onShare;
   final VoidCallback onDelete;
 
@@ -54,7 +52,6 @@ class _WeeklyRollcallViewerDialogState
   @override
   Widget build(BuildContext context) {
     final photos = widget.item.photoPaths;
-    final mood = findMoodMeta(widget.item.moodId);
 
     return SafeArea(
       child: Material(
@@ -134,7 +131,7 @@ class _WeeklyRollcallViewerDialogState
                   },
                 ),
               ),
-              if (widget.item.caption?.isNotEmpty == true || mood != null) ...[
+              if (widget.item.caption?.isNotEmpty == true) ...[
                 const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -145,26 +142,13 @@ class _WeeklyRollcallViewerDialogState
                     color: Colors.white.withAlpha(24),
                     borderRadius: BorderRadius.circular(999),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (mood != null) ...[
-                        Text(mood.emoji, style: const TextStyle(fontSize: 14)),
-                        if (widget.item.caption?.isNotEmpty == true)
-                          const SizedBox(width: 6),
-                      ],
-                      if (widget.item.caption?.isNotEmpty == true)
-                        Flexible(
-                          child: Text(
-                            widget.item.caption!,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.labelLarge.copyWith(
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                    ],
+                  child: Text(
+                    widget.item.caption!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.labelLarge.copyWith(
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ],
@@ -217,13 +201,6 @@ class _WeeklyRollcallViewerDialogState
                 runSpacing: 6,
                 alignment: WrapAlignment.center,
                 children: [
-                  if (widget.onEdit != null)
-                    DaeriFilterChip(
-                      label: 'edit',
-                      icon: Icons.edit_rounded,
-                      selected: false,
-                      onTap: widget.onEdit!,
-                    ),
                   DaeriFilterChip(
                     label: 'share card',
                     icon: CupertinoIcons.share,
@@ -274,7 +251,6 @@ class _WeeklyRollcallShareCardSheetState
   @override
   Widget build(BuildContext context) {
     final c = context.daeriColors;
-    final mood = findMoodMeta(widget.item.moodId);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 26),
@@ -312,48 +288,13 @@ class _WeeklyRollcallShareCardSheetState
                         borderRadius: 20,
                       ),
                     ),
-                    if (widget.item.caption?.isNotEmpty == true ||
-                        mood != null) ...[
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          if (mood != null) ...[
-                            Text(
-                              mood.emoji,
-                              style: const TextStyle(fontSize: 15),
-                            ),
-                            const SizedBox(width: 6),
-                          ],
-                          if (widget.item.caption?.isNotEmpty == true)
-                            Expanded(
-                              child: Text(
-                                widget.item.caption!,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.labelLarge.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
                     const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Text(
-                          'daeri · weekly rollcall',
-                          style: AppTextStyles.labelSmall.copyWith(
-                            color: c.roseText,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          '${widget.item.weekRangeLabel} · ${widget.item.photoCount} photos',
-                          style: AppTextStyles.captionOf(context),
-                        ),
-                      ],
+                    Text(
+                      'daeri · weekly rollcall · ${widget.item.weekRangeLabel}',
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: c.roseText,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ],
                 ),

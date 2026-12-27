@@ -31,7 +31,6 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   _FeedFilter _filter = _FeedFilter.all;
   _MediaTypeFilter _mediaFilter = _MediaTypeFilter.all;
-  String? _moodFilter;
   String? _hashtagFilter;
   String? _locationFilter;
   DateTime? _jumpDate;
@@ -92,8 +91,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if (e.tags.any((t) => t.toLowerCase().contains(lower))) return true;
     if ((e.locationName ?? '').toLowerCase().contains(lower)) return true;
     if ((e.locationAddress ?? '').toLowerCase().contains(lower)) return true;
-    final mood = findMoodMeta(e.moodId);
-    if (mood != null && mood.label.toLowerCase().contains(lower)) return true;
     final weather = findWeatherMeta(e.weatherId);
     if (weather != null && weather.label.toLowerCase().contains(lower)) {
       return true;
@@ -143,7 +140,6 @@ class _HomeScreenState extends State<HomeScreen> {
   int get _activeFilterCount {
     var count = 0;
     if (_mediaFilter != _MediaTypeFilter.all) count++;
-    if (_moodFilter != null) count++;
     if (_hashtagFilter != null) count++;
     if (_locationFilter != null) count++;
     if (_jumpDate != null) count++;
@@ -153,7 +149,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void _clearAllFilters() {
     setState(() {
       _mediaFilter = _MediaTypeFilter.all;
-      _moodFilter = null;
       _hashtagFilter = null;
       _locationFilter = null;
       _jumpDate = null;
@@ -215,8 +210,6 @@ class _HomeScreenState extends State<HomeScreen> {
       };
       if (!matchesMedia) return false;
 
-      if (_moodFilter != null && e.moodId != _moodFilter) return false;
-
       if (_hashtagFilter != null &&
           !_matchesQuery(e, journal, _hashtagFilter!)) {
         return false;
@@ -247,10 +240,20 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
-        leading: IconButton(
-          onPressed: () => context.push('/albums'),
-          tooltip: 'scrapbook albums',
-          icon: const Icon(CupertinoIcons.book_fill, size: 21),
+        leadingWidth: 2 * kMinInteractiveDimension,
+        leading: Row(
+          children: [
+            IconButton(
+              onPressed: () => context.push('/albums'),
+              tooltip: 'scrapbook albums',
+              icon: const Icon(Icons.sticky_note_2_outlined, size: 22),
+            ),
+            IconButton(
+              onPressed: () => context.push('/rollcall'),
+              tooltip: 'weekly rollcall',
+              icon: const Icon(Icons.photo_library_outlined, size: 22),
+            ),
+          ],
         ),
         title: Text(
           'daeri',
@@ -326,7 +329,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           if (_isSearching)
             DaeriSearchField(
-              placeholder: 'search daets, #tags, places, moods',
+              placeholder: 'search daets, #tags, locations',
               onChanged: (query) => setState(() => _searchQuery = query),
             ),
 
@@ -343,7 +346,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
 
-          // Collapsible Date, Media & Mood Pill Filter Tray
+          // Date and media filters
           AnimatedSize(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
@@ -438,52 +441,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                   const SizedBox(width: 6),
                                 ],
-                                if (_mediaFilter ==
-                                    _MediaTypeFilter.places) ...[
-                                  DaeriFilterChip(
-                                    label: 'memory pinboard',
-                                    icon: CupertinoIcons.map,
-                                    selected: false,
-                                    onTap: () => context.push('/places'),
-                                  ),
-                                  const SizedBox(width: 6),
-                                ],
                               ],
                             ),
                           ),
-                          if (_showFilters) ...[
-                            const SizedBox(height: 7),
-                            _FadeHorizontalStrip(
-                              child: Row(
-                                children: [
-                                  DaeriFilterChip(
-                                    label: 'any mood',
-                                    icon: CupertinoIcons.sparkles,
-                                    selected: _moodFilter == null,
-                                    onTap: () =>
-                                        setState(() => _moodFilter = null),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  for (final m in kMoodOptions) ...[
-                                    DaeriFilterChip(
-                                      label: m.label,
-                                      leading: Text(
-                                        m.emoji,
-                                        style: const TextStyle(fontSize: 12),
-                                      ),
-                                      selected: _moodFilter == m.id,
-                                      onTap: () => setState(
-                                        () => _moodFilter = _moodFilter == m.id
-                                            ? null
-                                            : m.id,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ),
@@ -536,7 +496,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ? 'your timeline is quiet'
                                 : 'nothing here yet'),
                       subtitle: _searchQuery.isNotEmpty
-                          ? 'try another keyword, #tag, or mood'
+                          ? 'try another keyword, #tag, or location'
                           : (_filter == _FeedFilter.all
                                 ? 'tap the + button below to write your first daets.'
                                 : 'tap save on any daets to collect it here.'),
@@ -593,7 +553,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                   entry: entry,
                                   displayName: settings.displayName,
                                   nickname: settings.nickname,
-                                  avatarEmoji: settings.avatarEmoji,
                                   avatarImagePath: settings.avatarImagePath,
                                   replyCount: journal.replyCountFor(entry.id),
                                   quotedEntry: quotedEntry,
@@ -684,12 +643,10 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      floatingActionButton: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-        child: DaeriFloatingAddButton(
-          tooltip: 'new journal tweet',
-          onPressed: () => context.push('/compose'),
-        ),
+      floatingActionButton: DaeriFloatingAddButton.forTab(
+        context,
+        tooltip: 'new daet',
+        onPressed: () => context.push('/compose'),
       ),
     );
   }

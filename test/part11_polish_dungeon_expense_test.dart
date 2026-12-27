@@ -6,6 +6,7 @@ import 'package:daeri/core/theme/theme.dart';
 import 'package:daeri/core/utils/number_formatter.dart';
 import 'package:daeri/core/widgets/widgets.dart';
 import 'package:daeri/features/expenses/add_expense_sheet.dart';
+import 'package:daeri/features/expenses/expense_screen.dart';
 import 'package:daeri/features/media/media_screen.dart';
 import 'package:daeri/features/quest/quest_shop_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -288,6 +289,40 @@ void main() {
         expect(await provider.deleteCategory('food'), isFalse);
       },
     );
+
+    testWidgets('expenses keeps totals and ignores a saved monthly budget', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({'expense_monthly_budget': 10000});
+      final now = DateTime.now();
+      final provider = ExpenseProvider(
+        loadExpenses: () async => [
+          ExpenseModel(
+            id: 'coffee-1',
+            amount: 42000,
+            title: 'coffee',
+            categoryId: 'coffee',
+            spentAt: now,
+            createdAt: now,
+          ),
+        ],
+      );
+      await provider.load();
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: provider,
+          child: MaterialApp(theme: AppTheme.light, home: const ExpenseScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('monthly budget'), findsNothing);
+      expect(find.textContaining('budget'), findsNothing);
+      expect(find.byTooltip('export summary'), findsOneWidget);
+      expect(find.byTooltip('add expense'), findsOneWidget);
+      expect(find.textContaining('today rp 42.000 · avg'), findsOneWidget);
+      expect(find.text('rp 42.000 (100%)'), findsOneWidget);
+    });
 
     testWidgets(
       'AddExpenseSheet removes payment method, formats amount with dots, and adds custom category',

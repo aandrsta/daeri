@@ -108,7 +108,6 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
       );
     }
 
-    final mood = findMoodMeta(entry.moodId);
     final replies = journal.repliesFor(entry.id);
     final quotedEntry = entry.quotedEntryId != null
         ? journal.getEntryById(entry.quotedEntryId!)
@@ -197,34 +196,6 @@ class _TweetDetailScreenState extends State<TweetDetailScreen> {
                                 ],
                               ),
                             ),
-                            if (mood != null)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: mood.color.withAlpha(95),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      mood.emoji,
-                                      style: const TextStyle(fontSize: 12),
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      mood.label,
-                                      style: AppTextStyles.labelSmall.copyWith(
-                                        color: c.textPrimary,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
                           ],
                         ),
                         if (displayEntryBody.isNotEmpty) ...[

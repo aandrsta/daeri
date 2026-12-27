@@ -127,7 +127,6 @@ class _WeeklyPhotoStackCardState extends State<WeeklyPhotoStackCard>
     final photos = widget.item.photoPaths;
     if (photos.isEmpty) return const SizedBox.shrink();
 
-    final mood = findMoodMeta(widget.item.moodId);
     final caption = widget.item.caption?.trim();
     final visibleLayers = math.min(photos.length, 3);
 
@@ -151,7 +150,6 @@ class _WeeklyPhotoStackCardState extends State<WeeklyPhotoStackCard>
                         context,
                         photos: photos,
                         depth: depth,
-                        mood: mood,
                         caption: caption,
                       ),
                     // Departing top photo flick animation
@@ -232,7 +230,6 @@ class _WeeklyPhotoStackCardState extends State<WeeklyPhotoStackCard>
     BuildContext context, {
     required List<String> photos,
     required int depth,
-    required MoodMeta? mood,
     required String? caption,
   }) {
     final photoIdx = (_activeIndex + depth) % photos.length;
@@ -318,9 +315,7 @@ class _WeeklyPhotoStackCardState extends State<WeeklyPhotoStackCard>
                   ],
                 ),
               ),
-              // Bottom caption & mood pill
-              if (widget.showCaption &&
-                  ((caption != null && caption.isNotEmpty) || mood != null))
+              if (widget.showCaption && caption != null && caption.isNotEmpty)
                 Positioned(
                   left: 12,
                   right: 12,
@@ -335,31 +330,15 @@ class _WeeklyPhotoStackCardState extends State<WeeklyPhotoStackCard>
                         color: Colors.black.withAlpha(150),
                         borderRadius: BorderRadius.circular(999),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (mood != null) ...[
-                            Text(
-                              mood.emoji,
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                            if (caption != null && caption.isNotEmpty)
-                              const SizedBox(width: 6),
-                          ],
-                          if (caption != null && caption.isNotEmpty)
-                            Flexible(
-                              child: Text(
-                                caption,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.center,
-                                style: AppTextStyles.labelLarge.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                        ],
+                      child: Text(
+                        caption,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.labelLarge.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
@@ -394,4 +373,3 @@ class _WeeklyPhotoStackCardState extends State<WeeklyPhotoStackCard>
     );
   }
 }
-

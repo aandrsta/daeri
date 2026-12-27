@@ -11,7 +11,6 @@ class SettingsProvider extends ChangeNotifier {
   final _db = DatabaseHelper();
   String _displayName = 'dini';
   String _nickname = '@dini.diary';
-  String _avatarEmoji = '🌸';
   String _avatarImagePath = '';
   String _birthday = '2002-05-14';
   String _zodiac = 'taurus ♉';
@@ -25,7 +24,6 @@ class SettingsProvider extends ChangeNotifier {
     'lo-fi playlists',
   ];
   List<String> _musicInterests = ['conan gray', 'niki', 'cozy lo-fi'];
-  int _avatarEmojiColorValue = 0xFFF2C4CE; // default dustyRose
   String _themeModeStr = 'light'; // 'light' | 'dark' | 'system'
   AppFont _font = AppFont.nunito;
   AppFontWeight _fontWeight = AppFontWeight.bold;
@@ -37,10 +35,7 @@ class SettingsProvider extends ChangeNotifier {
 
   String get displayName => _displayName;
   String get nickname => _nickname;
-  String get avatarEmoji => _avatarEmoji;
   String get avatarImagePath => _avatarImagePath;
-  int get avatarEmojiColorValue => _avatarEmojiColorValue;
-  Color get avatarEmojiColor => Color(_avatarEmojiColorValue);
   String get birthday => _birthday;
   String get zodiac => _zodiac;
   String get bio => _bio;
@@ -69,7 +64,6 @@ class SettingsProvider extends ChangeNotifier {
     };
     _displayName = map['display_name'] ?? 'dini';
     _nickname = map['nickname'] ?? '@dini.diary';
-    _avatarEmoji = map['avatar_emoji'] ?? '🌸';
     _avatarImagePath = map['avatar_image_path'] ?? '';
     _birthday = map['birthday'] ?? '2002-05-14';
     _zodiac = map['zodiac'] ?? getZodiacFromBirthday(_birthday);
@@ -93,10 +87,6 @@ class SettingsProvider extends ChangeNotifier {
     }
     if (map['music_interests'] != null) {
       _musicInterests = List<String>.from(jsonDecode(map['music_interests']!));
-    }
-    if (map['avatar_emoji_color'] != null) {
-      _avatarEmojiColorValue =
-          int.tryParse(map['avatar_emoji_color']!) ?? 0xFFF2C4CE;
     }
     final savedTheme = map['theme_mode'];
     if (savedTheme == 'light' ||
@@ -183,8 +173,6 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> updateProfile({
     required String displayName,
     required String nickname,
-    String? avatarEmoji,
-    int? avatarEmojiColorValue,
     String? avatarImagePath,
     required String birthday,
     required String zodiac,
@@ -194,12 +182,6 @@ class SettingsProvider extends ChangeNotifier {
   }) async {
     _displayName = displayName;
     _nickname = nickname.startsWith('@') ? nickname : '@$nickname';
-    if (avatarEmoji != null && avatarEmoji.isNotEmpty) {
-      _avatarEmoji = avatarEmoji;
-    }
-    if (avatarEmojiColorValue != null) {
-      _avatarEmojiColorValue = avatarEmojiColorValue;
-    }
     if (avatarImagePath != null) {
       _avatarImagePath = avatarImagePath;
     }
@@ -212,8 +194,6 @@ class SettingsProvider extends ChangeNotifier {
 
     await _setSetting('display_name', _displayName);
     await _setSetting('nickname', _nickname);
-    await _setSetting('avatar_emoji', _avatarEmoji);
-    await _setSetting('avatar_emoji_color', _avatarEmojiColorValue.toString());
     await _setSetting('avatar_image_path', _avatarImagePath);
     await _setSetting('birthday', _birthday);
     await _setSetting('zodiac', _zodiac);

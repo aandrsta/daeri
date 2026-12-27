@@ -4,7 +4,7 @@ import 'package:daeri/core/models/models.dart';
 import 'package:daeri/core/providers/providers.dart';
 import 'package:daeri/core/theme/theme.dart';
 import 'package:daeri/core/widgets/widgets.dart';
-import 'package:daeri/features/home/memory_places_screen.dart';
+import 'package:daeri/features/home/daet_albums_screen.dart';
 import 'package:daeri/features/media/media_share_card_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -195,79 +195,89 @@ void main() {
   group(
     'Part 22 & 24 — JournalProvider Places, Mixtape & Scrapbook Themes',
     () {
-      test('recentLocations, placeMemoryGroups, and mixtapeTracks aggregate unlocked daets & replies', () async {
-        final journal = JournalProvider(inMemoryOnly: true);
+      test(
+        'recentLocations and mixtapeTracks aggregate unlocked daets & replies',
+        () async {
+          final journal = JournalProvider(inMemoryOnly: true);
 
-        await journal.addEntry(
-          'morning coffee',
-          moodId: 'cozy',
-          location: const LocationAttachment(
-            name: 'tugu jogja',
-            address: 'yogyakarta',
-            lat: -7.7829,
-            lng: 110.3670,
-          ),
-          weatherId: 'sunny',
-          songTitle: 'blue bird',
-          songArtist: 'ikimonogakari',
-          songPreviewUrl: 'https://example.com/preview1.m4a',
-          songStartMs: 5000,
-          songEndMs: 20000,
-        );
-        final firstId = journal.entries.first.id;
+          await journal.addEntry(
+            'morning coffee',
+            location: const LocationAttachment(
+              name: 'tugu jogja',
+              address: 'yogyakarta',
+              lat: -7.7829,
+              lng: 110.3670,
+            ),
+            weatherId: 'sunny',
+            songTitle: 'blue bird',
+            songArtist: 'ikimonogakari',
+            songPreviewUrl: 'https://example.com/preview1.m4a',
+            songStartMs: 5000,
+            songEndMs: 20000,
+          );
+          final firstId = journal.entries.first.id;
 
-        await journal.addReply(
-          firstId,
-          'came back at dusk',
-          location: const LocationAttachment(name: 'Tugu Jogja'),
-          weatherId: 'starry',
-          songTitle: 'night dancer',
-          songArtist: 'imase',
-          songStartMs: 2000,
-          songEndMs: 12000,
-        );
+          await journal.addReply(
+            firstId,
+            'came back at dusk',
+            location: const LocationAttachment(name: 'Tugu Jogja'),
+            weatherId: 'starry',
+            songTitle: 'night dancer',
+            songArtist: 'imase',
+            songStartMs: 2000,
+            songEndMs: 12000,
+          );
 
-        // Locked time capsule should never leak into recent places or mixtape
-        await journal.addEntry(
-          'secret future note',
-          unlockAt: DateTime.now().add(const Duration(days: 60)),
-          location: const LocationAttachment(name: 'secret island'),
-          songTitle: 'hidden track',
-          songArtist: 'mystery',
-        );
+          // Locked time capsule should never leak into recent places or mixtape
+          await journal.addEntry(
+            'secret future note',
+            unlockAt: DateTime.now().add(const Duration(days: 60)),
+            location: const LocationAttachment(name: 'secret island'),
+            songTitle: 'hidden track',
+            songArtist: 'mystery',
+          );
 
-        expect(journal.recentLocations.length, 1);
-        expect(journal.recentLocations.first.name.toLowerCase(), 'tugu jogja');
+          expect(journal.recentLocations.length, 1);
+          expect(
+            journal.recentLocations.first.name.toLowerCase(),
+            'tugu jogja',
+          );
 
-        final groups = journal.placeMemoryGroups;
-        expect(groups.length, 1);
-        expect(groups.first.memoryCount, 2);
-        expect(groups.first.location.hasCoordinates, isTrue);
+          expect(
+            journal.entries
+                .lastWhere((e) => e.id == firstId)
+                .location
+                ?.hasCoordinates,
+            isTrue,
+          );
 
-        final tracks = journal.mixtapeTracks;
-        expect(tracks.length, 2);
-        expect(tracks.any((t) => t.title == 'hidden track'), isFalse);
-        expect(
-          tracks.any((t) => t.title == 'blue bird' && t.endMs == 20000),
-          isTrue,
-        );
-        expect(
-          tracks.any((t) => t.title == 'night dancer' && t.isReply),
-          isTrue,
-        );
+          final tracks = journal.mixtapeTracks;
+          expect(tracks.length, 2);
+          expect(tracks.any((t) => t.title == 'hidden track'), isFalse);
+          expect(
+            tracks.any((t) => t.title == 'blue bird' && t.endMs == 20000),
+            isTrue,
+          );
+          expect(
+            tracks.any((t) => t.title == 'night dancer' && t.isReply),
+            isTrue,
+          );
 
-        final album = await journal.createAlbum(
-          title: 'december',
-          paperTheme: ScrapbookPaperTheme.lavenderDot.storageKey,
-        );
-        expect(album, isNotNull);
-        expect(album!.theme, ScrapbookPaperTheme.lavenderDot);
+          final album = await journal.createAlbum(
+            title: 'december',
+            paperTheme: ScrapbookPaperTheme.lavenderDot.storageKey,
+          );
+          expect(album, isNotNull);
+          expect(album!.theme, ScrapbookPaperTheme.lavenderDot);
 
-        await journal.updateAlbum(
-          album.copyWith(paperTheme: ScrapbookPaperTheme.sageLined.storageKey),
-        );
-        expect(journal.albums.first.theme, ScrapbookPaperTheme.sageLined);
-      });
+          await journal.updateAlbum(
+            album.copyWith(
+              paperTheme: ScrapbookPaperTheme.sageLined.storageKey,
+            ),
+          );
+          expect(journal.albums.first.theme, ScrapbookPaperTheme.sageLined);
+        },
+      );
     },
   );
 
@@ -331,52 +341,48 @@ void main() {
         );
 
         expect(find.text('cinema ticket card'), findsOneWidget);
-        expect(find.text('daeri cinema · admit one'), findsOneWidget);
+        expect(find.text('daeri cinema'), findsOneWidget);
 
         await tester.tap(find.text('library card'));
         await tester.pumpAndSettle();
 
         expect(find.text('library loan card'), findsOneWidget);
-        expect(
-          find.text('daeri little library · checkout card'),
-          findsOneWidget,
-        );
+        expect(find.text('daeri little library'), findsOneWidget);
       },
     );
 
-    testWidgets(
-      'MemoryPlacesScreen renders populated queues',
-      (tester) async {
-        final journal = JournalProvider(inMemoryOnly: true);
-        await journal.addEntry(
-          'sunset walk by the river',
-          location: const LocationAttachment(
-            name: 'kamogawa river',
-            address: 'kyoto, japan',
-            lat: 35.0116,
-            lng: 135.7681,
-          ),
-          weatherId: 'breezy',
-          songTitle: 'autumn leaves',
-          songArtist: 'lofi girl',
-          songStartMs: 0,
-          songEndMs: 15000,
-        );
+    testWidgets('scrapbook omits places while daets keep their locations', (
+      tester,
+    ) async {
+      final journal = JournalProvider(inMemoryOnly: true);
+      await journal.addEntry(
+        'sunset walk by the river',
+        location: const LocationAttachment(
+          name: 'kamogawa river',
+          address: 'kyoto, japan',
+          lat: 35.0116,
+          lng: 135.7681,
+        ),
+        weatherId: 'breezy',
+        songTitle: 'autumn leaves',
+        songArtist: 'lofi girl',
+        songStartMs: 0,
+        songEndMs: 15000,
+      );
 
-        await tester.pumpWidget(
-          ChangeNotifierProvider<JournalProvider>.value(
-            value: journal,
-            child: MaterialApp(
-              theme: AppTheme.light,
-              home: const MemoryPlacesScreen(),
-            ),
+      await tester.pumpWidget(
+        ChangeNotifierProvider<JournalProvider>.value(
+          value: journal,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const DaetAlbumsScreen(),
           ),
-        );
-        expect(find.text('memory places (1)'), findsOneWidget);
-        expect(find.text('kamogawa river'), findsWidgets);
-        expect(find.text('travel pinboard · tap a pin'), findsOneWidget);
-      },
-    );
+        ),
+      );
+      expect(find.text('places'), findsNothing);
+      expect(find.text('travel pinboard · tap a pin'), findsNothing);
+      expect(journal.recentLocations.single.name, 'kamogawa river');
+    });
 
     testWidgets(
       'ScrapbookPaperBackground renders all themes in light & dark mode',

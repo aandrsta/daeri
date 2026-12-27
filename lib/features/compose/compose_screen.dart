@@ -39,7 +39,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
     "pour your thoughts here, safely",
     "what made you smile or sigh today?",
     "one small thing you're grateful for right now?",
-    "what song fits the mood of today?",
+    "what song fits today?",
     "if today were a cup of tea, what flavor would it be?",
     "what's something kind you'd tell your future self?",
     "what drained your energy today, and what restored it?",
@@ -51,14 +51,12 @@ class _ComposeScreenState extends State<ComposeScreen> {
   ];
 
   static const _draftTextKey = 'draft_daet_text';
-  static const _draftMoodKey = 'draft_daet_mood';
   static const _draftLocationKey = 'draft_daet_location';
   static const _draftWeatherKey = 'draft_daet_weather';
 
   final _controller = TextEditingController();
   late int _promptIndex;
   EntryModel? _editingEntry;
-  String? _selectedMoodId;
   DateTime? _unlockAt;
   MediaAttachmentDraft _media = const MediaAttachmentDraft();
   bool _isPreview = false;
@@ -103,7 +101,6 @@ class _ComposeScreenState extends State<ComposeScreen> {
     _editingEntry = entry;
     _controller.text = entry.body;
     _controller.selection = TextSelection.collapsed(offset: entry.body.length);
-    _selectedMoodId = entry.moodId;
     _unlockAt = entry.unlockAt;
     final hasSong = entry.songTitle != null && entry.songTitle!.trim().isNotEmpty;
     _media = MediaAttachmentDraft(
@@ -138,7 +135,6 @@ class _ComposeScreenState extends State<ComposeScreen> {
     final orig = _editingEntry;
     if (orig == null) return true;
     if (body != orig.body) return true;
-    if (_selectedMoodId != orig.moodId) return true;
     if (_unlockAt != orig.unlockAt) return true;
     if (!_listEquals(_media.imagePaths, orig.imagePaths)) return true;
     if (!_listEquals(_media.videoPaths, orig.videoPaths)) return true;
@@ -162,14 +158,12 @@ class _ComposeScreenState extends State<ComposeScreen> {
   Future<void> _loadDraft() async {
     final prefs = await SharedPreferences.getInstance();
     final savedText = prefs.getString(_draftTextKey) ?? '';
-    final savedMood = prefs.getString(_draftMoodKey);
     final savedLoc = LocationAttachment.tryFromJsonString(
       prefs.getString(_draftLocationKey),
     );
     final savedWeather = prefs.getString(_draftWeatherKey);
     if (!mounted) return;
     if (savedText.isNotEmpty ||
-        (savedMood != null && savedMood.isNotEmpty) ||
         savedLoc != null ||
         (savedWeather != null && savedWeather.isNotEmpty)) {
       setState(() {
@@ -178,9 +172,6 @@ class _ComposeScreenState extends State<ComposeScreen> {
           _controller.selection = TextSelection.collapsed(
             offset: savedText.length,
           );
-        }
-        if (savedMood != null && savedMood.isNotEmpty) {
-          _selectedMoodId = savedMood;
         }
         if (savedLoc != null ||
             (savedWeather != null && savedWeather.isNotEmpty)) {
@@ -207,22 +198,15 @@ class _ComposeScreenState extends State<ComposeScreen> {
     final text = _controller.text;
     final hasAnyDraft =
         text.trim().isNotEmpty ||
-        _selectedMoodId != null ||
         _media.location != null ||
         (_media.weatherId != null && _media.weatherId!.isNotEmpty);
     if (!hasAnyDraft) {
       await prefs.remove(_draftTextKey);
-      await prefs.remove(_draftMoodKey);
       await prefs.remove(_draftLocationKey);
       await prefs.remove(_draftWeatherKey);
       return;
     }
     await prefs.setString(_draftTextKey, text);
-    if (_selectedMoodId != null) {
-      await prefs.setString(_draftMoodKey, _selectedMoodId!);
-    } else {
-      await prefs.remove(_draftMoodKey);
-    }
     if (_media.location != null) {
       await prefs.setString(_draftLocationKey, _media.location!.toJsonString());
     } else {
@@ -241,7 +225,6 @@ class _ComposeScreenState extends State<ComposeScreen> {
     if (widget.quotedEntryId != null) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_draftTextKey);
-    await prefs.remove(_draftMoodKey);
     await prefs.remove(_draftLocationKey);
     await prefs.remove(_draftWeatherKey);
   }
@@ -395,7 +378,6 @@ class _ComposeScreenState extends State<ComposeScreen> {
       await context.read<JournalProvider>().updateEntry(
         editing.id,
         body,
-        moodId: _selectedMoodId,
         imagePaths: List<String>.from(_media.imagePaths),
         videoPaths: List<String>.from(_media.videoPaths),
         tags: _extractTags(body),
@@ -420,7 +402,6 @@ class _ComposeScreenState extends State<ComposeScreen> {
 
     await context.read<JournalProvider>().addEntry(
       body,
-      moodId: _selectedMoodId,
       imagePaths: List<String>.from(_media.imagePaths),
       videoPaths: List<String>.from(_media.videoPaths),
       tags: _extractTags(body),
@@ -792,44 +773,6 @@ class _ComposeScreenState extends State<ComposeScreen> {
                     onChanged: _updateMediaDraft,
                     onWrapMarkdown: _isPreview ? null : _wrapSelection,
                     onOpenPhotobooth: _openPhotobooth,
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // Mood Selector Card
-            DaeriCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('mood', style: AppTextStyles.titleMedium),
-                  const SizedBox(height: 4),
-                  Text(
-                    'shows as a tiny status icon on your avatar.',
-                    style: AppTextStyles.caption,
-                  ),
-                  const SizedBox(height: 14),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: kMoodOptions.map((m) {
-                      final isSelected = _selectedMoodId == m.id;
-                      return MoodBubble(
-                        emoji: m.emoji,
-                        label: m.label,
-                        color: m.color,
-                        isSelected: isSelected,
-                        size: 58,
-                        onTap: () {
-                          setState(() {
-                            _selectedMoodId = isSelected ? null : m.id;
-                          });
-                          _scheduleDraftSave();
-                        },
-                      );
-                    }).toList(),
                   ),
                 ],
               ),

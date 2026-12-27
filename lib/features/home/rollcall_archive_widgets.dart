@@ -81,8 +81,6 @@ class _WeeklyPromptCard extends StatelessWidget {
     required this.prompt,
     required this.onShuffle,
     required this.onCreate,
-    required this.onPickGallery,
-    required this.onPickUploaded,
   });
 
   final DateTime weekStart;
@@ -90,8 +88,6 @@ class _WeeklyPromptCard extends StatelessWidget {
   final String prompt;
   final VoidCallback onShuffle;
   final VoidCallback onCreate;
-  final VoidCallback onPickGallery;
-  final VoidCallback onPickUploaded;
 
   @override
   Widget build(BuildContext context) {
@@ -192,7 +188,7 @@ class _WeeklyPromptCard extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'choose up to $kRollcallMaxPhotos photos from gallery or uploaded media',
+                'choose up to $kRollcallMaxPhotos photos uploaded during this week',
                 textAlign: TextAlign.center,
                 style: AppTextStyles.captionOf(context),
               ),
@@ -208,36 +204,6 @@ class _WeeklyPromptCard extends StatelessWidget {
                     shape: const StadiumBorder(),
                   ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: onPickGallery,
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: c.cardBg.withAlpha(190),
-                        side: BorderSide(color: c.divider),
-                        shape: const StadiumBorder(),
-                      ),
-                      icon: const Icon(CupertinoIcons.photo, size: 15),
-                      label: const Text('gallery'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: onPickUploaded,
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: c.cardBg.withAlpha(190),
-                        side: BorderSide(color: c.divider),
-                        shape: const StadiumBorder(),
-                      ),
-                      icon: const Icon(CupertinoIcons.collections, size: 15),
-                      label: const Text('uploaded'),
-                    ),
-                  ),
-                ],
               ),
             ],
           ),
@@ -529,9 +495,7 @@ class _MonthlyWeeksArchiveCard extends StatelessWidget {
                                     ? (item.caption?.isNotEmpty == true
                                           ? item.caption!
                                           : item.prompt)
-                                    : (rollcallProvider.canCreateOrEditWeek(
-                                            weekStart,
-                                          )
+                                    : (rollcallProvider.canCreateWeek(weekStart)
                                           ? 'no rollcall yet · tap to pick photos'
                                           : 'opens on sunday'),
                                 maxLines: 1,
@@ -572,17 +536,14 @@ class _WeeklyFeedItemCard extends StatelessWidget {
   const _WeeklyFeedItemCard({
     required this.item,
     required this.onOpenFullscreen,
-    this.onTapEdit,
   });
 
   final RollcallModel item;
   final ValueChanged<int> onOpenFullscreen;
-  final VoidCallback? onTapEdit;
 
   @override
   Widget build(BuildContext context) {
     final c = context.daeriColors;
-    final mood = findMoodMeta(item.moodId);
 
     return DaeriCard(
       padding: const EdgeInsets.all(12),
@@ -615,17 +576,6 @@ class _WeeklyFeedItemCard extends StatelessWidget {
                 color: AppColors.dustyRose.withAlpha(c.isDark ? 60 : 85),
                 textColor: c.roseText,
               ),
-              if (onTapEdit != null)
-                IconButton(
-                  tooltip: 'edit rollcall',
-                  onPressed: onTapEdit,
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    Icons.edit_rounded,
-                    size: 16,
-                    color: c.textSecondary,
-                  ),
-                ),
             ],
           ),
           const SizedBox(height: 10),
@@ -635,25 +585,12 @@ class _WeeklyFeedItemCard extends StatelessWidget {
             showWeekBadge: false,
             onOpenFullscreen: onOpenFullscreen,
           ),
-          if ((item.caption != null && item.caption!.isNotEmpty) ||
-              mood != null) ...[
+          if (item.caption?.isNotEmpty == true) ...[
             const SizedBox(height: 10),
-            Row(
-              children: [
-                if (mood != null) ...[
-                  Text(mood.emoji, style: const TextStyle(fontSize: 15)),
-                  const SizedBox(width: 6),
-                ],
-                if (item.caption != null && item.caption!.isNotEmpty)
-                  Expanded(
-                    child: Text(item.caption!, style: AppTextStyles.bodyMedium),
-                  ),
-              ],
-            ),
+            Text(item.caption!, style: AppTextStyles.bodyMedium),
           ],
         ],
       ),
     );
   }
 }
-

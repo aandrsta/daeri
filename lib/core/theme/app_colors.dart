@@ -80,25 +80,13 @@ class AppColors {
     Color(0xFFD4F0F0), // pastel aqua
   ];
 
-  static List<Color> get badgeSwatches => pastelSwatches.sublist(0, 8);
-
   // ── Feature accent colors ──────────────────────────────────────
   static const Color journal = dustyRose;
-  static const Color mood    = lavender;
+  static const Color lilac   = Color(0xFFD4B8D4);
   static const Color health  = Color(0xFFFFC2D4);   // soft pink
   static const Color habit   = sage;
   static const Color anime   = sky;
   static const Color study   = Color(0xFFFFE5A0);   // warm yellow
-
-  // ── Mood colors ────────────────────────────────────────────────
-  static const Color moodCozy       = Color(0xFFFFC8A2);
-  static const Color moodSoft       = Color(0xFFF2C4CE);
-  static const Color moodHappy      = Color(0xFFFFE5A0);
-  static const Color moodAnxious    = Color(0xFFB8D4F0);
-  static const Color moodBurntOut   = Color(0xFFD4B8D4);
-  static const Color moodOverwhelm  = Color(0xFF9EB8D4);
-  static const Color moodFocused    = Color(0xFF9ED4B8);
-  static const Color moodSad        = Color(0xFFB8C8D4);
 
   // ── Share Cards, Photobooth & Paper Themes ────────────────────
   static const Color paperCreamLight    = Color(0xFFFCF7EC);
@@ -141,8 +129,6 @@ class AppColors {
   static const Color mixtapeBlushStart  = Color(0xFFFDEAF0);
   static const Color mixtapeBodyDark    = Color(0xFF392844);
   static const Color mixtapeWindowDark  = Color(0xFF23182B);
-  static const Color pinboardLightBg    = Color(0xFFFDF8EE);
-  static const Color pinboardDarkBg     = Color(0xFF281F30);
   static const Color battleCritText     = Color(0xFFB87A00);
   static const List<Color> confettiColors = [
     Color(0xFFF3B5C8),

@@ -379,7 +379,10 @@ class _CycleTabState extends State<CycleTab> {
           : ListView(
               key: const PageStorageKey('cycle_list'),
               padding: EdgeInsets.fromLTRB(
-                16, 4, 16, DaeriFloatingAddButton.scrollClearance(context),
+                16,
+                4,
+                16,
+                DaeriFloatingAddButton.scrollClearance(context),
               ),
               children: [
                 // Phase Hero Card
@@ -864,12 +867,10 @@ class _CycleTabState extends State<CycleTab> {
                 ],
               ],
             ),
-      floatingActionButton: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-        child: DaeriFloatingAddButton(
-          tooltip: 'log cycle',
-          onPressed: _openLogSheet,
-        ),
+      floatingActionButton: DaeriFloatingAddButton.forTab(
+        context,
+        tooltip: 'log cycle',
+        onPressed: _openLogSheet,
       ),
     );
   }

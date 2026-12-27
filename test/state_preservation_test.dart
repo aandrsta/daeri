@@ -509,7 +509,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Open compose through the same button used in the app.
-        await tester.tap(find.byTooltip('new journal tweet'));
+        await tester.tap(find.byTooltip('new daet'));
         await tester.pumpAndSettle();
         expect(router.state.uri.path, '/compose');
         expect(find.byType(DaeriIosTabBar), findsNothing);

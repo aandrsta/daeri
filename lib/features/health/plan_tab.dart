@@ -243,17 +243,15 @@ class _PlanTabState extends State<PlanTab> {
           ),
         ],
       ),
-      floatingActionButton: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-        child: DaeriFloatingAddButton(
-          tooltip: _mode == _PlanViewMode.tasks ? 'add task' : 'add to plan',
-          onPressed: () => showPlanItemSheet(
-            context,
-            initialType: _mode == _PlanViewMode.tasks
-                ? PlanItemType.task
-                : PlanItemType.event,
-            initialDate: _mode == _PlanViewMode.tasks ? null : _selectedDate,
-          ),
+      floatingActionButton: DaeriFloatingAddButton.forTab(
+        context,
+        tooltip: _mode == _PlanViewMode.tasks ? 'add task' : 'add to plan',
+        onPressed: () => showPlanItemSheet(
+          context,
+          initialType: _mode == _PlanViewMode.tasks
+              ? PlanItemType.task
+              : PlanItemType.event,
+          initialDate: _mode == _PlanViewMode.tasks ? null : _selectedDate,
         ),
       ),
     );
@@ -281,7 +279,10 @@ class _PlanTabState extends State<PlanTab> {
     return ListView(
       key: const PageStorageKey('plan_month_list'),
       padding: EdgeInsets.fromLTRB(
-        16, 2, 16, DaeriFloatingAddButton.scrollClearance(context),
+        16,
+        2,
+        16,
+        DaeriFloatingAddButton.scrollClearance(context),
       ),
       children: [
         // ── Monthly Calendar Card ──────────────────────────────────────────
@@ -458,12 +459,15 @@ class _PlanTabState extends State<PlanTab> {
                 children: [
                   Text(
                     'day grid',
-                    style: Theme.of(context).textTheme.labelLarge!.copyWith(
-                      color: c.textSecondary,
-                    ),
+                    style: Theme.of(context).textTheme.labelLarge!
+                        .copyWith(color: c.textSecondary),
                   ),
                   const SizedBox(width: 3),
-                  Icon(CupertinoIcons.chevron_right, size: 13, color: c.roseText),
+                  Icon(
+                    CupertinoIcons.chevron_right,
+                    size: 13,
+                    color: c.roseText,
+                  ),
                 ],
               ),
             ),
@@ -635,7 +639,10 @@ class _PlanTabState extends State<PlanTab> {
     return ListView(
       key: const PageStorageKey('plan_tasks_list'),
       padding: EdgeInsets.fromLTRB(
-        16, 4, 16, DaeriFloatingAddButton.scrollClearance(context),
+        16,
+        4,
+        16,
+        DaeriFloatingAddButton.scrollClearance(context),
       ),
       children: [
         Container(

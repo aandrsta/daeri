@@ -136,7 +136,7 @@ void main() {
       expect(journal.itemsForAlbum('a1').first.body, 'had iced hojicha latte');
       expect(journal.mixtapeTracks.any((t) => t.title == 'From The Start'), isTrue);
       expect(
-        journal.placeMemoryGroups.any((g) => g.location.name == 'Cozy Cafe'),
+        journal.recentLocations.any((location) => location.name == 'Cozy Cafe'),
         isTrue,
       );
     });

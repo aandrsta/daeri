@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 
 import '../../core/providers/providers.dart';
 import '../../core/theme/theme.dart';
-import '../../core/utils/number_formatter.dart';
 import '../../core/utils/platform_helper.dart';
 import '../../core/widgets/widgets.dart';
 import 'add_expense_sheet.dart';
@@ -41,32 +40,6 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       _year = next.year;
       _month = next.month;
     });
-  }
-
-  Future<void> _editBudget(BuildContext context, ExpenseProvider provider) async {
-    final entered = await showDaeriInputDialog(
-      context,
-      title: 'monthly budget',
-      initialValue: provider.monthlyBudget > 0
-          ? formatThousands(provider.monthlyBudget)
-          : '',
-      prefixText: 'rp ',
-      hintText: 'leave empty to disable',
-      keyboardType: TextInputType.number,
-      inputFormatters: const [ThousandsSeparatorInputFormatter()],
-    );
-    if (entered == null) return;
-    final raw = entered.replaceAll(RegExp(r'[^0-9]'), '');
-    final val = int.tryParse(raw) ?? 0;
-    await provider.setMonthlyBudget(val);
-    if (context.mounted) {
-      DaeriToast.show(
-        context,
-        message: val > 0
-            ? 'budget set to ${formatRupiah(val)}'
-            : 'monthly budget cleared',
-      );
-    }
   }
 
   String _dayHeader(DateTime dt) {
@@ -116,11 +89,6 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
 
     final monthLabel =
         DateFormat('MMM yyyy').format(DateTime(_year, _month)).toLowerCase();
-    final budget = provider.monthlyBudget;
-    final budgetRatio =
-        budget > 0 ? (monthTotal / budget).clamp(0.0, 1.0) : 0.0;
-    final overBudget = budget > 0 && monthTotal > budget;
-    final nearBudget = budget > 0 && monthTotal >= (budget * 0.8) && !overBudget;
 
     final daysInMonth = DateTime(_year, _month + 1, 0).day;
     final now = DateTime.now();
@@ -137,11 +105,6 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
         ),
         title: const Text('expenses'),
         actions: [
-          IconButton(
-            tooltip: 'monthly budget',
-            icon: const Icon(CupertinoIcons.slider_horizontal_3, size: 20),
-            onPressed: () => _editBudget(context, provider),
-          ),
           IconButton(
             tooltip: 'export summary',
             icon: const Icon(CupertinoIcons.share, size: 20),
@@ -197,9 +160,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                     formatRupiah(monthTotal),
                     style: AppTextStyles.displayLarge.copyWith(
                       fontSize: 26,
-                      color: overBudget
-                          ? AppColors.error
-                          : context.daeriColors.textPrimary,
+                      color: context.daeriColors.textPrimary,
                     ),
                   ),
                 ),
@@ -215,52 +176,6 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                     ),
                   ],
                 ),
-                if (budget > 0) ...[
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(
-                      value: budgetRatio,
-                      minHeight: 8,
-                      backgroundColor: context.isDark
-                          ? Colors.white.withAlpha(35)
-                          : Colors.white.withAlpha(180),
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        overBudget
-                            ? AppColors.error
-                            : (nearBudget
-                                ? AppColors.amberDark
-                                : AppColors.sageDark),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          overBudget
-                              ? 'over budget by ${formatRupiah(monthTotal - budget)}'
-                              : '${formatRupiah(budget - monthTotal)} left',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.caption.copyWith(
-                            color: overBudget
-                                ? AppColors.error
-                                : context.daeriColors.textSecondary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'budget ${formatRupiah(budget)}',
-                        style: AppTextStyles.caption,
-                      ),
-                    ],
-                  ),
-                ],
               ],
             ),
           ),

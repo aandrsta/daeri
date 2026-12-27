@@ -13,7 +13,6 @@ import '../../core/theme/theme.dart';
 import '../../core/utils/achievement_hooks.dart';
 import '../../core/utils/card_capture_helper.dart';
 import '../../core/utils/time_formatter.dart';
-import '../../core/widgets/tweet_card.dart';
 import '../../core/widgets/widgets.dart';
 import 'rollcall_editor_sheet.dart';
 
@@ -68,25 +67,14 @@ class _RollcallScreenState extends State<RollcallScreen> {
     });
   }
 
-  Future<void> _openEditor({
-    required DateTime weekStart,
-    RollcallModel? existing,
-    RollcallInitialSource initialSource = RollcallInitialSource.none,
-  }) async {
+  Future<void> _openEditor({required DateTime weekStart}) async {
     final result = await RollcallEditorSheet.show(
       context,
       weekStart: weekStart,
-      existing: existing,
-      initialPrompt: existing?.prompt ?? _currentPromptFor(weekStart),
-      initialSource: initialSource,
+      initialPrompt: _currentPromptFor(weekStart),
     );
     if (result == null || !mounted) return;
-    final (_, wasFirst) = result;
-    if (wasFirst) {
-      await grantRollcallBonusExp(context);
-    } else {
-      DaeriToast.show(context, message: 'weekly rollcall updated');
-    }
+    await grantRollcallBonusExp(context);
   }
 
   Future<void> _confirmDelete(RollcallModel item) async {
@@ -111,7 +99,6 @@ class _RollcallScreenState extends State<RollcallScreen> {
   Future<void> _openViewer(
     RollcallModel item, {
     int initialPhotoIndex = 0,
-    bool canEdit = false,
   }) async {
     if (item.photoPaths.isEmpty) return;
     await showGeneralDialog<void>(
@@ -126,12 +113,6 @@ class _RollcallScreenState extends State<RollcallScreen> {
           0,
           item.photoPaths.length - 1,
         ),
-        onEdit: canEdit
-            ? () {
-                Navigator.of(dialogCtx).pop();
-                _openEditor(weekStart: item.weekStart, existing: item);
-              }
-            : null,
         onShare: () {
           Navigator.of(dialogCtx).pop();
           _WeeklyRollcallShareCardSheet.show(context, item: item);
@@ -173,9 +154,6 @@ class _RollcallScreenState extends State<RollcallScreen> {
       formatWeekKey(_selectedWeekStart),
     );
     final prompt = _currentPromptFor(_selectedWeekStart);
-    final canEditSelectedWeek = rollcall.canCreateOrEditWeek(
-      _selectedWeekStart,
-    );
 
     return Scaffold(
       appBar: AppBar(
@@ -184,13 +162,6 @@ class _RollcallScreenState extends State<RollcallScreen> {
           onPressed: () => context.pop(),
         ),
         title: const Text('rollcall'),
-        actions: [
-          IconButton(
-            tooltip: 'sunday rollcall reminder',
-            icon: const Icon(CupertinoIcons.bell, size: 20),
-            onPressed: () => context.push('/settings'),
-          ),
-        ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
@@ -214,7 +185,7 @@ class _RollcallScreenState extends State<RollcallScreen> {
 
           // 2. Active week hero card (Sunday-only prompt, locked countdown, or tap-to-next photo stack)
           if (selectedRollcall == null)
-            canEditSelectedWeek
+            rollcall.canCreateWeek(_selectedWeekStart)
                 ? _WeeklyPromptCard(
                     weekStart: _selectedWeekStart,
                     isCurrentWeek: isCurrentWeek,
@@ -224,14 +195,6 @@ class _RollcallScreenState extends State<RollcallScreen> {
                       setState(() => _promptOffset++);
                     },
                     onCreate: () => _openEditor(weekStart: _selectedWeekStart),
-                    onPickGallery: () => _openEditor(
-                      weekStart: _selectedWeekStart,
-                      initialSource: RollcallInitialSource.gallery,
-                    ),
-                    onPickUploaded: () => _openEditor(
-                      weekStart: _selectedWeekStart,
-                      initialSource: RollcallInitialSource.uploadedMedia,
-                    ),
                   )
                 : _SundayLockedRollcallCard(
                     weekStart: _selectedWeekStart,
@@ -245,11 +208,8 @@ class _RollcallScreenState extends State<RollcallScreen> {
               children: [
                 WeeklyPhotoStackCard(
                   item: selectedRollcall,
-                  onOpenFullscreen: (idx) => _openViewer(
-                    selectedRollcall,
-                    initialPhotoIndex: idx,
-                    canEdit: canEditSelectedWeek,
-                  ),
+                  onOpenFullscreen: (idx) =>
+                      _openViewer(selectedRollcall, initialPhotoIndex: idx),
                 ),
                 const SizedBox(height: 10),
                 DaeriCard(
@@ -282,16 +242,6 @@ class _RollcallScreenState extends State<RollcallScreen> {
                         spacing: 8,
                         runSpacing: 6,
                         children: [
-                          if (canEditSelectedWeek)
-                            DaeriFilterChip(
-                              label: 'edit photos',
-                              icon: CupertinoIcons.photo_on_rectangle,
-                              selected: false,
-                              onTap: () => _openEditor(
-                                weekStart: selectedRollcall.weekStart,
-                                existing: selectedRollcall,
-                              ),
-                            ),
                           DaeriFilterChip(
                             label: 'share card',
                             icon: CupertinoIcons.share,
@@ -382,12 +332,9 @@ class _RollcallScreenState extends State<RollcallScreen> {
               rollcallProvider: rollcall,
               onPrevMonth: () => _shiftMonth(-1),
               onNextMonth: () => _shiftMonth(1),
-              onTapFilledWeek: (item) => _openViewer(
-                item,
-                canEdit: rollcall.canCreateOrEditWeek(item.weekStart),
-              ),
+              onTapFilledWeek: _openViewer,
               onTapEmptyWeek: (weekStart) {
-                if (rollcall.canCreateOrEditWeek(weekStart)) {
+                if (rollcall.canCreateWeek(weekStart)) {
                   _openEditor(weekStart: weekStart);
                 } else {
                   DaeriToast.show(
@@ -409,22 +356,12 @@ class _RollcallScreenState extends State<RollcallScreen> {
             )
           else
             ...rollcall.rollcalls.map((item) {
-              final canEditItem = rollcall.canCreateOrEditWeek(item.weekStart);
               return Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: _WeeklyFeedItemCard(
                   item: item,
-                  onOpenFullscreen: (idx) => _openViewer(
-                    item,
-                    initialPhotoIndex: idx,
-                    canEdit: canEditItem,
-                  ),
-                  onTapEdit: canEditItem
-                      ? () => _openEditor(
-                          weekStart: item.weekStart,
-                          existing: item,
-                        )
-                      : null,
+                  onOpenFullscreen: (idx) =>
+                      _openViewer(item, initialPhotoIndex: idx),
                 ),
               );
             }),
@@ -441,4 +378,3 @@ class _RollcallScreenState extends State<RollcallScreen> {
     );
   }
 }
-

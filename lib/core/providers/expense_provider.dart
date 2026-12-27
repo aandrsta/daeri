@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
@@ -51,8 +50,6 @@ class ExpenseProvider extends ChangeNotifier {
         _insertTemplateOverride = insertTemplate,
         _deleteTemplateOverride = deleteTemplate;
 
-  static const _kMonthlyBudget = 'expense_monthly_budget';
-
   final DatabaseHelper _db;
   final LoadExpensesFn? _loadOverride;
   final InsertExpenseFn? _insertOverride;
@@ -69,12 +66,10 @@ class ExpenseProvider extends ChangeNotifier {
   List<ExpenseModel> _expenses = [];
   List<ExpenseCategory> _categories = List.of(kDefaultExpenseCategories);
   List<ExpenseTemplate> _templates = [];
-  int _monthlyBudget = 0;
 
   List<ExpenseModel> get expenses => List.unmodifiable(_expenses);
   List<ExpenseCategory> get categories => List.unmodifiable(_categories);
   List<ExpenseTemplate> get templates => List.unmodifiable(_templates);
-  int get monthlyBudget => _monthlyBudget;
 
   bool isDefaultCategory(String id) => kDefaultExpenseCategoryIds.contains(id);
 
@@ -86,9 +81,6 @@ class ExpenseProvider extends ChangeNotifier {
   }
 
   Future<void> load() async {
-    final prefs = await SharedPreferences.getInstance();
-    _monthlyBudget = prefs.getInt(_kMonthlyBudget) ?? 0;
-
     if (_loadCategoriesOverride != null) {
       final loaded = await _loadCategoriesOverride();
       _categories = loaded.isEmpty
@@ -249,13 +241,6 @@ class ExpenseProvider extends ChangeNotifier {
     return true;
   }
 
-  Future<void> setMonthlyBudget(int amount) async {
-    _monthlyBudget = amount < 0 ? 0 : amount;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_kMonthlyBudget, _monthlyBudget);
-    notifyListeners();
-  }
-
   Future<ExpenseModel> addExpense({
     required int amount,
     required String title,
@@ -359,11 +344,7 @@ class ExpenseProvider extends ChangeNotifier {
       ..writeln('# daeri expense summary ($monthLabel)')
       ..writeln('')
       ..writeln('- total spent: ${formatRupiah(total)}')
-      ..writeln('- transactions: ${list.length}');
-    if (_monthlyBudget > 0) {
-      buf.writeln('- monthly budget: ${formatRupiah(_monthlyBudget)}');
-    }
-    buf
+      ..writeln('- transactions: ${list.length}')
       ..writeln('')
       ..writeln('## breakdown by category');
     final catTotals = categoryTotalsForMonth(year, month);

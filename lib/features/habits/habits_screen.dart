@@ -41,7 +41,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
     ('💧', 'drink 8 glasses', AppColors.sky, 'health'),
     ('📚', 'sead 20 mins', AppColors.study, 'study'),
     ('🛁', 'self-care routine', AppColors.lavender, 'self-care'),
-    ('🌙', 'sleep by 11pm', AppColors.mood, 'health'),
+    ('🌙', 'sleep by 11pm', AppColors.lavender, 'health'),
     ('🏃', 'move your body', AppColors.sage, 'health'),
     ('🧘', 'meditate', AppColors.lavender, 'self-care'),
     ('🍎', 'eat a veggie', AppColors.health, 'health'),
@@ -90,7 +90,10 @@ class _HabitsScreenState extends State<HabitsScreen> {
       body: SingleChildScrollView(
         key: const PageStorageKey('habits_scroll'),
         padding: EdgeInsets.fromLTRB(
-          16, 8, 16, DaeriFloatingAddButton.scrollClearance(context),
+          16,
+          8,
+          16,
+          DaeriFloatingAddButton.scrollClearance(context),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -378,14 +381,11 @@ class _HabitsScreenState extends State<HabitsScreen> {
           ],
         ),
       ),
-      floatingActionButton: Padding(
-        padding: EdgeInsets.only(
-          bottom: widget.embedded ? MediaQuery.paddingOf(context).bottom : 0,
-        ),
-        child: DaeriFloatingAddButton(
-          tooltip: 'add habit',
-          onPressed: () => _showAddSheet(context),
-        ),
+      floatingActionButton: DaeriFloatingAddButton.forTab(
+        context,
+        embedded: widget.embedded,
+        tooltip: 'add habit',
+        onPressed: () => _showAddSheet(context),
       ),
     );
   }
@@ -577,9 +577,9 @@ class _StreakBadges extends StatelessWidget {
     final lng = provider.longestStreak(habit.id);
     return Row(
       children: [
-        _badge('$cur day${cur == 1 ? '' : 's'} streak', AppColors.moodBurntOut),
+        _badge('$cur day${cur == 1 ? '' : 's'} streak', AppColors.lilac),
         const SizedBox(width: 8),
-        _badge('best $lng', AppColors.moodHappy),
+        _badge('best $lng', AppColors.study),
       ],
     );
   }

@@ -55,6 +55,18 @@ void main() {
     UpdateChecker.disableAutoCheckForTest = true;
   });
 
+  testWidgets('profile keeps photo upload without an emoji badge', (tester) async {
+    await tester.pumpWidget(_buildRouterApp(
+      settings: SettingsProvider(),
+      journal: JournalProvider(inMemoryOnly: true),
+      initialLocation: '/profile/edit',
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('edit profile'), findsOneWidget);
+    expect(find.text('upload photo'), findsOneWidget);
+    expect(find.text('profile emoji'), findsNothing);
+  });
+
   group('Part 29 — Toggleable Edit Daet', () {
     test('SettingsProvider.allowEditDaets defaults to false and toggles cleanly', () async {
       final settings = SettingsProvider();
@@ -72,7 +84,6 @@ void main() {
       final entry = EntryModel(
         id: 'e1',
         body: 'morning matcha',
-        moodId: 'cozy',
         createdAt: created,
         updatedAt: created,
       );
@@ -85,12 +96,11 @@ void main() {
       final editedAt = DateTime(2026, 12, 10, 10, 0);
       final edited = entry.copyWith(
         body: 'iced oat matcha',
-        clearMoodId: true,
         editedAt: editedAt,
         updatedAt: editedAt,
       );
       expect(edited.isEdited, isTrue);
-      expect(edited.moodId, isNull);
+      expect(edited.toMap(), isNot(contains('mood_id')));
 
       final roundTripped = EntryModel.fromMap(edited.toMap());
       expect(roundTripped.isEdited, isTrue);
@@ -103,7 +113,6 @@ void main() {
       final entry = EntryModel(
         id: 'e_open',
         body: 'original #cozy',
-        moodId: 'cozy',
         tags: const ['cozy'],
         isPinned: true,
         isSaved: true,
@@ -130,7 +139,6 @@ void main() {
       final updated = await journal.updateEntry(
         'e_open',
         'revised #matcha',
-        moodId: null,
         tags: const ['matcha'],
         location: null,
         weatherId: null,
@@ -138,7 +146,7 @@ void main() {
       expect(updated, isNotNull);
       expect(updated!.body, 'revised #matcha');
       expect(updated.tags, ['matcha']);
-      expect(updated.moodId, isNull);
+      expect(updated.toMap(), isNot(contains('mood_id')));
       expect(updated.location, isNull);
       expect(updated.weatherId, isNull);
       expect(updated.songTitle, isNull);

@@ -168,7 +168,6 @@ void main() {
             EntryModel(
               id: 'e_photo',
               body: 'cozy matcha afternoon',
-              moodId: 'cozy',
               createdAt: DateTime(2026, 12, 13, 12, 0),
               updatedAt: DateTime(2026, 12, 13, 12, 0),
             ),
@@ -184,18 +183,31 @@ void main() {
         expect(find.byTooltip('jump to date'), findsNothing);
         expect(find.byTooltip('random throwback'), findsNothing);
         expect(find.byTooltip('scrapbook albums').hitTestable(), findsOneWidget);
+        expect(find.byTooltip('weekly rollcall').hitTestable(), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byTooltip('scrapbook albums'),
+            matching: find.byIcon(Icons.sticky_note_2_outlined),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byTooltip('weekly rollcall'),
+            matching: find.byIcon(Icons.photo_library_outlined),
+          ),
+          findsOneWidget,
+        );
         expect(find.byTooltip('filter feed'), findsOneWidget);
 
-        // Opening the filter tray reveals the date pill, media pills, and mood pills.
+        // Verify that the remaining media filters still work.
         await tester.tap(find.byTooltip('filter feed'));
         await tester.pumpAndSettle();
 
         expect(find.text('date'), findsOneWidget);
-        expect(find.text('any mood'), findsOneWidget);
-        expect(find.text('cozy'), findsOneWidget);
-
-        // Selecting a mood activates filter count badge and clear all pill.
-        await tester.tap(find.text('cozy'));
+        expect(find.text('any mood'), findsNothing);
+        expect(find.text('cozy'), findsNothing);
+        await tester.tap(find.text('media'));
         await tester.pumpAndSettle();
 
         expect(find.text('1'), findsOneWidget);
@@ -246,7 +258,6 @@ void main() {
                   entry: parent,
                   displayName: 'dinn',
                   nickname: '@dinn',
-                  avatarEmoji: '🌸',
                   onReply: () {},
                   onRetweet: () {},
                   onSave: () {},
@@ -288,7 +299,6 @@ void main() {
         final entry = EntryModel(
           id: 'daet_1',
           body: longBody,
-          moodId: 'cozy',
           createdAt: DateTime(2026, 12, 12, 16, 45),
           updatedAt: DateTime(2026, 12, 12, 16, 45),
         );

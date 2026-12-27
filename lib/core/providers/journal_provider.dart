@@ -211,7 +211,6 @@ class JournalProvider extends ChangeNotifier {
 
   Future<EntryModel> addEntry(
     String body, {
-    String? moodId,
     List<String> imagePaths = const [],
     List<String> videoPaths = const [],
     List<String> tags = const [],
@@ -232,7 +231,6 @@ class JournalProvider extends ChangeNotifier {
     final entry = EntryModel(
       id: _uuid.v4(),
       body: body,
-      moodId: moodId,
       imagePaths: imagePaths,
       videoPaths: videoPaths,
       tags: tags,
@@ -267,7 +265,6 @@ class JournalProvider extends ChangeNotifier {
   Future<EntryModel?> updateEntry(
     String id,
     String body, {
-    String? moodId,
     List<String> imagePaths = const [],
     List<String> videoPaths = const [],
     List<String> tags = const [],
@@ -293,8 +290,6 @@ class JournalProvider extends ChangeNotifier {
     final hasWeather = weatherId != null && weatherId.trim().isNotEmpty;
     final updated = current.copyWith(
       body: body,
-      moodId: moodId,
-      clearMoodId: moodId == null || moodId.isEmpty,
       imagePaths: List<String>.from(imagePaths),
       videoPaths: List<String>.from(videoPaths),
       tags: List<String>.from(tags),
@@ -503,70 +498,6 @@ class JournalProvider extends ChangeNotifier {
     return out;
   }
 
-  /// Memories grouped by normalized place name for the Memory Pinboard.
-  List<PlaceMemoryGroup> get placeMemoryGroups {
-    final lockedIds = {
-      for (final e in _entries)
-        if (e.isLockedCapsule) e.id,
-    };
-    final groupedItems = <String, List<ScrapbookItem>>{};
-    final bestLoc = <String, LocationAttachment>{};
-
-    void record(LocationAttachment loc, ScrapbookItem item) {
-      final key = loc.name.trim().toLowerCase();
-      groupedItems.putIfAbsent(key, () => []).add(item);
-      final existing = bestLoc[key];
-      if (existing == null ||
-          (!existing.hasCoordinates && loc.hasCoordinates) ||
-          ((existing.address == null || existing.address!.isEmpty) &&
-              loc.address != null &&
-              loc.address!.isNotEmpty)) {
-        bestLoc[key] = loc;
-      }
-    }
-
-    for (final e in _entries) {
-      if (e.isLockedCapsule) continue;
-      final loc = e.location;
-      if (loc != null) record(loc, ScrapbookItem.entry(e));
-    }
-    for (final list in _replies.values) {
-      for (final r in list) {
-        if (lockedIds.contains(r.entryId)) continue;
-        final loc = r.location;
-        if (loc != null) {
-          record(
-            loc,
-            ScrapbookItem.reply(r, parentEntry: getEntryById(r.entryId)),
-          );
-        }
-      }
-    }
-
-    final groups = <PlaceMemoryGroup>[];
-    for (final entry in groupedItems.entries) {
-      final items = entry.value
-        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      final photos = <String>[];
-      for (final item in items) {
-        for (final p in item.imagePaths) {
-          if (p.isNotEmpty) photos.add(p);
-        }
-      }
-      groups.add(
-        PlaceMemoryGroup(
-          key: entry.key,
-          location: bestLoc[entry.key]!,
-          items: items,
-          photoPaths: photos,
-          lastVisitedAt: items.first.createdAt,
-        ),
-      );
-    }
-    groups.sort((a, b) => b.lastVisitedAt.compareTo(a.lastVisitedAt));
-    return groups;
-  }
-
   /// Playable soundtrack queue extracted from unlocked Daets & Replies.
   List<MixtapeTrack> get mixtapeTracks {
     final lockedIds = {
@@ -589,7 +520,6 @@ class JournalProvider extends ChangeNotifier {
             startMs: e.songStartMs,
             endMs: e.songEndMs,
             body: e.body,
-            moodId: e.moodId,
             locationName: e.locationName,
             weatherId: e.weatherId,
             createdAt: e.createdAt,
@@ -614,7 +544,6 @@ class JournalProvider extends ChangeNotifier {
               startMs: r.songStartMs,
               endMs: r.songEndMs,
               body: r.body.isNotEmpty ? r.body : (parent?.body ?? ''),
-              moodId: parent?.moodId,
               locationName: r.locationName ?? parent?.locationName,
               weatherId: r.weatherId ?? parent?.weatherId,
               createdAt: r.createdAt,

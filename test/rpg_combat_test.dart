@@ -394,8 +394,8 @@ void main() {
       expect(await rpg.fightBoss(kDungeonBosses.first), isNull);
     });
 
-    test('ExpenseProvider tracks expenses, monthly totals, budget & export', () async {
-      SharedPreferences.setMockInitialValues({});
+    test('ExpenseProvider exports monthly totals without legacy budgets', () async {
+      SharedPreferences.setMockInitialValues({'expense_monthly_budget': 500000});
       final store = <ExpenseModel>[];
       final exp = ExpenseProvider(
         loadExpenses: () async => store,
@@ -407,8 +407,6 @@ void main() {
         deleteExpense: (id) async => store.removeWhere((x) => x.id == id),
       );
       await exp.load();
-      await exp.setMonthlyBudget(500000);
-      expect(exp.monthlyBudget, 500000);
 
       final added = await exp.addExpense(
         amount: 35000,
@@ -424,6 +422,9 @@ void main() {
 
       final summary = exp.exportMonthSummaryMarkdown(2026, 12);
       expect(summary, contains('rp 42.000'));
+      expect(summary, contains('transactions: 1'));
+      expect(summary, isNot(contains('budget')));
+      expect(summary, isNot(contains('rp 500.000')));
       expect(summary, contains('iced matcha latte'));
 
       await exp.deleteExpense(added.id);
