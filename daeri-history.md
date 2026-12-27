@@ -1570,3 +1570,11 @@ Merge dupes, craft mutation, perk reroll dan reforge masing-masing menampilkan m
 ### Verifikasi lokal patch 6.8.3+54
 
 Analisis Flutter tanpa temuan. Seluruh 198 tes lulus, termasuk `test/part38_codex_forge_equipment_test.dart` untuk distribusi dan perolehan 88 item, sprite, hero, peti, reforge, urutan Codex serta ekspansi dan aksi Forge. Pratinjau menggunakan data contoh di Flutter. Belum ada pengujian perangkat fisik untuk patch ini.
+
+## Part 39 — Pergantian hari habit
+
+Status harian di memori bisa tetap memakai tanggal kemarin saat aplikasi terbuka melewati tengah malam atau kembali dari latar belakang.
+
+- `lib/main.dart` menjadwalkan pembaruan pada tengah malam waktu lokal dan memeriksa tanggal saat aplikasi aktif kembali sebelum menyinkronkan widget.
+- `lib/core/providers/habit_provider.dart` memuat log sesuai tanggal lokal saat hari berganti dan memeriksa tanggal sebelum mengubah centang, penghitung atau hari istirahat. Riwayat dan streak tetap tersimpan tanpa migrasi.
+- Empat tes baru di `test/habit_day_change_test.dart` menyimulasikan pergantian tahun, perubahan tanggal beberapa hari, ketukan pertama dan pemuatan kembali progres yang tersimpan. Seluruh 203 tes lulus dan analisis Flutter tanpa temuan. Pergantian hari belum diuji langsung di perangkat fisik.

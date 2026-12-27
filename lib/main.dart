@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -48,6 +50,7 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
 
   bool _isLocked = false;
   bool _listenersAttached = false;
+  Timer? _habitMidnightTimer;
 
   String _lastSyncedThemeMode = '';
 
@@ -158,11 +161,13 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _scheduleHabitMidnight();
     _initData();
   }
 
   @override
   void dispose() {
+    _habitMidnightTimer?.cancel();
     if (_listenersAttached) {
       _settings.removeListener(_onSettingsChangedForWidgets);
       _planEvents.removeListener(_onHomeWidgetDataChanged);
@@ -185,13 +190,30 @@ class _DaeriAppState extends State<DaeriApp> with WidgetsBindingObserver {
         setState(() => _isLocked = true);
       }
     } else if (state == AppLifecycleState.resumed) {
-      _syncBountyContext();
-      _consumePendingWidgetActionsAndRoute();
-      HomeWidgetSync.scheduleUpdateAllWidgets(
-        push: _pushAllHomeWidgets,
-        immediate: true,
-      );
+      _scheduleHabitMidnight();
+      unawaited(_onResume());
     }
+  }
+
+  void _scheduleHabitMidnight() {
+    _habitMidnightTimer?.cancel();
+    final now = DateTime.now();
+    final midnight = DateTime(now.year, now.month, now.day + 1);
+    _habitMidnightTimer = Timer(midnight.difference(now), () {
+      _scheduleHabitMidnight();
+      unawaited(_habits.refreshDay());
+    });
+  }
+
+  Future<void> _onResume() async {
+    await _habits.refreshDay();
+    if (!mounted) return;
+    _syncBountyContext();
+    unawaited(_consumePendingWidgetActionsAndRoute());
+    HomeWidgetSync.scheduleUpdateAllWidgets(
+      push: _pushAllHomeWidgets,
+      immediate: true,
+    );
   }
 
   Future<void> _reloadAllData() async {

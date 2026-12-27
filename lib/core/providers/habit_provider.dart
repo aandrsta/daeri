@@ -7,8 +7,14 @@ import '../models/models.dart';
 import '../utils/notification_service.dart';
 
 const _uuid = Uuid();
+
 class HabitProvider extends ChangeNotifier {
+  HabitProvider({DateTime Function()? now}) : _now = now ?? DateTime.now;
+
+  final DateTime Function() _now;
   final _db = DatabaseHelper();
+  String? _statusDate;
+  Future<void>? _refreshingDay;
   List<HabitModel> _habits = [];
   List<String> _inactiveHabitIds = [];
   Map<String, bool> _todayStatus = {};
@@ -30,7 +36,7 @@ class HabitProvider extends ChangeNotifier {
 
   int get completedToday => _todayStatus.values.where((v) => v).length;
   int get totalToday => _habits
-      .where((h) => h.isActive && h.isScheduledOn(DateTime.now()))
+      .where((h) => h.isActive && h.isScheduledOn(_now()))
       .length;
 
   HabitModel? _findHabit(String habitId) {
@@ -48,7 +54,7 @@ class HabitProvider extends ChangeNotifier {
     if (completedSet.isEmpty) return 0;
 
     final habit = _findHabit(habitId);
-    final now = DateTime.now();
+    final now = _now();
     var cursor = DateTime(now.year, now.month, now.day);
     int streak = 0;
 
@@ -132,8 +138,22 @@ class HabitProvider extends ChangeNotifier {
       for (final row in inactiveRows)
         if (row['id'] is String) row['id'] as String,
     ];
-    await _loadTodayStatus(db);
     await _loadCompletedDates(db);
+    await _loadTodayStatus(db);
+    notifyListeners();
+  }
+
+  // Resume, midnight and the first tap can all request the same day's logs.
+  Future<void> refreshDay() async {
+    while (_statusDate != _todayKey()) {
+      await (_refreshingDay ??= _refreshDay().whenComplete(
+        () => _refreshingDay = null,
+      ));
+    }
+  }
+
+  Future<void> _refreshDay() async {
+    await _loadTodayStatus(await _db.database);
     notifyListeners();
   }
 
@@ -144,6 +164,7 @@ class HabitProvider extends ChangeNotifier {
       where: 'date = ?',
       whereArgs: [today],
     );
+    _statusDate = today;
     _todayStatus = {};
     _todayProgress = {};
     _todayFrozen = {};
@@ -191,7 +212,7 @@ class HabitProvider extends ChangeNotifier {
     List<int> scheduledDays = const [1, 2, 3, 4, 5, 6, 7],
     String? reminderTime,
   }) async {
-    final now = DateTime.now();
+    final now = _now();
     final trimmedReminder = reminderTime?.trim();
     final habit = HabitModel(
       id: _uuid.v4(),
@@ -269,9 +290,10 @@ class HabitProvider extends ChangeNotifier {
     if (habit != null && habit.targetCount > 1) {
       return incrementHabit(habitId, delta: 1);
     }
+    await refreshDay();
+    final today = _statusDate!;
     final current = _todayStatus[habitId] ?? false;
     final newVal = !current;
-    final today = _todayKey();
     final db = await _db.database;
     await db.insert('habit_logs', {
       'id': _uuid.v4(),
@@ -280,11 +302,13 @@ class HabitProvider extends ChangeNotifier {
       'completed': newVal ? 1 : 0,
       'progress': newVal ? 1 : 0,
       'status': newVal ? 'done' : 'none',
-      'created_at': DateTime.now().millisecondsSinceEpoch,
+      'created_at': _now().millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
-    _todayStatus[habitId] = newVal;
-    _todayProgress[habitId] = newVal ? 1 : 0;
-    _todayFrozen[habitId] = false;
+    if (_statusDate == today) {
+      _todayStatus[habitId] = newVal;
+      _todayProgress[habitId] = newVal ? 1 : 0;
+      _todayFrozen[habitId] = false;
+    }
     _frozenDates[habitId]?.remove(today);
 
     final dates = _completedDates.putIfAbsent(habitId, () => []);
@@ -300,13 +324,14 @@ class HabitProvider extends ChangeNotifier {
   /// Increments (or decrements) a counter habit for today.
   /// Returns true if this step newly completed the habit today.
   Future<bool> incrementHabit(String habitId, {int delta = 1}) async {
+    await refreshDay();
+    final today = _statusDate!;
     final habit = _findHabit(habitId);
     final target = habit?.targetCount ?? 1;
     final wasDone = _todayStatus[habitId] ?? false;
     final prev = _todayProgress[habitId] ?? 0;
     final next = (prev + delta).clamp(0, target * 2);
     final isNowDone = next >= target;
-    final today = _todayKey();
 
     final db = await _db.database;
     await db.insert('habit_logs', {
@@ -316,12 +341,14 @@ class HabitProvider extends ChangeNotifier {
       'completed': isNowDone ? 1 : 0,
       'progress': next,
       'status': isNowDone ? 'done' : 'none',
-      'created_at': DateTime.now().millisecondsSinceEpoch,
+      'created_at': _now().millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
 
-    _todayProgress[habitId] = next;
-    _todayStatus[habitId] = isNowDone;
-    _todayFrozen[habitId] = false;
+    if (_statusDate == today) {
+      _todayProgress[habitId] = next;
+      _todayStatus[habitId] = isNowDone;
+      _todayFrozen[habitId] = false;
+    }
     _frozenDates[habitId]?.remove(today);
 
     final dates = _completedDates.putIfAbsent(habitId, () => []);
@@ -336,9 +363,10 @@ class HabitProvider extends ChangeNotifier {
 
   /// Marks or unmarks today as a rest/freeze day so the streak stays intact.
   Future<void> toggleFreezeToday(String habitId) async {
+    await refreshDay();
+    final today = _statusDate!;
     final wasFrozen = _todayFrozen[habitId] ?? false;
     final nextFrozen = !wasFrozen;
-    final today = _todayKey();
     final db = await _db.database;
     await db.insert('habit_logs', {
       'id': _uuid.v4(),
@@ -347,13 +375,15 @@ class HabitProvider extends ChangeNotifier {
       'completed': 0,
       'progress': 0,
       'status': nextFrozen ? 'freeze' : 'none',
-      'created_at': DateTime.now().millisecondsSinceEpoch,
+      'created_at': _now().millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
 
-    _todayFrozen[habitId] = nextFrozen;
-    if (nextFrozen) {
+    if (_statusDate == today) {
+      _todayFrozen[habitId] = nextFrozen;
       _todayStatus[habitId] = false;
       _todayProgress[habitId] = 0;
+    }
+    if (nextFrozen) {
       _completedDates[habitId]?.remove(today);
       _frozenDates.putIfAbsent(habitId, () => <String>{}).add(today);
     } else {
@@ -362,10 +392,7 @@ class HabitProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  String _todayKey() {
-    final n = DateTime.now();
-    return _dateKey(n);
-  }
+  String _todayKey() => _dateKey(_now());
 
   String _dateKey(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
