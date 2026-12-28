@@ -92,7 +92,7 @@ class _HabitTile extends StatelessWidget {
                       children: [
                         if (streak > 0)
                           Text(
-                            '$streak day streak',
+                            '$streak day${streak == 1 ? '' : 's'} streak',
                             style: AppTextStyles.caption.copyWith(
                               color: context.daeriColors.roseText,
                               fontWeight: FontWeight.w700,
